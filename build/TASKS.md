@@ -452,7 +452,7 @@ Beta use decides whether more of this is automated.
 - A second person, or a fresh agent session, completes each drill from the guide alone on macOS and Windows, or the missing system is named.
 - `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-597 · Delivered and verified are recorded apart (AR-17) · `todo`
+### CC-597 · Delivered and verified are recorded apart (AR-17) · `in progress`
 **Release:** 0.23.0
 **Changelog:** development only: the release handoff says what is delivered and, separately, what evidence shows it works.
 **Output:** The handoff for 0.23.0, in the PR body, for the release owner to apply to the journey documentation kept outside this repository.
