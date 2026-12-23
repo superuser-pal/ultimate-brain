@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-// The Notion MCP of an end-to-end session (CC-426, decision 0118 §4): a stdio MCP server that offers the tools the
-// skills use, under the names of the Notion MCP server they are written for (@notionhq/notion-mcp-server, `API-…`),
-// and sends every call through the guard (eval/guard/guard.mjs). A call the guard refuses is never sent; the agent gets
-// the refusal as the tool's error. A search is answered inside the space only: the server lists the pages and databases
-// it finds by walking down from the space's root, and never sends Notion's search, which reaches the whole workspace.
-//
-// Environment (set by the runner, never by the agent):
-//   UB_E2E_ROOT        the test space's root page id
-//   UB_E2E_TOKEN_FILE  a file holding the connection's token (outside the session's folder; never printed or logged)
-//   UB_E2E_CALLS       the file every call is logged to (the guard's lines, one per call, with the tool's name)
-//   UB_TEST_NOTION_API a made-up Notion on 127.0.0.1, for the tests (as reset.mjs takes it)
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -19,7 +8,6 @@ import { createGuard, Refused } from "../../guard/guard.mjs";
 const OBJECT = { type: "object", additionalProperties: true };
 const id = (name, what) => ({ [name]: { type: "string", description: `the ${what}'s id` } });
 
-/** The tools, by the Notion MCP's names: the method, the path built from the arguments, and which arguments are the path. */
 export const TOOLS = {
   "API-retrieve-a-page": { method: "GET", path: (a) => `/pages/${a.page_id}`, params: ["page_id"], props: id("page_id", "page"), description: "Retrieve a page" },
   "API-patch-page": { method: "PATCH", path: (a) => `/pages/${a.page_id}`, params: ["page_id"], props: { ...id("page_id", "page"), properties: OBJECT }, description: "Update a page's properties, or put it in the trash (in_trash)" },
@@ -51,24 +39,18 @@ function query(args, names) {
   return q.length ? `?${q.join("&")}` : "";
 }
 
-/** The Notion MCP server accepts an object argument sent as a JSON string; so does this one. */
 export function parsed(args) {
   const out = {};
   for (const [k, v] of Object.entries(args ?? {})) {
-    if (typeof v === "string" && /^\s*[[{]/.test(v)) { try { out[k] = JSON.parse(v); continue; } catch { /* a plain string */ } }
+    if (typeof v === "string" && /^\s*[[{]/.test(v)) { try { out[k] = JSON.parse(v); continue; } catch {} }
     out[k] = v;
   }
   return out;
 }
 
-/**
- * The tool handler: `call(name, args)` → the reply's JSON, or throws (a `Refused` from the guard, or Notion's error).
- * `guard` is a guard for the space (createGuard).
- */
 export function createTools(guard, { asPerson = null } = {}) {
   const titleOf = (o) => (o.title ?? o.properties?.title?.title ?? []).map((t) => t.plain_text).join("") || o.child_page?.title || o.child_database?.title || "";
   async function search(args) {
-    // Walks down from the root: its pages and databases, and the pages and databases inside them, four levels deep.
     const found = [];
     const walk = async (blockId, depth) => {
       for (let cursor; ;) {
@@ -121,7 +103,6 @@ export function listed(tools, describe = (t) => `Notion | ${t.description} (thro
   return Object.entries(tools).map(([name, t]) => ({ name, description: describe(t), inputSchema: { type: "object", properties: t.props, additionalProperties: true } }));
 }
 
-/** Serves MCP over stdio (newline-delimited JSON-RPC 2.0) with the given tool handler. */
 export function replyLine(tool, text, reply, error = false) {
   const pages = reply?.object === "list" ? (reply.results ?? []).map((r) => r.id).filter(Boolean) : reply?.object === "page" && reply.id ? [reply.id] : [];
   return JSON.stringify({ tool, chars: text.length, pages, ...(reply?.object === "list" ? { has_more: reply.has_more === true } : {}), ...(error ? { error: true } : {}) });
@@ -135,7 +116,7 @@ export function serve({ tools, name = "notion", list = listed(TOOLS), input = pr
     let msg;
     try { msg = JSON.parse(line); } catch { return; }
     const { id, method, params } = msg;
-    if (id === undefined) return; // a notification
+    if (id === undefined) return;
     if (method === "initialize") return send({ id, result: { protocolVersion: params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name, version: "e2e-guarded" } } });
     if (method === "ping") return send({ id, result: {} });
     if (method === "tools/list") return send({ id, result: { tools: list } });

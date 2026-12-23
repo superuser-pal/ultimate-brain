@@ -504,7 +504,7 @@ It covers every row of this release and the review's findings to date. It also r
 - The Output says what the runs measured of CC-636's fix, gives the package check's result on each platform, and names the Windows check of 0.22.0 as pending.
 - `node scripts/task.mjs check`, the test of `eval/e2e/history.mjs` (`tests/e2e-short-check.test.mjs`), and the leak and PR format checks pass.
 
-### CC-659 · Lower the comment baseline in the runner (0132) · `todo`
+### CC-659 · Lower the comment baseline in the runner (0132) · `in progress`
 **Release:** 0.23.0
 **Changelog:** Development only: lower the runner’s code comment count and keep the reasons with the acceptance evidence they explain.
 **Output:** Apply [0132](../decisions/0132-every-release-lowers-the-comment-baseline.md) in `eval/e2e/` after the runner changes settle. Start with `eval/e2e/lib/verdict.mjs`, which still has comments in the 0.22.0 baseline. Keep necessary rationale in the existing tests, README or contract. Lower the baseline only where comments are removed.

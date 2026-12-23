@@ -1,5 +1,3 @@
-// The test space, as the end-to-end run sees it (CC-426, decision 0118 §4): its template version against the package's
-// latest migration, its rows read through the guard, and the reset (CC-425's script, run as it is).
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -10,7 +8,6 @@ import { DATABASES } from "../../reference-brain/schema.mjs";
 const here = fileURLToPath(new URL(".", import.meta.url));
 export const RESET = resolve(here, "../../reference-brain/reset.mjs");
 
-/** The number of the newest migration a package holds (`notion/migrations/NNNN-….md`), or null. */
 export function latestMigration(packageDir) {
   const dir = join(packageDir, "notion", "migrations");
   if (!existsSync(dir)) return null;
@@ -18,10 +15,6 @@ export function latestMigration(packageDir) {
   return numbers.pop() ?? null;
 }
 
-/**
- * The Template version line of a page's text (spec/setup.md §9): each block's text split at its line breaks, the
- * whitespace and inline-code backticks around a line removed, and the line exactly `Template version: NNNN`.
- */
 export function templateVersionIn(texts) {
   for (const text of texts) for (const raw of String(text).split("\n")) {
     const line = raw.trim().replace(/^`+|`+$/g, "").trim();
@@ -31,7 +24,6 @@ export function templateVersionIn(texts) {
   return null;
 }
 
-/** 0118 §4, §6 step 3: the run starts only on a space at the package's latest migration. Names both versions. */
 export function migrationCheck(spaceVersion, packageLatest) {
   if (!packageLatest) return { ok: false, message: "refused: the package holds no Notion migration, so the run can't tell which version the test space needs" };
   if (!spaceVersion) return { ok: false, message: `refused: the test space shows no Template version line, so it can't be shown to be at ${packageLatest}, the package's latest migration` };
@@ -47,7 +39,6 @@ export function migrationCheck(spaceVersion, packageLatest) {
 
 const plainText = (b) => (b?.[b.type]?.rich_text ?? []).map((t) => t.plain_text).join("");
 
-/** Reads the root page's Template version line through the guard: its blocks, and those inside callouts and columns. */
 export async function readTemplateVersion(guard) {
   const texts = [];
   const walk = async (id, depth) => {
@@ -65,7 +56,6 @@ export async function readTemplateVersion(guard) {
   return templateVersionIn(texts);
 }
 
-/** A property value in one plain form, as reset.mjs `--check` compares it. */
 export function plain(p) {
   if (!p) return null;
   if (p.type === "title" || p.type === "rich_text") return p[p.type].map((t) => t.plain_text).join("") || null;
@@ -78,10 +68,6 @@ export function plain(p) {
   return p[p.type] ?? null;
 }
 
-/**
- * Every row of the space's databases, through the guard: `{ rows: [{ page, key, database, props, edited, created }],
- * sources }`. `databases` is `databases.json` (name → database id); `map` is the reset's map (seed key → page).
- */
 export async function readRows(guard, { databases, map }) {
   const keyOf = new Map(Object.entries(map).filter(([k]) => k !== "__root").map(([k, v]) => [v.page.replace(/-/g, ""), k]));
   const rows = [];
@@ -105,7 +91,6 @@ export async function readRows(guard, { databases, map }) {
   return { rows, sources };
 }
 
-/** Runs the reset (CC-425's reset.mjs) with the anchor; returns its counts line and exit. Every call goes through its guard. */
 export function runReset({ anchor, token, state, extra = [] }) {
   const r = spawnSync(process.execPath, [RESET, "--anchor", anchor, ...(state ? ["--state", state] : []), ...extra], { encoding: "utf8", env: { ...process.env, NOTION_TOKEN: token }, maxBuffer: 1 << 26 });
   const last = r.stdout.trim().split("\n").pop() ?? "";
@@ -113,22 +98,16 @@ export function runReset({ anchor, token, state, extra = [] }) {
   return { exit: r.status, line: last, counts, stderr: r.stderr.slice(-800) };
 }
 
-/** The test space's state folder files the run reads: the map, the database ids and the root. */
 export function loadState(state) {
   const read = (n) => JSON.parse(readFileSync(join(state, n), "utf8"));
   return { map: read("map.json"), databases: read("databases.json"), root: read("space.json").root };
 }
 
-/**
- * The seed is written for one template version (notion-records.json `template_version`): a space behind it lacks a
- * property or option the reset writes, and the reset would stop half-way. The run refuses first, naming both.
- */
 export function seedCheck(spaceVersion, seedVersion) {
   if (!seedVersion || (spaceVersion && spaceVersion >= seedVersion)) return { ok: true, message: `the seed is for ${seedVersion}; the test space is at ${spaceVersion}` };
   return { ok: false, message: `refused: the reference brain's seed is for template version ${seedVersion} and the test space is at ${spaceVersion ?? "an unknown version"}; the space takes ${seedVersion}'s migration through the guard before the reset (0118 §6 step 3), or the reset would stop half-way` };
 }
 
-/** Every property the seed's schema writes, by database, that the space's data source lacks: `[ "Tasks · People" ]`. */
 export async function seedMissing(guard, databases) {
   const missing = [];
   for (const [name, spec] of Object.entries(DATABASES)) {
