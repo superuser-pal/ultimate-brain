@@ -650,6 +650,7 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] A memory is retired, a source forgotten, a split applied, an expectation answered or tracked only after the user's yes, and a scheduled run does none of them.
 - [ ] Every skill's description is at most 900 characters, `.agents/skills/` is the build of `brain/`, and the word budget's baseline is updated with its reason in the PR.
 - [ ] No spec or row still says that these words wait for CC-642.
+**Question for the author:** `source cleanup-propose --input` lists every note that any earlier exclusion restricts, not only the ones built on the input it is given (`cleanupPlan` in `src/lib/cleanup.ts` against [source-cleanup-propose.md](../spec/cli/source-cleanup-propose.md) §5.26). On the reference brain, forgetting one email with one note on it proposes 12 items, and accepting them fails with `INVALID_RESULT`, nothing written. It needs its own fix before the candidate.
 **Live-only:** (CC-677) in Claude Code and in Codex, the scenarios `r-audit-knowledge`, `r-forget-in-words`, `r-track-expectation` and `r-person-report`: the agent finds each flow from the user's words alone. Their judges are proven on good and planted results by `tests/e2e-skills-commands.test.mjs`; until the scenarios run, the item is delivered, not verified.
 
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
