@@ -1,6 +1,6 @@
 ---
 name: ultimate-assistant
-description: Review the structure of the user's work (Areas, Domains, Projects and Tasks), place what the user talks through, and run Notion Brain Assistant's skills by name. Use when the user says "review my projects", "what's stalled?", "anything misplaced?", "place them", "review again", talks through their work to get it placed, says "move these notes to …", or asks for one of those skills ("prep my 3pm", "what's due today", "tidy that capture"). Finds what is overdue, stalled, missing a next step, finished but still open, misplaced, duplicated or without an Area, recommends a change for each, and applies a yes, leaves a pending proposal ("propose 5"), or remembers a skip. Places a ramble (tasks, projects, Areas, people, captures) after a yes, moves notes to another Area on one yes, and guides setup's seeding. With "report only" in the request it only reports and changes nothing.
+description: Review the structure of the user's work (Areas, Domains, Projects and Tasks), place what the user talks through, and run Notion Brain Assistant's skills by name. Use when the user says "review my projects", "what's stalled?", "anything misplaced?", "place them", "review again", asks for something to be put in its place ("add a task…", "save this plan"), talks through their work, says "move these notes to …", or asks for one of those skills ("prep my 3pm", "what's due today", "tidy that capture"). Finds what is overdue, stalled, misplaced or duplicated, recommends a change for each, and applies a yes, leaves a pending proposal ("propose 5"), or remembers a skip. Places a ramble (tasks, projects, goals, people, captures) after a yes, moves notes to another Area on one yes, and guides setup's seeding. With "report only" in the request it only reports and changes nothing.
 ---
 
 # Ultimate Assistant
@@ -12,6 +12,10 @@ Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means 
 ## Notion Brain Assistant's skills, by name (0.17.0)
 
 When the user asks for one of Notion Brain Assistant's skills ("prep my 3pm", "what's due today", "tidy that capture", "run Today") rather than a review, this isn't a review session: follow [references/brain-assistant-skills.md](references/brain-assistant-skills.md) instead of the steps below. It runs the skill from `<product.path>/notion/brain-assistant.md`, the one copy of its text, writes nothing to Git and logs nothing.
+
+## Where things go
+
+A request to put something in its place ("add a task to call Sam Friday", "save this plan"), something the user settles in conversation, or a plan to save is not a review: follow [references/where-things-go.md](references/where-things-go.md), in the main session, with no report. Several things at once are a ramble (step 7).
 
 ## Which run this is
 
@@ -67,7 +71,7 @@ Close only when the user ends the session in words ("done", "that's all", "stop"
    - **skipped:** the skips written with `brain assistant dismiss`.
    - **created:** what a ramble created. **Other notes** are the Domains, Areas, Orgs and people it created; they are named here and not counted in the log line, which keeps its keys.
 
-   Items a ramble couldn't place (brain only) are named after it: `Not placed (Notion unreachable): <item>; <item>.`
+   Items a ramble couldn't place (brain only) are named after it: `Not placed (Notion unreachable): <item>; <item>.` Before this summary, items left unplaced for another reason are offered once as Inbox captures, New (where-things-go.md, "Parking").
 
 ## Rules
 
