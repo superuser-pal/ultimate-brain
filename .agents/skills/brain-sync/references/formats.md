@@ -124,7 +124,7 @@ The `data` object of the `sync plan` reply. Not the whole reply, and never edite
 
 ## Ignored plan items (SKILL.md step 5)
 
-- **Ignored:** e.g. `NOT_CORRECTABLE`. "You changed a decision's Assessment in Notion; that can't be changed by editing. Tell me what's wrong and I'll propose it." `MODULE_OFF` (a row of a module that is off), `RETIRED` (a Full text box from before 0.6.0), `REVIEW_ROW` and `RETIRED_DATABASE` (a row of a database retired in 0.16.0, read before its migration ran) need no line; when there are any, say once: "The 0.16.0 Notion migration hasn't run yet: say "migrate my Notion space"".
+- **Ignored:** e.g. `NOT_CORRECTABLE`. "You changed a decision's Assessment in Notion; that can't be changed by editing. Tell me what's wrong and I'll propose it." `MODULE_OFF` (a row of a module that is off), `RETIRED` (a Full text box from before 0.6.0), `RETIRED_DATABASE` (a row of a database retired in 0.16.0, read before its migration ran) needs no line; when there are any, say once: "The 0.16.0 Notion migration hasn't run yet: say "migrate my Notion space"".
 
 ## Record (input to `brain sync record`)
 

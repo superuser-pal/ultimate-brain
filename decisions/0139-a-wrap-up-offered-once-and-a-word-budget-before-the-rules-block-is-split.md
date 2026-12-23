@@ -8,6 +8,7 @@
 **Amended by:** [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) (2026-12-10; 0.20.0 to 0.24.0): §1's wrap-up ships in 0.23.0, its rules unchanged; §2 stays in 0.20.0 and §3 in 0.21.0
 **Amended by:** [0162](0162-the-rules-block-split-moves-to-0-23-0.md) (2026-12-16; 0.23.0): §3: the split ships in 0.23.0, its rules unchanged
 **Amended by:** [0170](0170-narrow-0-23-0-and-move-four-features-to-1-next.md) (2026-12-18): §1's wrap-up offer moves to 1.next. §3's trial stays in 0.23.0 under 0162.
+**Amended by:** [0175](0175-the-rules-block-cap-is-2-850-words-until-the-split-trial.md) (2026-12-22; 0.23.0): §3's cap that stays is 2,850 words; the PR that removes the moved sections lowers it
 
 ## Context
 

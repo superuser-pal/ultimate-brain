@@ -19,7 +19,7 @@ type Passage = Evidence[] | "kept-out" | "unreadable";
 
 const MIN_QUOTE_WORDS = 3;
 const NOT_WRITTEN_BY_THE_BRAIN = new Set(["source", "proposal", "view"]);
-const USERS_OWN = new Set(["promoted", "workflow"]);
+const USERS_OWN = new Set(["promoted", "workflow", "session"]);
 const STATES_ITS_OWN = new Set(["decision", "question", "reference", "concept", "meeting", "memory"]);
 const LINK_START = "";
 const LINK_END = "";

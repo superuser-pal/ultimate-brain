@@ -17,6 +17,7 @@ Answer how-to questions about the system from [references/guide.md](references/g
 
 2. **If the question is about something that happened** ("why didn't…", "where did … go", "is my … set up"), check the live state before answering:
    - `brain status --brain . --json` (or without `--brain` in a linked repo). It reports pending proposals, Notion databases configured or missing, stale views, and the last log line.
+   - What the last run did is `brain schedule show --run last` (brain-catch-up references/schedule.md, "What did the last run change?"), and what failed to reach Notion is in `brain status`. Never `git show`, `git diff` or `git log -p` a note or `log/` to find out: a commit is no source for the answer.
    - If the Notion connection is available, read the record in question (for example the meeting's Brain Status). Read only.
    - If the CLI exits 3 (`BRAIN_NOT_CONFIGURED`, `BRAIN_NOT_FOUND`), answer from the guide alone and say the brain isn't configured on this machine.
    - The state is what `brain status` and Notion's properties say, never what a note says. **A question about what the brain knows** ("where did my decision about the CMS go?", "what does the brain have on Acme?") goes to the brain-query skill, which searches and reads through `brain query` (spec/eligibility.md §10). Never open, grep or list the brain's note files, and never answer from `brain index --json` or another listing: they hold content the user excluded or hasn't approved.

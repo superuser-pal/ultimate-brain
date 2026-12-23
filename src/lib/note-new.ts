@@ -101,7 +101,7 @@ export function checkNoteInput(value: unknown, pointer: string, withId = true, d
         if (value.frontmatter[key] !== undefined) at(`frontmatter/${key}`, "is retired in 0.6.0: Keep as document gives the whole text");
       }
     }
-    if (value.type === "reference" && value.frontmatter.origin === undefined) at("frontmatter/origin", "is required on a new Document: whole, part, promoted or workflow");
+    if (value.type === "reference" && value.frontmatter.origin === undefined) at("frontmatter/origin", "is required on a new Document: whole, part, promoted, workflow or session");
   }
   return problems;
 }
@@ -197,7 +197,7 @@ export function stageNotes(
       }
       attributes.lifecycle = "reviewed";
     }
-    if (item.type === "reference" && attributes.origin === "workflow") attributes.lifecycle = "reviewed";
+    if (item.type === "reference" && (attributes.origin === "workflow" || attributes.origin === "session")) attributes.lifecycle = "reviewed";
     if (item.type === "decision" && attributes.workflow !== undefined) attributes.lifecycle = "reviewed";
     if (item.type === "reference" && attributes.origin === "promoted") {
       attributes.lifecycle = workspace.get(String(attributes.promoted_from))?.attributes.lifecycle ?? attributes.lifecycle;
@@ -363,6 +363,7 @@ function documentProblems(workspace: Workspace, items: readonly NoteInput[], poi
     const at = (key: string, message: string) => problems.push({ pointer: `${pointerOf(index)}/${key}`, message });
     const { origin, sources, promoted_from: from, question } = item.frontmatter;
     if (origin === "part") return at("frontmatter/origin", "a part is no longer written: the part goes to the Inbox as a checked row, whose Document is whole (decision 0098 §4)");
+    if (origin === "session" && sources !== undefined) return at("frontmatter/sources", "a Session Document is the session's own text and names no source (decision 0133 §3)");
     if (question !== undefined) {
       if (typeof question !== "string" || workspace.get(question)?.type !== "question") at("frontmatter/question", `${String(question)} is not an existing question`);
       const id = Array.isArray(sources) && typeof sources[0] === "string" ? sources[0] : undefined;

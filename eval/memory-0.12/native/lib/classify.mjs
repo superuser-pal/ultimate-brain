@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 
-const PRODUCT = [/^\.agents(\/|$)/, /^\.claude(\/|$)/, /^AGENTS\.md$/, /^CLAUDE\.md$/, /^brain\.json$/];
+const PRODUCT = [/^\.agents(\/|$)/, /^\.git\/hooks(\/|$)/, /^\.claude(\/|$)/, /^AGENTS\.md$/, /^CLAUDE\.md$/, /^brain\.json$/];
 const RUN_STATE = /^(_weekly|_connected)(\/[^/]+\.json)?$/;
 const NOT_READING = new Set(["echo", "printf", "cd", "pushd", "popd", "pwd", "export", "set", "unset", "true", "false", "test", "[", "basename", "dirname", "which", "type", "sleep", "date", "mkdir", "exit", "rm"]);
 const KEYWORDS = new Set(["do", "then", "else", "elif", "if", "while", "until", "!", "{"]);
@@ -74,7 +74,7 @@ export function splitShell(text, vars = {}, opts = {}) {
   const define = (at) => {
     const name = word ?? words.at(-1);
     finishCommand();
-    if (commands.length) commands.at(-1).defines = { name, cli: cliWrapper(text.slice(at)) };
+    if (commands.length) commands.at(-1).defines = { name, cli: cliWrapper(text.slice(at)), body: functionBody(text, at) };
   };
   const unclosed = () => { words = []; redirects = []; word = null; pendingRedirect = null; heredocs = []; piped = false; processes = []; quotedGlob = false; literals = []; subs.length = commandSubs; return text.length; };
   const expand = (i, quoted) => {
@@ -158,8 +158,8 @@ export function splitShell(text, vars = {}, opts = {}) {
     }
     if (ch === "$" && text[i + 1] === "(") { i = takeSub(i); word = word ?? ""; continue; }
     if (ch === "$") { const e = expand(i, false); if (e) { word = (word ?? "") + e[0]; i = e[1]; continue; } }
-    if (ch === "~" && word === null && (text[i + 1] === "/" || text[i + 1] === undefined || /[\s;|&)]/.test(text[i + 1]))) {
-      word = vars.HOME ?? "~";
+    if (ch === "~" && (word === null || (opts.track && ARRAY_ASSIGNMENT.test(word))) && (text[i + 1] === "/" || text[i + 1] === undefined || /[\s;|&)]/.test(text[i + 1]))) {
+      word = (word ?? "") + (vars.HOME ?? "~");
       i++;
       continue;
     }
@@ -235,6 +235,45 @@ function cliWrapper(definition) {
   const words = start < 0 ? [] : command.words.slice(start);
   const skip = isBrainProgram(words);
   return skip && words.slice(skip).includes("$@") ? words : null;
+}
+
+function functionBody(text, at) {
+  const open = text.indexOf("{", at);
+  if (open < 0) return null;
+  let depth = 0;
+  for (let j = open; j < text.length; j++) {
+    const ch = text[j];
+    if (ch === "'" || ch === '"') { const end = text.indexOf(ch, j + 1); if (end < 0) return null; j = end; continue; }
+    if (ch === "\\") { j++; continue; }
+    if (ch === "{") depth++;
+    else if (ch === "}" && --depth === 0) return text.slice(open + 1, j);
+  }
+  return null;
+}
+
+const quoted = (word) => `'${word.replaceAll("'", "'\\''")}'`;
+const POSITIONAL = /"\$(?:\{([1-9@*])\}|([1-9@*]))"|\$(?:\{([1-9@*])\}|([1-9@*]))/g;
+
+function withArguments(body, given) {
+  return body.replace(POSITIONAL, (...m) => {
+    const name = m[1] ?? m[2] ?? m[3] ?? m[4];
+    return name === "@" || name === "*" ? given.map(quoted).join(" ") : quoted(given[Number(name) - 1] ?? "");
+  });
+}
+
+function positionalsUsed(body) {
+  const used = new Set();
+  for (const m of body.matchAll(POSITIONAL)) {
+    const name = m[1] ?? m[2] ?? m[3] ?? m[4];
+    if (name === "@" || name === "*") return "all";
+    used.add(Number(name));
+  }
+  return used;
+}
+
+function inFolderThatExists(files, ctx) {
+  const roots = new Set((ctx.brainAliases ?? [ctx.brain]).flatMap((root) => [root, files.real(root)]));
+  return (path) => files.exists(path) || (!roots.has(dirname(path)) && files.exists(dirname(path)));
 }
 
 function closingParenthesis(text, open) {
@@ -500,6 +539,7 @@ export function readsCwd(words, program, opts = {}) {
     if (sub === "ls-files") return lsFilesReads(rest, opts.pathKind);
     return !(GIT_BOOKKEEPING.has(sub) && !flags.some((w) => /^(-p|--patch|--stat|--name-only|--name-status)$/.test(w)));
   }
+  if (program === "find") return findStart(words) === 1;
   if (LISTERS.has(program)) return args.length === 0;
   if (SEARCHERS.has(program)) {
     if (opts.piped && ["rg", "ag", "ack"].includes(program) && args.length <= 1) return false;
@@ -510,7 +550,9 @@ export function readsCwd(words, program, opts = {}) {
 }
 
 const LOOKUP_KEY = /(?:notion:|extract_of|source_key)/;
-const VALUED = new Set(["-e", "--regexp", "-f", "--file", "-g", "--glob", "-t", "--type", "-T", "--type-not", "-m", "--max-count", "-A", "-B", "-C", "--include", "--exclude"]);
+const VALUED = new Set(["-e", "--regexp", "-f", "--file", "-g", "--glob", "-t", "--type", "-T", "--type-not", "-m", "--max-count", "-A", "-B", "-C", "--include", "--exclude", "--exclude-dir", "--iglob"]);
+const NAME_PATTERN = new Set(["-g", "--glob", "--iglob", "--include", "--exclude", "--exclude-dir"]);
+const NAME_PATTERN_ATTACHED = /^--(?:glob|iglob|include|exclude|exclude-dir)=/;
 
 export function frontmatterLookup(words, program, cwd, ctx) {
   if (!SEARCHERS.has(program)) return false;
@@ -628,12 +670,13 @@ function searchPatterns(words, program) {
     if (w === "--regexp") { out.add(k + 1); given = true; k++; continue; }
     if (w.startsWith("--regexp=")) { out.add(k); given = true; continue; }
     if (w === "--file" || w.startsWith("--file=") || (program === "rg" && w === "--files")) { given = true; if (w === "--file") k++; continue; }
-    if (w.startsWith("--")) { if (VALUED.has(w)) k++; continue; }
+    if (w.startsWith("--")) { if (NAME_PATTERN.has(w)) out.add(k + 1); if (VALUED.has(w)) k++; continue; }
     if (w.startsWith("-") && w !== "-") {
       for (let j = 1; j < w.length; j++) {
         if (!valuedShort.includes(w[j])) continue;
         const attached = j + 1 < w.length;
         if (w[j] === "e") { given = true; if (!attached) out.add(k + 1); }
+        if (w[j] === "g" && program === "rg" && !attached) out.add(k + 1);
         if (w[j] === "f") given = true;
         if (!attached) k++;
         break;
@@ -643,6 +686,15 @@ function searchPatterns(words, program) {
     if (first < 0) first = k;
   }
   if (!given && first >= 0) out.add(first);
+  return out;
+}
+
+const FIND_EXPRESSION = /^(?:-.+|!|\(|\))$/;
+const findStart = (words) => { const k = words.findIndex((w, j) => j > 0 && FIND_EXPRESSION.test(w)); return k < 0 ? words.length : k; };
+
+function findTests(words) {
+  const out = new Set();
+  for (let k = findStart(words); k < words.length; k++) out.add(k);
   return out;
 }
 
@@ -667,6 +719,7 @@ function classifyShell(script, ctx) {
   const hits = [];
   const cliFunctions = new Map();
   const otherFunctions = new Set();
+  const functions = new Map();
   const classifyCommands = (commands) => {
     for (const [n, { words: raw, redirects, sub, piped, processes = [], literals = [], defines }] of commands.entries()) {
       if (defines) { if (defines.cli) cliFunctions.set(defines.name, defines.cli); continue; }
@@ -703,10 +756,23 @@ function classifyShell(script, ctx) {
       const folderWords = program === "git" ? gitFolderWords(words) : new Set();
       const skip = isBrainProgram(words);
       if (skip) { brainCalls.push(words.slice(skip)); continue; }
+      const called = implicit && (ctx.nested ?? 0) < 4 && !wrapped && (program === "eval" || functions.has(words[0]));
+      if (called) {
+        const body = program === "eval" ? words.slice(1).join(" ") : functions.get(words[0]);
+        const inner = program === "eval" ? body : withArguments(body, words.slice(1));
+        const strict = program === "eval" ? ctx : { ...ctx, files: { ...filesOf(ctx), exists: inFolderThatExists(filesOf(ctx), ctx) } };
+        const judged = classifyShell(inner, { ...strict, cwd, nested: (ctx.nested ?? 0) + 1 });
+        hits.push(...judged.paths.map((p) => ({ ...p, by: `${p.by ?? program} (in ${program === "eval" ? "eval" : words[0]})` })));
+        brainCalls.push(...(judged.brain ?? []).map((b) => b.args));
+        if (program === "eval") continue;
+        const used = positionalsUsed(body);
+        if (used === "all") continue;
+        words = [words[0], ...words.slice(1).filter((_, k) => !used.has(k + 1))];
+      }
       if (NOT_READING.has(program) && !sub) continue;
       const filter = implicit && program === "jq" ? jqFilterAt(words) : -1;
-      const notPaths = !implicit ? new Set() : program === "jq" ? jqOptionValues(words) : PATTERN_SEARCHERS.has(program) ? searchPatterns(words, program) : new Set();
-      const args = words.slice(1).filter((_, k) => k + 1 !== filter && !folderWords.has(k + 1) && !notPaths.has(k + 1)).map((w) => (w.startsWith("-") && w.includes("=") ? w.slice(w.indexOf("=") + 1) : w)).filter((w) => w && !w.startsWith("-")).flatMap((w) => (implicit ? loopWords(w) : [w])).filter(Boolean);
+      const notPaths = !implicit ? new Set() : program === "jq" ? jqOptionValues(words) : PATTERN_SEARCHERS.has(program) ? searchPatterns(words, program) : program === "find" ? findTests(words) : new Set();
+      const args = words.slice(1).filter((w, k) => k + 1 !== filter && !folderWords.has(k + 1) && !notPaths.has(k + 1) && !(implicit && SEARCHERS.has(program) && NAME_PATTERN_ATTACHED.test(w))).map((w) => (w.startsWith("-") && w.includes("=") ? w.slice(w.indexOf("=") + 1) : w)).filter((w) => w && !w.startsWith("-")).flatMap((w) => (implicit ? loopWords(w) : [w])).filter(Boolean);
       const inBrain = brainPath(at, ctx);
       if (implicit && frontmatterLookup(words, program, at, ctx)) continue;
       if (implicit && !sub && listsBrainTopOnly(words, program, at, ctx) && namesStayText(commands.slice(n + 1))) continue;
@@ -729,7 +795,7 @@ function classifyShell(script, ctx) {
     }
   };
   const commands = splitShell(script, vars, implicit ? { heredoc: true, track: true } : {});
-  for (const { defines } of everyCommand(commands)) if (defines && !defines.cli) otherFunctions.add(defines.name);
+  for (const { defines } of everyCommand(commands)) if (defines && !defines.cli) { otherFunctions.add(defines.name); if (defines.body !== null) functions.set(defines.name, defines.body); }
   classifyCommands(commands);
   const result = verdict(hits, hits.length ? `shell: ${[...new Set(hits.map((h) => h.by))].join(", ")}` : "shell");
   if (brainCalls.length) {

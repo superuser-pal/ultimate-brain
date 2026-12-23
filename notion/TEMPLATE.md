@@ -7,7 +7,7 @@ Two templates exist; this one is the **Notion template**. The **brain folder** (
 | | |
 |---|---|
 | **Link** | https://sentina.notion.site/Ultimate-Brain-42f495661e9980bba571d9ca49f44594 |
-| **Template version** | `0033` |
+| **Template version** | `0034` |
 | **Made** | 2026-12-07, for 0.20.0, from a copy of the author's space (CC-443; what was checked is below) |
 
 **Template version** is the four-digit number of the last migration in [migrations/](migrations/) the template includes. The template shows the same number as a line of its own in the System callout on its top page (as inline code or plain text, spec/setup.md §9), `Template version: NNNN`, and the connect step stores it in `brain.json` as `notion.template_version`; `brain upgrade` then names the migrations newer than it (spec/setup.md §9, spec/cli.md §5.15).

@@ -32,7 +32,7 @@ export interface TidyPlan { items: TidyItem[]; held: number }
 export const STALE_DRAFT_DAYS = 60;
 const DUPLICATE_TYPES = new Set(["project", "decision", "question", "reference"]);
 const WAITING = new Set(["pending", "approved", "edited"]);
-const TEXT_ORIGINS = new Set(["whole", "part", "workflow", "promoted"]);
+const TEXT_ORIGINS = new Set(["whole", "part", "workflow", "promoted", "session"]);
 
 export function cleanupSource(now: Date): string {
   return `agent:brain-weekly-review/${formatTimestamp(now).replace(/[-:]/g, "")}`;

@@ -21,7 +21,7 @@ spec/connected-workflows.md §11.2–§11.6 and spec/linked-repos.md §2.4. The 
 - `sources`: every source you read, even one with no items left (so its vanished keys are reported as missing). A source you didn't read this time is left out.
 - `items[].meaning`: one of `todo`, `in_progress`, `waiting`, `review`, `done`, `dropped`, from the source's status map (below), else your proposal, shown in the preview.
 - `depends_on`: the origin keys of the items this one depends on ("after the page list", "blocked by #12").
-- `url`: the issue's URL, else `null`. `brain_id`: a Notion task's current Brain ID (origin `notion` only), else `null`.
+- `url`: the issue's URL, else `null`. `brain_id`: a Notion task's current Brain ID (origin `notion` only), as it is, whatever it names, else `null`. The preview says what becomes of it: never search the brain's files or `_workflows/` for it.
 - `body`: the issue's description, or the indented lines under a plan item; `""` when there is none.
 - `conventions`: only the rules that **conflict** with a connected workflow, each with the file it came from. For `apply`, each gets `"choice"` (and `"note"` with `adapt`).
 - `selected`: `null` for the default (every new item that isn't done or dropped), or the list of keys the user chose.
