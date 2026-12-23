@@ -257,6 +257,32 @@ test("task check and the pre-push hook stop a task branch whose rows are wrong (
   assert.equal(hook("0000000000000000000000000000000000000000").status, 0);
 });
 
+test("the pre-push hook typechecks a task branch that changes TypeScript, and no other branch (CC-672)", (t) => {
+  const { parent, root } = taskRepository("## 1.2.0\n\n### CC-2 · Two · `todo`\n**Release:** 1.2.0\n**Changelog:** Text\n");
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const push = (npm) => {
+    const path = fakeCommands(root, { npm: `echo "npm $*" >&2\n${npm}` });
+    return spawnSync("sh", [join(source, ".githooks/pre-push")], { input: `refs/heads/x ${command(root, ["rev-parse", "HEAD"]).trim()} refs/heads/claude/CC-2-two 0\n`, encoding: "utf8", cwd: root, env: { ...process.env, ...offline, UB_ROOT: root, PATH: path } });
+  };
+  const add = (name) => {
+    writeFileSync(join(root, name), "export const one = 1;\n");
+    command(root, ["add", name]);
+    command(root, ["commit", "-q", "-m", name]);
+  };
+  command(root, ["checkout", "-q", "-b", "claude/CC-2-two"]);
+  add("script.mjs");
+  const untouched = push("exit 1");
+  assert.equal(untouched.status, 0, untouched.stderr);
+  assert.equal(untouched.stderr, "");
+  add("module.ts");
+  const passes = push("exit 0");
+  assert.equal(passes.status, 0, passes.stderr);
+  assert.equal(passes.stderr, "npm run --silent typecheck\n");
+  const refused = push("exit 1");
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /^The typecheck fails here, so it would fail in CI\./m);
+});
+
 test("task check refuses a task id a merge of main leaves in two table rows, naming it and its lines, and passes a repeat that was already there (#660)", (t) => {
   const heading = (id) => `### ${id} · Task ${id} · \`todo\`\n**Release:** 1.2.0\n**Changelog:** Text\n`;
   const cell = (id, status = "`todo`") => `| ${id} | Task | ${status} |\n`;

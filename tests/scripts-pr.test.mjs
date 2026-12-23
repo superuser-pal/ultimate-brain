@@ -417,6 +417,15 @@ test("test-macos runs on a Mac exactly what test runs on Ubuntu (decisions 0149,
   assert.deepEqual(jobs["test-macos"].steps, jobs.test.steps);
 });
 
+test("each CI test job typechecks before it runs the suite, so a type error shows in a minute (CC-672)", () => {
+  const { jobs } = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
+  for (const job of REQUIRED_CI_JOBS) {
+    const runs = jobs[job].steps.map((step) => step.run);
+    assert.ok(runs.includes("npm run typecheck") && runs.includes("npm test"), job);
+    assert.ok(runs.indexOf("npm run typecheck") < runs.indexOf("npm test"), job);
+  }
+});
+
 test("merge-ready's runs for one PR wait for each other, and none is cancelled (decision 0143)", () => {
   const { concurrency } = parse(readFileSync(new URL("../.github/workflows/merge-ready.yml", import.meta.url), "utf8"));
   assert.match(concurrency.group, /^merge-ready-\$\{\{ github\.event\.pull_request\.number \|\| github\.event\.issue\.number /);
