@@ -12,7 +12,7 @@ import { keyRules, selectKeyLayer, type KeyLayer, type KeyRule } from "./key-lay
 import { readMyRules } from "./my-rules.ts";
 import { scanNotes, type Note } from "./notes.ts";
 import { queryContext, queryTerms, readNotes, searchCandidates, type QueryCandidate, type QueryContext, type QueryType, type ReadNote, type Unresolved } from "./query.ts";
-import { localNotes, type LocalNotes } from "./reach.ts";
+import { localNotes, restsOnLocal, type LocalNotes } from "./reach.ts";
 import { NO_CALLER, buildPack, listMemories, readCaller, readWork, searchMemories, shownMemories, trackLists, type ListedMemory, type Pack, type PackMemory, type RecallCaller, type Search, type TrackList } from "./recall.ts";
 import { leftOutCounts } from "./scan-warnings.ts";
 import { checkOf } from "./searchable.ts";
@@ -81,7 +81,7 @@ export async function readInFull(brain: Brain, caller: AnswerCaller, args: { ids
   const shown = (id: string): Note | null => { const note = byId.get(id); return note === undefined ? null : ruleToCarry.eligible(note); };
   return {
     data: { context, notes: read.map((note) => {
-      if (local.has(note.id)) return { id: note.id, status: "withheld", reason: "not_eligible" };
+      if (local.has(note.id) || (note.status === "ok" && note.type === "view" && restsOnLocal(byId.get(note.id)!, notes, local))) return { id: note.id, status: "withheld", reason: "not_eligible" };
       if (note.status !== "ok") return note;
       const { superseded_by: newer, ...rest } = note;
       const carried = carriedNote(byId.get(note.id)!, shown(note.id)!, shown, carry);

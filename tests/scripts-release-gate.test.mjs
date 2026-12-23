@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { test, temporaryRoot, runAsync, integrationMock, gateDryRun, fakeCommands } from "./scripts-helpers.mjs";
+import { test, temporaryRoot, runAsync, githubMock, gateDryRun, fakeCommands } from "./scripts-helpers.mjs";
 
-test("a release before 0.9.0 has no skills gate and reads no skills integration", async (t) => {
+test("a release before 0.9.0 has no skills gate and reads nothing from GitHub", async (t) => {
   const root = temporaryRoot();
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const path = gateDryRun(root, "0.8.2");
   rmSync(join(root, ".agents", "skills", "snapshot.json"));
-  const { env, mock } = await integrationMock(t, (state) => { state.down = true; });
+  const { env, mock } = await githubMock(t, (state) => { state.down = true; });
   const result = await runAsync("release.mjs", ["0.8.2", "--dry-run"], { root, env: { ...env, PATH: path } });
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(result.stdout, /Skills:/);
@@ -73,7 +73,7 @@ test("the release gate refuses a planned release that lowers no comment since th
       "show v0.8.0:scripts/comments-baseline.json") printf '{"src/a.ts": 2}' ;;
     esac`,
   });
-  const { env } = await integrationMock(t);
+  const { env } = await githubMock(t);
   const result = await runAsync("release.mjs", ["0.9.0", "--dry-run"], { root, env: { ...env, PATH: `${git.split(":")[0]}:${path}` } });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Release refused: .*scripts\/comments-baseline\.json holds 2 comments, 2 at v0\.8\.0: a planned release lowers it \(decision 0132\)/);

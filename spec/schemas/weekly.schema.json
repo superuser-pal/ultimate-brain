@@ -755,7 +755,7 @@
       }
     },
     "state": {
-      "description": "_weekly/state.json (weekly-review.md §9.5), written only by brain weekly record. last_success: the latest report written; covered_to is its window.to, covered_on_to the change keys dated on covered_to's UTC date that it covered, so a change made later that day is still next week's (§4.1). weeks: the last 8 weeks, each with its report, window (window_from and window_skip, the keys a rerun keeps out on from's date), input_hash, counts and item keys. shown: entries of the last 26 weeks, one per key. queued: this week's queued remainder. carry: omitted cluster keys (§10). corrections: the correction cursor (§8.1).",
+      "description": "_weekly/state.json (weekly-review.md §9.5), written only by brain weekly record. last_success: the latest report written; covered_to is its window.to, covered_on_to the change keys dated on covered_to's UTC date that it covered, so a change made later that day is still next week's (§4.1). weeks: the last 8 weeks, each with its report, window (window_from and window_skip, the keys a rerun keeps out on from's date), input_hash, counts and item keys. shown: entries of the last 26 weeks, one per key. queued: this week's queued remainder. carry: omitted cluster keys (§10). corrections: the correction cursor (§8.1). checked (0.23.0): the checked marks of drafts, written only by weekly mark-checked.",
       "type": "object",
       "required": ["version", "last_success", "weeks", "shown", "queued", "carry", "corrections"],
       "additionalProperties": false,
@@ -870,8 +870,27 @@
           "additionalProperties": false,
           "properties": { "clusters": { "type": "array", "items": { "$ref": "#/$defs/clusterKey" }, "uniqueItems": true } }
         },
-        "corrections": { "$ref": "#/$defs/corrections" }
+        "corrections": { "$ref": "#/$defs/corrections" },
+        "checked": { "$ref": "#/$defs/checkedMarks" }
       }
+    },
+    "checkedMarks": {
+      "description": "The checked marks of drafts (knowledge-upkeep.md §2, cli.md §5.34 mark-checked; 0.23.0, CC-666): note id → the hash of its whole file, the hash of its evidence, and when it was marked. Absent in an older state: no draft is checked.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z]{2,4}-[0-9abcdefghjkmnpqrstvwxyz]{8}$" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["version", "evidence", "marked_at"],
+        "additionalProperties": false,
+        "properties": { "version": { "$ref": "#/$defs/hash" }, "evidence": { "$ref": "#/$defs/hash" }, "marked_at": { "$ref": "#/$defs/timestamp" } }
+      }
+    },
+    "markCheckedInput": {
+      "description": "The input of brain weekly mark-checked (cli.md §5.34): the drafts the agent checked against their passages.",
+      "type": "object",
+      "required": ["drafts"],
+      "additionalProperties": false,
+      "properties": { "drafts": { "type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": { "$ref": "#/$defs/noteId" } } }
     },
     "corrections": {
       "description": "The correction cursor (weekly-review.md §8.1, §9.5): checked_on and the claims finished on that date, and the claims with targets still queued, each with what plan needs to list it again.",

@@ -83,12 +83,13 @@ export async function readNote(brain: Brain, args: Arguments, scan: Scan): Promi
     confidence: carried.confidence, stance: carried.stance, source_kind: carried.source_kind, captured: carried.captured,
     partly_withheld: note.restricted ? true : null,
   });
+  const freshness = note.report_freshness === undefined ? {} : { report_freshness: note.report_freshness };
   const first = kept({
     summary: note.cite === undefined ? carried.summary : null, ...some("supersedes", carried.supersedes), ...some("facts", carried.facts),
     status: carried.status, priority: carried.priority, ends: carried.ends, area: carried.area, goal: carried.goal,
   });
   const starts = startsOf(sections);
-  const digest = digestOf([named, first, starts, whole]);
+  const digest = digestOf([named, first, freshness, starts, whole]);
   requireSame(place, digest, "read_note");
   const at = place?.at ?? 0;
   const part = partAt(whole, at);
@@ -97,7 +98,7 @@ export async function readNote(brain: Brain, args: Arguments, scan: Scan): Promi
   const listed = at === 0 && cut
     ? starts.slice(0, MOST_SECTIONS).map((section) => kept({ heading: section.heading, words: section.words, [CONTINUE_FROM]: spell({ at: section.at, digest, question: null }) }))
     : [];
-  const reply = { ...named, ...(at === 0 ? first : {}), text: part.text, ...some("sections", listed) };
+  const reply = { ...named, ...(at === 0 ? { ...first, ...freshness } : {}), text: part.text, ...some("sections", listed) };
   refuseUnsafe([reply, part.wholeLines], id, scan);
   return {
     ...reply,
@@ -108,6 +109,8 @@ export async function readNote(brain: Brain, args: Arguments, scan: Scan): Promi
 
 type Readable = Extract<ReadNote, { status: "ok" }>;
 
+const isReport = (note: Readable): boolean => note.type === "view" && note.frontmatter.view_kind === "report";
+
 async function readOne(brain: Brain, id: string, historical: boolean) {
   const { data, unread } = await readInFull(brain, CALLER, { ids: [id], historical, toCarry: true });
   const note = data.notes[0]!;
@@ -115,7 +118,7 @@ async function readOne(brain: Brain, id: string, historical: boolean) {
     const perhaps = unread === 0 ? "" : ` ${unread} note ${unread === 1 ? "file" : "files"} couldn't be read, and it may be ${unread === 1 ? "that one" : "one of them"}.`;
     throw new Refusal("UNKNOWN_ID", `No note that can be read has the id ${id}.${perhaps}`, "Call search_brain to find the note.");
   }
-  if (note.status === "withheld" || !(SERVER_TYPES as ReadonlySet<string>).has(note.type)) {
+  if (note.status === "withheld" || !(SERVER_TYPES as ReadonlySet<string>).has(note.type) && !isReport(note)) {
     const reason = note.status === "withheld" && note.reason === "restricted" && note.cause === undefined ? "restricted" : "not_eligible";
     const past = id.startsWith("mem-") && !historical ? "If the question is about the past, call read_note again with historical set to true. " : "";
     throw new Refusal("NOTE_WITHHELD", `The note ${id} is in the brain, and the brain's rules keep it from an app.`, `${past}${ASK_A_SESSION}`, { reason });

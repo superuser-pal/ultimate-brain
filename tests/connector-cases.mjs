@@ -2,15 +2,15 @@ import { createHash } from "node:crypto";
 
 import { createCalendar, createDrive, createGmail, createSlack, createTeams, withDatabases } from "../eval/e2e/lib/connectors.mjs";
 
-const LABEL = "For the brain";
-const FOLDER = "1RoOtFoLdErIdAbCdEfGhIjKlMn";
+export const LABEL = "For the brain";
+export const FOLDER = "1RoOtFoLdErIdAbCdEfGhIjKlMn";
 const SUBFOLDER = "1FoLdErIdAbCdEfGhIjKlMnOpQrSt";
 const MY_DRIVE = "0MyDrive";
-const SLACK = "C0123ABCD";
-const TEAMS = "19:a1b2c3d4@thread.tacv2";
-const CALENDAR = "brain@group.calendar.example";
-const SPREADSHEET = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345";
-const DATABASE = "4d5e6f70-8192-4a3b-9c4d-5e6f708192a3";
+export const SLACK = "C0123ABCD";
+export const TEAMS = "19:a1b2c3d4@thread.tacv2";
+export const CALENDAR = "brain@group.calendar.example";
+export const SPREADSHEET = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345";
+export const DATABASE = "4d5e6f70-8192-4a3b-9c4d-5e6f708192a3";
 const PROPERTIES = { Name: { id: "title", type: "title" }, Stage: { id: "s", type: "select" }, [LABEL]: { id: "t", type: "checkbox" } };
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -20,7 +20,7 @@ const iso = (ms) => new Date(ms).toISOString();
 const single = (text) => [{ tagged: true, read: async () => text }];
 const defaultsOf = ({ n, ...entry }) => ({ n, title: `Item ${n}`, text: `Text of item ${n}.`, at: `2026-11-0${n}T09:00:00Z`, ...entry });
 
-const rowUuid = (n) => `5e6f7081-92a3-4b4c-8d5e-6f70819200${String(n).padStart(2, "0")}`;
+export const rowUuid = (n) => `5e6f7081-92a3-4b4c-8d5e-6f70819200${String(n).padStart(2, "0")}`;
 const rowBody = (title, status) => `Title: ${title}\nStatus: ${status}\n`;
 const rowKey = (title) => `app:sheets/${SPREADSHEET}/${hex(`Clients\n${title}`).slice(0, 16)}`;
 

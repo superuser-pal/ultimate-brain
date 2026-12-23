@@ -871,7 +871,7 @@ A pulled item lands **underneath** (design principle 8): a source and `draft` no
 | Chat (0.21.0) | Microsoft Teams, with a work or school account | a channel or a chat you name | `teams` | a message, a reply included: `app:teams/<channel or chat id>/<message id>` | `chat` |
 | Calendar (0.21.0) | Google Calendar | a calendar you name; the agent suggests **For the brain** | `calendar` | an event, a repeating one once: `app:calendar/<event id>` | `note` |
 
-Outlook mail, Excel with OneDrive and Outlook calendar are not pulled: no vendor page documents the filter each needs in both agents ([0151](../decisions/0151-teams-and-google-calendar-are-pulled-from-a-place-you-name.md) §1). Every unattended pull from an app waits for 0.23.0 (0125 §1, [0150](../decisions/0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md) §1), except the marked rows of a connected Notion database (0134 §6, §14.9.5).
+Outlook mail, Excel with OneDrive and Outlook calendar are not pulled: no vendor page documents the filter each needs in both agents ([0151](../decisions/0151-teams-and-google-calendar-are-pulled-from-a-place-you-name.md) §1). Every unattended pull from an app is in `1.next` (0125 §1, [0150](../decisions/0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md) §1, [0170](../decisions/0170-narrow-0-23-0-and-move-four-features-to-1-next.md)), except the marked rows of a connected Notion database (0134 §6, §14.9.5).
 
 **The tag of Slack, Teams and Google Calendar is a place you name** ([0151](../decisions/0151-teams-and-google-calendar-are-pulled-from-a-place-you-name.md) §2, [0155](../decisions/0155-slack-is-pulled-from-a-channel-you-name.md) §1): everything in that channel, chat or calendar is tagged by being there, and nothing outside it is listed. One rule names one place.
 
@@ -885,20 +885,27 @@ Outlook mail, Excel with OneDrive and Outlook calendar are not pulled: no vendor
 - **Codex** lists Gmail, Google Drive (Drive, Docs, Sheets and Slides) and Slack plugins, and says some plugins aren't available when you sign in to Codex with an API key ([Codex plugins](https://learn.chatgpt.com/docs/plugins.md)).
 - **Claude Code** loads claude.ai's connectors only under a claude.ai subscription sign-in, not with an API key and not while `CLAUDE_CODE_OAUTH_TOKEN` holds a `claude setup-token` token ([Claude Code MCP](https://code.claude.com/docs/en/mcp); its connectors section, read 2026-12-15).
 
-**What is supported, by connector, agent and mode (0.21.0).** The only list of it; the same on macOS and Windows. *Supported*: the vendor's pages say this agent reaches the app, and the product is tested on a made-up connector, never on a live account. *Unverified*: nobody has confirmed that the agent reaches it, so it is never presented as supported. *No*: not offered.
+**What is supported, by connector, agent and mode (0.21.0; read again for 0.23.0 on 2026-12-22).** The only list of it; the same on macOS and Windows. *Supported*: the vendor's pages say this agent reaches the app, and the product is tested on a made-up connector, never on a live account. *Unverified*: nobody has confirmed that the agent reaches it, so it is never presented as supported. *No*: not offered.
 
 | Connector | Claude Code, in a session | Codex, in a session | Unattended, either agent |
 |---|---|---|---|
-| Gmail | supported | supported | no: waits for 0.23.0 |
-| Google Drive | supported | supported | no: waits for 0.23.0 |
-| Google Sheets, its rows | supported | supported | no: waits for 0.23.0 |
-| Slack | supported | **unverified**: OpenAI lists a plugin, and Slack says its server isn't available there yet | no: waits for 0.23.0 |
-| Teams | supported, with a work or school account | supported, with a work or school account | no: waits for 0.23.0 |
-| Google Calendar | supported | supported | no: waits for 0.23.0 |
+| Gmail | supported | supported, through its plugin in the Codex app or CLI, not the IDE extension ([plugins](https://learn.chatgpt.com/docs/plugins.md)) | no: in `1.next` (0170) |
+| Google Drive | supported | supported, through its plugin in the Codex app or CLI, not the IDE extension ([plugins](https://learn.chatgpt.com/docs/plugins.md)) | no: in `1.next` (0170) |
+| Google Sheets, its rows | supported (through Drive, as CSV); the ingest skill's step for a Sheet's marked rows waits for a skills task after CC-642 | supported, through the Drive plugin in the Codex app or CLI, not the IDE extension ([plugins](https://learn.chatgpt.com/docs/plugins.md)) | no: in `1.next` (0170) |
+| Slack | supported | **unverified**: Slack's MCP connection works in Claude Code and Cursor, and in Codex its plugin installs skills only ([Slack plugin](https://docs.slack.dev/ai/slack-skills-plugin)); OpenAI lists a `slack` plugin. U-55 | no: in `1.next` (0170) |
+| Teams | supported, with a work or school account | **unverified**: OpenAI's `teams` plugin names a connector and no MCP server, and no page shows a Codex session reaching Teams; ChatGPT's Teams documentation alone doesn't establish a native Codex run (CC-534) | no: in `1.next` (0170) |
+| Google Calendar | supported | supported, through its plugin in the Codex app or CLI, not the IDE extension ([plugins](https://learn.chatgpt.com/docs/plugins.md)) | no: in `1.next` (0170) |
 | A Notion database of yours | supported | supported | supported: the marked rows, at the scheduled catch-up (§14.9.5) |
 | Outlook mail, Excel with OneDrive, Outlook calendar | no: no documented filter (0151 §1) | no | no |
 
-A connector added later gets its row here, its own test and every shared test before it is called supported (`tests/connectors.test.mjs`, [eval/e2e/README.md](../eval/e2e/README.md)). How each is reached:
+A connector added later gets its row here, its own test and every shared test before it is called supported (`tests/connectors.test.mjs`, [eval/e2e/README.md](../eval/e2e/README.md)).
+
+**The vendors' pages for 0.23.0** (CC-595, each read 2026-12-22). They say what an agent can reach; they prove nothing about the product. The synthetic evidence is `tests/connectors.test.mjs` and `tests/e2e-lifecycle.test.mjs`; the real-session evidence is the candidate's run of the `r-lifecycle-*` scenarios ([eval/e2e/README.md](../eval/e2e/README.md)), recorded in the release's delivered-versus-verified handoff (CC-597).
+- **Claude Code:** "Connectors from claude.ai are fetched only when your active authentication method is a claude.ai subscription login", and Microsoft 365, Gmail and Google Calendar have no local sign-in from Claude Code ([Claude Code MCP](https://code.claude.com/docs/en/mcp)). Claude's Gmail, Google Calendar and Google Drive connectors are on every plan ([Google Workspace connectors](https://support.claude.com/en/articles/10166901-use-google-workspace-connectors)). The Drive connector reads a Google Sheet as CSV, every tab included ([Google Drive](https://claude.com/docs/connectors/google/drive.md)); the separate Google Sheets connector edits beside the chat on the web and in Claude Desktop, so in Claude Code a connected Sheet's rows come through Drive. Microsoft 365 reads Teams channels and chats, with a work or school account only ([Microsoft 365](https://claude.com/docs/connectors/microsoft/365), [setup](https://support.claude.com/en/articles/12684923)). Slack connects through Slack's plugin ([Connect to Claude](https://docs.slack.dev/ai/slack-mcp-server/connect-to-claude.md)). Anthropic lists Google's own Calendar endpoint, `calendarmcp.googleapis.com` ([listing](https://claude.com/marketplace/connectors/google-calendar)). Notion is the MCP that setup adds, as Claude Code's own Notion example does.
+- **Codex:** plugins list Gmail and Google Drive, which works across Docs, Sheets and Slides, and some plugins aren't there with an API-key sign-in ([Codex plugins](https://learn.chatgpt.com/docs/plugins.md)). OpenAI's plugin repository has `google-calendar`, whose server is Google's `calendarmcp.googleapis.com`, and `teams` ([openai/plugins](https://github.com/openai/plugins/tree/main/plugins)). Plugins work in the Codex app and the CLI; "The IDE extension doesn't support plugins" ([Codex plugins](https://learn.chatgpt.com/docs/plugins.md)). **Teams stays unverified:** the `teams` plugin maps to a connector id with no MCP server, and Teams in ChatGPT, which reads chats and channels of a work or school account ([Teams in ChatGPT](https://help.openai.com/en/articles/12552368)), says nothing of Codex. **Slack stays unverified:** the Slack MCP connection works in Claude Code and Cursor, and "For Antigravity, Codex, and other coding agents, the plugin installs the skills only" ([Slack plugin](https://docs.slack.dev/ai/slack-skills-plugin)), though OpenAI lists a `slack` plugin. Notion is the MCP that setup adds.
+- **Google's tools:** `list_events` takes `startTime` and `endTime`, set only when you ask for a time frame, and lists the next 7 days without them ([`list_events`](https://developers.google.com/workspace/calendar/api/v3/reference/mcp/tools_list/list_events)), so the calendar's scenario asks for its dates; `get_values` reads a range of a sheet ([`get_values`](https://developers.google.com/workspace/sheets/api/reference/mcp/tools_list/get_values.md.txt)).
+
+How each is reached:
 
 **By agent and by system:**
 
@@ -1033,7 +1040,7 @@ A marked row comes in as a capture and passes Select and Agree like any other so
 
 #### 14.9.5 Read when the brain can reach it (0134 §6; amends 0125 §1 for Notion databases only)
 - **The scheduled catch-up** reads the marked rows of each connected Notion database in source mode whose switch is on, as it reads Meetings and the Inbox, through the same Notion MCP, and queues them (§14.9.4). It reads only listed databases, only their marked rows and only their mapped properties, and writes nothing back. A reference-mode database is never read unattended, and one whose switch is off is neither read nor named (cli.md §6.1).
-- **Gmail, Drive, Sheets, Slack, Teams and Google Calendar stay session-only** (0125 §1); their unattended pull waits for 0.23.0 (0150 §1). A connected Google Sheet is read in a session only.
+- **Gmail, Drive, Sheets, Slack, Teams and Google Calendar stay session-only** (0125 §1); their unattended pull is in `1.next` (0150 §1, [0170](../decisions/0170-narrow-0-23-0-and-move-four-features-to-1-next.md)). A connected Google Sheet is read in a session only.
 - **The catch-up job's write list** (cli.md §5.21.5) gains only that read, its captures (`sources/`, notes and proposals already in it) and what `pull record` writes: the database's `check` in `brain.json`, and `_connected/passed.json`; it still holds no pull from another app. A row counts as one input of the budget (cli.md §6.1).
 
 #### 14.9.6 No write-back without your yes (0123 §2, 0134 §5)
@@ -1074,7 +1081,7 @@ A marked row comes in as a capture and passes Select and Agree like any other so
 | Two files named `invoice.pdf` in one Drive folder, both passed over | two entries, one per file id; the next pull lists neither |
 | A thread of 12 messages, one labelled, not among the 5 `search_threads` returns | its labels are read whole with `get_thread`; it carries the tag, and the rule is not refused |
 | Two marked Sheet rows titled "Acme" in one tab | the first comes in, the second is named to you, the other rows come in |
-| A kind whose connector fails unattended on Windows | no app is pulled unattended (0125 §1): the pull is in a session on both systems, and the scheduled pull waits for 0.23.0 (0150 §1) |
+| A kind whose connector fails unattended on Windows | no app is pulled unattended (0125 §1): the pull is in a session on both systems, and the scheduled pull is in `1.next` (0150 §1, 0170) |
 | A Google Sheet of clients in reference mode, asked about, then edited | read live, only the mapped columns, nothing kept; the edit is asked with its before and after and written through the connector after your yes, only when `write` is `yes`; logged `row-write` without values |
 | The agent's Notion connection is the local one, asked to make a database (0.22.0, 0167 §2) | `API-create-a-data-source` is never called for it: Notion refuses it (checked 2026-12-17). The agent gives the steps by hand at once, as below |
 | Notion refuses the create call, and the user says to leave it | said in one line, with the steps to make it by hand; `database remove` takes the entry back: none is left without an id, and nothing is in Notion |
