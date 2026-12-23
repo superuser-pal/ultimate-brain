@@ -7,7 +7,7 @@ description: Guide a new user through their brain's first-time setup, resuming w
 
 One guided setup for a new brain (decision 0078, spec/setup.md in the Ultimate Brain repository). The steps run once, in a fixed order, because each needs the one before. The user can stop at any point: asked again, the skill **resumes at the first unfinished step**.
 
-Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means some items need attention; read them. Exit 2 or 4 means your command or input was wrong: fix it. Exit 3 or 5 means stop and report. Exit 10: report a bug. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry.
+Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means some items need attention; read them. Exit 2 or 4 means your command or input was wrong: fix it. Exit 3 or 5 means stop and report. Exit 10: report a bug. If `brain` isn't found, install it with `npm install -g ultimate-brain`, then retry. Before writing, read `.agents/write-path.md`.
 
 ## Rules for the whole setup
 

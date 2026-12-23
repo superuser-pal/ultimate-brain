@@ -17,7 +17,7 @@ if (fixture === undefined || target === undefined || process.argv.length > 4) {
     rmSync(join(dir, skills), { recursive: true, force: true });
     cpSync(join(ROOT, ".agents/skills"), join(dir, skills), { recursive: true });
   }
-  for (const file of ["AGENTS.md", ".claude/agents/ultimate-assistant.md", ".claude/agents/brain-reader.md"]) cpSync(join(ROOT, "templates/brain", file), join(dir, file));
+  for (const file of ["AGENTS.md", ".claude/agents/ultimate-assistant.md", ".claude/agents/brain-reader.md", ".agents/write-path.md"]) cpSync(join(ROOT, "templates/brain", file), join(dir, file));
 
   const configPath = join(dir, "brain.json");
   const config = JSON.parse(readFileSync(configPath, "utf8"));

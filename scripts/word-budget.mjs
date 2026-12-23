@@ -89,7 +89,7 @@ function update() {
   process.stdout.write(`${BASELINE}: rules block ${current.block} words, ${current.operations.length} operations\n`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [name, ...rest] = process.argv.slice(2);
   try {
     if (name === "table" && rest.length === 0) table();

@@ -34,6 +34,7 @@ export async function testPackageRoot(): Promise<string> {
   cpSync(join(REPO, "templates", "brain", "AGENTS.md"), join(root, "templates", "brain", "AGENTS.md"));
   cpSync(join(REPO, "templates", "brain", "gitattributes"), join(root, "templates", "brain", "gitattributes"));
   cpSync(join(REPO, "templates", "brain", ".claude"), join(root, "templates", "brain", ".claude"), { recursive: true });
+  cpSync(join(REPO, "templates", "brain", ".agents"), join(root, "templates", "brain", ".agents"), { recursive: true });
   cpSync(join(REPO, ".agents", "skills"), join(root, ".agents", "skills"), { recursive: true });
   packageRoot = root;
   return root;
@@ -69,6 +70,7 @@ function prepareFixture(): Promise<string> {
     cpSync(shipped, join(brain, ".claude", "skills"), { recursive: true, filter: skillFolder(shipped) });
     cpSync(join(REPO, "templates", "brain", "AGENTS.md"), join(brain, "AGENTS.md"));
     cpSync(join(REPO, "templates", "brain", ".claude", "agents"), join(brain, ".claude", "agents"), { recursive: true });
+    cpSync(join(REPO, "templates", "brain", ".agents"), join(brain, ".agents"), { recursive: true });
     const config = JSON.parse(await readFile(join(brain, "brain.json"), "utf8")) as Record<string, unknown>;
     const structure = await planStructure(brain, indexNotes((await scanNotes(brain)).notes, loadSuppressions(brain)), config);
     if (structure.after !== undefined) await writeFile(join(brain, "AGENTS.md"), structure.after);

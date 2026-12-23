@@ -90,6 +90,7 @@ try {
   await access(join(temp, "brain", ".gitignore"));
   await access(join(temp, "brain", ".claude", "agents", "ultimate-assistant.md"));
   await access(join(temp, "brain", ".claude", "agents", "brain-reader.md"));
+  await access(join(temp, "brain", ".agents", "write-path.md"));
   for (const skill of ["brain-ingest", "brain-apply", "brain-query", "brain-connect-notion", "brain-sync", "brain-notion-change"]) {
     await access(join(temp, "brain", ".agents", "skills", skill, "SKILL.md"));
   }

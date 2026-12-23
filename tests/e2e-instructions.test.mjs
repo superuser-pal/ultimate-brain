@@ -80,6 +80,14 @@ test("a Codex session counts a skill file its shell command names, a part of it 
   assert.deepEqual(filesRead(parsed, { inBrain: false }), ["brain-query/SKILL.md"]);
 });
 
+test("the write path's file counts once, by its own path, in both agents (CC-500)", (t) => {
+  const { run, brain } = makeRun(t, (at) => [{ id: "r-write-path", agent: "claude", trace: claudeTrace([{ tool: "Read", input: { file_path: join(at, ".agents", "write-path.md") } }, { tool: "Bash", input: { command: "tail -5 .agents/write-path.md" } }]) }]);
+  put(join(brain, ".agents", "write-path.md"), wordsOf(9));
+  assert.deepEqual(measureRun(run).rows, [{ scenario: "r-write-path", agent: "claude", files: 2, words: 109 }]);
+  assert.deepEqual(filesRead(parseCodex(codexTrace(["/bin/zsh -lc 'cat .agents/write-path.md'"])), { inBrain: false }), [".agents/write-path.md"]);
+  assert.deepEqual(filesRead(parseCodex(codexTrace(["/bin/zsh -lc 'cat .agents/write-path.md.bak my.agents/write-path.md'"])), { inBrain: false }), []);
+});
+
 test("a saved run gives one row per scenario and agent: its session with the most words", (t) => {
   const { run } = makeRun(t, (brain) => [
     { id: "catch-up-attended", agent: "claude", trace: catchUp(brain) },

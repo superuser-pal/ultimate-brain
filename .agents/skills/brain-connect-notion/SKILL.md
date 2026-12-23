@@ -7,7 +7,7 @@ description: Connect the brain to the user's Notion space, duplicated from the N
 
 Find the user's Notion databases and record their ids in `brain.json` (decision 0015). This skill **only reads Notion**, but for what it asks first: a property on the user's own tasks database, the Factories module's agent steps, and the user's own databases. It writes `brain.json` through `brain config set`, and, only in step 6 and only with the user's answer as their approval, the owner's identities: an owner-ruling source note, plus either alias proposals on the owner's person note (applied in chat) or a new person note.
 
-Run CLI commands as `brain <command> --brain <brain> --json`. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry.
+Run CLI commands as `brain <command> --brain <brain> --json`. If `brain` isn't found, install it with `npm install -g ultimate-brain`, then retry. Before writing, read `.agents/write-path.md`.
 
 **Where the Notion files are.** The checklist, the build prompts, each module's steps, the migrations and the space design install with the CLI. `brain status` reports their folder as `product.path`: every `notion/…` and `docs/notion-space-design.md` path in this skill is under it. Read them there, and give the user the full path (`<product.path>/notion/modules/documents.md`), never a bare `notion/…` they can't find.
 

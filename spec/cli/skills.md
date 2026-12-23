@@ -59,7 +59,7 @@ It reads Git's index. For each staged file that is added, changed or deleted:
 | A file | Passes when |
 |---|---|
 | in `<tree>/<N>/`, `N` in the staged lock or in `HEAD`'s | the staged folder is your version of `N` (skills-delivery §13.1, in both trees); or the file's staged bytes are the staged lock's, or the package snapshot's; or it is deleted, and the staged lock or the package snapshot doesn't have it |
-| `.claude/agents/ultimate-assistant.md`, `.claude/agents/brain-reader.md` | its bytes are a released version's (§5.15.1, "Sub-agent files"), or it is deleted |
+| `.claude/agents/ultimate-assistant.md`, `.claude/agents/brain-reader.md` and, from 0.23.0, `.agents/write-path.md` | its bytes are a released version's (§5.15.1, "Sub-agent files"), or it is deleted |
 | `.DS_Store`, `Thumbs.db` or `desktop.ini`, and anything else | always |
 
 So the upgrade's own commit, its revert, and the commits after `own` and `product` pass. Line endings don't count: bytes are compared with CRLF read as LF.
@@ -74,7 +74,7 @@ So the upgrade's own commit, its revert, and the commits after `own` and `produc
   If the product is wrong, say "report this problem".
   ```
 
-  `To drop it` names the skill's folder in each tree the commit changes. For a sub-agent file, the line with `own` is instead `To keep the change, save the file in .claude/agents/ under another file name, with another name: in it, then drop this one.` Code `SKILL_EDITED`; `details` = `[ { "path", "skill" } ]`, `skill` `null` for a sub-agent file.
+  `To drop it` names the skill's folder in each tree the commit changes. For a sub-agent file, the line with `own` is instead `To keep the change, save the file in .claude/agents/ under another file name, with another name: in it, then drop this one.` For `.agents/write-path.md` (0.23.0) it is `To keep the change, put it as a rule of yours under "My rules" in AGENTS.md, then drop this one.`, and when the commit changes no skill or sub-agent the first line says `it changes the writing rules Ultimate Brain ships` in place of `it changes a skill Ultimate Brain ships`. Code `SKILL_EDITED`; `details` = `[ { "path", "skill" } ]`, `skill` `null` for a file that is no skill's.
 - **The hook** runs it after the scan passed (exit 0): `brain skills check --brain .`, and stops the commit only on exit 5, with the check's own message; nothing else it says is shown. **Any other result lets the commit through:** a CLI without the command, a lock that can't be read, a fault. This check protects your edit from being lost, not a secret from leaving, so it never stands between you and your history. A commit whose staged lock isn't valid, or isn't there, passes (a brain never pinned, the revert of its first pin).
 - It runs while a journal waits for `brain recover` and whatever the pin says, as `secrets scan` does.
 - **It is no lock.** `git commit --no-verify` skips it, and the rules block already forbids that. What gets past it, the next upgrade asks about (§5.15.1), and lint names (`product-file`).

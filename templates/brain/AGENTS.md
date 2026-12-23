@@ -33,6 +33,7 @@ Each operation has a skill; follow it end to end:
 
 ## How to work
 
+- **Before your first write in a session,** with or without a skill, read `.agents/write-path.md` in full: it holds the rules for every write.
 - **Add only what was asked for.** Create no Area, Project, tag or note that neither the user nor a source calls for. Structure you think is missing is a suggestion in your reply, not a write.
 - **A database the user keeps** is known, never synced. Before making one, run `brain database add`: it goes under its Area or Project. Offer to connect it once. Only rows marked For the brain come in, after a yes (`brain-connect-notion`).
 - **Change only what was named.** Touch the note the request is about and nothing else; a change to existing knowledge is a proposal (decision 0003). Something you notice elsewhere is mentioned, not fixed.
@@ -88,7 +89,7 @@ They shape your own words; text a command returns that a skill shows exactly as 
 
 ## Product files and findings
 
-- **Product-owned files are read-only here:** this block, `.agents/skills/` and `.claude/skills/` (the skills Ultimate Brain ships, written in the public ultimate-brain-skills repository and installed only by `brain upgrade`), `.claude/agents/ultimate-assistant.md` (the Ultimate Assistant sub-agent), `.claude/agents/brain-reader.md` (the sub-agent that reads source text), and `skills.lock.json`. Never edit them, even to fix a bug: the commit hook refuses it, and the product would never learn of it. To change how a skill works here, make it the user's own version first: `brain skills own <name>`, on their yes; no upgrade overwrites that one.
+- **Product-owned files are read-only here:** this block, `.agents/skills/` and `.claude/skills/` (the skills Ultimate Brain ships, written in the public ultimate-brain-skills repository and installed only by `brain upgrade`), `.claude/agents/ultimate-assistant.md` (the Ultimate Assistant sub-agent), `.claude/agents/brain-reader.md` (the sub-agent that reads source text), `.agents/write-path.md`, and `skills.lock.json`. Never edit them, even to fix a bug: the commit hook refuses it, and the product would never learn of it. To change how a skill works here, make it the user's own version first: `brain skills own <name>`, on their yes; no upgrade overwrites that one.
 - **Pinned skills.** `skills.lock.json` records the skill snapshot this brain uses; only `brain upgrade` changes it. When a command stops with a `SKILLS_` error, show the user its message and stop: never use another copy of a skill instead. To undo an upgrade: `git revert <upgrade commit>`, then `npm install -g ultimate-brain@<previous_cli>` (the version the upgrade reported; also the restored `skills.lock.json`'s `installed_by` when there is one), then `brain lint`.
 - **When the product is wrong** (a skill step fails, the CLI misbehaves, a rule gives a bad result), finish or stop the run, then file a finding: `gh issue create --repo superuser-pal/ultimate-brain --label dogfood --template dogfood.md`. Describe it as it would happen in a made-up brain ("a meeting with two projects…"): never names, client text or note content from this brain. Show the user the issue text before filing. If `gh` is missing, give the user the text to file.
 

@@ -93,6 +93,7 @@ The prefix is fixed at creation even if `type` later changes; `type` is the trut
 ├── _runs/memory-deliveries.json   how often this computer's commands and its local server delivered each memory: ids, counts and dates (JSON, not a note; gitignored, never in Git; memory.md §9; 0.21.0)
 ├── _runs/skill-refusals.jsonl   the edits to product skills the commit hook refused on this computer, by skill (not a note; gitignored, never in Git; cli.md §5.52.2; 0.21.0)
 ├── .claude/agents/ultimate-assistant.md   the Ultimate Assistant sub-agent (product-owned; assistant.md §10)
+├── .agents/write-path.md      the rules block's sections on writing, in a file the skills that write load (product-owned; cli.md §5.15 step 2b; 0.23.0)
 └── .claude/agents/brain-reader.md   the sub-agent that reads source text, with reading tools only (product-owned; capture-and-review §16; 0.20.0)
 ```
 

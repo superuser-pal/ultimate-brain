@@ -13,7 +13,7 @@ Notion is the user's view of the brain. The brain is canonical (Markdown + Git),
 
 Then it publishes what the brain changed, behind a current pull: [references/publishing.md](references/publishing.md) holds that rule for every skill that publishes, and the next step for each code a sync command refuses with. Nothing is decided in Notion but a Weekly row's ticks, which a catch-up applies once the row is Ready (decision 0110 §4): what needs the user is asked in the session (brain-apply).
 
-Run CLI commands as `brain <command> --brain <brain> --json`. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry.
+Run CLI commands as `brain <command> --brain <brain> --json`. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry. Before writing, read `.agents/write-path.md`.
 
 ## Pull
 
@@ -82,7 +82,7 @@ Run CLI commands as `brain <command> --brain <brain> --json`. If `brain` is not 
     On `NOTION_TOKEN_NOT_IN_USE`, say its message unless the reason is `not-set`. **Otherwise** write as [references/by-hand.md](references/by-hand.md), "Push", says. Either way, never write a meeting's Name, Date or body (0007), and for `pending_relations` publish those notes first, record them, then render again with the same `--plan plan.json`; a `--pending` refused with `TOO_OLD` means pull again, then `render --changed`.
 11. **Record** what you wrote through the MCP with `brain sync record` ([references/by-hand.md](references/by-hand.md), "Push" step 2). The program records its own writes. A section that can't be written, and **"write the brief again"** for a page `brain status` names under `brief-not-written`: [references/writes.md](references/writes.md), "A section that can't be written".
 12. **Clear Accepted** on the pages whose acceptance this run consumed ("Accepted wording" step 7).
-13. **Log** with `brain log publish - pages=<n>` (`sync record` does not log), then **commit:** `publish: <n> pages to Notion`. After the run's last commit, push per `settings.push` (the brain's AGENTS.md, "Write path"), never off the working branch. The report then ends with the backup line (brain-setup references/backup.md, "The report's last line"): none after a push that succeeded; `<n> changes not backed up yet (Back up after each run: remind me).` with `remind`; `Not backed up: <reason>. Say "fix my backup".` when the push failed or wasn't made.
+13. **Log** with `brain log publish - pages=<n>` (`sync record` does not log), then **commit:** `publish: <n> pages to Notion`. After the run's last commit, push per `settings.push` (`.agents/write-path.md`), never off the working branch. The report then ends with the backup line (brain-setup references/backup.md, "The report's last line"): none after a push that succeeded; `<n> changes not backed up yet (Back up after each run: remind me).` with `remind`; `Not backed up: <reason>. Say "fix my backup".` when the push failed or wasn't made.
 14. **Report** in three lines (decision 0037):
     ```
     Done: 3 imported · 1 correction accepted · 6 pages published
