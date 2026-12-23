@@ -111,8 +111,13 @@ function checkRuns(tsv) {
   return tsv.split("\n").filter(Boolean).map((line) => line.split("\t")).map(([name, status, conclusion = ""]) => ({ name, status, conclusion }));
 }
 
+function withoutCancelledDuplicates(runs) {
+  const passed = new Set(runs.filter(({ conclusion }) => conclusion === "success").map(({ name }) => name));
+  return runs.filter(({ name, conclusion }) => conclusion !== "cancelled" || !passed.has(name));
+}
+
 export function checksPassed(tsv) {
-  const runs = checkRuns(tsv);
+  const runs = withoutCancelledDuplicates(checkRuns(tsv));
   return runs.some(({ conclusion }) => conclusion === "success")
     && runs.every(({ status, conclusion }) => status === "completed" && ["success", "skipped", "neutral"].includes(conclusion));
 }
@@ -120,7 +125,7 @@ export function checksPassed(tsv) {
 export const REQUIRED_CI_JOBS = ["test", "test-windows", "test-macos"];
 
 export function ciJobsProblem(tsv, sha) {
-  const runs = checkRuns(tsv);
+  const runs = withoutCancelledDuplicates(checkRuns(tsv));
   const states = REQUIRED_CI_JOBS.map((job) => {
     const own = runs.filter(({ name }) => name === job);
     if (own.length === 0) return `${job} has not run`;
