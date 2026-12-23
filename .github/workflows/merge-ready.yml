@@ -1,7 +1,7 @@
 name: merge-ready
 
-# Decision 0040: shows on each PR whether it is ready to merge (format, ticked boxes, CI's `test`, `test-windows` and `test-macos`
-# passed on the head commit (decisions 0124, 0149), task done with the PR number, a reviewer's pass for the head commit, decision 0063) as the commit status
+# Decision 0040: shows on each PR whether it is ready to merge (format, ticked boxes, CI's `test` and `test-windows`, and
+# `test-macos` when the changed files need it, passed on the head commit (decisions 0124, 0179), task done with the PR number, a reviewer's pass for the head commit, decision 0063) as the commit status
 # `merge-ready`. A ruleset on `main` requires that status (decision 0073). The job has its own name, so its check run, green whenever it
 # posted a status, is never taken for the status.
 on:

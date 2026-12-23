@@ -1,4 +1,5 @@
 import { checkRunsAt, checksPassed, command, fail, readinessProblems, REVIEW_OVERRIDE_NOTE, sleep, tryCommand } from "./common.mjs";
+import { macosNeed } from "./macos-tests.mjs";
 
 const POLL_MS = Number(process.env.UB_MERGEABLE_POLL_MS ?? 2000);
 const POLLS = 10;
@@ -25,8 +26,9 @@ else {
     else if (details.mergeable !== "MERGEABLE") failures.push(`PR is not mergeable (${details.mergeable ?? "unknown"})`);
     const repo = tryCommand("gh", ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]);
     const checks = repo.ok ? checkRunsAt(repo.stdout, details.headRefOid) : repo;
-    if (!checks.ok || !checksPassed(checks.stdout)) failures.push("CI has not passed on the PR head commit");
-    if (repo.ok) failures.push(...readinessProblems(repo.stdout, pr, details, { skipPass: reviewedByUser }));
+    const macosNeeded = !repo.ok || macosNeed(repo.stdout, pr, details.headRefOid).needed;
+    if (!checks.ok || !checksPassed(checks.stdout, { macosNeeded })) failures.push("CI has not passed on the PR head commit");
+    if (repo.ok) failures.push(...readinessProblems(repo.stdout, pr, details, { skipPass: reviewedByUser, macosNeeded }));
     else failures.push(`cannot read the repository: ${repo.message}`);
     if (failures.length > 0) fail(`Refusing to merge #${pr}: ${failures.join("; ")}`);
     else {

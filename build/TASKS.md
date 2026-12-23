@@ -664,7 +664,7 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 - [ ] The PR lists each rule that left `AGENTS.md` with the one file that now holds it, or the reason it was dropped.
 - [ ] No script, test or decision still points to a line that moved.
 
-### CC-676 · The Windows and macOS tests take less time · `todo`
+### CC-676 · The Windows and macOS tests take less time · `in progress`
 **Release:** 0.24.0
 **Changelog:** Development only: a PR's tests finish sooner on Windows and macOS, with every test still run.
 **Found by:** 0.23.0's build. On 2026-12-23 `test` took 17 to 28 minutes, `test-windows` 28 to 51 and `test-macos` 52 to 70, and each new head of a PR waits for all three.

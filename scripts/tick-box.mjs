@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 import { fail, ROOT, tryCommand } from "./common.mjs";
 
-const USAGE = "Usage: node scripts/tick-box.mjs <PR> '<text of the box>' '<evidence>'";
+const USAGE = "Usage: node scripts/tick-box.mjs <PR> '<text of the box>' '<evidence>' ['<text of another box>' '<evidence>' …]";
 const OPEN_BOX = /^[ \t]*- \[ \][^\r\n]*/gm;
 const LINE_BREAK = /[\r\n\p{Zl}\p{Zp}]/u;
 
@@ -37,14 +37,27 @@ function tickBox(body, text, evidence) {
   return { ticked, body: body.slice(0, index) + ticked + body.slice(index + line.length) };
 }
 
-function run(pr, text, evidence) {
+function tickBoxes(body, boxes) {
+  const change = { body, ticked: [] };
+  for (const { text, evidence } of boxes) {
+    const { problem, ticked, body: next } = tickBox(change.body, text, evidence);
+    if (problem !== undefined) return { problem };
+    change.body = next;
+    change.ticked.push(ticked);
+  }
+  return change;
+}
+
+function run(pr, boxes) {
   const refuse = (problem) => fail(`#${pr}: nothing written: ${problem}`);
-  if (evidence === "") return refuse("the evidence is empty");
-  if (LINE_BREAK.test(evidence)) return refuse("the evidence holds a line break");
+  for (const { text, evidence } of boxes) {
+    if (evidence === "") return refuse(`the evidence is empty for "${text}"`);
+    if (LINE_BREAK.test(evidence)) return refuse(`the evidence holds a line break for "${text}"`);
+  }
   const endpoint = pullEndpoint(pr);
   const before = readDescription(endpoint);
   if (before.problem !== undefined) return refuse(before.problem);
-  const change = tickBox(before.body, text, evidence);
+  const change = tickBoxes(before.body, boxes);
   if (change.problem !== undefined) return refuse(change.problem);
   const again = readDescription(endpoint);
   if (again.problem !== undefined) return refuse(again.problem);
@@ -54,9 +67,11 @@ function run(pr, text, evidence) {
   const after = readDescription(endpoint);
   if (after.problem !== undefined) return fail(`#${pr}: written, but not checked: ${after.problem}`);
   if (after.body !== change.body) return fail(`#${pr}: the description reads back differently from what was written; read it on GitHub before trying again`);
-  process.stdout.write(`#${pr}: ticked\n${change.ticked}\n`);
+  process.stdout.write(`#${pr}: ticked\n${change.ticked.join("\n")}\n`);
 }
 
-const [pr, text = "", evidence, ...rest] = process.argv.slice(2);
-if (!/^[1-9]\d*$/.test(pr ?? "") || text.trim() === "" || evidence === undefined || rest.length > 0) fail(USAGE);
-else run(pr, text.trim(), evidence.trim());
+const [pr, ...rest] = process.argv.slice(2);
+const boxes = [];
+for (let index = 0; index < rest.length; index += 2) boxes.push({ text: rest[index].trim(), evidence: rest[index + 1]?.trim() });
+if (!/^[1-9]\d*$/.test(pr ?? "") || boxes.length === 0 || boxes.some(({ text, evidence }) => text === "" || evidence === undefined)) fail(USAGE);
+else run(pr, boxes);
