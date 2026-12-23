@@ -12,7 +12,7 @@ Pick the mode from the request:
 - **Migrate:** a release shipped a migration (notion/migrations/) and the user's space predates it ("run migration 0006", or after `brain upgrade` says one is due). Run it in the brain, with the migration file the installed CLI ships.
 - **Check:** the user wants to know whether the live space matches. Run it anywhere the Notion connection and `brain status` are available.
 
-**Where the files are.** In Migrate and Check, every `notion/…` and `docs/notion-space-design.md` path below is under the installed package's folder, which `brain status --json` reports as `product.path` (for example `<product.path>/notion/migrations/0019-reports-move-to-documents.md`); read them there and name the full path to the user. They are the files of the CLI the brain runs, so a migration a newer release ships isn't there until the user installs that release. In Change, the paths are the product repo's.
+**Where the files are.** In Migrate and Check, every `notion/…` and `docs/notion-space-design.md` path below is under the installed package's folder, which `brain status --json` reports as `product.path` (for example `<product.path>/notion/migrations/0019-reports-move-to-documents.md`); read them there and name the full path to the user. They are the installed CLI's, so a migration a newer release ships isn't there until the user installs it. In Change, the paths are the product repo's.
 
 ## Change
 
@@ -37,7 +37,7 @@ Pick the mode from the request:
 
 Migrations run once each, in number order (notion/migrations/README.md). The file lists its changes in tables, each with **who** does it: the **agent** through the API, **Notion AI** from a prompt the user pastes, or the user **by hand**.
 
-1. **Read the migration** in full, and check that the earlier ones were run (their Verify items hold). Find the databases from `brain config get notion.databases`. **Record every step before you write it,** and continue or undo one that stopped: [references/migration-record.md](references/migration-record.md).
+1. **Read the migration** in full, and check that the earlier ones were run (their Verify items hold). Find the databases from `brain config get notion.databases`. **Record every step before you write it,** and continue or undo one that stopped: [references/migration-record.md](references/migration-record.md). Before writing, read `.agents/write-path.md`.
 2. **Agent steps, one at a time, each with the user's yes** (the brain's AGENTS.md: never write to Notion without it). Say what the step changes in one line, wait for the yes, make the change, then read it back to confirm it took. Order:
    - **Select options:** add them through the data source update, keeping every existing option with its id. Never delete and recreate an option (below). Then retrieve the property and check that each option has its own id; if two share one, stop and tell the user to fix it by hand.
    - **Draft pages to the trash** (migration 0020): first an attended `brain sync` up to its apply, so a Lifecycle set in Notion is read first. With that sync's plan, `brain sync render --unpublish-drafts --plan <plan.json>`, show the count per database with a few titles and ask once. After the yes, move each page to Notion's trash (`PATCH /v1/pages/{id}` with `in_trash: true`), then `brain sync record` each one with its item's `published`. A no changes nothing. Commit in the brain: `notion: Draft pages moved to the trash`.
