@@ -1114,7 +1114,7 @@ function weeklyRow(note: Note, workspace: Workspace): { week: string; slots: Rec
 function weeklyDecided(note: Note, workspace: Workspace): boolean {
   const row = weeklyRow(note, workspace);
   if (row !== null) {
-    const asked = Object.values(row.expectations).some((slot) => { const a = workspace.get(slot.question)?.attributes; return a !== undefined && a.answer === undefined && a.dropped === undefined && a.lifecycle !== "archived"; });
+    const asked = Object.values(row.expectations).some((slot) => { if (slot.handled !== undefined) return false; const a = workspace.get(slot.question)?.attributes; return a !== undefined && a.answer === undefined && a.dropped === undefined && a.lifecycle !== "archived"; });
     return !asked && Object.entries(row.slots).filter(([label]) => !label.startsWith("U")).every(([, slot]) => {
       const a = workspace.get(slot.proposal)?.attributes;
       return a === undefined || ["applied", "rejected", "closed"].includes(String(a.status)) || a.weekly !== row.week;

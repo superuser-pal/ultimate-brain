@@ -1,6 +1,6 @@
 ---
 name: brain-ingest
-description: Ingest meeting minutes, documents and files, web pages, emails, chats and notes, the Notion Inbox, what you tag in Gmail, Drive, Slack, Teams or Google Calendar, and a linked repo's changed files into the brain. Use when the user says "ingest my meetings", "ingest this PDF", "ingest this page" with a link, "ingest this email", "process my inbox", "process my drop folder", "pull my tagged mail", "pull my Drive folder", "stop pulling Gmail", "show my captures", "switch on Claude Desktop", "keep only the … section", "go", "keep the … task as a document", "track it", "turn my to-do questions into tasks", "promote the decision on … to a document", "write the minutes for Acme sync", or after setting meetings Ready. Shows each input by subject and writes only once answered. Writes a document to change to the Inbox first; keeps a task's page as a document; writes minutes from a transcript.
+description: Ingest meeting minutes, documents, web pages, emails, chats and notes, the Notion Inbox, what you tag in Gmail, Drive, Slack, Teams or Google Calendar, and a linked repo's changed files into the brain. Use for "ingest my meetings", "ingest this PDF", "ingest this page", "ingest this email", "process my inbox", "process my drop folder", "pull my tagged mail", "pull my Drive folder", "stop pulling Gmail", "show my captures", "switch on Claude Desktop", "keep only the … section", "go", "keep the … task as a document", "track it", "track that Ana sends it by Friday", "turn my to-do questions into tasks", "promote the decision on … to a document", "write the minutes for Acme sync", or after setting meetings Ready. Shows each input by subject and writes only once answered. Writes a document to change to the Inbox first; keeps a task's page as a document; writes minutes from a transcript.
 ---
 
 # Ingest into the brain
@@ -53,7 +53,7 @@ When a meeting's summary or a capture has subjects and item ids (escaped or not,
 ## To-do questions and tracked questions (decisions 0071, 0099)
 
 - **"Turn my to-do questions into tasks"** (or "clean up my open questions"), and the one-time offer after the 0.16.0 migration: follow [references/todo-tidy.md](references/todo-tidy.md) instead of the procedure below. It is attended only: never part of a catch-up or an unattended run.
-- **"Track it"** about an open question or risk, and the token `Track: Waiting On —` on a question or risk line: [references/track.md](references/track.md). A question becomes a task only then.
+- **"Track it"** about an open question or risk, **"track that …"** about something expected by a date, and the token `Track: Waiting On —` on a question or risk line: [references/track.md](references/track.md). A question becomes a task only then.
 
 ## A changed document, checked before it goes in (decision 0098 §4 to §7)
 

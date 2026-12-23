@@ -1,8 +1,9 @@
 # Tracking a question or risk as a task (decision 0099; spec/capture-and-review.md §6.4)
 
-A question or risk stays a note in Git and shows in its project's or Area's Brief ("Open questions and risks"). It becomes a task only when the user says so, in one of two ways, and no other:
+A question or risk stays a note in Git and shows in its project's or Area's Brief ("Open questions and risks"). It becomes a task only when the user says so, in one of three ways, and no other:
 1. **"track it"** in the session about an open question or risk ("track the go-live question"), or a yes to the to-do tidy's Track ([todo-tidy.md](todo-tidy.md));
-2. **the token `Track: Waiting On —`** on a question or risk line of an input (after any selection prefix, references/selection.md), read at the ingest that takes the line in.
+2. **the token `Track: Waiting On —`** on a question or risk line of an input (after any selection prefix, references/selection.md), read at the ingest that takes the line in;
+3. **a dated expectation** the user says yes to tracking, or asks for with "track that …" ("A dated expectation", below).
 
 You never add the token, never say "track it" for the user, and never make a task from a question on your own. With the Tasks module off (`brain status`), nothing is tracked: say `Tasks is off, so the question stays in the Brief.`, and name a token on a question line under Check.
 
@@ -22,6 +23,30 @@ A line in the "For the brain" toggle (or a subject item) such as `Track: Waiting
 - **Attended:** the parts name it once (parts.md: `1 question tracked as a Waiting On task: …`), and the last part's yes creates it. **Unattended:** created the same way, with no question: the token is the user's instruction.
 - **How:** steps 3 and 4 above, the keep before the input's commit, with `{ "status": "waiting_on", "owner": "<name>" }`, or `{ "status": "waiting_on" }` with no name.
 - **Never twice:** a question that already has a `task` is never tracked again, so a re-read creates no second task (`sync tasks --question` refuses it).
+
+## A dated expectation
+
+Something someone is expected to do by a stated day: "Priya will send the signed contract by 12 December", "the lab promises results by the 20th". Tracked, it is an open question with a task due that day, and in that week the brain asks the user whether it happened. It says what was expected and by whom, never that it happened.
+
+**Offer it,** in the part's questions of an attended ingest, for a statement about **someone else** with a day the input states and an outcome someone could check:
+```
+Q3. The email says Priya will send the signed contract by 12 December. Track it, and ask you that week if it happened?
+    To check: the signed contract is in the shared folder.
+    a) yes  b) no
+```
+- Never offer the user's own forecast or promise: their to-do is a task, by the usual rules. Offer nothing without a day, and never work one out.
+- `To check` is how someone could tell, from the input. Ask for it only when the input leaves it unclear.
+- At most one offer for the same event. When `brain sync tracked` or an open question already covers it, offer nothing: a re-read reuses what is there.
+- **Without the user,** make nothing: name it under Needs you ("*Contract email*: Priya, the signed contract by 12 December: say "track that" to be asked about it").
+
+**"Track that …"** in a session works for any expectation, the user's own forecast too ("track that I think Velmor signs by March"). Ask for the day or the check only when the words leave it unclear.
+
+**After the yes:**
+1. **The question note,** with the part's other notes (or its own `note new` from a chat): `kind: question`, titled as the event with who and when ("Does Priya send the signed contract by 12 December?"). Its text attributes the expectation to its source, keeps its mark (a fact, their conclusion, their recommendation), and holds the line `To check: …`.
+2. **The task:** steps 3 and 4 of "track it", with `"due"` the stated day; `{ "status": "waiting_on", "owner": "<name>" }` for someone else, `{}` for the user's own. With Tasks off, the question alone is kept: say that no one will ask on the day.
+3. **The check goes in the task's page,** where the weekly review reads it: `sync tasks` takes no text, so once the task is made, read the page's body and append one paragraph, `To check: <how to tell, at most 200 characters>`, through the MCP (brain-sync references/writes.md, "Writing a block"), unless it is there already.
+
+Say in one line: `Tracked: I'll ask you in the week of 12 December whether Priya sent the signed contract.` The answer is the user's (brain-apply references/expectation.md).
 
 ## When the question is answered
 

@@ -28,7 +28,9 @@ test("the withdrawal guide tells stopping reads, leaving out, keeping local and 
   inOrder(steps, ["**Stop what reads it.**", "**Leave it out.**", "**Decide what rests on it.**", "**Refresh the reports.**", "**Replace the copies.**", "**Know what Git keeps.**", "**If someone forwards it to you again,**"]);
   assert.match(steps, /doesn't change before your yes/);
   assert.match(steps, /never rewrites that history/);
-  assert.match(steps, /An email, a file, a message, an event or a row\*\* that already came in can't be left out yet/, "the limit is named, not hidden");
+  assert.match(steps, /an email, a file, a message, an event or a row\*\* that already came in, say "take the Acme quote email out of my brain"/);
+  assert.match(steps, /it can't be undone, and the next pull doesn't bring it back/);
+  assert.doesNotMatch(setup, /can't be left out yet/);
 });
 
 test("the restore guide names what stays on the old computer, keeps the schedule off until the first catch-up, and reuses the rollback guidance", async () => {

@@ -32,7 +32,7 @@ What the user tags in Gmail, or puts in the one Drive folder, Slack channel, Tea
    { "items": [ { "id": "18c2f0a1b2c3d4e5", "tags": ["INBOX", "For the brain"], "changed": "2026-12-06T18:02:00Z" } ] }
    ```
    `changed` is the newest labelled message's time, in UTC. Note beside the list, per thread, the ids of the messages whose `labelIds` hold the label's id: step 5 needs them. No tool here returns a body, and none is called that does. Add `"never": true` when a never line matches what the list shows (a sender, a subject).
-3. **Check it:** `brain pull plan gmail --input <list>`. Save the reply's `data` as the plan. It drops what the brain has and what a never line matched, and keeps the pull to its budget.
+3. **Check it:** `brain pull plan gmail --input <list>`. Save the reply's `data` as the plan. It drops what the brain has, what a never line matched and what the user took out of the brain (`forgotten`), and keeps the pull to its budget. A forgotten item is never read again, whatever changed in it: count it, never name it or offer it back.
    - **`refused: true`:** read nothing. Record the plan (step 7) with empty lists, and say: "This connector can't filter by your tag, so nothing was taken from Gmail. Change the tag, or forget the rule."
    - **`RULE_REFUSED`:** "Gmail's rule is refused: this connector can't filter by your tag. Change the tag, or forget the rule."
    - **`RULE_NOT_FOUND`:** propose the rule. **`CONNECTED_UNREADABLE`:** report it and stop.
@@ -85,7 +85,7 @@ Sort each follow-up before you show it:
 
 ## What you say
 
-- **The report:** one line, counts only: `Gmail: 3 threads in, 1 already here · 2 left out by your never lines · 20 left for next time`.
+- **The report:** one line, counts only: `Gmail: 3 threads in, 1 already here · 2 left out by your never lines · 1 you took out of your brain · 20 left for next time`. A part at 0 is left out.
 - **What a never line dropped** is counted, never named.
 - **A failure is described, never quoted:** the app, the item's key and what failed ("Gmail: the connector didn't return the thread `app:gmail/18c…`"). No subject, sender or text goes in the log, an error or a commit message.
 - **In the session,** name a mail by its app, its sender and its date.
