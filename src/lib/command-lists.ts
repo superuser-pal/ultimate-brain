@@ -13,7 +13,7 @@ export const WRITING_COMMANDS: readonly string[] = [
   "apply",
   "mine",
   "assistant dismiss",
-  "sync snapshot", "sync pull", "sync publish", "sync apply", "sync record", "sync tasks", "sync sends",
+  "sync snapshot", "sync pull", "sync publish", "sync apply", "sync record", "sync tasks", "sync sends", "sync closed-record",
   "views",
   "link",
   "upgrade",
@@ -50,7 +50,7 @@ export const READING_COMMANDS: readonly string[] = [
   "minutes check", "minutes row",
   "repo changes", "repo kit check", "repo show", "repo health", "repo tasks",
   "assistant findings",
-  "sync tracked", "sync wording", "sync properties", "sync plan", "sync render",
+  "sync tracked", "sync wording", "sync properties", "sync plan", "sync render", "sync closed", "sync closed-question",
   "query",
   "reflect",
   "recall",
@@ -97,4 +97,5 @@ export const GOVERNING_COMMANDS: readonly string[] = [
   "migration record",
   "notion token set", "notion token remove",
   "memory retire", "memory keep", "memory review-on",
+  "sync closed-record",
 ];

@@ -4,9 +4,9 @@ import test from "node:test";
 
 import { instructionBlock, WHERE_PARAGRAPH } from "../src/lib/managed-block.ts";
 import { styleLines } from "../src/lib/style.ts";
-import { words } from "../scripts/word-budget.mjs";
 
 const FOLDER_BLOCK_CAP = 650;
+const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 const ALL = ["brain-query", "brain-workflow", "brain-workflow-adopt"];
 const note = (id: string, type: string, title: string) => ({ id, type, attributes: { title }, path: "", body: "" }) as never;
 const longestStyle = styleLines({ settings: { style: { explain: "plain", length: "full", directness: "answer-first" } } });

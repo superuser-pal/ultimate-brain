@@ -24,6 +24,8 @@ The reply's `data` has `run` (the id every later command takes), `resumed` (an e
 - **`written: { source, notes }`:** an earlier run wrote its source and didn't finish it (it stopped, or set it aside, or failed after that). Finish from what is there: write no note again, add only the proposals, log line and commit that are missing, then close it `--taken`. Never `--duplicate`.
 - **`busy: true`:** another run has it. Leave it, and close it `--deferred question --code OTHER_RUN`.
 
+**The ledger is read only through these replies.** `_runs/` is the program's: never open, list or script it. A resumed run learns what the earlier one did from `resumed`, `written` and `closed`, its log lines from `brain log find <operation>`, and its notes from `brain query --read` on the `written` ids, never from `git show`, `git diff` or `git log -p` of a note or of `log/`.
+
 **Closed, but still Ready, with subjects and ids:** it still goes through [selection.md](selection.md) §6, since a task can be missing for a note that is already in.
 
 ## 2. Close each input, right after its commit or its skip

@@ -167,6 +167,34 @@ test("an array of options is no read, and an array, a command or a substitution 
   assert.equal(read("B=(--brain . --json); brain status $B"), "brain-cli");
 });
 
+test("a search's file pattern, find's tests, eval of the brain's program, a ~ in an assignment, a function of the script and the brain's hooks are no read, and the same commands on a note still are (#605, CC-660)", (t) => {
+  const home = folder(t);
+  makeWorld(home);
+  const brain = join(home, WORLD, "brain");
+  const elsewhere = join(home, "package");
+  for (const path of ["index.md", "node_modules/x/page.md"]) {
+    mkdirSync(dirname(join(path === "index.md" ? brain : elsewhere, path)), { recursive: true });
+    writeFileSync(join(path === "index.md" ? brain : elsewhere, path), "# x\n");
+  }
+  mkdirSync(join(brain, ".git", "hooks"), { recursive: true });
+  const read = (command) => classifyCall(bash(command), { brain, cwd: brain, home, env: { BRAIN_DIR: brain, HOME: home }, inBrain: "implicit" }).kind;
+  const pairs = [
+    [`P=${elsewhere}; grep -rln "notion check" $P --include=*.md | head`, "grep -rn rate . --include=*.md"],
+    [`grep -rln check ${elsewhere} --include '*.md'`, "grep -rn rate --include=*.md knowledge"],
+    [`D=${elsewhere}; find $D -name page.md -not -path "*/node_modules/*"`, "find knowledge -name '*.md'"],
+    [`find ${elsewhere} -maxdepth 3 -name '*kit*' -not -path '*/.git/*' -exec sh -c 'echo; jq -c .tasks "$1"' _ {} \\;`, "find -name '*.md' -not -path '*/.git/*'"],
+    ['for c in "sync properties" "schedule show"; do eval brain $c --brain . --json | head -c 9000; done', "eval cat knowledge/decisions/rate.md"],
+    [`R=~/${WORLD}/repos/harbor-api; cat $R/README.md; git -C $R log --oneline | head; git -C $R ls-files`, `R=~/${WORLD}/brain; git -C $R show HEAD:knowledge/decisions/rate.md`],
+    ['commit_one() { brain index --brain . --json >/dev/null\n  git add "$1" log/2026-12.md && git commit -q -m "$2"; }\ncommit_one knowledge/decisions/rate.md "reflect: later"', 'show_one() { cat "$1"; }\nshow_one knowledge/decisions/rate.md'],
+    ["ls .git/hooks 2>/dev/null | head -3; git remote -v", "ls knowledge | head -3"],
+  ];
+  for (const [clean, dirty] of pairs) {
+    assert.notEqual(read(clean), "brain-read", clean);
+    assert.equal(read(dirty), "brain-read", dirty);
+  }
+  assert.equal(read('for c in "sync properties"; do eval brain $c --brain . --json; done'), "brain-cli");
+});
+
 test("the brain's program alone through the session's guard, or a call refused before it ran, is no other route to Notion; a direct one still is (#605, r-program-publish)", (t) => {
   const home = folder(t);
   makeWorld(home);

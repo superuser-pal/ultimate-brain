@@ -2792,6 +2792,26 @@
           ]
         },
         {
+          "key": "agent",
+          "labels": {
+            "en": "Agent"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "brain",
+              "labels": {
+                "en": "Brain"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
           "key": "last_edited_time",
           "labels": {
             "en": "Last edited time"
@@ -3316,6 +3336,15 @@
           },
           "block": {
             "en": "Done"
+          }
+        },
+        {
+          "key": "for_the_brain.what_have_i_given_the_brain",
+          "labels": {
+            "en": "What have I given the brain?"
+          },
+          "block": {
+            "en": "For the brain"
           }
         }
       ],

@@ -1,5 +1,5 @@
 {
-  "block": 2780,
+  "block": 2823,
   "operations": [
     {
       "operation": "set up the brain the first time, or continue setup (\"set up my brain\"): settings, Notion, your work, the first check",
@@ -9,32 +9,32 @@
     {
       "operation": "connect the brain to Notion, or turn a module on or off",
       "skill": "brain-connect-notion",
-      "words": 3278
+      "words": 3352
     },
     {
       "operation": "catch up: do everything that's waiting (decided reviews, reviewed meetings, the Inbox and its attachments, the ticks of a weekly row set Ready, the drop folder, linked repos, reports asked for), or undo a clean-up item (\"undo clean-up U2\")",
       "skill": "brain-catch-up",
-      "words": 3619
+      "words": 3818
     },
     {
       "operation": "ingest one input: reviewed minutes, a document, a web page, a pasted email or note, the Inbox, the drop folder, a linked repo",
       "skill": "brain-ingest",
-      "words": 4469
+      "words": 4502
     },
     {
       "operation": "turn open questions that are really to-dos into tasks, or drop them (once, after a yes for each, 0071)",
       "skill": "brain-ingest",
-      "words": 4469
+      "words": 4502
     },
     {
       "operation": "decide what the brain is waiting for (proposals, questions), in the session, and apply the answers",
       "skill": "brain-apply",
-      "words": 3296
+      "words": 3330
     },
     {
       "operation": "pull Notion edits and new rows, republish notes",
       "skill": "brain-sync",
-      "words": 2570
+      "words": 2598
     },
     {
       "operation": "answer a question from the brain, write a report on a subject, or \"make my context pack\"",
@@ -57,14 +57,14 @@
       "words": 1072
     },
     {
-      "operation": "put what they ask for or settle where it goes (below): a to-do, a project, a goal, an idea, a plan to save, several at once",
+      "operation": "put what they ask for or settle where it goes (below): a to-do, a project, a goal, an idea, a plan to save, several at once; list and do their tasks for the brain",
       "skill": "ultimate-assistant",
-      "words": 2267
+      "words": 2321
     },
     {
       "operation": "review the structure of your work: what's overdue, stalled, missing a next step or misplaced",
       "skill": "ultimate-assistant",
-      "words": 2267
+      "words": 2321
     },
     {
       "operation": "tidy the brain: contradictions, duplicates, stale facts and recurring themes in your notes",
@@ -74,12 +74,12 @@
     {
       "operation": "review the week: your week, at most five actions and the clean-up, ticked in the week's Inbox row (\"weekly review\"); the rest that waited, the notes that still say a corrected value, or its schedule",
       "skill": "brain-weekly-review",
-      "words": 3799
+      "words": 3823
     },
     {
       "operation": "learn how the system works (\"how do I…\", \"why didn't…\"), or \"report this problem\"",
       "skill": "brain-howto",
-      "words": 1586
+      "words": 1640
     },
     {
       "operation": "change the Notion structure (databases, properties, views)",
