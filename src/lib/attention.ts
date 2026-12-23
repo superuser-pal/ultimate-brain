@@ -139,7 +139,7 @@ function signInWarning(input: AttentionInput): string | null {
   if (failed === "sign-in") {
     return block.agent === "codex"
       ? "Scheduled runs can't sign in to Codex: run codex login."
-      : "Scheduled runs can't sign in to Claude Code: in a terminal, run claude setup-token, then brain schedule token set.";
+      : "Scheduled runs can't sign in to Claude Code: in a terminal, in your brain's folder, run brain schedule sign-in.";
   }
   return "Scheduled runs can't read their saved sign-in on this computer: in a terminal, run brain schedule token set.";
 }
@@ -204,6 +204,7 @@ export function currentWarnings(input: AttentionInput): Array<{ key: string; mes
   }
   if (block.entry.matches === false) add("schedule-mismatch", 'Your schedule on this computer doesn\'t match the brain\'s: say "schedule my brain".');
   if (scheduleSetting(input.config) === "on") add("schedule-not-recorded", 'Your schedule isn\'t in the brain yet: say "schedule my brain".');
+  if (input.schedule.offer === true) add("schedule-offer", 'Your brain can run its catch-up and weekly review on its own: say "schedule my brain", or "no schedule".');
   if (block.entry.old.length > 0) add("schedule-old-entries", 'Your schedule still uses its old entries on this computer: say "schedule my brain" to update them.', [...block.entry.old]);
   if (input.changedHook !== null) add("secret-scan-hook", `The brain's secret scan hook was changed in this clone, so brain upgrade leaves it as it is: ${input.changedHook.path}.`, [input.changedHook.digest]);
   for (const repo of input.repos) if (!repo.found) add(`repo-not-found:${repo.name}`, `The linked repo ${repo.name} isn't at its path on this computer.`, [repo.path]);

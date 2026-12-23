@@ -582,7 +582,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
     const programGuard = s.programGuard ? newGuard(join(dir, "program-calls.log")) : null;
     const program = programGuard ? await serveGuard({ guard: s.programFault ? s.programFault({ guard: programGuard, dir }) : programGuard }) : null;
     try {
-      ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt, timeoutMs: sessionTimeout(s, a.timeout) * 1000, notion: { root, tokenFile }, connected, reader: Boolean(s.reader), scheduled: s.scheduled ?? null, writesSkills: Boolean(s.writesSkills), programApi: program?.base ?? null }));
+      ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt, timeoutMs: sessionTimeout(s, a.timeout) * 1000, notion: { root, tokenFile }, connected, reader: Boolean(s.reader), scheduled: s.scheduled ?? null, writesSkills: Boolean(s.writesSkills), programApi: program?.base ?? null, extraEnv: s.env?.(w) ?? null }));
       await program?.close();
       sessions[agent]++;
       for (const m of session.models ?? []) if (!identity.agents[agent].models.includes(m)) identity.agents[agent].models.push(m);

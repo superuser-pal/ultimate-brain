@@ -282,7 +282,8 @@ Meetings have Check minutes and captures have Tidy capture. A document (a file, 
 **Tasks:**
 - New tasks from the brain start as **To Do**.
 - Choose **Won't Do** for work you have dropped. It leaves due views and reminders and stays available to reopen; it is counted separately from completed work. Project progress excludes dropped tasks from its denominator and shows no percentage when no active scope remains.
-- **Doing**, **Waiting On**, **Someday** and **Done** are for you; the brain never reads them.
+- **What a task taught you.** When you set a task to Done or Won't Do, the next catch-up reads what you wrote on it and offers, in one question, what is worth keeping: an answer, a fact, why you dropped it. You mark nothing, and nothing changes on the task. Say yes and it is taken in like any capture; a Won't Do reason becomes a decision on its project. Each task is offered once, and again only if you edit it. Text an agent wrote there is shown as the agent's. Tasks closed before you had this, a Factory's tasks and the ones that follow a question are not offered.
+- **Doing**, **Waiting On**, **Someday** and **Done** are for you; the brain sets none of them, and reads Done only for what a task taught you.
 - A task without a due date shows in Tasks → No date.
 
 ---
@@ -447,7 +448,9 @@ From 0.22.0, a scheduled run in Codex doesn't start unless the brain has your No
 
 **Pause it** when you're away: "pause my schedule until 5 January", then "resume my schedule" if you're back earlier. The runs that fall inside a pause are not caught up later.
 
-**Keep it signed in.** A Claude sign-in ends after a while, and a scheduled run can't renew it. Your agent offers a sign-in that lasts a year. In a terminal of your own, not in the chat, run `claude setup-token`, copy the token it prints, run `brain schedule token set` and paste the token when asked. It is kept in your computer's own password store (the Keychain on a Mac, the Credential Manager on Windows). Never paste it in a chat. When the year is over, run the two commands again. `brain schedule token remove` takes it away.
+**Keep it signed in.** A Claude sign-in ends after a while, and a scheduled run can't renew it. Your agent offers a sign-in that lasts a year, as one step: in a terminal of your own, not in the chat, go to your brain's folder and run `brain schedule sign-in`. Your browser opens; approve access, and there is nothing to copy. It is kept in your computer's own password store (the Keychain on a Mac, the Credential Manager on Windows). Never paste it in a chat. When the year is over, run it again. `brain schedule token remove` takes it away.
+
+**See that it works.** After every install your agent runs a test through your computer's scheduler: signed in, tools allowed, Notion reachable, backup reachable, changing nothing. Then a checklist: this computer, the sign-in, Notion and the next run's day and time, each done or to do. Say "test my schedule" any time.
 
 **Keep your brain in an ordinary folder,** such as `~/brain`, not in a temporary one: there, Claude Code may not load your rules.
 
@@ -867,7 +870,7 @@ Run these in Claude Code or Codex, from your brain's folder.
 |---|---|---|
 | A meeting wasn't ingested | It is still New or Skipped, or no ingest has run since you set it | Set it to **Ready**, then "ingest my reviewed meetings" |
 | A scheduled run didn't happen | The computer was off or asleep, or you weren't logged in | Stay logged in: it runs within about 15 minutes. Or "catch up", "weekly review" or "skip it" |
-| "Scheduled runs can't sign in to Claude Code" | Its sign-in ended | In a terminal, `claude setup-token`, then `brain schedule token set` |
+| "Scheduled runs can't sign in to Claude Code" | Its sign-in ended | In a terminal, in your brain's folder, `brain schedule sign-in`, then say "test my schedule" |
 | The status line is blank | Nothing waits, you're in another folder, or the brain folder isn't trusted yet | Open Claude Code in your brain folder and accept its trust question |
 | A save (commit) was stopped | The check for keys found one, or couldn't run | "When the brain needs you", above |
 | A labelled email didn't come in | No session has pulled it: a scheduled run never reads mail. Or Gmail isn't connected in your agent | "pull my tagged mail" |

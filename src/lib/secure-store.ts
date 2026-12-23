@@ -47,6 +47,7 @@ export interface PromptResult {
 export interface SecureStore {
   readonly available: boolean;
   prompt(item: StoreItem, confirm?: Confirm): Promise<PromptResult>;
+  save?(item: StoreItem, value: string): Promise<void>;
   read(item: StoreItem): Promise<string | null>;
   presence(item: StoreItem): Promise<Presence>;
   remove(item: StoreItem): Promise<{ removed: Removal; message: string }>;
@@ -179,6 +180,10 @@ export function keychain(system: StoreProcess = SYSTEM_PROCESS): SecureStore {
     if (result.code === NOT_FOUND) return { removed: false, message: "" };
     return { removed: "refused", message: result.stderr.trim() || `security delete-generic-password ended with ${result.code}` };
   };
+  const save = async (item: StoreItem, value: string): Promise<void> => {
+    await system.run(SECURITY, ["-i"], { input: `${keychainArgs(item).prompt.map((arg) => `"${arg}"`).join(" ")} "${value}"\n` });
+    if (await read(item) !== value) throw new SignInUnconfirmed(unconfirmed(item, "Keychain"));
+  };
   const checkAndSave = async (item: StoreItem, confirm?: Confirm): Promise<Refusal | null> => {
     const checked = checkedItem(item);
     const code = await system.interactive(SECURITY, keychainArgs(checked).prompt);
@@ -190,8 +195,7 @@ export function keychain(system: StoreProcess = SYSTEM_PROCESS): SecureStore {
     if (problem !== null) return { reason: problem };
     const refused = confirm === undefined ? null : await confirm(value);
     if (refused !== null) return refused;
-    await system.run(SECURITY, ["-i"], { input: `${keychainArgs(item).prompt.map((arg) => `"${arg}"`).join(" ")} "${value}"\n` });
-    if (await read(item) !== value) throw new SignInUnconfirmed(unconfirmed(item, "Keychain"));
+    await save(item, value);
     return null;
   };
   return {
@@ -210,6 +214,7 @@ export function keychain(system: StoreProcess = SYSTEM_PROCESS): SecureStore {
       }
       return { problem: refused?.reason ?? null, ...(refused?.details === undefined ? {} : { details: refused.details }), copyLeft: await copyLeft() };
     },
+    save,
     async read(item) {
       return (await read(item)) || null;
     },
@@ -335,10 +340,13 @@ export function credentialManager(env: NodeJS.ProcessEnv, system: StoreProcess =
     if (value === null) throw new Error(`the Credential Manager didn't give back what was pasted, so it couldn't be checked. ${stillInUse(item)}`);
     const refused = await confirm(value);
     if (refused !== null) return refused;
-    await system.run(powershell, ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded(windowsScripts(item).write)], { input: value });
-    if (await read(item) !== value) throw new SignInUnconfirmed(unconfirmed(item, "Credential Manager"));
+    await save(item, value);
     return null;
   };
+  async function save(item: StoreItem, value: string): Promise<void> {
+    await system.run(powershell, ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded(windowsScripts(item).write)], { input: value });
+    if (await read(item) !== value) throw new SignInUnconfirmed(unconfirmed(item, "Credential Manager"));
+  }
   return {
     available: true,
     async prompt(item, confirm) {
@@ -357,6 +365,7 @@ export function credentialManager(env: NodeJS.ProcessEnv, system: StoreProcess =
       return { problem: refused?.reason ?? null, ...(refused?.details === undefined ? {} : { details: refused.details }), copyLeft: await copyLeft() };
     },
     read,
+    save,
     async presence(item) {
       const result = await system.run(join(windows, "System32", "cmdkey.exe"), windowsScripts(item).presence);
       return result.code === 0 && result.stdout.includes(item.target) ? "saved" : "missing";

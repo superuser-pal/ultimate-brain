@@ -10,7 +10,7 @@
 //   UB_E2E_TOKEN_FILE  a file holding the connection's token (outside the session's folder; never printed or logged)
 //   UB_E2E_CALLS       the file every call is logged to (the guard's lines, one per call, with the tool's name)
 //   UB_TEST_NOTION_API a made-up Notion on 127.0.0.1, for the tests (as reset.mjs takes it)
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
@@ -65,7 +65,7 @@ export function parsed(args) {
  * The tool handler: `call(name, args)` → the reply's JSON, or throws (a `Refused` from the guard, or Notion's error).
  * `guard` is a guard for the space (createGuard).
  */
-export function createTools(guard) {
+export function createTools(guard, { asPerson = null } = {}) {
   const titleOf = (o) => (o.title ?? o.properties?.title?.title ?? []).map((t) => t.plain_text).join("") || o.child_page?.title || o.child_database?.title || "";
   async function search(args) {
     // Walks down from the root: its pages and databases, and the pages and databases inside them, four levels deep.
@@ -102,9 +102,19 @@ export function createTools(guard) {
     if (tool.search) return search(args);
     for (const p of tool.params.filter((p) => p.endsWith("_id"))) if (!args[p]) throw new Error(`${name} needs ${p}`);
     const body = Object.fromEntries(Object.entries(args).filter(([k]) => !tool.params.includes(k)));
-    return guard.call(tool.method, tool.path(args), tool.method === "GET" || tool.method === "DELETE" ? undefined : body, name);
+    const reply = await guard.call(tool.method, tool.path(args), tool.method === "GET" || tool.method === "DELETE" ? undefined : body, name);
+    return name === "API-get-block-children" ? typedByPerson(reply, asPerson) : reply;
   }
   return { call };
+}
+
+const PERSON = { object: "user", id: "e2e-person", type: "person" };
+
+export function typedByPerson(reply, file) {
+  if (!file || !existsSync(file) || reply?.object !== "list" || !Array.isArray(reply.results)) return reply;
+  const ids = new Set(JSON.parse(readFileSync(file, "utf8")).map((id) => String(id).replace(/-/g, "").toLowerCase()));
+  const results = reply.results.map((b) => ids.has(String(b.id).replace(/-/g, "").toLowerCase()) ? { ...b, created_by: PERSON, last_edited_by: PERSON } : b);
+  return { ...reply, results };
 }
 
 export function listed(tools, describe = (t) => `Notion | ${t.description} (through the test space's guard)`) {
@@ -154,4 +164,4 @@ export function guardFromEnv() {
   return createGuard({ root, token, log, ...local });
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) serve({ tools: createTools(guardFromEnv()), replies: process.env.UB_E2E_REPLIES || null });
+if (process.argv[1] === fileURLToPath(import.meta.url)) serve({ tools: createTools(guardFromEnv(), { asPerson: process.env.UB_E2E_AS_PERSON || null }), replies: process.env.UB_E2E_REPLIES || null });
