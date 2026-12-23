@@ -611,7 +611,7 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] #830's case, a passed run with a cancelled duplicate, is ready in either order.
 - [ ] A cancelled run with no passed run of that job beside it still blocks, and so does any run that is queued or running, or that ended failed, timed out, skipped or neutral, even beside a passed one.
 
-### CC-673 · The files every PR edits are split, so parallel PRs merge without conflicts · `in progress`
+### CC-673 · The files every PR edits are split, so parallel PRs merge without conflicts · `done` (#835)
 **Release:** 0.23.0
 **Changelog:** Development only: scenarios, task statuses, command lists and the skills copy no longer make parallel changes conflict, and a commit that changes only the task list doesn't run a passed suite again.
 **Found by:** the retrospective of 0.23.0's build sessions (2026-12-20 to 12-23). 28 PRs took 48 merges of `main`, 78 review passes and 114 CI runs, mostly for conflicts in the same few files. #824 and #825 changed different skills and conflicted only on the `integrity` line of `.agents/skills/snapshot.json`. A replay of the 48 merges found conflicts in 35. `build/TASKS.md` had 24 conflicting passages: 14 in CC-597's list of live-only checks, 8 in the tables' Status column and 2 elsewhere.
