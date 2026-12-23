@@ -632,7 +632,7 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] CI's three test jobs keep their names and end `success`. The full suite is left out only when the same job passed on an earlier commit of the PR and each commit since is no merge and changes only `build/TASKS.md` or `build/HISTORY.md`. Every other case, an unreadable answer from GitHub included, runs it.
 - [ ] The full suite passes without the two files, and the leak check, `pr-format` and the task-row checks run on every head.
 
-### CC-678 · A fact's expiry date is stored, and the end review's small gaps are closed · `in progress`
+### CC-678 · A fact's expiry date is stored, and the end review's small gaps are closed · `done` (#836)
 **Release:** 0.23.0
 **Changelog:** When a source says until when a fact holds ("the price is good until 31 March"), the brain keeps that day, and the weekly row names the facts that expire in the next seven days.
 **Found by:** the review of the PRs Codex built for 0.23.0 ([#834](https://github.com/superuser-pal/ultimate-brain/issues/834), 2026-12-23). spec/schema.md §5 lets a timeline entry carry `expires` and the weekly row reads it, but `note.schema.json` refused the key, nothing wrote it, and the weekly test never linted its note, so the line could never appear in a valid brain. The rest is the review's small findings marked CC-678.
