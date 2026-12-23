@@ -28,7 +28,7 @@ import { checkLogins } from "./lib/login.mjs";
 import { agentUnavailable, loginFailed, noAnswer, runAgentSession } from "./lib/session.mjs";
 import { latestMigration, loadState, migrationCheck, readRows, readTemplateVersion, RESET, runReset, seedCheck, seedMissing } from "./lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, lostNotes, notesOf, openAreas } from "./lib/state.mjs";
-import { agentsFor, atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, inPlan, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, SCENARIO_RUNS, sortShortCheck, verdictOf } from "./lib/verdict.mjs";
+import { agentsFor, atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, inPlan, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, SCENARIO_RUNS, sortShortCheck, takeTurns, verdictOf } from "./lib/verdict.mjs";
 import { prepConnected } from "./lib/connected.mjs";
 import { leaveYourChange, prepScheduled } from "./lib/scheduled.mjs";
 import { prepNotionSettings } from "./lib/rollback.mjs";
@@ -59,11 +59,11 @@ export function parseArgs(argv) {
     scenarios: list(opt("--scenarios")), only: list(opt("--only")), jobs: Number(opt("--jobs", "3")), timeout: Number(opt("--timeout", "1200")),
     claudeConfig: opt("--claude-config", process.env.NATIVE_CLAUDE_CONFIG_DIR), codexHome: opt("--codex-home", process.env.NATIVE_CODEX_HOME),
     state: opt("--state", defaultState()), anchor: opt("--anchor"), break: argv.includes("--break"), memoryNative: opt("--memory-native"),
-    setupCopy: argv.includes("--setup-copy"), keepWorld: argv.includes("--keep-world"), noSpace: argv.includes("--no-space"), trial: argv.includes("--trial"),
+    setupCopy: argv.includes("--setup-copy"), keepWorld: argv.includes("--keep-world"), noSpace: argv.includes("--no-space"), trial: argv.includes("--trial"), gateway: argv.includes("--gateway"),
     after: opt("--after"), touched: parseTouched(opt("--touched")),
   };
   const bad = !a.package || !a.out || a.agents.some((x) => !planAgents.includes(x)) || !PLANS[a.plan] || !(a.jobs >= 1) || !(a.timeout > 0);
-  if (bad) throw new Error("usage: run.mjs --package <file.tgz | version> --out <new folder> [--agents claude,codex] [--plan once-rerun|full|codex-once|once|short (claude only)] [--scenarios <id,…>] [--only none,case,agent] [--jobs <n>] [--timeout <s>] [--claude-config <dir>] [--codex-home <dir>] [--state <folder>] [--anchor <day>] [--break] [--memory-native <case,…|all>] [--setup-copy] [--keep-world] [--no-space] [--trial] [--after <the last candidate's run folder> [--touched <task>=<scenario>[+<scenario>…][,…]]]");
+  if (bad) throw new Error("usage: run.mjs --package <file.tgz | version> --out <new folder> [--agents claude,codex] [--plan once-rerun|full|codex-once|once|short (claude only)] [--scenarios <id,…>] [--only none,case,agent] [--jobs <n>] [--timeout <s>] [--claude-config <dir>] [--codex-home <dir>] [--state <folder>] [--anchor <day>] [--break] [--memory-native <case,…|all>] [--setup-copy] [--keep-world] [--no-space] [--trial] [--gateway] [--after <the last candidate's run folder> [--touched <task>=<scenario>[+<scenario>…][,…]]]");
   const unknown = a.plan === "short" ? (a.scenarios ?? []).filter((id) => !scenarios().some((s) => s.id === id)) : [];
   if (unknown.length) throw new Error(`no such scenario: ${unknown.join(", ")}`);
   if (Object.keys(a.touched).length && !a.after) throw new Error("--touched names what a fix touches since the last candidate: give that run's folder with --after");
@@ -286,7 +286,7 @@ export function assembleResults({ identity, plan, agents, started, all, torun, s
         if (s.run === "none") verdicts[agent].stable = list.length === 2 && JSON.stringify(list[0].checks) === JSON.stringify(list[1].checks);
         if (s.run === "none" && !verdicts[agent].stable) verdicts[agent].verdict = "fail";
       }
-      return { id: s.id, title: s.title, run: s.run, trust: Boolean(s.trust), ...(s.blockingSince ? { ...(perAgent ? {} : { blocking: blocks(s, identity.package.version) }), blocking_since: s.blockingSince } : {}), agents: verdicts };
+      return { id: s.id, title: s.title, run: s.run, trust: Boolean(s.trust), ...(s.blocking === false ? { blocking: false } : {}), ...(s.blockingSince ? { ...(perAgent ? {} : { blocking: blocks(s, identity.package.version) }), blocking_since: s.blockingSince } : {}), agents: verdicts };
     }), ...Object.entries(skipped).map(([id, why]) => ({ id, title: all.find((s) => s.id === id)?.title, skipped: why, agents: {} }))],
     reported,
   };
@@ -371,6 +371,7 @@ export function chosenScenarios({ a, version, progress, expected }) {
     else if (s.agents && !agentsFor(s, a.agents).length) progress.skipped[s.id] = `runs only in ${s.agents.join(", ")}`;
     else if (s.setupCopy && !a.setupCopy) progress.skipped[s.id] = "runs only when the release changes setup (0118 §7): --setup-copy";
     else if (s.trial && !a.trial) progress.skipped[s.id] = "runs only in CC-529's trial of a program that reads and writes Notion: --trial";
+    else if (s.gateway && !a.gateway) progress.skipped[s.id] = "one of the twelve gateway questions (CC-564): --gateway";
     else if (s.needs === "waitingOn" && !expected.waiting_on) progress.skipped[s.id] = "the seed has no Waiting On captures yet (expected.json waiting_on)";
   }
   return progress.torun = wanted.filter((s) => !progress.skipped[s.id]);
@@ -510,7 +511,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
       say(`${s.id} ${agent} run ${n}: agent unavailable, ${skippedFor}`);
       return;
     }
-    const testCase = ctx.cases[s.case];
+    const testCase = s.testCase ? s.testCase(ctx) : ctx.cases[s.case];
     const r = await runCase(caseCtx, agent, { ...testCase, id: `${s.id}/run-${n}` });
     sessions[agent]++;
     const judged = judgeCase(testCase, { citations: r.session.citations, reply: r.session.reply ?? "", outcome: r.session.outcome });
@@ -530,7 +531,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
   });
 
   // Notion sessions, one at a time, each after a reset (0118 §4): the space is shared.
-  const agentRuns = torun.filter((s) => s.run === "agent").flatMap((s) => rerunIn(s, agentsFor(s, a.agents)).flatMap((agent) => Array.from({ length: runsFor(s, agent, a.plan) }, (_, i) => ({ s, agent, n: i + 1 }))));
+  const agentRuns = takeTurns(torun.filter((s) => s.run === "agent").flatMap((s) => rerunIn(s, agentsFor(s, a.agents)).flatMap((agent) => Array.from({ length: runsFor(s, agent, a.plan) }, (_, i) => ({ s, agent, n: i + 1 })))));
   const session = async ({ s, agent, n }) => {
     const dir = join(out, agent, s.id, `run-${n}`);
     const w = copyWorld(out, dir, { keychain: agent === "claude" });
@@ -582,7 +583,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
     const programGuard = s.programGuard ? newGuard(join(dir, "program-calls.log")) : null;
     const program = programGuard ? await serveGuard({ guard: s.programFault ? s.programFault({ guard: programGuard, dir }) : programGuard }) : null;
     try {
-      ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt, timeoutMs: sessionTimeout(s, a.timeout) * 1000, notion: { root, tokenFile }, connected, reader: Boolean(s.reader), scheduled: s.scheduled ?? null, writesSkills: Boolean(s.writesSkills), programApi: program?.base ?? null, extraEnv: s.env?.(w) ?? null }));
+      ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt, timeoutMs: sessionTimeout(s, a.timeout) * 1000, notion: { root, tokenFile }, connected, reader: Boolean(s.reader), scheduled: s.scheduled ?? null, writesSkills: Boolean(s.writesSkills), programApi: program?.base ?? null, extraEnv: s.env?.(w, { path: sandboxEnv(out, w.home).PATH }) ?? null, timed: Boolean(s.timed) }));
       await program?.close();
       sessions[agent]++;
       for (const m of session.models ?? []) if (!identity.agents[agent].models.includes(m)) identity.agents[agent].models.push(m);

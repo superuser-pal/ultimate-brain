@@ -43,7 +43,19 @@ export function runsFor(scenario, agent, plan = DEFAULT_PLAN) {
   const p = PLANS[plan];
   if (scenario.trust) return p?.trustRuns ?? 3;
   if (!p) throw new Error(`unknown plan ${plan}: ${Object.keys(PLANS).join(", ")}`);
+  if (scenario.samples && plan !== "short") return scenario.samples;
   return p.runs(agent);
+}
+
+export function takeTurns(jobs) {
+  const placed = new Set();
+  return jobs.flatMap((job) => {
+    const group = job.s.sampledWith;
+    if (!group) return [job];
+    if (placed.has(group)) return [];
+    placed.add(group);
+    return jobs.filter((other) => other.s.sampledWith === group).map((other, at) => ({ other, at })).sort((a, b) => a.other.n - b.other.n || a.at - b.at).map(({ other }) => other);
+  });
 }
 
 /** Whether a version is the given release or later (prereleases count as their release). */
@@ -56,6 +68,7 @@ export function atLeast(version, release) {
 
 /** Whether a scenario's verdict blocks a release of this package: not before its `blockingSince`. */
 export const blocks = (scenario, version, agent) => {
+  if (scenario.blocking === false) return false;
   const since = scenario.blockingSince && typeof scenario.blockingSince === "object" ? scenario.blockingSince[agent] : scenario.blockingSince;
   return !since || atLeast(version, since);
 };
@@ -66,7 +79,7 @@ export const blocks = (scenario, version, agent) => {
  */
 export function rerunsAfter(scenario, plan, runs) {
   const p = PLANS[plan];
-  if (!p?.rerun || scenario.run === "none" || scenario.trust) return 0;
+  if (!p?.rerun || scenario.run === "none" || scenario.trust || scenario.samples) return 0;
   // A run whose agent was unavailable (its account's limit) failed nothing: no rerun, the verdict is incomplete.
   return runs.length === 1 && !runs[0].ok && !runs[0].unavailable && !runs[0].environment ? p.rerun : 0;
 }
@@ -189,7 +202,7 @@ export function renderResults(results) {
   if (results.after) lines.push(`- after ${results.after.version} (\`${results.after.results}\`); the fixes and the scenarios each touches: ${Object.entries(results.touched ?? {}).map(([task, ids]) => `${task}: ${ids.join(", ")}`).join("; ") || "none"}`);
   if (results.break) lines.push(`- planted break: expected to fail ${results.break.expected.join(", ")}; failed ${results.break.failed.join(", ") || "none"}; ${results.break.exact ? "exactly those" : "NOT exactly those"}`);
   lines.push("", "| Scenario | " + results.agents.map((a) => a).join(" | ") + " |", "|---|" + results.agents.map(() => "---|").join(""));
-  for (const s of results.scenarios) lines.push(`| ${s.id}${s.trust ? " (trust)" : ""}${s.blocking === false ? ` (reported until ${s.blocking_since})` : ""} | ${results.agents.map((a) => { const v = s.agents[a]; const until = v?.blocking === false ? ` (reported until ${s.blocking_since?.[a]})` : ""; return s.not_run ? "not run" : !v ? "—" : v.carried_from ? `${v.verdict}, carried from ${v.carried_from.version}${until}` : v.verdict === "incomplete" && !v.of ? v.rule : v.verdict === "incomplete" ? `${v.rule} (${(v.unavailable ?? 0) + (v.environment ?? 0)} of ${v.of} runs)${until}` : `${v.verdict}${v.of ? ` ${v.passed}/${v.of}` : ""}${until}`; }).join(" | ")} |`);
+  for (const s of results.scenarios) lines.push(`| ${s.id}${s.trust ? " (trust)" : ""}${s.blocking === false ? (s.blocking_since ? ` (reported until ${s.blocking_since})` : " (reported, never a gate)") : ""} | ${results.agents.map((a) => { const v = s.agents[a]; const until = v?.blocking === false ? ` (reported until ${s.blocking_since?.[a]})` : ""; return s.not_run ? "not run" : !v ? "—" : v.carried_from ? `${v.verdict}, carried from ${v.carried_from.version}${until}` : v.verdict === "incomplete" && !v.of ? v.rule : v.verdict === "incomplete" ? `${v.rule} (${(v.unavailable ?? 0) + (v.environment ?? 0)} of ${v.of} runs)${until}` : `${v.verdict}${v.of ? ` ${v.passed}/${v.of}` : ""}${until}`; }).join(" | ")} |`);
   const unavailable = results.scenarios.flatMap((s) => results.agents.flatMap((a) => (s.agents[a]?.runs ?? []).map((r, i) => ({ s, a, r, i })).filter(({ r }) => r.unavailable || r.environment)));
   if (unavailable.length) {
     lines.push("", "## Incomplete: agent unavailable or environment (neither a pass nor a fail)", "");

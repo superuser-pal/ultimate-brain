@@ -57,6 +57,7 @@ export function carryForward(results, later) {
   const index = Object.fromEntries(results.scenarios.map((s) => [s.id, s]));
   for (const was of later.previous.scenarios ?? []) {
     const at = index[was.id] ?? (index[was.id] = results.scenarios[results.scenarios.push({ id: was.id, title: was.title, run: was.run, trust: Boolean(was.trust), agents: {} }) - 1]);
+    if (was.blocking === false && !was.blocking_since) at.blocking = false;
     for (const [agent, v] of Object.entries(was.agents ?? {})) {
       if (at.agents[agent]) continue;
       const selected = later.rerun[was.id]?.includes(agent);
