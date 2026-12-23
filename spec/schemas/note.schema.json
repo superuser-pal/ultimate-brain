@@ -378,6 +378,10 @@
         "until": {
           "$ref": "#/$defs/dateOrMonth"
         },
+        "expires": {
+          "description": "0.23.0 (decision 0123 §8; spec/schema.md §5): the day the source says this assertion ceases to be current. Never a day the source doesn't state.",
+          "$ref": "#/$defs/date"
+        },
         "learned": {
           "$ref": "#/$defs/date"
         },

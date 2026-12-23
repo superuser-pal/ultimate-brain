@@ -5,6 +5,7 @@
 **Release:** 0.23.0
 **Amends:** [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7, on the learning loop in this release.
 **Keeps:** [0008](0008-agent-memory-store.md), [0074](0074-scoped-memory-handovers-and-bounded-recall.md), [0137](0137-scheduled-runs-sign-in-from-the-secure-store-and-nothing-wakes-the-computer.md), [0162](0162-the-rules-block-split-moves-to-0-23-0.md), [0170](0170-narrow-0-23-0-and-move-four-features-to-1-next.md) and [0171](0171-codex-builds-0-23-0-and-claude-code-reviews-and-tests-it-at-the-end.md).
+**Amended by:** [0175](0175-the-rules-block-cap-is-2-850-words-until-the-split-trial.md) (2026-12-22; 0.23.0): CC-500's cap is 2,850 words, not 2,500: the block isn't trimmed to 2,500 before the trial
 
 ## Decision
 

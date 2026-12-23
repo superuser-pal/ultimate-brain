@@ -54,7 +54,7 @@ A document, a web page, then a pasted email:
 - **`replaces`** (decision 0045): on a re-read or a new version, the `src-` id of the version it follows. The CLI then dedupes it by content only, and refuses an id that isn't a source or that another source already replaces (`INPUT_INVALID`).
 - **A file attached in Notion** adds `"attached_to": "<the parent's src- id>"` to a `document` with a `file:` key, and has no `digest`. The parent must exist already or come earlier in the same batch.
 - **Title:** `<title> (<kind>)`; for a web page, `<title>` is the page's own title. **`file_date`:** the text's own date (a document's date, a web page's stated publication or update date, an email's sent date); for a capture, the row's Created date; else today.
-- **Dates in the notes:** a new note's timeline `from` is the date the text gives, else the source's `file_date`; `learned` is always today (the day the brain learned it).
+- **Dates in the notes:** a new note's timeline `from` is the date the text gives, else the source's `file_date`; `learned` is always today (the day the brain learned it). `expires` (`YYYY-MM-DD`) only when the text states the last day the value holds (extraction.md, "Facts").
 - **Duplicates:** the CLI also skips a source whose `file:` key, or whose `capture` row, was already ingested, even if the text differs.
 
 **A checked row** (decision 0098 §4 and §5; [checked.md](checked.md)), when it is taken in on "go" or Ready:
@@ -183,7 +183,7 @@ An `area` the user set (on the row, or already in the note) stays, whatever its 
 
   A passage that is no longer live gets the item skipped as `SOURCE_EXCLUDED` (SKILL.md step 8). Never pad the list to look supported, and never leave out a passage the change draws from to get past the check: a change that restates an excluded paragraph is not written at all.
 
-- **Don't send `before`;** the CLI fills it from the current fact, or with the list of `contested` entries when the field is held only as those. **`from`** (only `update_fact` and `contradiction` have one): leave it out for a meeting (the CLI uses the meeting's date). For any other source, send it: the date the text gives for the change ("approved on 5 December 2026" → `2026-12-05`), else the source's `file_date`; otherwise the CLI would use today.
+- **Don't send `before`;** the CLI fills it from the current fact, or with the list of `contested` entries when the field is held only as those. **`from`** (only `update_fact` and `contradiction` have one): leave it out for a meeting (the CLI uses the meeting's date). For any other source, send it: the date the text gives for the change ("approved on 5 December 2026" → `2026-12-05`), else the source's `file_date`; otherwise the CLI would use today. **`expires`** (the same two kinds): the last day the source states for the new value, else leave it out; put it in the title too (`Acme discount: 5% → 10%, until 31 Mar 2027`).
 - **`add_link`** (decision 0028) adds one value to a list of an existing note. Send one item per link, each with its own `title` and `why`: inside a part, the CLI folds it into the part's `review_notes`, where the links of one `target` and `field` are one item, decided whole ("People on Acme website: + Lucía, + Tomás"); outside one, it groups the items with the same `target` and `source` into one proposal (decision 0037) and writes the group's title itself:
   ```json
   { "kind": "add_link", "title": "Acme website: add Lucía Fernández to People", "target": "prj-9x4t1b7e", "field": "people",

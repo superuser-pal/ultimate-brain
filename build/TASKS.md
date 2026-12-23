@@ -178,6 +178,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-671 | Delete the retired skills-integration script, schema and helpers | `scripts/`, `tests/`, `spec/`, `docs/releasing.md` | after #812, before 0.23.0's rc.1 |
 | CC-672 | Tests fail here as they fail in CI, and the builder's rules live in the repo | `tests/`, `.github/workflows/ci.yml`, `.githooks/`, `.claude/agents/`, `AGENTS.md` | before the next 0.23.0 row is built |
 | CC-673 | The files every PR edits are split, so parallel PRs merge without conflicts | `eval/e2e/lib/`, `build/`, `scripts/`, `spec/`, `src/`, `tests/`, `.github/workflows/ci.yml`, a decision | after CC-672 and CC-675, before the rest of 0.23.0 |
+| CC-678 | A fact's expiry date is stored, and the end review's small gaps are closed | `spec/`, `src/`, `tests/`, `brain/brain-ingest/`, `docs/`, `decisions/` | after CC-673, before Claude’s second read and the first candidate |
 
 ### CC-623 · Plan what finished tasks teach the brain, in 0.23.0 · `done` (#744)
 **Release:** 0.23.0
@@ -350,10 +351,10 @@ Claude Code and Codex both ran the four read commands through isolated native se
 ### CC-500 · The rules block split, tried with today's block as its backup (0139 §3) · `todo`
 **Release:** 0.23.0
 **Changelog:** development only: the rules block's Write path and Product files sections are tried in a file the writing skills load, with the block kept whole until a scenario shows it is safe.
-**Scope decision (2026-12-20, [0172](../decisions/0172-the-0-23-0-scope-review-memory-scheduling-and-the-rules-trial.md)):** Run the trial with the full block as backup. The repository counter gives 2,526 words before adding the pointer. Account for the routing text and bring the combined block within 2,500 words without dropping rules. The evidence must show the trial file was loaded as well as showing the post-write checks and commit.
+**Scope decision (2026-12-20, [0172](../decisions/0172-the-0-23-0-scope-review-memory-scheduling-and-the-rules-trial.md)):** Run the trial with the full block as backup. Keep the combined block, the routing text and the pointer included, within the 2,850 words of [0175](../decisions/0175-the-rules-block-cap-is-2-850-words-until-the-split-trial.md), which raised 0172's 2,500, without dropping rules. The evidence must show the trial file was loaded as well as showing the post-write checks and commit.
 **Moved from 0.21.0 by [0162](../decisions/0162-the-rules-block-split-moves-to-0-23-0.md) (the author, 2026-12-15).** It ships in 0.23.0, whose functional test runs its scenario in Claude Code and in Codex on one candidate (0144 §4). The task itself is unchanged: the author's answer on CC-499's numbers still comes first.
 **Output:** first the author's answer on CC-499's numbers: whether the split is worth making. Then, per [0139](../decisions/0139-a-wrap-up-offered-once-and-a-word-budget-before-the-rules-block-is-split.md) §3: one product file holding Write path and Product files and findings, loaded by the skills that write, written by `brain upgrade` (`spec/cli.md` §5.15), with one line in the block pointing to it; during the trial the block keeps both sections as well. A scenario per agent, `since` 0.23.0: a write asked for with no skill loaded ends with `brain index`, `brain views`, `brain lint` and a commit on the working branch. The sections leave the block only in a later commit of this task, after the scenario passes on a candidate in Claude Code and in Codex and the author says so; otherwise the block stays whole and this row closes with its evidence.
-**Acceptance:** the author's answer is in the PR; no commit removes text from the block before the scenario's pass on a candidate and the author's yes are linked in the PR; the product block stays within 2,500 words throughout (0133 §8); CC-499's baseline moves with the change, down or not at all; a brain upgraded during the trial reads the same rules as before; macOS and Windows behave alike and the PR says so (0104 §7); `npm test` passes.
+**Acceptance:** the author's answer is in the PR; no commit removes text from the block before the scenario's pass on a candidate and the author's yes are linked in the PR; the product block stays within 2,850 words throughout (0133 §8, 0175), and the PR that removes the moved sections lowers the cap; CC-499's baseline moves with the change, down or not at all; a brain upgraded during the trial reads the same rules as before; macOS and Windows behave alike and the PR says so (0104 §7); `npm test` passes.
 
 ### CC-544 · A memory that is unused or past its review date is proposed for retirement (0144 §7) · `done` (#815)
 **Release:** 0.23.0
@@ -447,6 +448,7 @@ Beta use decides whether more of this is automated.
 **Output:** The handoff for 0.23.0, in the PR body, for the release owner to apply to the journey documentation kept outside this repository.
 - **Delivery** is planned, in progress, implemented or released, with conditional work apart from commitments.
 - **Verification** names the task, revision, package, shipped skill snapshot and acceptance result it rests on, or says there is none.
+- **CC-564's twelve questions** ([eval/gateway-0.21](../eval/gateway-0.21/README.md)): this row owns them in 0.23.0's functional run. They run as final answers in fresh sessions, in Claude Code and in Codex, on the candidate, as CC-534's "CC-563 · Functional run" says. Their results are recorded beside the scenarios' and linked in the handoff, a question that didn't run named as not verified.
 - **To verify from the candidate's run:** each task's `**Live-only:**` lines, which `node scripts/task.mjs live-only 0.23.0` lists.
 
 It covers every row of this release and the review's findings to date. It also records whether the functional test validated unattended Codex, which decides whether the scheduling warning CC-588 keeps can be reworded (AR-09). Only this row changes in the repository.
@@ -590,7 +592,7 @@ It covers every row of this release and the review's findings to date. It also r
 
 ### CC-672 · Tests fail here as they fail in CI, and the builder's rules live in the repo · `done` (#832)
 **Release:** 0.23.0
-**Changelog:** Development only: the tests hide the machine's Git identity as [0147](../decisions/0147-how-the-tests-build-isolate-and-run-their-fixtures.md) says, CI and the pre-push hook typecheck first, a `builder` sub-agent holds the builder's rules, and `merge-ready` reads the reviews again when GitHub fails.
+**Changelog:** Development only: the tests hide the machine's Git identity as decision 0147 says, CI and the pre-push hook typecheck first, a `builder` sub-agent holds the builder's rules, and `merge-ready` reads the reviews again when GitHub fails.
 **Found by:** the retrospective of 0.23.0's build sessions, 2026-12-20 to 12-23. #809 failed CI in four runs on the same five tests, because Git on a Mac makes up an identity that the Ubuntu runner doesn't have. #831's type error showed only after the full suite, on all three systems. The builders' brief lived outside the repo and asked for a full `npm test` before each push, which [0143](../decisions/0143-one-test-run-per-push-done-before-the-review-and-only-serious-findings-block.md) leaves to CI. On #819 one `merge-ready` run read the pass and, 26 seconds later, another wrote "no pass" over it (#808): a read that failed counted as no pass.
 **Output:** `tests/git-env.ts` hides the machine's Git identity when it loads (an empty global file, no system file, no identity in the environment, `user.useConfigOnly`), so 0147's "The machine's Git and home are never read" holds in every test file that runs Git. `ci.yml` runs the typecheck before the suite in each test job. The `pre-push` hook typechecks a task branch that changes TypeScript. `.claude/agents/builder.md` holds what a builder does beyond `AGENTS.md`: it tests what the change touches and reads its PR's CI to the end. The `pr-reviewer` also reads the PR's last finished run. `scripts/common.mjs` reads a PR's reviews and comments up to three times, and says that it couldn't read them when all three fail. No new decision: 0143 and 0147 already say both rules.
 **Acceptance:**
@@ -629,6 +631,23 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] `task.mjs start`, `set`, `check` and `done` work on the new form, `live-only` lists every check that CC-597 held, and `build/HISTORY.md` isn't rewritten.
 - [ ] CI's three test jobs keep their names and end `success`. The full suite is left out only when the same job passed on an earlier commit of the PR and each commit since is no merge and changes only `build/TASKS.md` or `build/HISTORY.md`. Every other case, an unreadable answer from GitHub included, runs it.
 - [ ] The full suite passes without the two files, and the leak check, `pr-format` and the task-row checks run on every head.
+
+### CC-678 · A fact's expiry date is stored, and the end review's small gaps are closed · `done` (#836)
+**Release:** 0.23.0
+**Changelog:** When a source says until when a fact holds ("the price is good until 31 March"), the brain keeps that day, and the weekly row names the facts that expire in the next seven days.
+**Found by:** the review of the PRs Codex built for 0.23.0 ([#834](https://github.com/superuser-pal/ultimate-brain/issues/834), 2026-12-23). spec/schema.md §5 lets a timeline entry carry `expires` and the weekly row reads it, but `note.schema.json` refused the key, nothing wrote it, and the weekly test never linted its note, so the line could never appear in a valid brain. The rest is the review's small findings marked CC-678.
+**Output:** spec first.
+- **`expires`:** spec/schema.md §5 and §11 say who sets it and when (only a day the source states), on a new note at ingest and on an `update_fact` or `contradiction`. The two schemas, `proposal new`, `apply`, the held listing and the weekly row's detail carry it. brain-ingest says when to write it. Going back to an older CLI is in spec/skills-delivery.md §8.2.
+- **The expectation's weekly line** names its event, the tracked question's title, with the check beside it.
+- **Words:** CC-597 owns CC-564's twelve questions in the functional run. 0172 and CC-500 follow 0175's 2,850-word cap. 0168, docs/releasing.md and spec/skills-delivery.md §10.6 say that the public copy of the skills lives at its tags. A report's refresh rewrites the sections of its subject. 0117 points to where its open questions were answered.
+- **Recall in connected mode:** it reads the Factory starter's `TASKS.md` with the pattern `factory read` uses, as 0117 §3 says. spec/linked-repos.md §7.2 had departed from that accepted decision; it and spec/memory.md §5.1 now follow it.
+**Acceptance:**
+- [ ] A test writes a dated fact three ways (a new note, a new fact folded into its part, an approved change), lints the brain without an error and reads the three in the weekly line.
+- [ ] A value the user gives instead of the source's takes no `expires`; the same value with a later day moves the notice and is no change in Highlights. A dispute settled on the newer claim still shows as "Changed", from the value held before it; settled on that earlier value, it is no change. Month dates, full days and a mix of both give the same answers, and two approved changes with one start date are two steps.
+- [ ] `expires` is refused on any other kind of proposal and when it isn't a full date, and a held proposal is listed without it.
+- [ ] The weekly line of a due expectation reads right with any wording of its question, and shows the check.
+- [ ] In connected mode, `brain recall --pack` on a Factory starter's folder shows its open tasks and their Stopped lines from `TASKS.md`; a connected folder without that file, or without the starter, gives no work items, as before.
+- [ ] 0172, 0175, 0168, 0117, CC-500, CC-597, docs/releasing.md, docs/setup.md and spec/schema.md §16.4 say what this row's Output says.
 
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 

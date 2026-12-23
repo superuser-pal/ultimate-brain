@@ -43,6 +43,8 @@ export const FACTORY_TASK_SOURCE = {
   format: "pattern",
   pattern: "^### (?<id>[A-Z]+-\\d+) · (?<title>.+) · `(?<status>[^`]+)`$",
 } as const satisfies TaskSource;
+export const hasFactoryPlan = (kit: Kit | null | undefined): boolean =>
+  kit?.starter?.name === "factory" && kit.tasks?.mode === "connected" && (kit.plan ?? []).includes(FACTORY_PLAN);
 export const FACTORY_STATUS_MAP: Readonly<Record<string, Meaning>> = {
   todo: "todo",
   "in progress": "in_progress",
