@@ -2,6 +2,7 @@ import { suggestedAreas, type NoAreaEvidence } from "./assistant-findings.ts";
 import type { InputProblem } from "./input.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { claimParts, type Claim, type Target } from "./weekly-corrections.ts";
+import { expectationQuestion } from "./weekly-additions.ts";
 import { criticalPending, itemShape, repetitionOf, type PlanData, type Repetition } from "./weekly-plan.ts";
 import { hashOf, isoWeek, LIMIT, type Counts, type OldCounts, type WeeklyState } from "./weekly-state.ts";
 
@@ -115,7 +116,7 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
     const repetition: Repetition = { show: true, because: thisWeek.has(entry.key) ? "this_week" : "due", shown: null, pending: null, evidence_hash: hashOf([entry.question, entry.task, entry.due]) };
     candidates.push({
       key: entry.key, part: "A", order: [index === 0 ? -1 : 0.5, index, 0], category: "expectation", repetition, expectation: true,
-      item: { part: "A", key: entry.key, stream: "work", kind: "Expectation", category: "expectation", subject: entry.title, decide: `Did ${entry.check} happen by ${entry.due}?`, targets: [entry.question], recommendation: null, finding: null,
+      item: { part: "A", key: entry.key, stream: "work", kind: "Expectation", category: "expectation", subject: entry.title, decide: expectationQuestion(entry.title, entry.due, entry.check), targets: [entry.question], recommendation: null, finding: null,
         expectation: { question: entry.question, task: entry.task, due: entry.due, check: entry.check } },
     });
   });

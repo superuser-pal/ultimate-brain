@@ -1114,7 +1114,7 @@ function weeklyRow(note: Note, workspace: Workspace): { week: string; slots: Rec
 function weeklyDecided(note: Note, workspace: Workspace): boolean {
   const row = weeklyRow(note, workspace);
   if (row !== null) {
-    const asked = Object.values(row.expectations).some((slot) => { const a = workspace.get(slot.question)?.attributes; return a !== undefined && a.answer === undefined && a.dropped === undefined && a.lifecycle !== "archived"; });
+    const asked = Object.values(row.expectations).some((slot) => { if (slot.handled !== undefined) return false; const a = workspace.get(slot.question)?.attributes; return a !== undefined && a.answer === undefined && a.dropped === undefined && a.lifecycle !== "archived"; });
     return !asked && Object.entries(row.slots).filter(([label]) => !label.startsWith("U")).every(([, slot]) => {
       const a = workspace.get(slot.proposal)?.attributes;
       return a === undefined || ["applied", "rejected", "closed"].includes(String(a.status)) || a.weekly !== row.week;
@@ -1191,7 +1191,7 @@ export function showTheChange(proposal: Note, workspace: Workspace): string[] {
       const contested = Array.isArray(a.before) ? a.before.filter(isRecord) : undefined;
       const before = contested === undefined ? shown(a.before) : contested.map((entry) => `${String(entry.value)} (${inputTitle(entry.source)})`).join(" or ");
       const settles = contested === undefined ? [] : [`A yes makes ${shown(a.after)} the current value and closes the others.`, ...(Array.isArray(a.withheld) && a.withheld.includes("before") ? ["A value you excluded isn't shown."] : [])];
-      return [`${String(a.field).replace(/^facts\./, "")}: ${before} → ${shown(a.after)}`, ...settles, ...(input === undefined ? [] : [`From ${String(input.attributes.title ?? input.id)}${date === "" ? "" : `, ${date}`}.`])];
+      return [`${String(a.field).replace(/^facts\./, "")}: ${before} → ${shown(a.after)}`, ...(typeof a.expires === "string" ? [`Current until ${dayMonthYear(a.expires)}.`] : []), ...settles, ...(input === undefined ? [] : [`From ${String(input.attributes.title ?? input.id)}${date === "" ? "" : `, ${date}`}.`])];
     }
     case "add_to_note": return [`Adds to ${title(a.target)}${typeof a.section === "string" ? ` (${a.section})` : ""}:`, ...String(a.content ?? "").split("\n").filter((line) => line.trim() !== "")];
     case "merge": {

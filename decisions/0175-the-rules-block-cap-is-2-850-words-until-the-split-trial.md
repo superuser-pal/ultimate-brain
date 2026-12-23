@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-12-22
 **Release:** 0.23.0 (CC-473)
-**Amends:** [0133](0133-where-things-go-in-notion-and-tasks-for-the-brain-in-0-20-0.md) §8 (the cap of 2,500 words becomes 2,850); [0139](0139-a-wrap-up-offered-once-and-a-word-budget-before-the-rules-block-is-split.md) §3 ("the cap stays": it is this cap that stays)
+**Amends:** [0133](0133-where-things-go-in-notion-and-tasks-for-the-brain-in-0-20-0.md) §8 (the cap of 2,500 words becomes 2,850); [0139](0139-a-wrap-up-offered-once-and-a-word-budget-before-the-rules-block-is-split.md) §3 ("the cap stays": it is this cap that stays); [0172](0172-the-0-23-0-scope-review-memory-scheduling-and-the-rules-trial.md) (CC-500's trial runs within 2,850 words, not "the existing 2,500-word cap")
 **Keeps:** 0133 §1 (one "Where things go" section in the block, with its table); 0133 §8 otherwise (a test holds the cap; a PR that needs more cuts something or raises it with its reason); 0139 §2 (the word budget per operation) and §3 (the split is tried with today's block as its backup)
 
 ## Context

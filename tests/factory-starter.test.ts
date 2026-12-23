@@ -220,7 +220,7 @@ test("tracked factory TASKS.md: the rollup, recall --pack and factory read on on
   assert.deepEqual(read.json.warnings, []);
 });
 
-test("connected factory TASKS.md: factory read parses its sections with the starter's pattern; another plan file keeps the checklist rules; rollup and recall stay connected", async (context) => {
+test("connected factory TASKS.md: factory read parses its sections with the starter's pattern; another plan file keeps the checklist rules; recall reads TASKS.md and the rollup stays connected", async (context) => {
   const c = await setup(context);
   const { result, target } = await c.create(kitOf({ plan: ["docs/roadmap.md", "TASKS.md"], tasks: CONNECTED }));
   assert.equal(result.code, 0, result.stdout);
@@ -241,6 +241,10 @@ test("connected factory TASKS.md: factory read parses its sections with the star
   ]);
   assert.deepEqual([plan.counts.todo, plan.counts.in_progress, plan.counts.done, plan.counts.unmapped], [1, 1, 2, 0]);
 
+  const recalled = (await c.call(["recall", "--pack", "--repo", target])).json.data;
+  assert.deepEqual(recalled.work, [{ task: "FT-2", title: "Retry the import", status: "in progress", stopped: "2026-12-19: parser done; next: the retry test", source: "TASKS.md" }]);
+  assert.match(recalled.text, /^- Work FT-2 \(in progress\): Retry the import — stopped: 2026-12-19: parser done; next: the retry test$/m);
+
   const kit = JSON.parse(await readFile(join(target, "brain-kit.json"), "utf8"));
   await writeFile(join(target, "brain-kit.json"), `${JSON.stringify({ ...kit, starter: { name: "generic", version: VERSION } }, null, 2)}\n`);
   await git(target, "commit", "-q", "-am", "Say generic");
@@ -248,5 +252,26 @@ test("connected factory TASKS.md: factory read parses its sections with the star
   assert.deepEqual(generic.items.map((item: any) => item.title), ["Ship the beta", "Pick the stack"], "without the factory starter, TASKS.md is read by the checklist rules");
 
   assert.equal((await c.call(["repo", "tasks", "acme-api"])).json.error?.code, "MODE_CONNECTED");
-  assert.deepEqual((await c.call(["recall", "--pack", "--repo", target])).json.data.work, []);
+  const other = (await c.call(["recall", "--pack", "--repo", target])).json.data;
+  assert.deepEqual([other.work, other.work_unread], [[], null], "a connected folder without the factory starter gives no work items");
+});
+
+test("connected factory recall: an uncommitted Stopped line is read, and a missing TASKS.md gives no work and no error", async (context) => {
+  const c = await setup(context);
+  const { result, target } = await c.create(kitOf({ plan: ["TASKS.md"], tasks: CONNECTED }));
+  assert.equal(result.code, 0, result.stdout);
+  await writeFile(join(target, "TASKS.md"), WORK);
+  const pack = async () => (await c.call(["recall", "--pack", "--repo", target])).json.data;
+  const open = await pack();
+  assert.deepEqual(open.work.map((item: any) => [item.task, item.stopped]), [["FT-2", "2026-12-19: parser done; next: the retry test"]]);
+
+  await rm(join(target, "TASKS.md"));
+  const missing = await pack();
+  assert.deepEqual([missing.work, missing.work_unread], [[], null]);
+
+  const kit = JSON.parse(await readFile(join(target, "brain-kit.json"), "utf8"));
+  await writeFile(join(target, "TASKS.md"), WORK);
+  await writeFile(join(target, "brain-kit.json"), `${JSON.stringify({ ...kit, plan: ["README.md"] }, null, 2)}\n`);
+  const unlisted = await pack();
+  assert.deepEqual([unlisted.work, unlisted.work_unread], [[], null], "a plan that doesn't name TASKS.md gives no work items");
 });

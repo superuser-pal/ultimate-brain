@@ -1,6 +1,6 @@
 ---
 name: brain-reflect
-description: Tidy the brain, reporting contradictions, stale facts, duplicate notes, rules worth adding to a project or Area, and recurring themes with no note. Use when the user says "tidy the brain", "what's inconsistent?", "any duplicates?", "what's out of date in my notes?", "anything contradictory?". Reads the clusters `brain reflect --candidates` finds and judges each one, with a recommendation; then applies what the user says yes to, leaves a pending proposal for "later", and remembers a skip. Changes nothing without a yes. With "report only" in the request it only reports and changes nothing.
+description: Tidy the brain, reporting contradictions, stale facts, duplicate notes, rules worth adding to a project or Area, and recurring themes with no note. Use when the user says "tidy the brain", "what's inconsistent?", "any duplicates?", "what's out of date in my notes?", "anything contradictory?", "split this note", or "audit my knowledge" ("is my brain ready for …?"), which checks it against what they are about to do and saves test questions. Reads the clusters `brain reflect --candidates` finds and judges each one, with a recommendation; then applies what the user says yes to, leaves a pending proposal for "later", and remembers a skip. Changes nothing without a yes. With "report only" in the request it only reports and changes nothing.
 ---
 
 # Tidy the brain
@@ -15,6 +15,8 @@ Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means 
 
 - **Report only:** the request says `report only` (the Ultimate Assistant sub-agent is called that way; a user may say it too). That phrase is the one signal: never infer it. Run steps 1 to 4, return the report as your whole answer, and stop. Write nothing: no proposal, no note, no log line, no commit.
 - **Interactive:** every other run. Run steps 1 to 4, then wait for the user's answers (step 5) until the session ends (step 6).
+- **"Audit my knowledge"** ("audit my brain before the Acme project", "is my brain ready for …?"): a different session, with its own steps and report: [references/audit.md](references/audit.md). Attended only.
+- **"Split this note",** a line of the weekly row's Knowledge upkeep, or a request the audit named ("propose a split of …"): [references/upkeep.md](references/upkeep.md).
 - **Only when asked:** reflection runs when the user asks, in a chat (0076 §5). A request to run it with nobody there ("tidy the brain unattended") writes nothing: say `Tidying the brain runs only when you ask in a chat.` and stop.
 - **Answering a report another session showed.** When the user answers a report the Ultimate Assistant sub-agent returned ("yes 2" after its report), the numbers refer to that report: take its findings as yours, in its numbers, instead of judging again. Run step 1, then `brain reflect --candidates` to check each answered finding's cluster is still there and its fingerprint isn't held, and carry out the answer.
 

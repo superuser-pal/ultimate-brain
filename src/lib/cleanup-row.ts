@@ -1,44 +1,59 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { cleanupPlan } from "./cleanup.ts";
-import type { Suppression } from "./eligibility.ts";
+import { cleanupPlan, itemInputs } from "./cleanup.ts";
 import { generateItemId } from "./ids.ts";
 import type { Note } from "./notes.ts";
 import { bodyOf, writeProposal } from "./proposals.ts";
-import { PASSAGE_REF } from "./selection.ts";
-import { contextFor, inputSources, loadSuppressions, requireSuppressions, restrictionOf, suppressionFile, type Loaded } from "./suppressions.ts";
+import { contextFor, holdsText, inputSources, loadSuppressions, nothingLeftWithout, requireSuppressions, restrictionOf, restrictsClaims, suppressionFile } from "./suppressions.ts";
 import type { Workspace } from "./workspace.ts";
 
 export const CLEANUP_KINDS = ["remove", "restore", "independence"] as const;
+const STANDS_ON_ITS_TEXT = new Set(["decision", "question", "concept", "reference", "memory"]);
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-const sha = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
 
 function withoutRestricted(note: Note, lines: ReadonlySet<number>): string {
   return note.body.split(/\r?\n/).filter((_, index) => !lines.has(index)).join("\n").replace(/^\n+|\n+$/g, "");
 }
 
-export interface CleanupWritten { result: "WRITTEN" | "PENDING_EXISTS" | "NOTHING_TO_CLEAN"; proposal?: string; path?: string; items?: number }
+function withLinesOfOtherInputs(note: Note, fix: string, own: ReadonlySet<number>, restricted: ReadonlySet<number>): string {
+  const written = new Set(fix.split(/\r?\n/));
+  const missing = note.body.split(/\r?\n/).filter((text, index) => restricted.has(index) && !own.has(index) && !written.has(text));
+  return [fix.replace(/\n+$/, ""), ...missing].join("\n\n");
+}
 
-export function proposeCleanup(workspace: Workspace, input: string, today: string): CleanupWritten {
+function summaryFrom(note: Note, restricted: ReadonlySet<number>): string {
+  const first = note.body.split(/\r?\n/).find((text, index) => !restricted.has(index) && holdsText(text));
+  const plain = first?.replace(/\s*\^\[[^\]]*\]/g, "").replace(/^\s*(?:[-*+>]|\d+\.)\s+/, "").trim() ?? "";
+  return plain === "" ? "No summary: it rested on content you excluded." : plain.length > 200 ? `${plain.slice(0, 199)}…` : plain;
+}
+
+export interface CleanupWritten { result: "WRITTEN" | "PENDING_EXISTS" | "NOTHING_TO_CLEAN" | "TURNED_DOWN"; proposal?: string; path?: string; items?: number }
+
+export function proposeCleanup(workspace: Workspace, input: string, today: string, again = false): CleanupWritten {
   const loaded = requireSuppressions(workspace.root);
   const waiting = workspace.notes.find((note) => note.type === "proposal" && note.attributes.status === "pending" && isRecord(note.attributes.cleanup) && note.attributes.cleanup.input === input);
   if (waiting !== undefined) return { result: "PENDING_EXISTS", proposal: waiting.id, path: waiting.path };
   const plan = cleanupPlan(workspace.notes, loaded, input);
+  const asks = (entry: { asked_in?: string; turned_down?: string }): boolean => entry.asked_in === undefined && (again || entry.turned_down === undefined);
   const taken = new Set<string>();
   const fresh = () => { const id = generateItemId(taken); taken.add(id); return id; };
   const items: Array<Record<string, unknown>> = [];
-  for (const entry of plan.notes) items.push({ item_id: fresh(), kind: entry.whole ? "independence" : "remove", ref: entry.note });
+  for (const entry of plan.notes) if (asks(entry)) items.push({ item_id: fresh(), kind: entry.whole ? "independence" : "remove", ref: entry.note, ...(entry.inputs === undefined ? {} : { inputs: entry.inputs }) });
   const restores = new Set<string>();
-  for (const entry of plan.restore) {
+  for (const entry of plan.restore.filter(asks)) {
     const n = Number(/#¶(\d+):/.exec(entry.passage)?.[1]);
     if (restores.has(`${entry.note}:${n}`)) continue;
     restores.add(`${entry.note}:${n}`);
     items.push({ item_id: fresh(), kind: "restore", ref: entry.note, n });
   }
-  for (const entry of plan.documents) if (!items.some((item) => item.kind !== "restore" && item.ref === entry.note)) items.push({ item_id: fresh(), kind: "independence", ref: entry.note });
-  if (items.length === 0) return { result: "NOTHING_TO_CLEAN" };
+  for (const entry of plan.documents) if (asks(entry) && !items.some((item) => item.kind !== "restore" && item.ref === entry.note)) items.push({ item_id: fresh(), kind: "independence", ref: entry.note });
+  if (items.length === 0) {
+    const elsewhere = workspace.get([...plan.notes, ...plan.documents].find((entry) => entry.asked_in !== undefined)?.asked_in ?? "");
+    if (elsewhere !== undefined) return { result: "PENDING_EXISTS", proposal: elsewhere.id, path: elsewhere.path };
+    const refused = workspace.get([...plan.notes, ...plan.restore, ...plan.documents].find((entry) => entry.turned_down !== undefined)?.turned_down ?? "");
+    return refused === undefined ? { result: "NOTHING_TO_CLEAN" } : { result: "TURNED_DOWN", proposal: refused.id, path: refused.path };
+  }
   const source = plan.latest_extract ?? inputSources(workspace.notes, input).sort((a, b) => String(b.attributes.captured ?? "").localeCompare(String(a.attributes.captured ?? "")))[0]?.id;
   if (source === undefined) return { result: "NOTHING_TO_CLEAN" };
   const latest = workspace.get(source);
@@ -49,45 +64,6 @@ export function proposeCleanup(workspace: Workspace, input: string, today: strin
     cleanup: { input, ...(typeof latest?.attributes.extract_version === "number" ? { version: latest.attributes.extract_version } : {}), tasks: plan.tasks },
   }, today);
   return { result: "WRITTEN", proposal: written.id, path: written.path, items: items.length };
-}
-
-export interface CleanupItemView { heading: string; current: string; proposed: string; effect: string; target: Note | undefined; base: string; editable: boolean; why: string }
-
-const base = (value: unknown): string => JSON.stringify({ v: value });
-
-export function cleanupItemView(proposal: Note, entry: Record<string, unknown>, workspace: Workspace): CleanupItemView {
-  const note = workspace.get(String(entry.ref));
-  const cleanup = isRecord(proposal.attributes.cleanup) ? proposal.attributes.cleanup : {};
-  const input = String(cleanup.input);
-  const title = String(note?.attributes.title ?? entry.ref);
-  const context = contextFor(workspace.notes, requireSuppressions(workspace.root));
-  const restriction = note === undefined ? undefined : restrictionOf(note, context);
-  if (entry.kind === "remove") {
-    const lines = note === undefined ? [] : note.body.split(/\r?\n/).flatMap((text, index) => (restriction!.lines.has(index) ? [text.trim()] : []));
-    return {
-      heading: `Changes: ${title}`,
-      current: `These lines rest on content you excluded:\n${lines.map((line) => `- ${line}`).join("\n") || "- (only timeline entries or facts)"}`,
-      proposed: note === undefined ? "" : withoutRestricted(note, restriction!.lines),
-      effect: "Accept removes the excluded lines, timeline entries and facts and marks the note independent of the excluded input. Edit the text to correct it instead.",
-      target: note, base: base(note === undefined ? null : sha(note.body)), editable: true, why: "Part of this note rests on content you excluded.",
-    };
-  }
-  if (entry.kind === "restore") {
-    const line = note?.body.split(/\r?\n/).find((text) => [...text.matchAll(PASSAGE_REF)].some((ref) => Number(ref[2]) === Number(entry.n)));
-    return {
-      heading: `Changes: ${title}`,
-      current: `A later version of the input holds this paragraph again:\n${(line ?? "").trim()}`,
-      proposed: "Restore", effect: "Accept lets this note use the paragraph again. Reject leaves it restricted.",
-      target: note, base: base(restoredAlready(workspace, input, String(entry.ref), Number(entry.n))), editable: false, why: "Content you excluded is back in the input.",
-    };
-  }
-  return {
-    heading: `Changes: ${title}`,
-    current: `Is this note independent of ${input}? It rests on text that cannot be tied to a passage.`,
-    proposed: "Remove",
-    effect: "Accept applies the word in Proposed: Keep marks the note independent of the excluded input; Remove archives the note.",
-    target: note, base: base(note === undefined ? null : { lifecycle: note.attributes.lifecycle, cleared: note.attributes.lineage_cleared ?? [] }), editable: true, why: "This note may rest on content you excluded.",
-  };
 }
 
 function restoredAlready(workspace: Workspace, input: string, note: string, n: number): boolean {
@@ -110,14 +86,12 @@ export class CleanupSkip extends Error {
   constructor(code: string, message = code) { super(message); this.code = code; }
 }
 
-export function acceptCleanupItem(workspace: Workspace, proposal: Note, entry: Record<string, unknown>, proposed: string, today: string): void {
+export function acceptCleanupItem(workspace: Workspace, proposal: Note, entry: Record<string, unknown>, fix: string | undefined, today: string): void {
   const cleanup = isRecord(proposal.attributes.cleanup) ? proposal.attributes.cleanup : {};
   const input = String(cleanup.input);
   const note = workspace.get(String(entry.ref));
   if (note === undefined) throw new CleanupSkip("UNKNOWN_ID", `No note ${String(entry.ref)}`);
-  const word = proposed.trim().toLowerCase();
   if (entry.kind === "restore") {
-    if (word !== "restore") throw new CleanupSkip("UNREADABLE_PROPOSED", "a Restore item takes the word Restore");
     const file = records(workspace, input).file;
     const version = typeof cleanup.version === "number" ? cleanup.version : Number((file.records.filter((record) => record.kind !== "restore").at(-1) ?? {}).version ?? 1);
     if (!restoredAlready(workspace, input, note.id, Number(entry.n))) {
@@ -129,27 +103,41 @@ export function acceptCleanupItem(workspace: Workspace, proposal: Note, entry: R
     }
     return;
   }
+  const inputs = itemInputs(entry, input);
   const document = workspace.edit(note);
   const cleared = (list: unknown): string[] => (Array.isArray(list) ? list.filter((value): value is string => typeof value === "string") : []);
   if (entry.kind === "independence") {
-    if (word === "keep") document.attributes.lineage_cleared = [...new Set([...cleared(document.attributes.lineage_cleared), input])];
+    const word = fix?.trim().toLowerCase() ?? "remove";
+    if (word === "keep") document.attributes.lineage_cleared = [...new Set([...cleared(document.attributes.lineage_cleared), ...inputs])];
     else if (word === "remove") { if (document.attributes.lifecycle !== "archived") document.attributes.lifecycle = "archived"; }
     else throw new CleanupSkip("UNREADABLE_PROPOSED", "this item takes the word Keep or Remove");
     document.attributes.updated = today;
     workspace.save(note.path, document);
     return;
   }
-  const before = restrictionOf(note, contextFor(workspace.notes, requireSuppressions(workspace.root)));
+  if (document.attributes.lifecycle === "archived") return;
+  const scope = new Set(inputs);
+  const context = contextFor(workspace.notes, requireSuppressions(workspace.root));
+  const before = restrictionOf(note, context, scope);
+  if (fix === undefined && STANDS_ON_ITS_TEXT.has(note.type) && before.lines.size + before.timeline.size > 0 && nothingLeftWithout(note, before)) {
+    document.attributes.lifecycle = "archived";
+    document.attributes.updated = today;
+    workspace.save(note.path, document);
+    return;
+  }
   const timeline = Array.isArray(document.attributes.timeline) ? (document.attributes.timeline as unknown[]).filter((_, index) => !before.timeline.has(index)) : undefined;
   if (timeline !== undefined) document.attributes.timeline = timeline;
   if (isRecord(document.attributes.facts)) document.attributes.facts = Object.fromEntries(Object.entries(document.attributes.facts).filter(([key]) => !before.facts.has(key)));
-  document.body = bodyOf(proposed);
+  document.body = bodyOf(fix === undefined ? withoutRestricted(note, before.lines) : withLinesOfOtherInputs(note, fix, before.lines, restrictionOf(note, context).lines));
   document.attributes.updated = today;
   workspace.save(note.path, document, ["body"]);
-  const after = restrictionOf(workspace.get(note.id)!, contextFor(workspace.notes, requireSuppressions(workspace.root)));
+  const written = workspace.get(note.id)!;
+  const contextAfter = contextFor(workspace.notes, requireSuppressions(workspace.root));
+  const after = restrictionOf(written, contextAfter, scope);
   if (after.lines.size > 0 || after.timeline.size > 0 || after.facts.size > 0) throw new CleanupSkip("STILL_RESTRICTED", "the text still holds statements that rest on excluded content");
-  const again = workspace.edit(workspace.get(note.id)!);
-  again.attributes.lineage_cleared = [...new Set([...cleared(again.attributes.lineage_cleared), input])];
+  const again = workspace.edit(written);
+  if (before.summary && again.attributes.summary !== undefined) again.attributes.summary = summaryFrom(written, restrictionOf(written, contextAfter).lines);
+  again.attributes.lineage_cleared = [...new Set([...cleared(again.attributes.lineage_cleared), ...inputs])];
   workspace.save(note.path, again);
 }
 
@@ -157,16 +145,12 @@ export function reconcile(workspace: Workspace, input: string, now: string): boo
   const { file } = records(workspace, input);
   const active = file.records.filter((record) => record.kind !== "restore" && record.status === "active");
   if (active.length === 0) return false;
-  const loaded: Loaded = { suppressions: [], restores: [], problems: [] };
   const all = loadSuppressions(workspace.root);
-  const mine = file.records.filter((record) => record.kind !== "restore").map((record) => ({ ...record, input, status: "active" }) as unknown as Suppression);
-  loaded.suppressions = mine;
-  loaded.restores = [...all.restores.filter((entry) => entry.input !== input), ...file.records.filter((record) => record.kind === "restore").map((record) => ({ input, extract_version: record.extract_version as number, items: record.items as Array<{ note: string; n: number }> }))];
-  const context = contextFor(workspace.notes, loaded);
+  const restores = [...all.restores.filter((entry) => entry.input !== input), ...file.records.filter((record) => record.kind === "restore").map((record) => ({ input, extract_version: record.extract_version as number, items: record.items as Array<{ note: string; n: number }> }))];
+  const context = contextFor(workspace.notes, { suppressions: all.suppressions, restores });
   const open = workspace.notes.some((note) => {
     if (note.type === "source" || note.type === "proposal" || note.type === "view" || note.attributes.lifecycle === "archived") return false;
-    const restriction = restrictionOf(note, context);
-    return restriction.whole || restriction.lines.size > 0 || restriction.timeline.size > 0 || restriction.facts.size > 0;
+    return restrictsClaims(restrictionOf(note, context, new Set([input])));
   });
   if (open) return false;
   for (const record of active) { record.status = "reconciled"; record.reconciled_at = now; }

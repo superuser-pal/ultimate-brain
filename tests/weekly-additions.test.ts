@@ -96,17 +96,17 @@ test("a due expectation is one of the five Actions, first; its tick never answer
   const root = await base(context, [...stalled, question("que-8d2k4m6p", "Will Acme sign by 12 Nov?", { task: TASK }), meeting("mtg-6k2p8w4d", "Acme check-in", "2026-11-11")]);
   const snap = live({
     projects: [projectRow(1, "prj-9x4t1b7e", "Pinecrest signage"), ...stalled.map((spec, index) => projectRow(index + 10, String(spec.id), String(spec.title), { last_edited: "2026-09-01T09:00:00Z" }))],
-    tasks: [task(51, "Will Acme sign by 12 Nov?", { due: "2026-11-12", kind: "Question", check: "Acme signed the contract" } as never)],
+    tasks: [task(51, "Will Acme sign by 12 Nov?", { due: "2026-11-12", kind: "Question", check: "ask Sam for the signed copy" } as never)],
   });
   const week = await runWeek(root, snap, NOW);
   assert.equal(week.record!.code, 0, week.record!.stdout);
   const items = week.select!.json.data.items.filter((item: { part: string }) => item.part === "A");
   assert.equal(items.length, 5);
   assert.equal(items[0].category, "expectation");
-  assert.deepEqual(items[0].expectation, { question: "que-8d2k4m6p", task: TASK, due: "2026-11-12", check: "Acme signed the contract" });
+  assert.deepEqual(items[0].expectation, { question: "que-8d2k4m6p", task: TASK, due: "2026-11-12", check: "ask Sam for the signed copy" });
   assert.equal(week.select!.json.data.counts.actions, 5);
   const text = await readText(root, REPORT);
-  assert.match(text, /- \[ \] A1 · Did \[Acme signed the contract\]\(https:\/\/www\.notion\.so\/c0000000000040008000000000000051\) happen by 12 Nov\? \(yes \/ no \/ not yet\)/);
+  assert.match(text, /- \[ \] A1 · Did this happen by 12 Nov\? \[Will Acme sign by 12 Nov\?\]\(https:\/\/www\.notion\.so\/c0000000000040008000000000000051\) · check: ask Sam for the signed copy \(yes \/ no \/ not yet\)/);
   assert.equal(/\*\*Next:\*\*.*Will Acme sign/.test(text), false, "the Action takes the place of a Next: line");
   const state = JSON.parse(await readText(root, STATE));
   assert.deepEqual(Object.keys(state.weeks["2026-W46"].expectations), ["A1"]);
@@ -115,9 +115,9 @@ test("a due expectation is one of the five Actions, first; its tick never answer
   const page = "f0000000-0000-4000-8000-000000000001";
   await writeFile(join(root, REPORT), text.replace("view_kind: weekly_review\n", `view_kind: weekly_review\nnotion: ${page}\n`));
   const input = join(dirname(root), "ticks.json");
-  const ticks = async (ticked: boolean, noteText = "") => {
+  const ticks = async (ticked: boolean, noteText = "", attended = true) => {
     await writeFile(input, JSON.stringify({ week: "2026-W46", page, read_at: NOW, items: [{ label: "A1", ticked, note: noteText }] }));
-    return brain(["cleanup", "ticks", "--input", input, "--brain", root, "--now", NOW, "--json", "--attended"]);
+    return brain(["cleanup", "ticks", "--input", input, "--brain", root, "--now", NOW, "--json", ...(attended ? ["--attended"] : [])]);
   };
   const ticked = await ticks(true);
   assert.equal(ticked.code, 0, ticked.stdout);
@@ -133,6 +133,52 @@ test("a due expectation is one of the five Actions, first; its tick never answer
   await writeFile(questionPath, tracked.replace(`task: ${TASK}`, "task: c0000000-0000-4000-8000-000000000099"));
   assert.deepEqual((await ticks(true)).json.data.results[0], { label: "A1", proposal: null, result: "stale", reason: "EXPECTATION_CHANGED", expectation: { question: "que-8d2k4m6p", task: TASK, due: "2026-11-12" } });
   await writeFile(questionPath, tracked);
+
+  const others = Object.keys(state.weeks["2026-W46"].row).filter((label) => !label.startsWith("U"));
+  const wholeRow = async (extra: string[], attended = true) => {
+    await writeFile(input, JSON.stringify({ week: "2026-W46", page, read_at: NOW, items: [{ label: "A1", ticked: true, note: "" }, ...others.map((label) => ({ label, ticked: false, note: "" }))] }));
+    return brain(["cleanup", "ticks", "--input", input, "--brain", root, "--now", NOW, "--json", ...(attended ? ["--attended"] : []), ...extra]);
+  };
+  const rowStatus = async () => {
+    await writeFile(input, JSON.stringify({ page, items: [] }));
+    const rendered = await brain(["sync", "render", "--ids", week.record!.json.data.id, "--row-state", input, "--brain", root, "--now", NOW, "--json"]);
+    assert.equal(rendered.code, 0, rendered.stdout);
+    return rendered.json.data.items[0].properties["Brain Status"]?.value;
+  };
+  assert.ok(others.length > 0);
+  assert.deepEqual((await wholeRow([])).json.data.results.map((r: { result: string }) => r.result), ["ask", ...others.map(() => "open")]);
+  assert.equal((await wholeRow(["--not-yet", "A1"], false)).json.error.code, "USAGE", "nobody answers in an unattended run");
+  const stateBefore = await readText(root, STATE);
+  assert.equal((await wholeRow(["--not-yet", others[0]!])).json.error.code, "INPUT_INVALID", "a label that is no expectation");
+  assert.equal(await readText(root, STATE), stateBefore);
+  const notYet = await wholeRow(["--not-yet", "A1"]);
+  assert.equal(notYet.code, 0, notYet.stdout);
+  assert.deepEqual(notYet.json.data.results[0], { label: "A1", proposal: null, result: "already", reason: "NOT_YET", expectation: { question: "que-8d2k4m6p", task: TASK, due: "2026-11-12" } });
+  assert.deepEqual(notYet.json.data.results.slice(1).map((r: { result: string }) => r.result), others.map(() => "declined"), "with nothing left to ask, the unticked item is declined");
+  assert.equal(notYet.json.data.done, true);
+  assert.equal(await readFile(questionPath, "utf8"), tracked, "the question stays open");
+  assert.equal(JSON.parse(await readText(root, STATE)).weeks["2026-W46"].expectations.A1.handled, "not_yet");
+  const later = (await wholeRow([], false)).json.data;
+  assert.equal(later.results[0].reason, "NOT_YET", "a later session doesn't ask it again");
+  assert.equal(later.done, true);
+  await configure(root, (config) => { config.notion.databases = { ...config.notion.databases, inbox: "a1000000-0000-4000-8000-00000000000c" }; config.settings = { ...config.settings, publish: "auto" }; });
+  assert.equal(await rowStatus(), "Done");
+  const marked = JSON.parse(await readText(root, STATE));
+  delete marked.weeks["2026-W46"].expectations.A1.handled;
+  await writeFile(join(root, STATE), JSON.stringify(marked));
+  assert.notEqual(await rowStatus(), "Done", "without the mark the row still waits");
+  const leftUnticked = await ticks(false, "", false);
+  assert.equal(leftUnticked.json.data.results[0].result, "kept");
+  assert.equal(leftUnticked.json.data.done, true);
+  assert.equal(await rowStatus(), "Done", "an unticked expectation is declined for this week, as ticks says");
+  assert.equal(await readFile(questionPath, "utf8"), tracked, "its question stays open");
+  assert.equal((await ticks(true)).json.data.results[0].result, "ask", "a tick added afterwards is asked");
+  assert.notEqual(await rowStatus(), "Done");
+  marked.weeks["2026-W46"].expectations.A1.handled = "not_yet";
+  await writeFile(join(root, STATE), JSON.stringify(marked));
+  const rerun = await runWeek(root, { ...snap, projects: (snap.projects as unknown[]).slice(0, 5) }, NOW);
+  assert.equal(rerun.record!.code, 0, rerun.record!.stdout);
+  assert.equal(JSON.parse(await readText(root, STATE)).weeks["2026-W46"].expectations.A1.handled, "not_yet", "a rerun of the week keeps the answer");
 
   const inputFile = join(dirname(root), "answer.json");
   await writeFile(inputFile, JSON.stringify({ proposals: [{ kind: "answer", title: "Did Acme sign: yes", target: "que-8d2k4m6p", answer: "Acme signed the contract on 11 Nov.", why: "The user said: yes, they signed on the 11th.", source: "mtg-6k2p8w4d", passages: ["mtg-6k2p8w4d"] }] }));
@@ -232,6 +278,116 @@ test("Knowledge upkeep: a fact that expires this week and a long note changed in
   const text = yourWeek(await readText(root, REPORT));
   assert.match(text, /\*\*Knowledge upkeep\*\*\n- 1 fact expires by 13 Nov: \[Lena Ortiz\]\(\.\.\/knowledge\/people\/per-3h8w2n6c\.md\) role \(13 Nov\)\.\n- 1 note is long: \[Long decision\]/);
   assert.equal(await readText(root, "knowledge/people/per-3h8w2n6c.md"), before);
+});
+
+const sender = (root: string) => async (command: string[], value: unknown) => {
+  const input = join(dirname(root), "facts.json");
+  await writeFile(input, JSON.stringify(value));
+  const run = await brain([...command, "--input", input, "--brain", root, "--now", NOW, "--json"]);
+  assert.equal(run.code, 0, run.stdout);
+  return run.json.data;
+};
+
+test("Knowledge upkeep: a dated fact written by an ingest, folded into its part or approved as a change passes lint and reaches the weekly line", async (context) => {
+  const root = await base(context, [note({ id: "per-3h8w2n6c", type: "person", title: "Lena Ortiz", facts: { role: "Lead" }, timeline: [{ field: "role", value: "Lead", from: "2026-01-01", learned: "2026-01-01", source: "agent:claude-code/2026-01-01", assessment: "accepted" }] })]);
+  const send = sender(root);
+  const source = "mtg-5t2k9w4h";
+  const org = "org-4d7m2k9x";
+  const minutes = "src-6p2v8k4m";
+  await send(["note", "new"], { notes: [{ type: "source", id: minutes, title: "Acme check-in (minutes)", file_date: "2026-11-08", frontmatter: { source_key: "agent:claude-code/2026-11-08-acme" }, body: "Acme gives 10% until 12 November.\n" }, { type: "meeting", id: source, title: "Acme check-in", frontmatter: { summary: "A check-in.", date: "2026-11-08", attendees: ["per-3h8w2n6c"], source: minutes, projects: ["prj-9x4t1b7e"], sources: [minutes] }, body: "## Summary\nAcme gives 10% until 12 November.\n" }, { type: "org", id: org, title: "Acme", frontmatter: { summary: "A client.", sources: [source], facts: { discount: "10%" }, timeline: [{ field: "discount", value: "10%", from: "2026-11-08", expires: "2026-11-12", learned: "2026-11-09", source, assessment: "accepted" }] }, body: "A client.\n" }] });
+  const written = await send(["proposal", "new"], { proposals: [
+    { kind: "review_notes", source, notes: [org], note_passages: { [org]: [source] } },
+    { kind: "update_fact", title: "Pinecrest signage quote: 900 EUR, until 14 Nov 2026", target: "prj-9x4t1b7e", field: "quote", after: "900 EUR", expires: "2026-11-14", why: "The quote holds until 14 November.", source, passages: [source] },
+    { kind: "update_fact", title: "Lena Ortiz role: Lead → Interim lead, until 13 Nov 2026", target: "per-3h8w2n6c", field: "role", after: "Interim lead", expires: "2026-11-13", why: "Lena is interim lead until 13 November.", source, passages: [source] },
+  ] });
+  assert.equal(written.created.length, 2, "the new fact is folded into its part");
+  const decided = await send(["apply"], { decisions: written.created.map((entry: { id: string }) => ({ proposal: entry.id, action: "approve", decided_at: NOW, decided_by: "chat" })) });
+  assert.deepEqual(decided.decisions.map((entry: { result: string }) => entry.result), ["applied", "applied"]);
+  assert.match(await readText(root, "knowledge/people/per-3h8w2n6c.md"), /value: Interim lead, from: 2026-11-08, expires: 2026-11-13, learned: 2026-11-09|value: Interim lead\n\s+from: 2026-11-08\n\s+expires: 2026-11-13\n\s+learned: 2026-11-09/);
+  const lint = await brain(["lint", "--brain", root, "--json"]);
+  assert.equal(lint.json.data.errors, 0, JSON.stringify(lint.json.data.issues));
+  const week = await runWeek(root, live(), NOW);
+  assert.equal(week.record!.code, 0, week.record!.stdout);
+  assert.match(yourWeek(await readText(root, REPORT)), /- 3 facts expire by 14 Nov: \[Acme\]\([^)]*\) discount \(12 Nov\), \[Lena Ortiz\]\([^)]*\) role \(13 Nov\), \[Pinecrest signage\]\([^)]*\) quote \(14 Nov\)\./);
+});
+
+const LENA = "per-3h8w2n6c";
+const CHECK_IN = "mtg-5t2k9w4h";
+const lead = (over: Record<string, unknown> = {}) => note({ id: LENA, type: "person", title: "Lena Ortiz", facts: { role: "Lead" }, timeline: [{ field: "role", value: "Lead", from: "2026-01-01", learned: "2026-01-01", source: "agent:claude-code/2026-01-01", assessment: "accepted" }], ...over });
+const roleChanges = async (root: string) => (await plan(root, live(), NOW)).json.data.changes.filter((change: { kind: string }) => change.kind === "changed").map((change: { before: unknown; after: unknown }) => [change.before, change.after]);
+
+test("a settled dispute is a change only when the value held before it changed; so is a value of yours", async (context) => {
+  const settle = async (kind: string, after: string, decision: Record<string, unknown> = { action: "approve" }, [first, second]: readonly (string | undefined)[] = []) => {
+    const root = await base(context, [lead(), meeting(CHECK_IN, "Acme check-in", "2026-11-08"), meeting("mtg-6t2k9w4h", "Acme follow-up", "2026-11-09")]);
+    const send = sender(root);
+    const propose = async (fields: Record<string, unknown>, source: string, how: Record<string, unknown>) => {
+      const { created } = await send(["proposal", "new"], { proposals: [{ title: "Lena Ortiz role", target: LENA, field: "role", why: "Said in the meeting.", source, passages: [source], ...fields }] });
+      const { decisions } = await send(["apply"], { decisions: [{ proposal: created[0].id, decided_at: NOW, decided_by: "chat", ...how }] });
+      assert.equal(decisions[0].result, "applied", JSON.stringify(decisions));
+    };
+    if (kind === "dispute") {
+      await propose({ kind: "contradiction", after: "Director", from: first }, CHECK_IN, { action: "approve" });
+      assert.deepEqual(await roleChanges(root), [], "a dispute not settled yet is no change");
+    }
+    await propose({ kind: "update_fact", after, from: second }, "mtg-6t2k9w4h", decision);
+    return roleChanges(root);
+  };
+  for (const dates of [[], ["2026-11", "2026-11"], ["2026-11-08", "2026-11"]]) {
+    assert.deepEqual(await settle("dispute", "Director", undefined, dates), [["Lead", "Director"]], `settled on the newer claim, ${dates}`);
+    assert.deepEqual(await settle("dispute", "Lead", undefined, dates), [], `settled on the older claim, the value held before, ${dates}`);
+    assert.deepEqual(await settle("update", "Director", { action: "fix", note: "she is the owner", fixes: [{ value: "Owner" }] }, dates), [["Lead", "Owner"]], `the refused value was never current, ${dates}`);
+  }
+  assert.deepEqual(await settle("dispute", "Owner"), [["Lead", "Owner"]], "settled on a third value");
+  assert.deepEqual(await settle("update", "Director"), [["Lead", "Director"]]);
+});
+
+test("approved changes are steps whatever their dates; a renewal is none, also after a dispute", async (context) => {
+  const D = "Director";
+  const run = async (steps: readonly (readonly [string, string, string, Record<string, unknown>?])[]) => {
+    const root = await base(context, [lead(), meeting(CHECK_IN, "Acme check-in", "2026-11-08")]);
+    const send = sender(root);
+    for (const [index, [kind, after, from, how]] of steps.entries()) {
+      const { created } = await send(["proposal", "new"], { proposals: [{ kind, title: "Lena Ortiz role", target: LENA, field: "role", after, from, why: "Said in the meeting.", source: CHECK_IN, passages: [CHECK_IN], ...(kind === "update_fact" && after === D ? { expires: `2027-0${index + 1}-01` } : {}) }] });
+      const { decisions } = await send(["apply"], { decisions: [{ proposal: created[0].id, action: "approve", decided_at: `2026-11-09T0${index + 1}:00:00Z`, decided_by: "chat", ...how }] });
+      assert.equal(decisions[0].result, "applied", JSON.stringify(decisions));
+    }
+    return roleChanges(root);
+  };
+  for (const [one, two] of [["2026-11", "2026-11"], ["2026-11", "2026-11-08"]] as const) {
+    assert.deepEqual(await run([["update_fact", D, one], ["update_fact", "Owner", two]]), [[D, "Owner"]], `${one}, ${two}`);
+    assert.deepEqual(await run([["update_fact", D, one], ["update_fact", "Lead", two]]), [[D, "Lead"]], `back, ${one}, ${two}`);
+    assert.deepEqual(await run([["update_fact", D, one], ["update_fact", D, two]]), [], `renewed, ${one}, ${two}`);
+    assert.deepEqual(await run([["contradiction", D, one], ["update_fact", D, one], ["update_fact", D, two]]), [], `settled, then renewed, ${one}, ${two}`);
+  }
+  const chosen = { action: "edit", value: D };
+  assert.deepEqual(await run([["contradiction", D, "2026-11"], ["contradiction", "Owner", "2026-11", chosen]]), [["Lead", D]], "a claim chosen in place");
+  assert.deepEqual(await run([["contradiction", D, "2026-11"], ["contradiction", "Owner", "2026-11", chosen], ["update_fact", "Owner", "2026-11"]]), [[D, "Owner"]], "a claim chosen in place was current");
+});
+
+test("a fix on a folded dated fact keeps the source's end date off your value", async (context) => {
+  for (const [value, expires] of [["900 EUR", "2026-11-14"], ["950 EUR", undefined]] as const) {
+    const root = await base(context, [meeting(CHECK_IN, "Acme check-in", "2026-11-08")]);
+    const send = sender(root);
+    const { created } = await send(["proposal", "new"], { proposals: [{ kind: "update_fact", title: "Pinecrest signage quote: 900 EUR, until 14 Nov 2026", target: "prj-9x4t1b7e", field: "quote", after: "900 EUR", expires: "2026-11-14", why: "The quote holds until 14 November.", source: CHECK_IN, passages: [CHECK_IN] }, { kind: "review_notes", source: CHECK_IN, notes: [] }] });
+    assert.equal(created.length, 1, "the fact is folded into its part");
+    const { decisions } = await send(["apply"], { decisions: [{ proposal: created[0].id, decided_at: NOW, decided_by: "chat", action: "fix", note: "the quote", fixes: [{ change: 0, value }] }] });
+    assert.equal(decisions[0].result, "applied", JSON.stringify(decisions));
+    const { data } = (await brain(["query", "--read", "prj-9x4t1b7e", "--brain", root, "--json"])).json;
+    const entry = data.notes[0].frontmatter.timeline.find((item: { field: string; value: string }) => item.field === "quote" && item.value === value);
+    assert.equal(entry.expires, expires);
+  }
+});
+
+test("a fact renewed with the same value and a later date moves its notice and is no change in Highlights", async (context) => {
+  const entry = { field: "role", value: "Interim lead", source: "mtg-5t2k9w4h" };
+  const root = await base(context, [note({ id: "per-3h8w2n6c", type: "person", title: "Lena Ortiz", facts: { role: "Interim lead" }, timeline: [
+    { ...entry, value: "Lead", from: "2026-01-01", until: "2026-10-01", learned: "2026-01-01", assessment: "superseded" },
+    { ...entry, from: "2026-10-01", until: "2026-11-08", expires: "2026-11-13", learned: "2026-10-01", assessment: "superseded" },
+    { ...entry, from: "2026-11-08", expires: "2027-03-31", learned: "2026-11-08", assessment: "accepted" },
+  ], updated: "2026-11-08" }), meeting("mtg-5t2k9w4h", "Acme check-in", "2026-11-08")]);
+  const { data } = (await plan(root, live(), NOW)).json;
+  assert.deepEqual(data.additions?.upkeep.expiring ?? [], []);
+  assert.deepEqual(data.changes.filter((change: { kind: string }) => change.kind === "changed"), []);
 });
 
 test("the extra lines count toward the 450 words: what doesn't fit waits for the session with one count", async (context) => {

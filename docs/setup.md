@@ -359,6 +359,11 @@ Tell your agent how you want your brain to work, and it keeps that as a rule: "f
 
 Ask "what do you use about me here?". You get one list: how your agent talks to you, the brain's fixed rules, your rules, what it remembers that counts in this folder, and what it tracks for each Area. Each comes with how to change it. For example, a memory marked *inferred* is something your agent concluded and you approved: say what is wrong, and it offers a correction. The list is an answer in the chat and is saved nowhere.
 
+### Review your memories, and audit your knowledge
+
+- **"Review my memories"** shows the ones no agent was given in 90 days and the ones past a review date you set. For each, say retire, keep or later. A retired memory is no longer used and stays in your brain's history. A kept one isn't asked about for 30 days. The weekly row says how many there are, never which.
+- **"Audit my knowledge"** checks your brain against what you are about to use it for: facts out of date or in two places, gaps, notes that disagree, linked folders that moved. It shows one list and changes nothing. It saves up to five test questions with their answers in `test-questions.md`, in your brain's folder, and the next audit asks them again.
+
 ### What a scheduled run may not change
 
 - **It can't change how your brain works.** While a job runs, the `brain` command refuses to change your settings, what is switched on, your modules, the schedule, your linked folders and the brain's version. The run writes no rule and no memory, and it never reads your mail.
@@ -410,7 +415,7 @@ The weekly row can add a few lines of information under Your week. None of them 
 
 - **Loose ends:** "2 Inbox captures still New since 20 Oct", "3 meetings with no Area still waiting for Ready since 28 Oct". Only what has waited a week or more.
 - **Goal with no movement:** one goal, with Planning on, where nothing moved for three weeks: the goal, its projects or their tasks. Next week names another one if there is one. **Goals with no open work** lists up to three goals with no live project and no open task.
-- **Did it happen?** When you told your agent to "track that" Acme signs by 12 November, the week of that date has an Action: "Did Acme signed the contract happen by 12 Nov? (yes / no / not yet)". Ticking it tells your agent to ask you in the session; your answer is recorded there, never by the tick.
+- **Did it happen?** When you told your agent to "track that" Acme signs by 12 November, the week of that date has an Action: "Did this happen by 12 Nov? Will Acme sign the contract? · check: ask Sam for the signed copy (yes / no / not yet)". Ticking it tells your agent to ask you in the session; your answer is recorded there, never by the tick.
 - **Databases in your space:** a database the brain doesn't know ("connect or ignore?") or one that isn't under an Area. Say which in the session; an ignored one isn't named again.
 - **Knowledge upkeep:** a fact that stops being current this week, a note that cites an older version of a document, a note that has grown long. Ask your agent about any of them; nothing is changed on its own.
 
@@ -662,12 +667,13 @@ It ends with one line: `Backup fixed: <n> changes backed up.` or `Backup checked
 
 ## Taking something back out of your brain
 
-Four things look alike and do different jobs. Say which one you want:
+Five things look alike and do different jobs. Say which one you want:
 
 | You want | Say | What stays |
 |---|---|---|
 | Nothing more read from an app | "stop pulling Slack" (or Gmail, Drive, Teams, my calendar); "remove my Reading list database from the brain"; "switch off Claude Desktop" | what already came in |
 | What a meeting or a capture said left out | mark it **Meeting only**, then set the meeting or capture back to Ready, or tell your agent | the rest of the meeting, and the page in Notion |
+| An email, a file, a message, an event or a row that came in taken out for good | "take the Acme quote email out of my brain"; "take everything from Slack out of my brain" | its file in your brain's folder and its Git history, and the original in the app |
 | A note kept off Notion, Claude Desktop and your packs | "keep this one on my computer" ([A note that stays on your computer](#a-note-that-stays-on-your-computer)) | the note, for your sessions |
 | A copy you uploaded replaced | "make my context pack for ChatGPT", then upload it again ([A context pack](#a-context-pack-for-chatgpt-or-claude)) | the old copy, until you delete it in the app |
 
@@ -676,8 +682,8 @@ Four things look alike and do different jobs. Say which one you want:
 In this order, in a session in your brain:
 
 1. **Stop what reads it.** Switch off the app it came from (above). The switch is in your brain, so every computer with your brain obeys it.
-2. **Leave it out.** For a meeting or a capture, mark what you want gone **Meeting only** and set it back to Ready. From the next catch-up, answers, Claude Desktop, briefs and new packs leave it out. **An email, a file, a message, an event or a row** that already came in can't be left out yet: it stays a source your agent can answer from. The brain has no step for that today, so don't rely on switching the app off to remove it.
-3. **Decide what rests on it.** The next catch-up asks you, in one question, about each note built on it: remove the lines, keep the note, or put a paragraph back. A note you accepted doesn't change before your yes, and turning the question down changes nothing. Tasks made from it are listed for you to close in Notion: the brain never cancels one.
+2. **Leave it out.** For a meeting or a capture, mark what you want gone **Meeting only** and set it back to Ready. From the next catch-up, answers, Claude Desktop, briefs and new packs leave it out. **For an email, a file, a message, an event or a row** that already came in, say "take the Acme quote email out of my brain": your agent names it and asks once, since it can't be undone, and the next pull doesn't bring it back. Switching the app off doesn't remove it.
+3. **Decide what rests on it.** Your agent asks you, at once for an email or a file and at the next catch-up for a meeting, in one question, about each note built on it: remove the lines, keep the note, or put a paragraph back. A note you accepted doesn't change before your yes, and turning the question down changes nothing. Tasks made from it are listed for you to close in Notion: the brain never cancels one.
 4. **Refresh the reports.** A report written before is held back until it is written again: say "refresh the Acme launch report". The new one leaves it out.
 5. **Replace the copies.** Make your packs again and upload them, deleting the old files in the app first ([A context pack](#a-context-pack-for-chatgpt-or-claude)). Claude Desktop reads your brain each time, so it needs nothing. A Notion page shows a note with a part left out by its kind and id only, but Notion's page history still has the earlier text.
 6. **Know what Git keeps.** Every earlier version stays in your brain's history and in your backup. The brain never rewrites that history: leaving something out changes what the brain uses, not what it saved before.
@@ -757,7 +763,7 @@ A **Factory** is a working folder where agents build: a repo you linked, or any 
   - `.github/pull_request_template.md`, whose acceptance boxes are ticked with evidence: a test name, or a command and its output.
   - `AGENTS.md`, which says how a session takes a task from the Factory's open tasks and closes it once every criterion has its evidence.
 
-  With its work connected to Notion, your tasks in Notion say what you want, and `TASKS.md` holds the detailed plan that the overview reads. With its tasks kept in the repo, the overview, the repo's task count and an agent's recall (`brain recall --pack`, and opening recall with setting 9 on) read `TASKS.md`. The recall includes the Stopped line of each task in progress or in review, even before you commit it.
+  With its work connected to Notion, your tasks in Notion say what you want, and `TASKS.md` holds the detailed plan. With its tasks kept in the repo, `TASKS.md` holds them all, and the repo's task count reads it too. Either way, the overview and an agent's recall (`brain recall --pack`, and opening recall with setting 9 on) read `TASKS.md`. The recall includes the Stopped line of each task in progress or in review, even before you commit it.
 - **An existing repo** links as before. To use the same task format there, copy the sections into its `TASKS.md` and give its kit this task source:
 
   ```json

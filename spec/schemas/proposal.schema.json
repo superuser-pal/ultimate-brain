@@ -465,6 +465,7 @@
     "from": {
       "$ref": "note.schema.json#/$defs/dateOrMonth"
     },
+    "expires": { "description": "0.23.0 (decision 0123 §8; spec/schema.md §11.1): the day the source says the new value ceases to be current, copied to its timeline entry.", "$ref": "note.schema.json#/$defs/date" },
     "note": {
       "description": "For new_item: one `brain note new` input item without id (spec/cli.md §5.5).",
       "type": "object",
@@ -564,6 +565,7 @@
           "kind": { "enum": ["note", "link", "change", "remove", "restore", "independence"] },
           "n": { "description": "restore only: the paragraph number to restore.", "type": "integer", "minimum": 1 },
           "ref": { "description": "A note id (kind note), an index into links or changes, or (a grouped link item, from 0.15.0) a list of indexes into links that share one target and field.", "anyOf": [{ "type": "integer", "minimum": 0 }, { "$ref": "note.schema.json#/$defs/id" }, { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 0 } }] },
+          "inputs": { "description": "remove and independence only (0.23.0, decision 0178): the forgotten inputs the item answers for, the proposal's own first, when the note rests on more than one. Absent: the proposal's own input.", "type": "array", "minItems": 2, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
           "passages": { "description": "note, link and change items from 0.13.0 on: the item's passages (spec/schema.md §11.5). An item without them is legacy.", "$ref": "#/$defs/passages" },
           "unsure": { "description": "0.15.0 (capture-and-review §7.12.8): one-line flags the ingest judged.", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "pattern": "^[^\\n]+$" } },
           "repeat": { "description": "0.15.0: a short key shared by the items that record the same thing.", "type": "string", "minLength": 1, "pattern": "^[^\\n]+$" }
@@ -754,6 +756,7 @@
     {"description": "due: a date or null.", "if": {"properties": {"property": {"const": "due"}}, "required": ["property"]}, "then": {"properties": {"value_before": {"anyOf": [{"$ref": "note.schema.json#/$defs/date"}, {"type": "null"}]}, "value_after": {"anyOf": [{"$ref": "note.schema.json#/$defs/date"}, {"type": "null"}]}}}},
     {"description": "project and area: a sorted, duplicate-free list of page ids.", "if": {"properties": {"property": {"enum": ["project", "area"]}}, "required": ["property"]}, "then": {"properties": {"value_before": {"$ref": "#/$defs/pageIds"}, "value_after": {"$ref": "#/$defs/pageIds"}}}},
     {"description": "archived: a boolean.", "if": {"properties": {"property": {"const": "archived"}}, "required": ["property"]}, "then": {"properties": {"value_before": {"type": "boolean"}, "value_after": {"type": "boolean"}}}},
+    {"description": "expires belongs to a fact (0.23.0).", "if": {"required": ["expires"]}, "then": {"properties": {"kind": {"enum": ["update_fact", "contradiction"]}}}},
     {"description": "set_field (0072, 0092): the area of a project, decision, question, Document, source or (0.19.0, 0120 §4) meeting, or an Area's domain, as note ids.", "if": {"properties": {"kind": {"const": "set_field"}}, "required": ["kind"]}, "then": {"required": ["target", "field", "after"], "properties": {"field": {"enum": ["area", "domain"]}}, "not": {"anyOf": [{"required": ["content"]}, {"required": ["note"]}, {"required": ["links"]}, {"required": ["notes"]}, {"required": ["changes"]}, {"required": ["supersedes"]}, {"required": ["merge_into"]}, {"required": ["answer"]}, {"required": ["answer_note"]}, {"required": ["from"]}]}}},
     {"if": {"properties": {"kind": {"const": "set_field"}, "field": {"const": "area"}}, "required": ["kind", "field"]}, "then": {"properties": {"target": {"pattern": "^(prj|dec|que|ref|con|src|mtg)-"}, "before": {"type": "string", "pattern": "^area-[0-9abcdefghjkmnpqrstvwxyz]{8}$"}, "after": {"type": "string", "pattern": "^area-[0-9abcdefghjkmnpqrstvwxyz]{8}$"}}}},
     {"if": {"properties": {"kind": {"const": "set_field"}, "field": {"const": "domain"}}, "required": ["kind", "field"]}, "then": {"properties": {"target": {"pattern": "^area-"}, "before": {"type": "string", "pattern": "^dom-[0-9abcdefghjkmnpqrstvwxyz]{8}$"}, "after": {"type": "string", "pattern": "^dom-[0-9abcdefghjkmnpqrstvwxyz]{8}$"}}}},
@@ -1781,6 +1784,7 @@
         "from": {
           "$ref": "note.schema.json#/$defs/dateOrMonth"
         },
+        "expires": { "$ref": "note.schema.json#/$defs/date" },
         "content": {
           "type": "string",
           "minLength": 1
@@ -1793,6 +1797,7 @@
         "line_after": { "type": "string", "pattern": "^[^\\n]+$" }
       },
       "allOf": [
+        { "if": { "required": ["expires"] }, "then": { "properties": { "kind": { "const": "update_fact" } } } },
         {
           "if": { "properties": { "kind": { "const": "replace_line" } } },
           "then": { "required": ["line_before", "line_after", "before_hash"], "not": { "anyOf": [{ "required": ["field"] }, { "required": ["before"] }, { "required": ["after"] }, { "required": ["from"] }, { "required": ["content"] }] } },

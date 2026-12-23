@@ -13,7 +13,8 @@ import { NO_LIFECYCLE_PROPERTY } from "./note-new.ts";
 import { localNotes } from "./reach.ts";
 import { bodyHash, bodyOf, decisionFingerprint, reviewTitle, sourceTitle, stageNewItem, subjectLabel, writeProposal } from "./proposals.ts";
 import { brainFieldValue, settlePublished } from "./notion-corrections.ts";
-import { acceptCleanupItem, cleanupItemView, CLEANUP_KINDS, CleanupSkip, reconcile } from "./cleanup-row.ts";
+import { itemInputs } from "./cleanup.ts";
+import { acceptCleanupItem, CLEANUP_KINDS, CleanupSkip, reconcile } from "./cleanup-row.ts";
 import { loadSchemas } from "./schemas.ts";
 import { forgottenInputs, lineageOf, restrictedSources } from "./eligibility.ts";
 import { citedPassages, linkRefs, proposalWithheld, proposedText } from "./passages.ts";
@@ -466,6 +467,7 @@ function applyCleanup(workspace: Workspace, proposal: Note, document: Frontmatte
   const withheld = withheldItems(workspace, proposal, []);
   const entries: Array<Record<string, unknown>> = [];
   const held: string[] = [];
+  const resolvedInputs = new Set([input]);
   let accepted = 0;
   for (const entry of list(p.items).map(record)) {
     const id = String(entry.item_id);
@@ -473,9 +475,9 @@ function applyCleanup(workspace: Workspace, proposal: Note, document: Frontmatte
     const stamp = { item_id: id, decided_at: decision.decided_at, decided_by: decision.decided_by };
     if (rejected.has(id)) { entries.push({ ...stamp, decision: "reject" }); continue; }
     if (withheld.ids.has(id)) { held.push(id); entries.push({ ...stamp, decision: "reject", state: "closed", reason: "source_excluded" }); continue; }
-    const proposed = fixes.get(id) ?? (entry.kind === "remove" ? cleanupItemView(proposal, entry, workspace).proposed : entry.kind === "restore" ? "Restore" : "Remove");
-    try { acceptCleanupItem(workspace, proposal, entry, proposed, today); } catch (error) { if (error instanceof CleanupSkip) throw new ItemFailure(error.code, `${id}: ${error.message}`); throw error; }
+    try { acceptCleanupItem(workspace, proposal, entry, fixes.get(id), today); } catch (error) { if (error instanceof CleanupSkip) throw new ItemFailure(error.code, `${id}: ${error.message}`); throw error; }
     accepted += 1;
+    for (const covered of itemInputs(entry, input)) resolvedInputs.add(covered);
     entries.push({ ...stamp, decision: "accept", ...(fixes.has(id) ? { edited: true } : {}) });
   }
   p.item_decisions = [...list(p.item_decisions), ...entries];
@@ -486,7 +488,7 @@ function applyCleanup(workspace: Workspace, proposal: Note, document: Frontmatte
     workspace.save(proposal.path, document);
     return { result: "closed", reason: "SOURCE_EXCLUDED", message: "no item has eligible support: the input this cleanup is for is excluded", action, ...extra };
   }
-  const reconciled = accepted > 0 && reconcile(workspace, input, decision.decided_at);
+  const reconciled = accepted > 0 && [...resolvedInputs].filter((covered) => reconcile(workspace, covered, decision.decided_at)).includes(input);
   p.status = "applied";
   workspace.save(proposal.path, document);
   return { result: "applied", action, ...extra, ...(reconciled ? { reconciled } : {}) };
@@ -577,6 +579,7 @@ function corrected(workspace: Workspace, p: Record<string, unknown>, fixes: Arra
         const change = changes[entry.change as number]!;
         if (change.kind === "update_fact") {
           if (typeof entry.value !== "string" && typeof entry.value !== "number") shape("a fact value is a string or a number");
+          if (!isDeepStrictEqual(change.after, entry.value)) delete change.expires;
           change.after = entry.value;
         } else if (change.kind === "replace_line") {
           if (!isOneLine(entry.value)) shape("a fix on a replace_line is one non-empty line");
@@ -827,12 +830,12 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
     case "update_fact":
       if (contested !== undefined) supersedeEntries(a, contested.positions, String(p.from));
       if (correctedBy !== undefined && V !== undefined && !isDeepStrictEqual(V, p.after) && sourceExcluded) setFact(a, field, V, String(p.from), D, `user-correction:${correctedBy}`);
-      else if (correctedBy !== undefined && V !== undefined && !isDeepStrictEqual(V, p.after)) setFactCorrected(a, field, V, p.after, String(p.from), D, String(p.source), correctedBy);
-      else setFact(a, field, V ?? p.after, String(p.from), D, String(p.source));
+      else if (correctedBy !== undefined && V !== undefined && !isDeepStrictEqual(V, p.after)) setFactCorrected(a, field, V, p.after, String(p.from), D, String(p.source), correctedBy, p.expires);
+      else setFact(a, field, V ?? p.after, String(p.from), D, String(p.source), V === undefined || isDeepStrictEqual(V, p.after) ? p.expires : undefined);
       break;
     case "contradiction":
-      if (V === undefined) contest(a, field, p.after, String(p.from), D, String(p.source));
-      else resolveContradiction(a, field, V, String(p.from), D, String(p.source), p.after, String(p.id), contested?.positions);
+      if (V === undefined) contest(a, field, p.after, String(p.from), D, String(p.source), p.expires);
+      else resolveContradiction(a, field, V, String(p.from), D, String(p.source), p.after, String(p.id), contested?.positions, p.expires);
       break;
     case "add_to_note": {
       if (p.section === "from_the_brain") {
@@ -1019,11 +1022,11 @@ function isOneLine(value: unknown): boolean {
   return typeof value === "string" && value.trim() !== "" && !/[\r\n]/.test(value);
 }
 
-function setFact(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string): void {
+function setFact(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string, expires?: unknown): void {
   a.timeline = [
     ...list(a.timeline).map((entry) =>
       isRecord(entry) && entry.field === field && entry.assessment === "accepted" ? entryWith(entry, { until: from, assessment: "superseded" }) : entry),
-    timelineEntry(field, value, from, learned, source, "accepted"),
+    timelineEntry(field, value, from, learned, source, "accepted", expires),
   ];
   a.facts = { ...record(a.facts), [field]: value };
 }
@@ -1032,21 +1035,21 @@ function supersedeEntries(a: Record<string, unknown>, positions: ReadonlySet<num
   a.timeline = list(a.timeline).map((entry, position) => positions.has(position) ? entryWith(record(entry), { until, assessment: "superseded" }) : entry);
 }
 
-function setFactCorrected(a: Record<string, unknown>, field: string, value: unknown, original: unknown, from: string, learned: string, source: string, proposal: string): void {
+function setFactCorrected(a: Record<string, unknown>, field: string, value: unknown, original: unknown, from: string, learned: string, source: string, proposal: string, expires?: unknown): void {
   a.timeline = [
     ...list(a.timeline).map((entry) =>
       isRecord(entry) && entry.field === field && entry.assessment === "accepted" ? entryWith(entry, { until: from, assessment: "superseded" }) : entry),
-    entryWith(timelineEntry(field, original, from, learned, source, "superseded"), { until: from }),
+    entryWith(timelineEntry(field, original, from, learned, source, "superseded", expires), { until: from }),
     timelineEntry(field, value, from, learned, `user-correction:${proposal}`, "accepted"),
   ];
   a.facts = { ...record(a.facts), [field]: value };
 }
 
-function contest(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string): void {
+function contest(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string, expires?: unknown): void {
   a.timeline = [
     ...list(a.timeline).map((entry) =>
       isRecord(entry) && entry.field === field && entry.assessment === "accepted" ? entryWith(entry, { assessment: "contested" }) : entry),
-    timelineEntry(field, value, from, learned, source, "contested"),
+    timelineEntry(field, value, from, learned, source, "contested", expires),
   ];
   const facts = { ...record(a.facts) };
   delete facts[field];
@@ -1054,7 +1057,7 @@ function contest(a: Record<string, unknown>, field: string, value: unknown, from
   else a.facts = facts;
 }
 
-function resolveContradiction(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string, claimed: unknown, proposal: string, named?: ReadonlySet<number>): void {
+function resolveContradiction(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string, claimed: unknown, proposal: string, named?: ReadonlySet<number>, expires?: unknown): void {
   const timeline = list(a.timeline);
   const live = timeline
     .map((entry, index) => ({ entry, index }))
@@ -1066,7 +1069,10 @@ function resolveContradiction(a: Record<string, unknown>, field: string, value: 
   for (const { entry, index } of live) {
     next[index] = index === keep?.index ? entryWith(record(entry), { assessment: "accepted" }) : entryWith(record(entry), { until: from, assessment: "superseded" });
   }
-  if (keep === undefined) next.push(timelineEntry(field, value, from, learned, isDeepStrictEqual(value, claimed) ? source : `user-correction:${proposal}`, "accepted"));
+  if (keep === undefined) {
+    const chosen = isDeepStrictEqual(value, claimed);
+    next.push(timelineEntry(field, value, from, learned, chosen ? source : `user-correction:${proposal}`, "accepted", chosen ? expires : undefined));
+  }
   a.timeline = next;
   a.facts = { ...record(a.facts), [field]: value };
 }
@@ -1242,11 +1248,11 @@ function titleOf(workspace: Workspace, id: string): string {
   return proposal === undefined ? "" : loggedTitle(proposal, workspace);
 }
 
-function timelineEntry(field: string, value: unknown, from: string, learned: string, source: string, assessment: string): Record<string, unknown> {
-  return { field, value, from, learned, source, assessment };
+function timelineEntry(field: string, value: unknown, from: string, learned: string, source: string, assessment: string, expires?: unknown): Record<string, unknown> {
+  return { field, value, from, ...(expires === undefined ? {} : { expires }), learned, source, assessment };
 }
 
-const ENTRY_ORDER = ["field", "value", "from", "until", "learned", "source", "assessment", "note"];
+const ENTRY_ORDER = ["field", "value", "from", "until", "expires", "learned", "source", "assessment", "note"];
 
 function entryWith(entry: Record<string, unknown>, changes: Record<string, unknown>): Record<string, unknown> {
   const merged = { ...entry, ...changes };
