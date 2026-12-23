@@ -410,7 +410,7 @@ The weekly row can add a few lines of information under Your week. None of them 
 
 - **Loose ends:** "2 Inbox captures still New since 20 Oct", "3 meetings with no Area still waiting for Ready since 28 Oct". Only what has waited a week or more.
 - **Goal with no movement:** one goal, with Planning on, where nothing moved for three weeks: the goal, its projects or their tasks. Next week names another one if there is one. **Goals with no open work** lists up to three goals with no live project and no open task.
-- **Did it happen?** When you told your agent to "track that" Acme signs by 12 November, the week of that date has an Action: "Did Acme signed the contract happen by 12 Nov? (yes / no / not yet)". Ticking it tells your agent to ask you in the session; your answer is recorded there, never by the tick.
+- **Did it happen?** When you told your agent to "track that" Acme signs by 12 November, the week of that date has an Action: "Did this happen by 12 Nov? Will Acme sign the contract? · check: ask Sam for the signed copy (yes / no / not yet)". Ticking it tells your agent to ask you in the session; your answer is recorded there, never by the tick.
 - **Databases in your space:** a database the brain doesn't know ("connect or ignore?") or one that isn't under an Area. Say which in the session; an ignored one isn't named again.
 - **Knowledge upkeep:** a fact that stops being current this week, a note that cites an older version of a document, a note that has grown long. Ask your agent about any of them; nothing is changed on its own.
 
