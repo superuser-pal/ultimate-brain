@@ -35,8 +35,8 @@ function stateOnGitHub(repo) {
   };
 }
 
-function main([pr, head]) {
-  const { GITHUB_REPOSITORY: repo, GITHUB_JOB: job, GITHUB_OUTPUT: output } = process.env;
+function main([job, pr, head]) {
+  const { GITHUB_REPOSITORY: repo, GITHUB_OUTPUT: output } = process.env;
   let found;
   try {
     found = passedCommit({

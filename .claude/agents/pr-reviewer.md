@@ -16,11 +16,11 @@ The builder gives you the PR number, the worktree path (`../ub-<task-id>`) and t
   ```sh
   git fetch -q origin main && mkdir -p /tmp/ub-tick-<N> && git archive origin/main package.json scripts/common.mjs scripts/tick-box.mjs | tar -x -C /tmp/ub-tick-<N>
   ```
-  Then, from any folder, once per box and one at a time:
+  Then, from any folder, every box you can tick in one call, a text and its evidence for each:
   ```sh
-  node /tmp/ub-tick-<N>/scripts/tick-box.mjs <N> '<text of the box>' '<evidence>'
+  node /tmp/ub-tick-<N>/scripts/tick-box.mjs <N> '<text of a box>' '<evidence>' '<text of another box>' '<evidence>'
   ```
-  The text is any part of the box's line that no other open box holds. The evidence is one line. Single quotes keep the shell from running what stands between backticks. The script changes that one line, adds ` — <evidence>` to its end and checks the result on GitHub. When it refuses, nothing was written: correct what it names and run it again. When it says the write failed or reads back differently, read the description on GitHub before anything else, and tell the builder if text is missing.
+  A text is any part of the box's line that no other open box holds. The evidence is one line. Single quotes keep the shell from running what stands between backticks. The script changes those lines in one write, adds ` — <evidence>` to the end of each and checks the result on GitHub. When it refuses, it wrote none of them: correct what it names and run it again. When it says the write failed or reads back differently, read the description on GitHub before anything else, and tell the builder if text is missing.
 - **Reproduce before reporting.** A finding needs inputs and the wrong output you saw, or the spec lines it contradicts. Run the CLI on a copy of `tests/fixtures/brain-acme` under `/tmp` (`node src/cli.ts <command> --brain <copy> --json`). No real personal data: fixtures are synthetic.
 - **No personal knowledge** in a comment: no names, client text, Notion ids or emails from a real brain.
 

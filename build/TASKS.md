@@ -179,6 +179,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-671 | Delete the retired skills-integration script, schema and helpers | `scripts/`, `tests/`, `spec/`, `docs/releasing.md` | after #812, before 0.23.0's rc.1 |
 | CC-672 | Tests fail here as they fail in CI, and the builder's rules live in the repo | `tests/`, `.github/workflows/ci.yml`, `.githooks/`, `.claude/agents/`, `AGENTS.md` | before the next 0.23.0 row is built |
 | CC-673 | The files every PR edits are split, so parallel PRs merge without conflicts | `eval/e2e/lib/`, `build/`, `scripts/`, `spec/`, `src/`, `tests/`, `.github/workflows/ci.yml`, a decision | after CC-672 and CC-675, before the rest of 0.23.0 |
+| CC-676 | A PR's tests take less time: the suite in parts, macOS on `main` | `.github/workflows/`, `scripts/`, `tests/`, `docs/releasing.md`, `.claude/agents/`, decision 0179 | after CC-673, before the functional test |
 | CC-677 | The skills use the commands 0.23.0 added | `brain/`, `.agents/skills/`, `docs/setup.md`, `spec/cli.md`, `eval/e2e/`, `tests/` | after CC-673, before the first candidate |
 | CC-678 | A fact's expiry date is stored, and the end review's small gaps are closed | `spec/`, `src/`, `tests/`, `brain/brain-ingest/`, `docs/`, `decisions/` | after CC-673, before Claude’s second read and the first candidate |
 | CC-679 | Taking a source out proposes only its own clean-up | `src/lib/cleanup.ts`, `src/lib/cleanup-row.ts`, `spec/cli/`, `spec/capture-and-review.md`, `brain/`, `.agents/skills/`, `tests/` | after CC-677, before the first candidate |
@@ -642,6 +643,28 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] CI's three test jobs keep their names and end `success`. The full suite is left out only when the same job passed on an earlier commit of the PR and each commit since is no merge and changes only `build/TASKS.md` or `build/HISTORY.md`. Every other case, an unreadable answer from GitHub included, runs it.
 - [ ] The full suite passes without the two files, and the leak check, `pr-format` and the task-row checks run on every head.
 
+### CC-676 · A PR's tests take less time: the suite in parts, macOS on `main` · `done` (#841)
+**Release:** 0.23.0
+**Changelog:** Development only: a PR's tests finish sooner, in parallel parts on Linux and Windows, and macOS runs on `main` and on the PRs that need it, with every test still run.
+**Found by:** 0.23.0's build. On 2026-12-23 `test` took 17 to 28 minutes, `test-windows` 28 to 51 and `test-macos` 52 to 70, and each new head of a PR waited for all three.
+**Moved:** from 0.24.0 to 0.23.0 by the author on 2026-12-23, before the functional test, whose fixes would each pay for the wait.
+**Output:** [0179](../decisions/0179-the-tests-run-in-parts-and-macos-runs-on-main.md), which amends 0124, 0143, 0149 and 0174.
+- **The suite in parts:** `ci.yml` runs `npm test` in 2 parts on Linux and 3 on Windows, with the package test as its own job on each. `test` and `test-windows` stay as the last jobs, which sum up their parts. 0176 and 0177 read a job through its parts.
+- **macOS:** `test-macos` runs in full on every push to `main`, and on a PR that changes a file on the list in `scripts/macos-tests.mjs`, which CI and `merge-ready` both read.
+- **The rerun:** `rerun-macos.yml` starts `test-macos` again when it was cancelled without a failed step, up to three attempts.
+- **`scripts/tick-box.mjs`** ticks several boxes in one write, or none, and the reviewer uses it so.
+- **One place for each rule:** "What CI runs" in `docs/releasing.md`, with `AGENTS.md`, the PR template, `builder.md` and `pr-reviewer.md` pointing there.
+**Acceptance:**
+- [ ] The parts' test counts add up to the full suite's on each system, and a test fails when a test file is in no part or in two.
+- [ ] `test` and `test-windows` run always and fail when any part failed, was cancelled or didn't run. The leak check, typecheck and comment lint run once per system.
+- [ ] 0176 and 0177 hold with parts: no part is left out without a pass of its whole job, a replaced run doesn't block a passed commit, and a failed part always does.
+- [ ] `test-macos` runs on every push to `main`. On a PR it runs, and is required, when the changed files need it or can't be read in full. A skipped one where it was needed stays red. A test fails when a file that uses launchd, the keychain, the scheduler or real paths isn't on the list.
+- [ ] A PR whose head has the old job layout neither gets stuck nor passes without its tests.
+- [ ] A `test-macos` that was cancelled without a failed step starts again, at most twice. A replaced run and a run with a failed step never do.
+- [ ] `scripts/tick-box.mjs` ticks several boxes in one write or none, one box still works, and `pr-reviewer.md` uses it.
+- [ ] The PR shows each part's and the whole's time before and after, with one run and with several at once, and the limits on concurrent jobs.
+**Later, only if Windows is still slow:** speed up the end-to-end, evaluation and script tests, about 40% of its time.
+
 ### CC-677 · The skills use the commands 0.23.0 added · `done` (#837)
 **Release:** 0.23.0
 **Changelog:** Your agent now knows how to review your memories with you, audit your knowledge, take a pulled email or file out of your brain, track something you expect to happen, and report on a person or an organisation.
@@ -722,7 +745,6 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 | Task | Work | Files | When |
 |---|---|---|---|
 | CC-674 | `AGENTS.md` holds only what every agent needs | `AGENTS.md`, `docs/roadmap.md`, `docs/releasing.md`, `.claude/agents/`, a decision | first in 0.24.0, before CC-354 |
-| CC-676 | The Windows and macOS tests take less time | `.github/workflows/ci.yml`, `scripts/`, `tests/`, a decision | after CC-673 |
 | CC-565 | Save a prepared project fact once from Inbox receipts | CLI, spec, `brain/` and replay scenario | after CC-642 is on `main`, from #687's head |
 | CC-354 | Plan 0.24.0 after its opening grill | this plan, a decision if the grill changes 0106 §5 | its opening grill, after 0.23.0's contracts are merged |
 | U-40 | Build the Spanish Notion template from the English one | the published Spanish template | after 0.24.0's contracts are merged |
@@ -740,16 +762,6 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 - [ ] `AGENTS.md` is at most 1,000 words. It keeps the product's purpose, the rule against personal knowledge, where to read for each kind of work, specs as contracts, branches and worktrees, the ban on merging and pushing to `main`, the architecture, the layout and the conventions.
 - [ ] The PR lists each rule that left `AGENTS.md` with the one file that now holds it, or the reason it was dropped.
 - [ ] No script, test or decision still points to a line that moved.
-
-### CC-676 · The Windows and macOS tests take less time · `todo`
-**Release:** 0.24.0
-**Changelog:** Development only: a PR's tests finish sooner on Windows and macOS, with every test still run.
-**Found by:** 0.23.0's build. On 2026-12-23 `test` took 17 to 28 minutes, `test-windows` 28 to 51 and `test-macos` 52 to 70, and each new head of a PR waits for all three.
-**Output:** measure first: how long the suite takes in parts (`node --test --test-shard`) on each system, and what more macOS jobs do to the queue, since at most five run at once and a queued one waits (15 minutes on #830). A job split into a matrix changes its check names, so a last job keeps each required name, runs always and fails when a part failed or was cancelled. Then the split that measured best, with a decision for the author if `merge-ready`'s three job names or when macOS runs change (0124, 0149, 0174).
-**Acceptance:**
-- [ ] The PR shows the times before and after, with one PR's run and with several PRs' runs at once.
-- [ ] Every test still runs on each system: the parts' test counts add up to the whole suite's.
-- [ ] `merge-ready` is red when any part fails or has not run.
 
 ### CC-354 · Plan 0.18.0 Español after its opening grill · `todo`
 **Release:** 0.24.0

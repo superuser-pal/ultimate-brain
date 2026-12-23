@@ -9,6 +9,7 @@
 **Amended by:** [0149](0149-merge-ready-waits-for-test-macos-too.md) (2026-12-15; 0.21.0): `merge-ready` also waits for `test-macos`
 **Amended by:** [0176](0176-a-cancelled-duplicate-run-does-not-count-against-a-job-that-passed.md) (2026-12-23; 0.23.0): a cancelled run is left out when another run of the same job passed on that commit
 **Amended by:** [0177](0177-a-commit-of-the-task-list-only-keeps-the-tests-that-passed.md) (2026-12-23; 0.23.0): a job can end `success` on the head without the suite when it passed on an earlier commit of the PR and only the task list changed since
+**Amended by:** [0179](0179-the-tests-run-in-parts-and-macos-runs-on-main.md) (2026-12-23; 0.23.0): `test` and `test-windows` sum up jobs that each run a part of the suite, and `test-macos` is required only on a PR that needs it
 
 ## Context
 Decision 0040 left CI out of `merge-ready`, since the PR page shows it, and 0073 kept that when the ruleset began to require `merge-ready`. In 0.19.0 three PRs merged with `merge-ready` green and CI red on their head: #528 with the doc-shape tests failing, and #538 and #540 with `test-windows` failing. `release.mjs` refuses while CI on `main` is red, so the release candidate waited for fixes (CC-445). Showing CI beside a green `merge-ready` was not enough: the green status read as "ready". The author agreed on 2026-12-02 that `merge-ready` should wait for the test jobs.

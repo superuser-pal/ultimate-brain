@@ -1,0 +1,26 @@
+name: rerun-macos
+
+# Decision 0179: a `test-macos` that was cancelled without a failed step runs again, up to three attempts in all.
+# GitHub runs this trigger from the workflow file and the script on `main`.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+jobs:
+  rerun-macos:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+      checks: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/rerun-macos.mjs "${{ github.event.workflow_run.id }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
