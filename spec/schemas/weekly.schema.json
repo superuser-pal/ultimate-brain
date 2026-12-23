@@ -822,7 +822,7 @@
               },
               "carried_to": { "description": "The week its pending items moved to (§15.6), else null.", "anyOf": [{ "$ref": "#/$defs/week" }, { "type": "null" }] },
               "expectations": {
-                "description": "0.23.0 (weekly-review.md §17.3): each A label of a due expectation → its open question, task page, due date and the question's version read by record. In place of a proposal: a tick never answers it.",
+                "description": "0.23.0 (weekly-review.md §17.3): each A label of a due expectation → its open question, task page, due date and the question's version read by record. In place of a proposal: a tick never answers it. not_yet is true once the user answered \"not yet\" to this row (cleanup ticks --not-yet): the row asks it no more, and the question stays open.",
                 "type": "object",
                 "propertyNames": { "pattern": "^A[1-9]\\d*$" },
                 "additionalProperties": {
@@ -833,7 +833,8 @@
                     "question": { "type": "string", "pattern": "^que-[0-9abcdefghjkmnpqrstvwxyz]{8}$" },
                     "task": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
                     "due": { "$ref": "#/$defs/date" },
-                    "version": { "$ref": "#/$defs/hash" }
+                    "version": { "$ref": "#/$defs/hash" },
+                    "not_yet": { "const": true }
                   }
                 }
               },

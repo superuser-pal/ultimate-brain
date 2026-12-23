@@ -207,7 +207,7 @@ export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, 
       const note = get(question);
       const text = `Did [${clip(check, 120)}](${taskUrl(task)}) happen by ${shortDate(due)}? (yes / no / not yet)`;
       row.A.push({ label, proposal: "", text: `${label} · ${text}` });
-      row.expectations[label] = { question, task, due, version: hashOf(note?.raw ?? "") };
+      row.expectations[label] = { question, task, due, version: hashOf(note?.raw ?? ""), ...(kept !== undefined && previousExpectations[kept]?.not_yet === true ? { not_yet: true as const } : {}) };
       continue;
     }
     const proposal = proposalOf(item);

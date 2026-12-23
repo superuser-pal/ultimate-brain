@@ -21,7 +21,7 @@ import { requireSuppressions } from "../lib/suppressions.ts";
 import { formatTimestamp } from "../lib/time.ts";
 import { cleanupAuto, findTidyItems, type TidyItem } from "../lib/tidy.ts";
 import { openQuestion, pageKey } from "../lib/weekly-additions.ts";
-import { localDate, readState } from "../lib/weekly-state.ts";
+import { localDate, readState, serializeState, STATE_PATH } from "../lib/weekly-state.ts";
 import { Workspace } from "../lib/workspace.ts";
 
 const exec = promisify(execFile);
@@ -193,14 +193,16 @@ const labelOrder = (label: string): [number, number] => ["A", "C", "U"].indexOf(
 
 export const cleanupTicksCommand: Command = {
   name: "cleanup ticks",
-  usage: "brain cleanup ticks --input <file|-> [--attended] [--now <ts>] [--json]",
+  usage: "brain cleanup ticks --input <file|-> [--attended [--not-yet <label>[,<label>…]]] [--now <ts>] [--json]",
   summary: "Apply the ticks of a Ready Weekly row: ticked items after a stale check, undos, unticked ones declined when nothing else waits.",
-  options: { input: "string", attended: "boolean" },
+  options: { input: "string", attended: "boolean", "not-yet": "string" },
   maxPositionals: 0,
   needsBrain: true,
   async run({ args, brain, now }) {
     const root = brain!.root;
     const attended = args.options.attended === true;
+    const notYet = typeof args.options["not-yet"] === "string" ? new Set(args.options["not-yet"].split(",").map((label) => label.trim())) : new Set<string>();
+    if (args.options["not-yet"] !== undefined && !attended) throw new BrainError("USAGE", "--not-yet records an answer of yours: it takes --attended");
     const input = await readJsonInput(args.options.input as string | undefined, "cleanup ticks");
     const validate = loadSchemas().weekly("ticksInput");
     if (!validate(input)) assertNoProblems(schemaProblems(validate.errors));
@@ -227,7 +229,9 @@ export const cleanupTicksCommand: Command = {
     const undoLog: LogEntry[] = [];
     const sorted = [...items].sort((a, b) => { const [x, y] = [labelOrder(a.label), labelOrder(b.label)]; return x[0] - y[0] || x[1] - y[1]; });
     const decide = (id: string, action: "approve" | "reject", note?: string) => applyAll(workspace, { decisions: [{ proposal: id, action, decided_at: decidedAt, decided_by: "tick", ...(note === undefined ? {} : { note }) }] }, { now, recordOnly: false });
-    const expectations = entry!.expectations ?? {};
+    const expectations = { ...entry!.expectations };
+    const notAsked = [...notYet].filter((label) => expectations[label] === undefined || !items.some((item) => item.label === label && (item.ticked || item.note !== "")));
+    if (notAsked.length > 0) assertNoProblems([{ pointer: "/items", message: `--not-yet: ${notAsked.join(", ")} is not a due expectation you ticked or wrote a note on` }]);
     for (const item of sorted) {
       const expected = expectations[item.label];
       if (expected !== undefined) {
@@ -235,6 +239,11 @@ export const cleanupTicksCommand: Command = {
         const held = workspace.get(expected.question);
         if (held === undefined || held.type !== "question" || pageKey(held.attributes.task) !== pageKey(expected.task)) { results.push({ label: item.label, proposal: null, result: "stale", reason: "EXPECTATION_CHANGED", expectation: saved }); continue; }
         if (!openQuestion(held)) { results.push({ label: item.label, proposal: null, result: "already", reason: "ANSWERED", expectation: saved }); continue; }
+        if (notYet.has(item.label) && expected.not_yet !== true) {
+          expectations[item.label] = { ...expected, not_yet: true };
+          workspace.writeText(STATE_PATH, serializeState({ ...state!, weeks: { ...state!.weeks, [week]: { ...entry!, expectations } } }));
+        }
+        if (expectations[item.label]!.not_yet === true) { results.push({ label: item.label, proposal: null, result: "already", reason: "NOT_YET", expectation: saved }); continue; }
         if (!item.ticked && item.note === "") results.push({ label: item.label, proposal: null, result: "kept", expectation: saved });
         else results.push({ label: item.label, proposal: null, result: attended ? "ask" : "waiting", reason: "EXPECTATION", ...(item.note === "" ? {} : { note: item.note }), expectation: saved });
         continue;

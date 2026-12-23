@@ -19,7 +19,7 @@ const DAY_MS = 86_400_000;
 export interface Counts { actions: number; doubtful: number; cleaned: number; targets: number; queued: number }
 export interface OldCounts { decisions: number; new_items: number; targets: number; queued: number }
 export interface RowSlot { proposal: string; base: Array<{ path: string; hash: string }> }
-export interface ExpectationSlot { question: string; task: string; due: string; version: string }
+export interface ExpectationSlot { question: string; task: string; due: string; version: string; not_yet?: true }
 export interface WeekEntry {
   report: string; path: string; window_from: string; window_skip: string[]; input_hash: string; counts: Counts | OldCounts; items: string[];
   row?: Record<string, RowSlot>; carried_to?: string | null;

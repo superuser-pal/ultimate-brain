@@ -134,6 +134,45 @@ test("a due expectation is one of the five Actions, first; its tick never answer
   assert.deepEqual((await ticks(true)).json.data.results[0], { label: "A1", proposal: null, result: "stale", reason: "EXPECTATION_CHANGED", expectation: { question: "que-8d2k4m6p", task: TASK, due: "2026-11-12" } });
   await writeFile(questionPath, tracked);
 
+  const others = Object.keys(state.weeks["2026-W46"].row).filter((label) => !label.startsWith("U"));
+  const wholeRow = async (extra: string[], attended = true) => {
+    await writeFile(input, JSON.stringify({ week: "2026-W46", page, read_at: NOW, items: [{ label: "A1", ticked: true, note: "" }, ...others.map((label) => ({ label, ticked: false, note: "" }))] }));
+    return brain(["cleanup", "ticks", "--input", input, "--brain", root, "--now", NOW, "--json", ...(attended ? ["--attended"] : []), ...extra]);
+  };
+  const rowStatus = async () => {
+    await writeFile(input, JSON.stringify({ page, items: [] }));
+    const rendered = await brain(["sync", "render", "--ids", week.record!.json.data.id, "--row-state", input, "--brain", root, "--now", NOW, "--json"]);
+    assert.equal(rendered.code, 0, rendered.stdout);
+    return rendered.json.data.items[0].properties["Brain Status"]?.value;
+  };
+  assert.ok(others.length > 0);
+  assert.deepEqual((await wholeRow([])).json.data.results.map((r: { result: string }) => r.result), ["ask", ...others.map(() => "open")]);
+  assert.equal((await wholeRow(["--not-yet", "A1"], false)).json.error.code, "USAGE", "nobody answers in an unattended run");
+  const stateBefore = await readText(root, STATE);
+  assert.equal((await wholeRow(["--not-yet", others[0]!])).json.error.code, "INPUT_INVALID", "a label that is no expectation");
+  assert.equal(await readText(root, STATE), stateBefore);
+  const notYet = await wholeRow(["--not-yet", "A1"]);
+  assert.equal(notYet.code, 0, notYet.stdout);
+  assert.deepEqual(notYet.json.data.results[0], { label: "A1", proposal: null, result: "already", reason: "NOT_YET", expectation: { question: "que-8d2k4m6p", task: TASK, due: "2026-11-12" } });
+  assert.deepEqual(notYet.json.data.results.slice(1).map((r: { result: string }) => r.result), others.map(() => "declined"), "with nothing left to ask, the unticked item is declined");
+  assert.equal(notYet.json.data.done, true);
+  assert.equal(await readFile(questionPath, "utf8"), tracked, "the question stays open");
+  assert.equal(JSON.parse(await readText(root, STATE)).weeks["2026-W46"].expectations.A1.not_yet, true);
+  const later = (await wholeRow([], false)).json.data;
+  assert.equal(later.results[0].reason, "NOT_YET", "a later session doesn't ask it again");
+  assert.equal(later.done, true);
+  await configure(root, (config) => { config.notion.databases = { ...config.notion.databases, inbox: "a1000000-0000-4000-8000-00000000000c" }; config.settings = { ...config.settings, publish: "auto" }; });
+  assert.equal(await rowStatus(), "Done");
+  const marked = JSON.parse(await readText(root, STATE));
+  delete marked.weeks["2026-W46"].expectations.A1.not_yet;
+  await writeFile(join(root, STATE), JSON.stringify(marked));
+  assert.notEqual(await rowStatus(), "Done", "without the mark the row still waits");
+  marked.weeks["2026-W46"].expectations.A1.not_yet = true;
+  await writeFile(join(root, STATE), JSON.stringify(marked));
+  const rerun = await runWeek(root, { ...snap, projects: (snap.projects as unknown[]).slice(0, 5) }, NOW);
+  assert.equal(rerun.record!.code, 0, rerun.record!.stdout);
+  assert.equal(JSON.parse(await readText(root, STATE)).weeks["2026-W46"].expectations.A1.not_yet, true, "a rerun of the week keeps the answer");
+
   const inputFile = join(dirname(root), "answer.json");
   await writeFile(inputFile, JSON.stringify({ proposals: [{ kind: "answer", title: "Did Acme sign: yes", target: "que-8d2k4m6p", answer: "Acme signed the contract on 11 Nov.", why: "The user said: yes, they signed on the 11th.", source: "mtg-6k2p8w4d", passages: ["mtg-6k2p8w4d"] }] }));
   const written = await brain(["proposal", "new", "--input", inputFile, "--brain", root, "--now", NOW, "--json"]);

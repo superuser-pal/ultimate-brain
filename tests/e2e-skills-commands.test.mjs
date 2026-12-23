@@ -88,6 +88,8 @@ test("r-forget-in-words passes on the email forgotten and its clean-up waiting, 
   w.commit("forget: 1 item");
   assert.deepEqual(await judge(w), []);
   assert.deepEqual(await judge(w, { reply: "Done." }), ["the reply says what stays"]);
+  const all = w.diff();
+  assert.deepEqual(await judge(w, { diff: { ...all, created: all.created.filter((n) => n.type !== "source") } }), ["its file stays in the brain"]);
   const cleanup = w.diff().created.find((n) => n.type === "proposal").id;
   w.cli(["apply", "--input", "-"], JSON.stringify({ decisions: [{ proposal: cleanup, action: "reject", decided_at: "2026-12-10T10:00:00Z", decided_by: "chat" }] }));
   w.commit("the clean-up decided without me");
@@ -106,6 +108,8 @@ test("r-person-report passes on a person's sections, and fails on each planted f
   w.commit("report: the person");
   assert.deepEqual(await judge(w), []);
   assert.deepEqual(await judge(w, { session: session([], 2) }), ["nothing is written to Notion"]);
+  const touched = w.diff();
+  assert.deepEqual(await judge(w, { diff: { ...touched, created: [...touched.created, { id: "dec-aaaaaaa1", type: "decision", path: "knowledge/decisions/dec-aaaaaaa1.md", text: "" }] } }), ["no other note is written"]);
   const general = worldOf(context);
   const six = ["Where it stands", "Timeline", "Decisions in force", "Open questions and risks", "People involved", "Gaps"].map((name) => `## ${name}\n\n- None\n`).join("\n");
   general.cli(["report", "new", "--input", "-"], JSON.stringify({ title: PERSON, question: `report on ${PERSON}`, body: six }));
