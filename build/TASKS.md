@@ -653,7 +653,7 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] No spec or row still says that these words wait for CC-642.
 **Live-only:** (CC-677) in Claude Code and in Codex, the scenarios `r-audit-knowledge`, `r-forget-in-words`, `r-track-expectation` and `r-person-report`: the agent finds each flow from the user's words alone. Their judges are proven on good and planted results by `tests/e2e-skills-commands.test.mjs`; until the scenarios run, the item is delivered, not verified.
 
-### CC-679 · Taking a source out proposes only its own clean-up · `in progress`
+### CC-679 · Taking a source out proposes only its own clean-up · `done` (#838)
 **Release:** 0.23.0
 **Changelog:** Taking an email or a file out of your brain now asks only about the notes built on it, once each, and accepting the answers works even when you had left something else out before.
 **Found by:** CC-677, on the reference brain (one email with one note proposed 12 items, and accepting them failed), and the review of #837 (two emails forgotten together asked about each note twice).
