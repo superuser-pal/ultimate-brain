@@ -757,7 +757,7 @@ A **Factory** is a working folder where agents build: a repo you linked, or any 
   - `.github/pull_request_template.md`, whose acceptance boxes are ticked with evidence: a test name, or a command and its output.
   - `AGENTS.md`, which says how a session takes a task from the Factory's open tasks and closes it once every criterion has its evidence.
 
-  With its work connected to Notion, your tasks in Notion say what you want, and `TASKS.md` holds the detailed plan that the overview reads. With its tasks kept in the repo, the overview, the repo's task count and an agent's recall (`brain recall --pack`, and opening recall with setting 9 on) read `TASKS.md`. The recall includes the Stopped line of each task in progress or in review, even before you commit it.
+  With its work connected to Notion, your tasks in Notion say what you want, and `TASKS.md` holds the detailed plan. With its tasks kept in the repo, `TASKS.md` holds them all, and the repo's task count reads it too. Either way, the overview and an agent's recall (`brain recall --pack`, and opening recall with setting 9 on) read `TASKS.md`. The recall includes the Stopped line of each task in progress or in review, even before you commit it.
 - **An existing repo** links as before. To use the same task format there, copy the sections into its `TASKS.md` and give its kit this task source:
 
   ```json

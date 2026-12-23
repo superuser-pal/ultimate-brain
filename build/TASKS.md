@@ -640,12 +640,13 @@ It covers every row of this release and the review's findings to date. It also r
 - **`expires`:** spec/schema.md §5 and §11 say who sets it and when (only a day the source states), on a new note at ingest and on an `update_fact` or `contradiction`. The two schemas, `proposal new`, `apply`, the held listing and the weekly row's detail carry it. brain-ingest says when to write it. Going back to an older CLI is in spec/skills-delivery.md §8.2.
 - **The expectation's weekly line** names its event, the tracked question's title, with the check beside it.
 - **Words:** CC-597 owns CC-564's twelve questions in the functional run. 0172 and CC-500 follow 0175's 2,850-word cap. 0168, docs/releasing.md and spec/skills-delivery.md §10.6 say that the public copy of the skills lives at its tags. A report's refresh rewrites the sections of its subject. 0117 points to where its open questions were answered.
-- **Left open, for the author:** 0117 §3 says that recall reads the Factory starter's `TASKS.md`, and spec/linked-repos.md §7.2 says that in connected mode it follows the existing rules, which return no work. This task changes neither.
+- **Recall in connected mode:** it reads the Factory starter's `TASKS.md` with the pattern `factory read` uses, as 0117 §3 says. spec/linked-repos.md §7.2 had departed from that accepted decision; it and spec/memory.md §5.1 now follow it.
 **Acceptance:**
 - [ ] A test writes a dated fact three ways (a new note, a new fact folded into its part, an approved change), lints the brain without an error and reads the three in the weekly line.
 - [ ] A value the user gives instead of the source's takes no `expires`; the same value with a later day moves the notice and is no change in Highlights.
 - [ ] `expires` is refused on any other kind of proposal and when it isn't a full date, and a held proposal is listed without it.
 - [ ] The weekly line of a due expectation reads right with any wording of its question, and shows the check.
+- [ ] In connected mode, `brain recall --pack` on a Factory starter's folder shows its open tasks and their Stopped lines from `TASKS.md`; a connected folder without that file, or without the starter, gives no work items, as before.
 - [ ] 0172, 0175, 0168, 0117, CC-500, CC-597, docs/releasing.md, docs/setup.md and spec/schema.md §16.4 say what this row's Output says.
 
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
