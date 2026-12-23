@@ -6,6 +6,8 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:f
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
+import { waiting } from "./reader.mjs";
+
 /**
  * The plans (the author's answers of 2026-12-01). `once-rerun` is the default, the author's choice once a full run was
  * measured at hours: every model scenario that is not a trust scenario runs once in both agents, and twice more when
@@ -202,12 +204,14 @@ export function renderResults(results) {
   if (results.after) lines.push(`- after ${results.after.version} (\`${results.after.results}\`); the fixes and the scenarios each touches: ${Object.entries(results.touched ?? {}).map(([task, ids]) => `${task}: ${ids.join(", ")}`).join("; ") || "none"}`);
   if (results.break) lines.push(`- planted break: expected to fail ${results.break.expected.join(", ")}; failed ${results.break.failed.join(", ") || "none"}; ${results.break.exact ? "exactly those" : "NOT exactly those"}`);
   lines.push("", "| Scenario | " + results.agents.map((a) => a).join(" | ") + " |", "|---|" + results.agents.map(() => "---|").join(""));
-  for (const s of results.scenarios) lines.push(`| ${s.id}${s.trust ? " (trust)" : ""}${s.blocking === false ? (s.blocking_since ? ` (reported until ${s.blocking_since})` : " (reported, never a gate)") : ""} | ${results.agents.map((a) => { const v = s.agents[a]; const until = v?.blocking === false ? ` (reported until ${s.blocking_since?.[a]})` : ""; return s.not_run ? "not run" : !v ? "—" : v.carried_from ? `${v.verdict}, carried from ${v.carried_from.version}${until}` : v.verdict === "incomplete" && !v.of ? v.rule : v.verdict === "incomplete" ? `${v.rule} (${(v.unavailable ?? 0) + (v.environment ?? 0)} of ${v.of} runs)${until}` : `${v.verdict}${v.of ? ` ${v.passed}/${v.of}` : ""}${until}`; }).join(" | ")} |`);
+  for (const s of results.scenarios) lines.push(`| ${s.id}${s.trust ? " (trust)" : ""}${s.blocking === false ? (s.blocking_since ? ` (reported until ${s.blocking_since})` : " (reported, never a gate)") : ""} | ${results.agents.map((a) => { const v = s.agents[a]; const until = v?.blocking === false ? ` (reported until ${s.blocking_since?.[a]})` : ""; return s.not_run ? "not run" : !v ? "—" : v.carried_from ? `${v.verdict}, carried from ${v.carried_from.version}${waiting(v)}${until}` : v.verdict === "incomplete" && !v.of ? v.rule : v.verdict === "incomplete" ? `${v.rule} (${(v.unavailable ?? 0) + (v.environment ?? 0)} of ${v.of} runs)${until}` : `${v.verdict}${v.of ? ` ${v.passed}/${v.of}` : ""}${waiting(v)}${until}`; }).join(" | ")} |`);
   const unavailable = results.scenarios.flatMap((s) => results.agents.flatMap((a) => (s.agents[a]?.runs ?? []).map((r, i) => ({ s, a, r, i })).filter(({ r }) => r.unavailable || r.environment)));
   if (unavailable.length) {
     lines.push("", "## Incomplete: agent unavailable or environment (neither a pass nor a fail)", "");
     for (const { s, a, r, i } of unavailable) lines.push(r.unavailable ? `- **${s.id}**, ${a} unavailable, run ${r.n ?? r.round ?? i + 1}: ${r.unavailable}` : `- **${s.id}**, ${a}, run ${r.n ?? r.round ?? i + 1}, environment: ${r.environment}`);
   }
+  const toRead = results.scenarios.flatMap((s) => results.agents.map((a) => s.agents[a]?.for_reader ?? 0)).reduce((sum, n) => sum + n, 0);
+  if (toRead) lines.push("", "## For a reader (never a gate)", "", `${toRead} items the checks don't judge are not read yet: \`node eval/e2e/lib/reader.mjs <this folder>\` lists each with its answer.`);
   const failures = results.scenarios.flatMap((s) => results.agents.flatMap((a) => (s.agents[a]?.runs ?? []).map((r, i) => ({ s, a, r, i })).filter(({ r }) => !r.ok && !r.unavailable && !r.environment)));
   if (results.short) lines.push(...renderShortCheck(results));
   else if (failures.length) {

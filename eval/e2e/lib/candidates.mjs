@@ -62,7 +62,7 @@ export function carryForward(results, later) {
       if (at.agents[agent]) continue;
       const selected = later.rerun[was.id]?.includes(agent);
       if (selected && v.verdict === "pass") at.agents[agent] = { verdict: "incomplete", rule: "not rerun on this candidate, though named or failed", runs: [] };
-      else at.agents[agent] = { verdict: v.verdict, carried_from: v.carried_from ?? from, runs: [], ...(v.blocking !== undefined ? { blocking: v.blocking } : {}) };
+      else at.agents[agent] = { verdict: v.verdict, carried_from: v.carried_from ?? from, runs: [], ...(v.for_reader ? { for_reader: v.for_reader } : {}), ...(v.blocking !== undefined ? { blocking: v.blocking } : {}) };
     }
   }
   for (const [id, wanted] of Object.entries(later.rerun)) for (const agent of wanted) {

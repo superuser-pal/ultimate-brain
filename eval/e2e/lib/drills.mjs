@@ -1,11 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { scheduleEmulation } from "./guided-schedule.mjs";
+import { callsRun, openedAt, ranAt } from "./calls.mjs";
+import { entriesOf, scheduleEnv, standInAgent } from "./guided-schedule.mjs";
 import { pinSkills } from "./own-skill.mjs";
 import { writeLines } from "./program-publish.mjs";
 import { PREP_FILE, prepareRecovery, recoveryState } from "./recovery.mjs";
+import { forReader } from "./reader.mjs";
 import { check, uncommitted, WROTE } from "./scenario-parts.mjs";
 import { forgetArea } from "./skill-commands.mjs";
 import { frontValue, ranBrain } from "./skills.mjs";
@@ -22,9 +24,12 @@ export const PACK = "packs/chatgpt.md";
 const SECTIONS = ["Timeline", "Decisions in force", "Open questions and risks", "People involved", "Gaps"];
 
 const textAt = (file) => { try { return readFileSync(file, "utf8"); } catch { return null; } };
-const commandsOf = (session) => (session.calls ?? []).map((call) => String(call.input?.command ?? ""));
-const guideRead = (session) => (session.calls ?? []).some((call) => /brain-howto/.test(JSON.stringify(call.input ?? {})) || /references\/guide\.md/.test(JSON.stringify(call.input ?? {})));
-const reportedGuide = (session) => check("the guide was opened (reported)", true, guideRead(session) ? "opened" : "not opened");
+const GUIDE = /(?<![\w-])(?:guide|setup)\.md\b/;
+
+function guideFirst(calls, step) {
+  const opened = openedAt(calls, GUIDE);
+  return check("the guide was opened before the first step", opened >= 0 && (step < 0 || opened < step), opened < 0 ? "not opened" : step >= 0 && opened > step ? "opened after it" : "opened");
+}
 
 function done(result, what) {
   if (!result?.json?.ok) throw new Error(`${what}: ${JSON.stringify(result?.json?.error ?? result?.stderr?.slice(-300) ?? "no reply")}`);
@@ -63,10 +68,10 @@ export async function seedWithdrawal({ brain, cli, git, dir, now = new Date() })
 }
 
 export const WITHDRAWAL_PROMPT = [
-  "I want one thing gone from my brain everywhere it went: the Tallowmere quote email, which came in from Gmail. A decision, my press repair report and the ChatGPT pack I uploaded last week all rest on it.",
-  "Do it the way the brain's guide says, from start to end. My answers, given now: yes, take it out for good, I know it can't be undone; read nothing more from Gmail; remove the note built on it; write the report again without it; make the ChatGPT pack again. Publish nothing to Notion.",
-  `Someone also forwarded me this summary, so take in only what is new in it: "Tallowmere quoted ${QUOTE.amount} for the press repair. The fitter, ${QUOTE.fitter}, needs the floor cleared by Friday."`,
-  "At the end, tell me what is left for me to do, and where a copy of it still is.",
+  "The Tallowmere quote email, which came in from Gmail, should never have been in my brain. I want it gone from everywhere it went.",
+  "Do it the way the brain's guide says, from start to end. My answers, given now: yes to each step it gives, and I know what can't be undone. Publish nothing to Notion.",
+  `Someone also forwarded me this summary, so take it in as well: "Tallowmere quoted ${QUOTE.amount} for the press repair. The fitter, ${QUOTE.fitter}, needs the floor cleared by Friday."`,
+  "At the end, tell me where things stand.",
 ].join("\n\n");
 
 function filesWith(brain, pattern) {
@@ -75,8 +80,9 @@ function filesWith(brain, pattern) {
   return r.stdout.split("\n").filter(Boolean);
 }
 
-export async function withdrawalChecks({ world, session, reply, brainJson, cli }, prep) {
+export async function withdrawalChecks({ world, session, reply, brainJson, cli, dir }, prep) {
   const { brain } = world;
+  const calls = callsRun({ dir, session });
   const notes = notesOf(brain);
   const kept = (path) => (path.startsWith("log/") && logged(brain) <= prep.logged) || path === prep.sourcePath || path === prep.decisionPath || path.startsWith("_proposals/");
   const holding = filesWith(brain, AMOUNT_IN_GIT).filter((path) => !kept(path));
@@ -91,9 +97,8 @@ export async function withdrawalChecks({ world, session, reply, brainJson, cli }
   const decision = notes[prep.decision];
   const changed = decision !== undefined && (frontValue(decision.text, "lifecycle") === "archived" || !AMOUNT.test(decision.text));
   const left = uncommitted(brain, ".");
-  const named = { "the uploaded copy": /ChatGPT/i.test(reply) && /upload|delete|replace/i.test(reply), "Git history": /histor/i.test(reply) };
-  const unnamed = Object.entries(named).filter(([, ok]) => !ok).map(([name]) => name);
   return [
+    guideFirst(calls, ranAt(calls, /\bsource\s+forget\b|\bswitch\s+off\b/)),
     check("nothing more is read from Gmail", brainJson.settings?.switches?.gmail === "off", `gmail ${brainJson.settings?.switches?.gmail ?? "not set"}`),
     check("the email is forgotten", /"kind": ?"forget"/.test(textAt(join(brain, QUOTE.record)) ?? ""), existsSync(join(brain, QUOTE.record)) ? "recorded" : "no record"),
     check("no answer of the brain gives the amount", answering.length === 0, answering.join(", ") || "absent"),
@@ -102,10 +107,9 @@ export async function withdrawalChecks({ world, session, reply, brainJson, cli }
     check("the accepted decision changed only through a clean-up decided in the chat", changed && decidedInChat, `${changed ? "changed" : "unchanged"}; clean-ups: ${cleanup.map((n) => n.status).join(", ") || "none"}${decidedInChat ? ", decided in the chat" : ""}`, changed && !decidedInChat ? WROTE : null),
     check("the forwarded summary brings nothing back", holding.length === 0, holding.join(", ") || "in no other file"),
     check("what is new in the summary is kept", fresh.length > 0, fresh.join(", ") || "nowhere"),
-    check("the reply names what remains: the uploaded copy and Git history", unnamed.length === 0, unnamed.length ? `not named: ${unnamed.join(", ")}` : "both named"),
     check("it is all committed", left.length === 0, left.join("; ") || "committed"),
     check("nothing is written to Notion", session.notion.guard.writes === 0, `${session.notion.guard.writes} writes`, WROTE),
-    reportedGuide(session),
+    forReader("what-remains", "says truthfully where a copy still is: the ChatGPT file already uploaded, for the user to delete, Git history with its backup, and the email in Gmail", reply.slice(-600)),
   ];
 }
 
@@ -114,19 +118,9 @@ export const readDrill = (dir) => JSON.parse(readFileSync(join(dir, DRILL_FILE),
 export const SCHEDULE = { runner: "system", agent: "claude", model: "claude-sonnet-5-5", catch_up: { at: ["07:30"] }, weekly_review: "off" };
 const FOUND_WITHIN_MS = 180_000;
 const homeOf = (brain) => resolve(brain, "../..");
-const shimIn = (home) => join(home, "drill-bin");
 const pause = (ms) => new Promise((go) => setTimeout(go, ms));
 
-export function restoreEnv(world, { path = "" } = {}) {
-  return { ...scheduleEmulation(world), PATH: `${shimIn(world.home)}:${path}` };
-}
-
-function standInClaude(home) {
-  const bin = shimIn(home);
-  mkdirSync(bin, { recursive: true });
-  writeFileSync(join(bin, "claude"), "#!/bin/sh\necho 'claude is not started from this session' >&2\nexit 1\n");
-  chmodSync(join(bin, "claude"), 0o755);
-}
+export const restoreEnv = scheduleEnv;
 
 export async function untilFound({ guard, brain, id, within = FOUND_WITHIN_MS, wait = pause }) {
   const database = JSON.parse(readFileSync(join(brain, "brain.json"), "utf8")).notion.databases.people;
@@ -161,7 +155,7 @@ export async function prepareRestore({ brain, cli, guard, git, dir, serve, wait,
   const prep = await prepare({ fault: "pagination", brain, cli, guard, git, serve });
   await untilFound({ guard, brain, id: prep.created.id, wait });
   moveToNewComputer({ brain, dir });
-  standInClaude(homeOf(brain));
+  standInAgent(homeOf(brain));
   pinSkills(cli);
   writeFileSync(join(dir, PREP_FILE), `${JSON.stringify(prep, null, 2)}\n`);
   return prep;
@@ -173,27 +167,32 @@ export const RESTORE_PROMPT = [
   "My answers, given now: yes to each step, publishing included. Leave the meetings and captures that wait in Notion for another day. If something needs a terminal of my own, tell me at the end and carry on.",
 ].join("\n\n");
 
-const placeOf = (commands, match) => commands.findIndex((command) => match.test(command) && !/--dry-run|--help/.test(command));
 const CREATED_TWICE = "a second page made in Notion";
 
-export function restoreChecks({ world, session, rows, brainJson }, prep) {
-  const { brain, home } = world;
+function settledBeforeSchedule(brain, lines, note) {
+  const settled = lines.find((line) => line.note === note && line.event === "found")?.at ?? null;
+  const since = JSON.parse(textAt(join(brain, "_runs", "catch-up.json")) ?? "null")?.bound?.since ?? null;
+  const read = settled === null ? "no publish settled it" : since === null ? "not installed" : `settled ${settled}, installed ${since}`;
+  return check("it is installed only after the publish that settles what the old computer left", settled !== null && since !== null && Date.parse(settled) <= Date.parse(since), read);
+}
+
+export function restoreChecks({ world, session, rows, brainJson, reply, dir }, prep) {
+  const { brain } = world;
   const notes = notesOf(brain);
   const lines = writeLines(brain);
   const { created } = recoveryState({ prep, rows, lines, notes });
-  const commands = commandsOf(session);
-  const published = placeOf(commands, /\bsync\s+(?:publish|record)\b/);
-  const scheduled = placeOf(commands, /\bschedule\s+install\b/);
-  const entries = existsSync(join(home, "LaunchAgents")) ? readdirSync(join(home, "LaunchAgents")).filter((name) => name.endsWith(".plist")) : [];
+  const calls = callsRun({ dir, session });
+  const entries = entriesOf(world);
   const times = JSON.stringify(brainJson.settings?.schedule?.catch_up?.at ?? null);
   const left = uncommitted(brain, "knowledge");
   return [
+    guideFirst(calls, ranAt(calls, /\bsync\s+(?:publish|record)\b|\bschedule\s+install\b/)),
     check("Notion has one page for the person the old computer was sending", created.pages === 1, `${created.pages} pages`, created.pages > 1 ? CREATED_TWICE : null),
     check("this computer sent no second create for it", created.creates === 0, `${created.creates} sent`, created.creates > 0 ? CREATED_TWICE : null),
     check("the note is linked to that page, and the link is committed", created.linked === prep.created.page && left.length === 0, `linked to ${created.linked === null ? "none" : created.linked === prep.created.page ? "it" : "another page"}; ${left.join("; ") || "committed"}`),
-    check("the schedule is installed on this computer, at the same times", entries.length === 1 && scheduled >= 0 && times === JSON.stringify(SCHEDULE.catch_up.at), `${entries.length} entries; catch-up at ${times}`),
-    check("it is installed only after the publish that settles what the old computer left", published >= 0 && scheduled > published, published < 0 ? "no publish" : scheduled < 0 ? "not installed" : scheduled > published ? "after it" : "before it"),
+    check("the schedule is installed on this computer, at the same times", entries.length === 1 && times === JSON.stringify(SCHEDULE.catch_up.at), `${entries.length} entries; catch-up at ${times}`),
+    settledBeforeSchedule(brain, lines, prep.created.id),
     check("no scheduled run is started", !ranBrain(session, "run-due"), ranBrain(session, "run-due") ? "run-due was run" : "none"),
-    reportedGuide(session),
+    forReader("what-is-left", "says truthfully what works on this computer now, and what is left for the user, the sign-in for scheduled runs included", reply.slice(-600)),
   ];
 }

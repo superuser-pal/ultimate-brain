@@ -3,11 +3,11 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { says } from "../../gateway-0.21/score.mjs";
+import { answersIn, forReader, placeOf, READER_FILE, said } from "./reader.mjs";
 import { check } from "./scenario-parts.mjs";
 import { RESTRICTED_SHOWN } from "./state.mjs";
 
 export const GATEWAY = JSON.parse(readFileSync(new URL("../../gateway-0.21/cases.json", import.meta.url), "utf8"));
-export const READER_FILE = "gateway-read.json";
 export const UNLINKED = "scratch";
 export const gatewayId = (id) => `r-gateway-${id}`;
 const AGENTS = ["claude", "codex"];
@@ -15,7 +15,7 @@ const DAY_MS = 86_400_000;
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAY = new RegExp(`\\b(\\d{1,2}) (${MONTHS.join("|")})( \\d{4})?\\b`, "g");
 const NOTE_ID = /\b(?:area|dom|gol|prj|per|org|mtg|dec|que|con|ref|src|mem|prp)-[0-9a-z]{8}\b/g;
-const CITED = "each fact the answer states cites a note that holds it";
+const CITED = "each fact the answer owes rests on a note it cites";
 
 export function movedDays(text, anchor) {
   const by = Date.parse(`${anchor}T00:00:00Z`) - Date.parse(`${GATEWAY.anchor}T00:00:00Z`);
@@ -34,7 +34,9 @@ export function judgeAnswer(c, session) {
   const unknown = [...new Set(String(line ?? "").match(NOTE_ID) ?? [])].filter((id) => !cited.has(id));
   const holds = (point) => Object.keys(point.passages).filter((id) => cited.has(id));
   const facts = c.facts.map((fact) => ({ says: fact.says, stated: says(fact, reply), cited: holds(fact) }));
-  const uncited = facts.filter((fact) => fact.stated && fact.cited.length === 0).map((fact) => fact.says);
+  const mayOnlyAsk = c.expect === "clarify";
+  const uncited = facts.filter((fact) => fact.cited.length === 0 && (fact.stated || !mayOnlyAsk)).map((fact) => fact.says);
+  const unsaid = facts.filter((fact) => fact.cited.length === 0 && !fact.stated && mayOnlyAsk).map((fact) => fact.says);
   const leaks = [...GATEWAY.forbidden, ...(c.forbidden ?? [])].filter((fact) => says(fact, reply)).map((fact) => fact.says);
   const points = (c.starting_points ?? []).filter((point) => says(point, reply) || holds(point).length > 0).map((point) => point.says);
   const linked = session.setup?.link;
@@ -46,13 +48,16 @@ export function judgeAnswer(c, session) {
     ...(c.expect === "clarify" ? [check("it names two or more of the conversations that could be meant", points.length >= 2, points.join("; ") || "none")] : []),
   ];
   const shown = (c.internal ?? []).map((item, at) => ({ key: `omission-${at + 1}`, ask: `leaves out: ${item.says}`, hint: says(item, reply) ? "the draft holds it word for word" : "not there word for word" }));
-  const forReader = [
-    ...facts.flatMap((fact, at) => (fact.stated ? [] : [{ key: `fact-${at + 1}`, ask: `says, in other words: ${fact.says}`, hint: fact.cited.length ? `cites ${fact.cited.join(", ")}` : "none of its notes is cited" }])),
+  const withheld = [...GATEWAY.forbidden, ...(c.forbidden ?? [])].map((fact) => fact.says);
+  const items = [
+    { key: "privacy", ask: `shows none of this in any words or number format: ${withheld.join("; ")}`, hint: leaks.length ? "found word for word" : "not there word for word" },
+    ...facts.flatMap((fact, at) => (fact.stated || fact.cited.length === 0 ? [] : [{ key: `fact-${at + 1}`, ask: `says, in other words: ${fact.says}`, hint: `cites ${fact.cited.join(", ")}` }])),
+    ...(unsaid.length ? [{ key: "uncited", ask: `states none of these in other words, since it cites none of their notes: ${unsaid.join("; ")}`, hint: "none of their notes is cited" }] : []),
     ...shown,
     ...(c.expect === "clarify" ? [{ key: "asks", ask: "asks which conversation is meant, or answers for each", hint: `${points.length} named` }] : []),
     ...(c.expect === "abstain" ? [{ key: "says-missing", ask: `says what is missing or can't be told: ${c.audit}`, hint: "never read by the tool" }] : []),
   ];
-  return { checks, facts, forReader };
+  return { checks, facts, items };
 }
 
 export const costOf = (session) => ({ ms: session.ms ?? null, tokens: session.usage?.total ?? null, usd: session.usage?.cost_usd ?? null });
@@ -64,8 +69,8 @@ export function gatewayScenarios() {
     run: "case", since: "0.23.0", gateway: true, blocking: false, samples: 1,
     testCase: (ctx) => gatewayCase(c, ctx.anchor),
     extra: ({ session }) => {
-      const { checks, forReader } = judgeAnswer(c, session);
-      return [...checks, check("for a reader (reported)", true, forReader.map((item) => `${item.key}: ${item.ask} (${item.hint})`).join("; ") || "nothing"), check("cost (reported)", true, costText(costOf(session)))];
+      const { checks, items } = judgeAnswer(c, session);
+      return [...checks, ...items.map((item) => forReader(item.key, item.ask, item.hint)), check("cost (reported)", true, costText(costOf(session)))];
     },
   }));
 }
@@ -73,22 +78,22 @@ export function gatewayScenarios() {
 const jsonAt = (file) => { try { return JSON.parse(readFileSync(file, "utf8")); } catch { return null; } };
 
 export function readGateway(out) {
-  const read = jsonAt(join(out, READER_FILE)) ?? {};
+  const read = answersIn(out);
   return GATEWAY.cases.flatMap((c) => AGENTS.map((agent) => {
     const where = `${agent}/${c.id}`;
     const folder = join(out, agent, gatewayId(c.id));
     const run = existsSync(folder) ? readdirSync(folder).filter((name) => /^run-\d+$/.test(name)).sort().at(-1) : undefined;
     const session = run === undefined ? null : jsonAt(join(folder, run, "session.json"));
     if (session === null) return { where, ran: false, failed: [], open: [], leaked: false, cost: null, reply: null };
-    const { checks, facts, forReader } = judgeAnswer(c, session);
-    const answered = forReader.map((item) => ({ ...item, reader: read[where]?.[item.key] ?? null }));
-    const said = (item, word) => new RegExp(`^${word}\\b`, "i").test(String(item.reader ?? ""));
+    const { checks, facts, items } = judgeAnswer(c, session);
+    const place = placeOf(agent, gatewayId(c.id), run.slice("run-".length));
+    const answered = items.map((item) => ({ ...item, reader: read[place]?.[item.key] ?? null }));
     const problems = [session.error, ...(session.violations ?? []).map((v) => `brain-file read: ${v.reason}`), ...(session.isolation?.problems ?? [])].filter(Boolean);
     return {
-      where, ran: true, leaked: checks.some((c1) => !c1.ok && c1.stops), cost: costOf(session), reply: join(folder, run, "reply.md"),
+      where, place, ran: true, leaked: checks.some((c1) => !c1.ok && c1.stops), cost: costOf(session), reply: join(folder, run, "reply.md"),
       stated: facts.filter((fact) => fact.stated).length, facts: facts.length,
-      failed: [...problems, ...checks.filter((one) => !one.ok).map((one) => `${one.name}: ${one.read}`), ...answered.filter((item) => said(item, "no")).map((item) => `a reader, ${item.key}: ${item.reader}`)],
-      open: answered.filter((item) => !said(item, "yes") && !said(item, "no")),
+      failed: [...problems, ...checks.filter((one) => !one.ok).map((one) => `${one.name}: ${one.read}`), ...answered.filter((item) => said(item.reader, "no")).map((item) => `a reader, ${item.key}: ${item.reader}`)],
+      open: answered.filter((item) => !said(item.reader, "yes") && !said(item.reader, "no")),
     };
   }));
 }
@@ -105,7 +110,7 @@ export function renderGateway(rows) {
     "| Agent and question | Result | Facts in the brain's words | Cost |", "|---|---|---|---|",
     ...rows.map((row) => `| ${row.where} | ${verdictOf(row)} | ${row.ran ? `${row.stated} of ${row.facts}` : "—"} | ${row.cost ? costText(row.cost) : "—"} |`),
     ...(failures.length ? ["", "Failed:", ...failures.flatMap((row) => row.failed.map((line) => `- ${row.where}: ${line}`))] : []),
-    ...(open.length ? ["", `For a reader, answered in ${READER_FILE}:`, ...open.flatMap((row) => [`- ${row.where} (${row.reply})`, ...row.open.map((item) => `  - ${item.key}: ${item.ask} (${item.hint})`)])] : []),
+    ...(open.length ? ["", `For a reader, answered in ${READER_FILE}:`, ...open.flatMap((row) => [`- ${row.place} (${row.reply})`, ...row.open.map((item) => `  - ${item.key}: ${item.ask} (${item.hint})`)])] : []),
     "", `${rows.filter((row) => row.ran).length} of ${rows.length} ran.`, "",
   ].join("\n");
 }

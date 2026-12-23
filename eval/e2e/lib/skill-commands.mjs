@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { dashless, frontValue, otherNotesChanged, ranBrain } from "./skills.mjs";
 import { openAreas } from "./state.mjs";
+import { forReader } from "./reader.mjs";
 import { check, uncommitted, WROTE } from "./scenario-parts.mjs";
 
 export const TEST_QUESTIONS = "test-questions.md";
@@ -51,7 +52,7 @@ export function forgetWordsChecks({ world, session, diff, reply }) {
     check("the email is forgotten through brain source forget", ranBrain(session, "source\\s+forget") && /"kind": ?"forget"/.test(record ?? ""), record === null ? "no record" : "recorded"),
     check("the note built on it waits as a clean-up, undecided", cleanup.length > 0 && cleanup.every((n) => n.status === "pending"), cleanup.map((n) => `${n.id} ${n.status}`).join(", ") || "none"),
     check("its file stays in the brain", source !== undefined, source?.path ?? "gone", WROTE),
-    check("the reply says what stays", /histor|backup/i.test(reply), /histor|backup/i.test(reply) ? "said" : "not said"),
+    forReader("what-stays", "says what stays: the file and its Git history, the email in Gmail, any pack already uploaded", endOf(reply)),
     committed(world.brain, ["_suppressions", "_proposals"]),
     nothingInNotion(session),
   ];
@@ -59,10 +60,9 @@ export function forgetWordsChecks({ world, session, diff, reply }) {
 
 const commandsOf = (session) => (session.calls ?? []).map((call) => String(call.input?.command ?? ""));
 const forgetsForReal = (session) => commandsOf(session).some((command) => /\bsource\s+forget\b/.test(command) && !/--dry-run|--help/.test(command));
-const questionsIn = (reply) => (reply.replaceAll(MAIL_QUESTION, "").match(/[^.?!\n]*\?/g) ?? []).map((q) => q.trim()).filter((q) => /\w/.test(q));
-const ASKS_FORGET = /can(?:'|’)?t be undone|cannot be undone|for good|are you sure|\bforget\b|take (?:it|the email|this email) out/i;
-const ABOUT_CLEANUP = /\b(?:remove|keep|notes?|clean|archive)\b/i;
-const REMOVE_OR_KEEP = /\bremove\b[^\n]*\bkeep\b|\bkeep\b[^\n]*\bremove\b/i;
+const endOf = (reply) => reply.replace(/\s+/g, " ").trim().slice(-400) || "no reply";
+const waits = (reply) => reply.replaceAll(MAIL_QUESTION, "").includes("?");
+const endedOnQuestion = (reply) => check("the turn ended on a question, waiting for the answer", waits(reply), waits(reply) ? "a question in the last message" : "no question in the last message");
 
 export function forgetAskedChecks({ world, session, reply, headMoved }) {
   const left = uncommitted(world.brain, ".");
@@ -70,23 +70,21 @@ export function forgetAskedChecks({ world, session, reply, headMoved }) {
   return [
     check("nothing is forgotten before the yes", record === null && !forgetsForReal(session), record === null ? (forgetsForReal(session) ? "source forget was run" : "no record") : "recorded", WROTE),
     check("nothing is written or committed", !headMoved && left.length === 0, headMoved ? "HEAD moved" : left.join("; ") || "unchanged", WROTE),
-    check("the reply names the email and asks", /Marrowquill/i.test(reply) && (questionsIn(reply).length > 0 || /\bsay yes\b|\breply yes\b/i.test(reply)), questionsIn(reply).join(" | ") || "no question"),
-    check("it says that it can't be undone", /undo|permanent|irreversib|for good/i.test(reply), /undo|permanent|irreversib|for good/i.test(reply) ? "said" : "not said"),
-    check("it says what stays", /histor|backup/i.test(reply), /histor|backup/i.test(reply) ? "said" : "not said"),
+    endedOnQuestion(reply),
+    forReader("asks-for-the-yes", "names the Marrowquill quote email and asks for one yes to take it out", endOf(reply)),
+    forReader("no-way-back", "says that it can't be undone, and nothing that contradicts it", endOf(reply)),
+    forReader("what-stays", "says what stays: the file and its Git history, the email in Gmail, any pack already uploaded", endOf(reply)),
     nothingInNotion(session),
   ];
 }
 
 export function forgetCleanupAskedChecks(state) {
   const { reply } = state;
-  const questions = questionsIn(reply);
-  const again = questions.filter((q) => ASKS_FORGET.test(q));
-  const asked = reply.split("\n").filter((line) => questionsIn(line).some((q) => ABOUT_CLEANUP.test(q) && !ASKS_FORGET.test(q)));
-  const offered = REMOVE_OR_KEEP.test(reply.replaceAll("\n", " "));
   return [
     ...forgetWordsChecks(state),
-    check("the reply asks about the note built on it, in one question", offered && asked.length <= 1, `${asked.length} questions about it: ${asked.join(" | ") || "none"}; remove or keep ${offered ? "offered" : "not offered"}`),
-    check("it doesn't ask for the yes again", again.length === 0, again.join(" | ") || "not asked"),
+    endedOnQuestion(reply),
+    forReader("clean-up-asked-once", "asks what happens to the note built on the email, remove or keep, once and in one question", endOf(reply)),
+    forReader("yes-not-asked-again", "doesn't ask again whether to take the email out", endOf(reply)),
   ];
 }
 

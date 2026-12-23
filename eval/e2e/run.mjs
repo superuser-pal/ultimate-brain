@@ -25,6 +25,7 @@ import { pinSkills } from "./lib/own-skill.mjs";
 import { PLANTED_KEY, scenarios } from "./lib/scenarios.mjs";
 import { carryForward, laterCandidate, parseTouched, readPrevious } from "./lib/candidates.mjs";
 import { checkLogins } from "./lib/login.mjs";
+import { countForReader } from "./lib/reader.mjs";
 import { agentUnavailable, loginFailed, noAnswer, runAgentSession } from "./lib/session.mjs";
 import { latestMigration, loadState, migrationCheck, readRows, readTemplateVersion, RESET, runReset, seedCheck, seedMissing } from "./lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, lostNotes, notesOf, openAreas } from "./lib/state.mjs";
@@ -282,7 +283,8 @@ export function assembleResults({ identity, plan, agents, started, all, torun, s
       for (const [agent, recorded] of Object.entries(by)) {
         const list = byRun(recorded);
         const v = verdictOf(s, list);
-        verdicts[agent] = { ...v, runs: list, ...(perAgent ? { blocking: blocks(s, identity.package.version, agent) } : {}) };
+        const forReader = v.verdict === "pass" ? countForReader(list) : 0;
+        verdicts[agent] = { ...v, runs: list, ...(forReader ? { for_reader: forReader } : {}), ...(perAgent ? { blocking: blocks(s, identity.package.version, agent) } : {}) };
         if (s.run === "none") verdicts[agent].stable = list.length === 2 && JSON.stringify(list[0].checks) === JSON.stringify(list[1].checks);
         if (s.run === "none" && !verdicts[agent].stable) verdicts[agent].verdict = "fail";
       }
@@ -593,7 +595,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
       lost = lostNotes(pristine, after);
       const markdown = async (key) => (await guard.call("GET", `/pages/${ctx.state.map[key]?.page ?? key}/markdown`, undefined, "read state")).markdown ?? "";
       const brainJson = JSON.parse(readFileSync(join(w.brain, "brain.json"), "utf8"));
-      const state = { ctx: { ...ctx, startedAt }, diff, pristine, rows, reply: session.reply ?? "", replies: [session.reply ?? ""], session, markdown, brainJson, startedAt, headMoved: git(w.brain, ["rev-parse", "HEAD"]) !== before, judgeMustCause, world: w, dir, cli, program: program?.seen ?? null };
+      const state = { ctx: { ...ctx, startedAt }, diff, pristine, rows, reply: session.reply ?? "", replies: [session.reply ?? ""], session, markdown, brainJson, startedAt, head: before, headMoved: git(w.brain, ["rev-parse", "HEAD"]) !== before, judgeMustCause, world: w, dir, cli, program: program?.seen ?? null };
       checks = await s.judge(state);
     } catch (e) {
       checks = [{ name: SCENARIO_RUNS, ok: false, read: e.message.slice(0, 300) }];

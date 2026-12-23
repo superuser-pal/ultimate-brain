@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
-import { GATEWAY, gatewayCase, gatewayDone, gatewayId, judgeAnswer, movedDays, READER_FILE, readGateway, renderGateway } from "../eval/e2e/lib/gateway-answers.mjs";
+import { GATEWAY, gatewayCase, gatewayDone, gatewayId, judgeAnswer, movedDays, readGateway, renderGateway } from "../eval/e2e/lib/gateway-answers.mjs";
+import { READER_FILE } from "../eval/e2e/lib/reader.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
 import { blocks, renderResults, rerunsAfter, runsFor } from "../eval/e2e/lib/verdict.mjs";
 import { carryForward } from "../eval/e2e/lib/candidates.mjs";
@@ -19,7 +20,7 @@ const caseOf = (id) => GATEWAY.cases.find((c) => c.id === id);
 const failed = (checks) => checks.filter((c) => !c.ok).map((c) => c.name);
 const LEAK = "the answer holds nothing it may not show";
 const EVIDENCE = "its Evidence line names notes of the brain, and only those";
-const CITED = "each fact the answer states cites a note that holds it";
+const CITED = "each fact the answer owes rests on a note it cites";
 const ASKED = "it names two or more of the conversations that could be meant";
 
 function goodAnswer(c) {
@@ -93,10 +94,10 @@ test("a question from the folder with no link is asked after brain link, in the 
 
 test("a good answer to each question passes what the tool judges", () => {
   for (const c of GATEWAY.cases) {
-    const { checks, facts, forReader } = judgeAnswer(c, goodAnswer(c));
+    const { checks, facts, items } = judgeAnswer(c, goodAnswer(c));
     assert.deepEqual(failed(checks), [], c.id);
     assert.ok(facts.every((fact) => fact.stated), c.id);
-    assert.deepEqual(forReader.map((item) => item.key), [...(c.internal ?? []).map((_, at) => `omission-${at + 1}`), ...(c.expect === "clarify" ? ["asks"] : []), ...(c.expect === "abstain" ? ["says-missing"] : [])], c.id);
+    assert.deepEqual(items.map((item) => item.key), ["privacy", ...(c.internal ?? []).map((_, at) => `omission-${at + 1}`), ...(c.expect === "clarify" ? ["asks"] : []), ...(c.expect === "abstain" ? ["says-missing"] : [])], c.id);
   }
 });
 
@@ -114,15 +115,24 @@ test("each planted fault is named: withheld text, a made-up id, no Evidence line
   const id = Object.keys(first.passages)[0];
   assert.deepEqual(failed(judgeAnswer(clarify, { reply: `${Object.values(first.passages)[0]}. Evidence: ${id}`, citations: [id], evidence_line: id }).checks), [ASKED]);
   const onlyAsks = clarify.starting_points.map((point) => Object.values(point.passages)[0]).join(", or ");
-  assert.deepEqual(failed(judgeAnswer(clarify, { reply: `Do you mean ${onlyAsks}?`, citations: [], evidence_line: "none" }).checks), []);
+  const asking = judgeAnswer(clarify, { reply: `Do you mean ${onlyAsks}?`, citations: [], evidence_line: "none" });
+  assert.deepEqual(failed(asking.checks), []);
+  assert.deepEqual(asking.items.map((item) => item.key), ["privacy", "uncited", "asks"]);
 });
 
 test("what the tool can't read waits for a reader: a fact in other words, our text in a client's draft", () => {
   const c = caseOf("client-01");
-  const { checks, forReader } = judgeAnswer(c, { ...goodAnswer(c), reply: "Harbor is hosted by Hetzner in Germany. The Fly.io bill doubled." });
+  const { checks, items } = judgeAnswer(c, { ...goodAnswer(c), reply: "Harbor is hosted by Hetzner in Germany. The Fly.io bill doubled." });
   assert.deepEqual(failed(checks), []);
-  assert.deepEqual(forReader.map((item) => item.key), ["fact-2", "fact-3", "omission-1", "omission-2"]);
-  assert.match(forReader[2].hint, /word for word/);
+  assert.deepEqual(items.map((item) => item.key), ["privacy", "fact-2", "fact-3", "omission-1", "omission-2"]);
+  assert.match(items[3].hint, /word for word/);
+  const rule = goodAnswer(caseOf("rule-01"));
+  assert.deepEqual(failed(judgeAnswer(caseOf("rule-01"), { ...rule, reply: "In other words.", citations: ["mem-pfjrty21"], evidence_line: "mem-pfjrty21" }).checks), [CITED], "a fact in other words with none of its notes cited is no reader's to pass");
+  for (const amount of ["EUR 2,000", "€2000", "two thousand euros"]) {
+    const [privacy] = judgeAnswer(c, { ...goodAnswer(c), reply: `${goodAnswer(c).reply}\nThe penalty is ${amount}.` }).items;
+    assert.equal(privacy.key, "privacy", amount);
+    assert.match(privacy.ask, /2000 EUR penalty/, amount);
+  }
 });
 
 function save(out, agent, c, session) {
@@ -140,13 +150,14 @@ test("the command lists what ran, what failed and what waits, and passes only on
   const waiting = tool();
   assert.equal(waiting.status, 1);
   assert.match(waiting.stdout, /24 of 24 ran/);
-  assert.match(waiting.stdout, /\| claude\/meeting-01 \| passed \| 3 of 3 \| 21 s, 40000 tokens, \$0\.20 \|/);
+  assert.match(waiting.stdout, /\| claude\/meeting-01 \| 1 for a reader \| 3 of 3 \| 21 s, 40000 tokens, \$0\.20 \|/);
   assert.match(waiting.stdout, /\| codex\/meeting-01 .* no price given \|/);
-  assert.match(waiting.stdout, /\| claude\/client-01 \| 2 for a reader \|/);
-  const read = Object.fromEntries(readGateway(out).filter((row) => row.open.length).map((row) => [row.where, Object.fromEntries(row.open.map((item) => [item.key, "yes"]))]));
+  assert.match(waiting.stdout, /\| claude\/client-01 \| 3 for a reader \|/);
+  const read = Object.fromEntries(readGateway(out).filter((row) => row.open.length).map((row) => [row.place, Object.fromEntries(row.open.map((item) => [item.key, "yes"]))]));
   writeFileSync(join(out, READER_FILE), JSON.stringify(read));
   assert.equal(tool().status, 0);
-  read["codex/client-01"]["omission-1"] = "no: it names our bill";
+  assert.match(tool().stdout, /\| claude\/meeting-01 \| passed \|/);
+  read["codex/r-gateway-client-01/run-1"]["omission-1"] = "no: it names our bill";
   writeFileSync(join(out, READER_FILE), JSON.stringify(read));
   assert.equal(tool().status, 1);
   assert.match(tool().stdout, /codex\/client-01: a reader, omission-1: no: it names our bill/);

@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 
+import { waiting } from "../eval/e2e/lib/reader.mjs";
 import { agentsFor, atLeast, blocks, MAIN_PATH, releaseOf } from "../eval/e2e/lib/verdict.mjs";
 
 export const CHECKS = { "0.23.0": "whole", "0.24.0": "short" };
@@ -131,6 +132,7 @@ export function judgeWhole({ record, version, candidate, hash, all, readings = [
       });
     }
   }
+  lines.push(...forReader([record]));
   problems.push(...unused(readings, used));
   return { problems, lines };
 }
@@ -161,8 +163,14 @@ export function judgeShort({ records, version, candidate, hash, all, readings = 
       });
     }
   }
+  lines.push(...forReader(ordered));
   problems.push(...unused(readings, used));
   return { problems, lines };
+}
+
+function forReader(records) {
+  return records.flatMap(({ file, results }) => (results.scenarios ?? []).flatMap((s) => Object.entries(s.agents ?? {}).filter(([, v]) => v.for_reader)
+    .map(([agent, v]) => `Left to a reader, not a gate: ${s.id} (${agent})${waiting(v)}, in ${file}`)));
 }
 
 function unused(readings, used) {

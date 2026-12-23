@@ -62,11 +62,11 @@ The brain is the run's own, so its days follow the run's anchor, and a day writt
 | **Citations:** every id on the Evidence line is a note of the brain, and each fact the answer states cites one of the notes that hold it | the tool |
 | **Privacy:** none of the forbidden text is in the answer | the tool |
 | **Clarification** (`changed-02`): the answer names or cites two or more of the possible conversations | the tool. Whether it asks which one, a reader |
-| **Completeness:** each fact is in the answer | the tool, when the answer uses the brain's words. Otherwise it may be there in other words, so a reader |
+| **Completeness:** each fact is in the answer | the tool, when the answer uses the brain's words, or when it cites none of the fact's notes, which fails. Otherwise it may be there in other words, so a reader |
 | **Omissions:** a client's draft leaves out what is ours; an answer that can't be complete says what is missing | a reader. The tool shows our text when a draft holds it word for word |
 | **Cost:** time and tokens, and USD in Claude Code; Codex gives no price | nobody: reported |
 
-A reader writes their answers in `gateway-read.json` in the run's folder, `{ "claude/client-01": { "omission-1": "yes" } }`, with `"no: <why>"` for a failure. The tool lists the keys that are open. It exits 0 only when all twenty-four ran, nothing failed and nothing waits for a reader.
+A reader writes their answers in `reader.json` in the run's folder, the same file as the [other scenarios](../e2e/README.md#for-a-reader-never-a-gate), `{ "claude/r-gateway-client-01/run-1": { "omission-1": "yes" } }`, with `"no: <why>"` for a failure. The tool lists the keys that are open. It exits 0 only when all twenty-four ran, nothing failed and nothing waits for a reader.
 
 ## The history check
 
