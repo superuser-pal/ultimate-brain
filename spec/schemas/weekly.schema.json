@@ -822,7 +822,7 @@
               },
               "carried_to": { "description": "The week its pending items moved to (§15.6), else null.", "anyOf": [{ "$ref": "#/$defs/week" }, { "type": "null" }] },
               "expectations": {
-                "description": "0.23.0 (weekly-review.md §17.3): each A label of a due expectation → its open question, task page, due date and the question's version read by record. In place of a proposal: a tick never answers it. handled is written by cleanup ticks once the row has nothing left to ask about it: not_yet (the user's answer, --not-yet) or unticked (declined for this week). The question stays open.",
+                "description": "0.23.0 (weekly-review.md §17.3): each A label of a due expectation → its open question, task page, due date and the question's version read by record. In place of a proposal: a tick never answers it. handled is written by cleanup ticks once the row has nothing left to ask about it: not_yet (the user's answer, --not-yet) or unticked (declined for this week). note is the hash of the Your note the not_yet answered: a later, different note is asked. The question stays open.",
                 "type": "object",
                 "propertyNames": { "pattern": "^A[1-9]\\d*$" },
                 "additionalProperties": {
@@ -834,7 +834,8 @@
                     "task": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
                     "due": { "$ref": "#/$defs/date" },
                     "version": { "$ref": "#/$defs/hash" },
-                    "handled": { "enum": ["not_yet", "unticked"] }
+                    "handled": { "enum": ["not_yet", "unticked"] },
+                    "note": { "$ref": "#/$defs/hash" }
                   }
                 }
               },

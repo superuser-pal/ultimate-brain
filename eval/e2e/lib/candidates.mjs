@@ -28,6 +28,7 @@ export function readPrevious(folder) {
 }
 
 const candidateNumber = (version) => Number(/-rc\.(\d+)$/.exec(version)?.[1] ?? NaN);
+const answered = (s, verdict) => verdict === "pass" || (s.blocking === false && verdict === "fail");
 const verdictIn = (previous, id, agent) => previous.scenarios?.find((s) => s.id === id)?.agents?.[agent]?.verdict;
 const ranIn = (s, agents) => (s.run === "none" ? ["none"] : agentsFor(s, agents));
 
@@ -47,7 +48,7 @@ export function laterCandidate({ previous, file, version, hash, plan, agents, al
   const rerun = {};
   for (const s of all.filter((x) => inPlan(x, plan, version))) {
     const its = ranIn(s, agents);
-    const chosen = (s.run === "none" && !same) || named.includes(s.id) ? its : its.filter((agent) => verdictIn(previous, s.id, agent) !== "pass");
+    const chosen = (s.run === "none" && !same) || named.includes(s.id) ? its : its.filter((agent) => !answered(s, verdictIn(previous, s.id, agent)));
     if (chosen.length) rerun[s.id] = chosen;
   }
   return { same, rerun, touched, after: { version: was.version, hash: was.hash, results: file }, previous };

@@ -208,7 +208,7 @@ export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, 
       const note = get(question);
       const text = expectationQuestion(`[${clip(event, 120)}](${taskUrl(task)})`, shortDate(due), clip(check, 120));
       row.A.push({ label, proposal: "", text: `${label} · ${text}` });
-      row.expectations[label] = { question, task, due, version: hashOf(note?.raw ?? ""), ...(kept !== undefined && previousExpectations[kept]!.handled !== undefined ? { handled: previousExpectations[kept]!.handled } : {}) };
+      row.expectations[label] = { question, task, due, version: hashOf(note?.raw ?? ""), ...(kept !== undefined && previousExpectations[kept]!.handled !== undefined ? { handled: previousExpectations[kept]!.handled } : {}), ...(kept !== undefined && previousExpectations[kept]!.note !== undefined ? { note: previousExpectations[kept]!.note } : {}) };
       continue;
     }
     const proposal = proposalOf(item);

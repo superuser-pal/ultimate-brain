@@ -23,6 +23,8 @@ The launcher gives you the task id, its worktree (`../ub-<task-id>`, made by `sc
 
 Any other command that takes more than a few minutes also goes in the background: end your turn, and its end wakes you.
 
+While tests run here, edit nothing in this worktree, `npm run skills` and a merge included: they run the CLI and read `.agents/skills/` from it, and a file that changes under them fails them at random.
+
 ## When you are continued
 - **Findings:** fix every `P1`, and the `P2`s along the way. Push and report the new head.
 - **A conflict with `main`:** merge `main` in. Rebuild the skills copy with `npm run skills` instead of resolving `.agents/skills/` by hand. Run the tests of each file that conflicted.

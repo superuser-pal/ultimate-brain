@@ -975,7 +975,7 @@ On synthetic data:
 
 ### 16.3 The paragraph and its size
 
-The paragraph of cli/link.md, "Where things go", is the whole of this section in the folder's block: 62 words. With all three skills linked, a Project, an Area and a Domain of one-word titles, the recall paragraph, the Factory paragraph and the longest response style, the block is 633 words and at most **650**, counted as `scripts/word-budget.mjs` counts the brain's block; a test holds it. The titles are the user's, so only they can make a block longer. The rules themselves are in the skill's reference, not in the block.
+The paragraph of cli/link.md, "Where things go", is the whole of this section in the folder's block: 63 words. With all three skills linked, a Project, an Area and a Domain of one-word titles, the recall paragraph, the Factory paragraph and the longest response style, the block is 633 words and at most **650**, counted as `scripts/word-budget.mjs` counts the brain's block; a test holds it. The titles are the user's, so only they can make a block longer. The rules themselves are in the skill's reference, not in the block.
 
 ### 16.4 Acceptance (0.23.0)
 

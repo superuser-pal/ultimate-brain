@@ -38,6 +38,7 @@ import { changeText, dayMonthYear, NOTION_PROPERTY, notionValueWords } from "./w
 import { readState, type ExpectationSlot, type RowSlot } from "./weekly-state.ts";
 import { localNotes, namingLocal, restsOnLocal, type LocalNotes } from "./reach.ts";
 import { viewLinks } from "./report-body.ts";
+import { followsTask, openQuestion } from "./weekly-additions.ts";
 import { ORPHAN_DATABASES, orphanScope, planNoNote, planOrphans, sortOrphans, type OrphanHeld, type OrphanReads, type PlannedOrphan } from "./orphans.ts";
 
 export const DATABASES: readonly string[] = snapshotDatabases();
@@ -1114,7 +1115,7 @@ function weeklyRow(note: Note, workspace: Workspace): { week: string; slots: Rec
 function weeklyDecided(note: Note, workspace: Workspace): boolean {
   const row = weeklyRow(note, workspace);
   if (row !== null) {
-    const asked = Object.values(row.expectations).some((slot) => { if (slot.handled !== undefined) return false; const a = workspace.get(slot.question)?.attributes; return a !== undefined && a.answer === undefined && a.dropped === undefined && a.lifecycle !== "archived"; });
+    const asked = Object.values(row.expectations).some((slot) => { const question = workspace.get(slot.question); return slot.handled === undefined && followsTask(question, slot.task) && openQuestion(question); });
     return !asked && Object.entries(row.slots).filter(([label]) => !label.startsWith("U")).every(([, slot]) => {
       const a = workspace.get(slot.proposal)?.attributes;
       return a === undefined || ["applied", "rejected", "closed"].includes(String(a.status)) || a.weekly !== row.week;
@@ -1421,10 +1422,6 @@ function taskFactory(workspace: Workspace, config: { properties: Record<string, 
   const factory = factoriesOf(workspace.config).find((entry) => entry.id === value && entry.archived !== true);
   if (factory === undefined) throw new BrainError("UNKNOWN_ID", `No Factory with id ${String(value)}, or it is archived`, [{ pointer: `/items/${index}/factory`, message: "does not exist" }]);
   return factory;
-}
-
-function openQuestion(note: Note): boolean {
-  return note.type === "question" && note.attributes.answer === undefined && note.attributes.dropped === undefined && note.attributes.lifecycle !== "archived";
 }
 
 export function renderQuestionTask(brain: Workspace, questionId: string, input: unknown): TaskPayloads {

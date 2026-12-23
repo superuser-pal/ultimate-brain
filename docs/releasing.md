@@ -230,7 +230,7 @@ On Windows, the same options with the paths and the token of step 3's command. I
 
 - every scenario without a model;
 - every scenario a fix since the last candidate touches: one that runs a skill, a command or a part of the run the fix changed. Name each before the run, with the fix it follows; it runs in both agents;
-- every scenario that failed or didn't finish on the last candidate, in the agent where it did.
+- every scenario that failed or didn't finish on the last candidate, in the agent where it did. One that is only reported (`blocking: false`, such as the gateway questions) and failed is carried: it never decides the release, so a fix names it when it should run again.
 
 Give the runner the last candidate's run folder and the touched scenarios, each after its fix:
 
