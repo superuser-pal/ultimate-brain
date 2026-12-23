@@ -2,6 +2,11 @@
 
 One line per task, under the release that ships it (decision 0038). From 0.4.0 on, `scripts/release.mjs` writes each section from the tasks' `**Changelog:**` lines in build/TASKS.md (decision 0039); don't edit those sections by hand. 0.3.x lines are hand-written.
 
+## 0.23.0-rc.1 — 2026-12-23
+
+
+Skills: ultimate-brain-skills 1.19.0-rc.1 (sha256-9b880e5f9f4f4badc0784426d4181eb351e57bf60ba7cc0fb6375c17bceefbb9)
+
 ## 0.22.0 — 2026-12-20
 
 - CC-528 (#760): development only: 0.22.0, sync in code and one manifest of the Notion space, is broken into tasks after its scope review.
