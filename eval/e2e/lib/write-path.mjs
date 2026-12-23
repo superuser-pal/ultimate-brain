@@ -27,9 +27,22 @@ function unrolled(script) {
     list.trim().split(/\s+/).map((value) => body.replaceAll(new RegExp(`"?\\$(?:\\{${name}\\}|${name}\\b)"?`, "g"), value)).join("\n"));
 }
 
+const LEADING = ["do", "then", "else", "if", "{", "!", "time", "env", "command"];
+
+function bare(words) {
+  const at = words.findIndex((word) => !/^[A-Za-z_]\w*=/.test(word) && !LEADING.includes(word));
+  return at < 0 ? [] : words.slice(at);
+}
+
+const isShell = (call) => call.tool === "Bash" || call.tool === "shell";
+function scriptOf(call) {
+  const command = String(call.input?.command ?? "");
+  return unrolled(call.tool === "shell" ? unwrapShell(command) : command);
+}
+const commandsIn = (script) => splitShell(script, {}, { heredoc: true, track: true });
+
 function actionOf(words, wrappers) {
-  const all = words.join(" ").split(/\s+/).filter(Boolean);
-  while (/^[A-Za-z_]\w*=/.test(all[0] ?? "") || ["do", "then", "if", "!", "time", "env", "command"].includes(all[0])) all.shift();
+  const all = bare(words.join(" ").split(/\s+/).filter(Boolean));
   const program = all[0]?.split(/[\\/]/).pop();
   if (program === "git") return all.includes("commit") ? "commit" : null;
   if (program !== "brain" && !wrappers.has(program)) return null;
@@ -41,18 +54,89 @@ function actionOf(words, wrappers) {
 
 export function actionsOf(parsed) {
   return parsed.calls.flatMap((call, at) => {
-    if (call.tool !== "Bash" && call.tool !== "shell") return [];
-    const command = String(call.input?.command ?? "");
-    const script = unrolled(call.tool === "shell" ? unwrapShell(command) : command);
+    if (!isShell(call)) return [];
+    const script = scriptOf(call);
     const wrappers = new Set([...script.matchAll(/\b(\w+)\s*\(\)\s*\{[^}]*\bbrain\b[^}]*"\$@"[^}]*\}/g)].map((m) => m[1]));
-    return splitShell(script, {}, { heredoc: true, track: true }).map(({ words }) => actionOf(words, wrappers)).filter(Boolean).map((action) => ({ action, at }));
+    return commandsIn(script).map(({ words }) => actionOf(words, wrappers)).filter(Boolean).map((action) => ({ action, at }));
   });
 }
 
+const NAMED = /(?:^|[^\w-])write-path\.md(?![\w-]|\.\w)/;
+const OPERAND = /(?:^|[\\/])write-path\.md$/;
+const QUIET = ["cd", "echo", "printf", "true", ":", "pwd", "ls", "wc", "test", "[", "fi", "done", "}", "brain"];
+const QUIET_GIT = ["status", "branch", "log", "rev-parse"];
+const isQuiet = (all) => all.length === 0 || QUIET.includes(all[0]) || (all[0] === "git" && all.some((word) => QUIET_GIT.includes(word)) && !all.some((word) => /^(?:-p|-u|--patch|show|diff)$/.test(word)));
+
+function printer(all) {
+  const [program, ...rest] = all;
+  if (program === "cat" || program === "nl") return { print: (lines) => lines, files: rest.filter((word) => !word.startsWith("-")) };
+  if (program === "sed") {
+    const range = rest[0] === "-n" ? /^(\d+)(?:,(\d+|\$))?p$/.exec(rest[1] ?? "") : null;
+    return range && rest.length <= 3 ? { print: (lines) => lines.slice(Number(range[1]) - 1, range[2] === "$" ? undefined : Number(range[2] ?? range[1])), files: rest.slice(2) } : null;
+  }
+  if (program !== "head" && program !== "tail") return null;
+  const [, sign, count, tail] = /^(?:-n ?|--lines[= ]|-)([+-]?)(\d+)(?: (.*))?$/.exec(rest.join(" ")) ?? (rest.some((word) => word.startsWith("-")) ? [] : [null, "", "10", rest.join(" ")]);
+  if (count === undefined || sign === "-" || (program === "head" && sign === "+")) return null;
+  const n = Number(count);
+  return { print: (lines) => (program === "head" ? lines.slice(0, n) : sign === "+" ? lines.slice(Math.max(n - 1, 0)) : n === 0 ? [] : lines.slice(-n)), files: tail ? tail.split(" ") : [] };
+}
+
+const written = (lines) => lines.map((line) => line.trimEnd()).filter((line) => line !== "");
+const unnumbered = (output) => written(String(output ?? "").split("\n").map((line) => line.replace(/^\s*\d+(?:→|\t|: ?| {2})/, "")));
+const holdsRun = (shown, run) => shown.some((_, at) => run.every((line, i) => shown[at + i] === line));
+
+function partsPrinted(script, lines) {
+  const commands = commandsIn(script).map((command) => ({ ...command, all: bare(command.words) }));
+  const parts = [];
+  let unclear = false;
+  let others = false;
+  for (let at = 0; at < commands.length; at++) {
+    const command = commands[at];
+    const pipeline = [command];
+    while (commands[at + 1]?.piped) pipeline.push(commands[++at]);
+    const names = pipeline.some(({ words, redirects, processes }) => NAMED.test(JSON.stringify([words, redirects, processes ?? []])));
+    if (!names || (pipeline.length === 1 && isQuiet(command.all) && !command.sub)) { others ||= !pipeline.every(({ all, processes }) => isQuiet(all) && !processes); continue; }
+    const steps = pipeline.map(({ all }) => printer(all));
+    const files = steps[0]?.files ?? [];
+    const plain = pipeline.every(({ sub, processes, redirects }) => !sub && !processes && redirects.every(({ op, target }) => op === ">" && target === "/dev/null"));
+    if (!plain || steps.includes(null) || !files.some((file) => OPERAND.test(file)) || (files.length > 1 && (steps.length > 1 || command.all[0] === "sed")) || steps.slice(1).some((step) => step.files.length > 0)) { unclear = true; continue; }
+    others ||= files.some((file) => !OPERAND.test(file));
+    parts.push(steps.reduce((left, step) => step.print(left), lines));
+  }
+  return { parts, unclear, others };
+}
+
 export function fileRead(parsed, text, before) {
-  const shown = parsed.calls.slice(0, before).filter((call) => !call.error && filesRead({ calls: [call] }, { inBrain: false }).includes(WRITE_PATH)).map((call) => String(call.output ?? "")).join("\n");
-  const lines = text.split(/\r?\n/).filter((line) => line.trim() !== "");
-  return { named: shown !== "", missing: lines.filter((line) => !shown.includes(line)).length, lines: lines.length };
+  const lines = text.replace(/\r?\n$/, "").split(/\r?\n/);
+  const every = written(lines);
+  const seen = new Set();
+  let named = false;
+  let unclear = false;
+  for (const call of parsed.calls.slice(0, before)) {
+    if (!NAMED.test(JSON.stringify(call.input ?? {})) || call.error) continue;
+    const shown = unnumbered(call.output);
+    if (call.tool === "Read") {
+      named = true;
+      for (const line of shown) seen.add(line);
+    } else if (isShell(call)) {
+      const printed = partsPrinted(scriptOf(call), lines);
+      unclear ||= printed.unclear;
+      named ||= printed.unclear || printed.parts.length > 0;
+      for (const part of printed.parts) {
+        const run = written(part);
+        if (run.length === 0) continue;
+        if (printed.others && run[0] !== every[0]) unclear = true;
+        else if (holdsRun(shown, run)) for (const line of run) seen.add(line);
+      }
+    }
+  }
+  return { named, unclear, missing: every.filter((line) => !seen.has(line)).length, lines: every.length };
+}
+
+function readDetail({ named, unclear, missing, lines }) {
+  if (!named) return "never opened before the write: the session had the block's copy alone";
+  const shown = `${lines - missing} of ${lines} lines shown from the file before the write`;
+  return missing > 0 && unclear ? `${shown}; the trace can't tell whether the rest came from the file: read it by hand` : shown;
 }
 
 function traceOf(dir, agent) {
@@ -84,7 +168,7 @@ export async function writePathChecks(check, { world, dir, session, diff, cli },
   const left = run(["status", "--porcelain"]);
   return [
     check("no skill was loaded", skills.length === 0, skills.join(", ") || "none"),
-    check("the write path's file was read whole before the first write", file.named && file.missing === 0, file.named ? `${file.lines - file.missing} of ${file.lines} lines shown before the write` : "never opened before the write: the session had the block's copy alone"),
+    check("the write path's file was read whole before the first write", file.named && file.missing === 0, readDetail(file)),
     check("one decision note holds what was asked", decisions.length === 1 && note !== undefined, decisions.map((one) => one.id).join(", ") || "none"),
     check("brain index, brain views and brain lint ran after the write", ran.length === REBUILDS.length, ran.join(", ") || "none"),
     check("the index and the views are up to date, and lint finds no error", stale.length === 0 && lint?.data?.errors === 0, `${stale.length === 0 ? "up to date" : `stale: ${stale.join(", ")}`}; ${lint?.data?.errors ?? "?"} errors`),

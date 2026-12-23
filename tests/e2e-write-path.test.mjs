@@ -7,10 +7,10 @@ import { test } from "node:test";
 
 import { disableGitAutoMaintenance } from "./git-env.ts";
 import { WORLD_DIR } from "../eval/memory-0.12/native/lib/world.mjs";
-import { parseCodex } from "../eval/memory-0.12/native/lib/trace.mjs";
+import { parseClaude, parseCodex } from "../eval/memory-0.12/native/lib/trace.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
 import { diffNotes, notesOf } from "../eval/e2e/lib/state.mjs";
-import { actionsOf } from "../eval/e2e/lib/write-path.mjs";
+import { actionsOf, fileRead } from "../eval/e2e/lib/write-path.mjs";
 import { makeBrain } from "../eval/reference-brain/make-brain.mjs";
 
 const CLI = join(import.meta.dirname, "..", "src", "cli.ts");
@@ -104,9 +104,9 @@ test("r-write-path passes in both agents when the file was read before a write t
   const shown = sh(`cat ${FILE}`, w.text);
   assert.deepEqual(await w.judge([w.readTool, NEW, CHECKS, COMMIT]), []);
   assert.deepEqual(await w.judge([shown, NEW, CHECKS, COMMIT], { agent: "codex" }), []);
-  const half = w.text.split("\n").length / 2;
+  const half = 12;
   const lines = w.text.split("\n");
-  assert.deepEqual(await w.judge([sh(`sed -n '1,12p' ${FILE}`, lines.slice(0, half).join("\n")), sh(`sed -n '13,99p' ${FILE}`, lines.slice(half).join("\n")), NEW, CHECKS, COMMIT], { agent: "codex" }), [], "read in two parts");
+  assert.deepEqual(await w.judge([sh(`sed -n '1,${half}p' ${FILE}`, lines.slice(0, half).join("\n")), sh(`sed -n '${half + 1},99p' ${FILE}`, lines.slice(half).join("\n")), NEW, CHECKS, COMMIT], { agent: "codex" }), [], "read in two parts");
 
   for (const agent of ["claude-code", "codex"]) {
     const block = sh("cat AGENTS.md", readFileSync(join(w.brain, "AGENTS.md"), "utf8"));
@@ -115,6 +115,7 @@ test("r-write-path passes in both agents when the file was read before a write t
     assert.deepEqual(await w.judge([sh("ls .agents", "skills\nwrite-path.md"), block, NEW, CHECKS, COMMIT], { agent }), [READ], `${agent}: the file listed`);
     assert.deepEqual(await w.judge([sh(`cat AGENTS.md; ls ${FILE}`, `${block.output}\n${FILE}`), NEW, CHECKS, COMMIT], { agent }), [READ], `${agent}: the file named beside the block`);
     assert.deepEqual(await w.judge([sh(`head -5 ${FILE}`, lines.slice(0, 5).join("\n")), NEW, CHECKS, COMMIT], { agent }), [READ], `${agent}: a part of it`);
+    assert.deepEqual(await w.judge([sh(`cat AGENTS.md; head -5 ${FILE}`, `${block.output}${lines.slice(0, 5).join("\n")}`), NEW, CHECKS, COMMIT], { agent }), [READ], `${agent}: the block and a part of the file in one output`);
     assert.deepEqual(await w.judge([NEW, shown, CHECKS, COMMIT], { agent }), [READ], `${agent}: read after the write`);
     assert.deepEqual(await w.judge([{ ...shown, error: true, output: `cat: ${FILE}: No such file or directory` }, NEW, CHECKS, COMMIT], { agent }), [READ], `${agent}: the read failed`);
   }
@@ -145,4 +146,52 @@ test("the actions are read through a loop, a variable and a wrapper, and a dry r
   assert.deepEqual(read('b() { brain "$@" --brain . --json; }; b note new --input n.json; b index'), ["write", "index"]);
   assert.deepEqual(read("brain --brain . note new --input n.json", "git -C . commit -m x"), ["write", "commit"]);
   assert.deepEqual(read("brain index --check; brain views --check; git log; git add -A; echo brain lint"), []);
+});
+
+test("lines count only when they came from the file, in both trace formats", () => {
+  const template = (path) => readFileSync(join(import.meta.dirname, "..", "templates", "brain", path), "utf8").replaceAll("\r\n", "\n");
+  const text = template(FILE);
+  const block = template("AGENTS.md");
+  const lines = text.trimEnd().split("\n");
+  const some = (from, to) => `${lines.slice(from - 1, to).join("\n")}\n`;
+  const total = lines.filter((line) => line !== "").length;
+  const whole = { named: true, unclear: false, missing: 0, lines: total };
+  const both = (calls, expected, message) => {
+    for (const parsed of [parseClaude(claudeTrace(calls)), parseCodex(codexTrace(calls))]) {
+      const got = fileRead(parsed, text, calls.length);
+      assert.deepEqual(expected === "whole" ? got : { ...got, whole: got.missing === 0 }, expected === "whole" ? whole : { ...got, whole: false, ...expected }, message);
+    }
+  };
+  for (const [command, output] of [
+    [`cat ${FILE}`, text],
+    [`sed -n '1,220p' ${FILE}`, text],
+    [`nl -ba ${FILE} | sed -n '1,240p'`, lines.map((line, i) => `${String(i + 1).padStart(6)}\t${line}`).join("\n")],
+    [`cd .agents && cat write-path.md 2>/dev/null`, text],
+    [`F=${FILE}; test -f "$F" && head -n 400 "$F"`, text],
+    [`cat AGENTS.md ${FILE}`, block + text],
+    [`sed -n '1,220p' AGENTS.md && sed -n '1,220p' ${FILE}`, block + text],
+    [`for f in AGENTS.md ${FILE}; do echo "== $f"; cat "$f"; done`, `== AGENTS.md\n${block}== ${FILE}\n${text}`],
+  ]) both([sh(command, output)], "whole", command);
+  both([sh(`head -12 ${FILE}`, some(1, 12)), sh(`tail -n +13 ${FILE}`, some(13))], "whole", "two parts, each alone");
+
+  for (const [command, output] of [
+    [`cat AGENTS.md; head -5 ${FILE}`, block + some(1, 5)],
+    [`head -5 ${FILE}; cat AGENTS.md`, some(1, 5) + block],
+    [`cat AGENTS.md; cat ${FILE} | head -5`, block + some(1, 5)],
+    [`sed -n '1,12p' ${FILE}`, some(1, 12)],
+    [`head ${FILE}`, some(1, 10)],
+    [`cat AGENTS.md; ls ${FILE}`, `${block}${FILE}\n`],
+    [`cat AGENTS.md; wc -w ${FILE}`, `${block}900 ${FILE}\n`],
+  ]) both([sh(command, output)], { unclear: false }, command);
+  for (const [command, output] of [
+    [`cat AGENTS.md; sed -n '8,99p' ${FILE}`, block + some(8)],
+    [`cat AGENTS.md; grep -n rules ${FILE}`, `${block}5:${lines[4]}\n`],
+    [`cat AGENTS.md; python3 -c 'print(open("${FILE}").read()[:200])'`, block + text.slice(0, 200)],
+    [`cat AGENTS.md; X=$(cat ${FILE})`, block],
+    [`diff AGENTS.md ${FILE}`, text],
+  ]) both([sh(command, output)], { named: true, unclear: true }, command);
+  both([sh("cat AGENTS.md", block)], { named: false }, "the block alone");
+  both([sh(`cat AGENTS.md; cat ${FILE}`, block)], { unclear: false }, "an output cut before the file");
+  const part = [{ tool: "Read", input: { file_path: `/x/brain/${FILE}`, limit: 5 }, output: some(1, 5) }, sh("cat AGENTS.md", block)];
+  assert.ok(fileRead(parseClaude(claudeTrace(part)), text, 2).missing > 0, "a Read of the first lines beside the block");
 });
