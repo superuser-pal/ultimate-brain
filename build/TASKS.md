@@ -631,7 +631,7 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] CI's three test jobs keep their names and end `success`. The full suite is left out only when the same job passed on an earlier commit of the PR and each commit since is no merge and changes only `build/TASKS.md` or `build/HISTORY.md`. Every other case, an unreadable answer from GitHub included, runs it.
 - [ ] The full suite passes without the two files, and the leak check, `pr-format` and the task-row checks run on every head.
 
-### CC-677 · The skills use the commands 0.23.0 added · `in progress`
+### CC-677 · The skills use the commands 0.23.0 added · `done` (#837)
 **Release:** 0.23.0
 **Changelog:** Your agent now knows how to review your memories with you, audit your knowledge, take a pulled email or file out of your brain, track something you expect to happen, and report on a person or an organisation.
 **Found by:** the review of the four PRs Codex built (#834, its first P1). `memory review`, `audit repos`, `audit questions`, `weekly mark-checked`, `weekly checked` and `source forget` are on `main` and `docs/setup.md` promises most of what they do, but no file in `brain/` names them: #813, #815, #820, #818 and #822 each left their skill lines to CC-642, which closed without them. A user who follows the weekly row and says "review my memories" met an agent with no instructions.
