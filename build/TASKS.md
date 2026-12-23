@@ -695,7 +695,7 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] A note whose only text was excluded applies without `INVALID_RESULT`, and neither its text nor its summary can be read again.
 - [ ] The ingest skill's Google Sheet step gives a mapping and a list the CLI takes from the plan to the record, and the spec's line points to it.
 
-### CC-681 · A refreshed report about a person or an organisation can be accepted · `in progress`
+### CC-681 · A refreshed report about a person or an organisation can be accepted · `done` (#842)
 **Release:** 0.23.0
 **Changelog:** The Refresh report button now works on a report about a person or an organisation: the proposed text keeps that report's own headings, so your brain takes it in after Accept.
 **Found by:** the second look at the PRs Codex built for 0.23.0 ([#834](https://github.com/superuser-pal/ultimate-brain/issues/834), 2026-12-23). The Refresh report prompt always asked for the six general sections, while the acceptance check wants the sections of the report's `subject` (spec/schema.md §16.4), so the refreshed text waited with `INVALID_REPORT_SHAPE`.
