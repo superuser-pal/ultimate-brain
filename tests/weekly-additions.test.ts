@@ -271,7 +271,7 @@ const lead = (over: Record<string, unknown> = {}) => note({ id: LENA, type: "per
 const roleChanges = async (root: string) => (await plan(root, live(), NOW)).json.data.changes.filter((change: { kind: string }) => change.kind === "changed").map((change: { before: unknown; after: unknown }) => [change.before, change.after]);
 
 test("a settled dispute is a change only when the value held before it changed; so is a value of yours", async (context) => {
-  const settle = async (kind: string, after: string, decision: Record<string, unknown> = { action: "approve" }) => {
+  const settle = async (kind: string, after: string, decision: Record<string, unknown> = { action: "approve" }, [first, second]: readonly (string | undefined)[] = []) => {
     const root = await base(context, [lead(), meeting(CHECK_IN, "Acme check-in", "2026-11-08"), meeting("mtg-6t2k9w4h", "Acme follow-up", "2026-11-09")]);
     const send = sender(root);
     const propose = async (fields: Record<string, unknown>, source: string, how: Record<string, unknown>) => {
@@ -280,17 +280,42 @@ test("a settled dispute is a change only when the value held before it changed; 
       assert.equal(decisions[0].result, "applied", JSON.stringify(decisions));
     };
     if (kind === "dispute") {
-      await propose({ kind: "contradiction", after: "Director" }, CHECK_IN, { action: "approve" });
+      await propose({ kind: "contradiction", after: "Director", from: first }, CHECK_IN, { action: "approve" });
       assert.deepEqual(await roleChanges(root), [], "a dispute not settled yet is no change");
     }
-    await propose({ kind: "update_fact", after }, "mtg-6t2k9w4h", decision);
+    await propose({ kind: "update_fact", after, from: second }, "mtg-6t2k9w4h", decision);
     return roleChanges(root);
   };
-  assert.deepEqual(await settle("dispute", "Director"), [["Lead", "Director"]], "settled on the newer claim");
-  assert.deepEqual(await settle("dispute", "Lead"), [], "settled on the older claim, the value held before");
+  for (const dates of [[], ["2026-11", "2026-11"], ["2026-11-08", "2026-11"]]) {
+    assert.deepEqual(await settle("dispute", "Director", undefined, dates), [["Lead", "Director"]], `settled on the newer claim, ${dates}`);
+    assert.deepEqual(await settle("dispute", "Lead", undefined, dates), [], `settled on the older claim, the value held before, ${dates}`);
+    assert.deepEqual(await settle("update", "Director", { action: "fix", note: "she is the owner", fixes: [{ value: "Owner" }] }, dates), [["Lead", "Owner"]], `the refused value was never current, ${dates}`);
+  }
   assert.deepEqual(await settle("dispute", "Owner"), [["Lead", "Owner"]], "settled on a third value");
   assert.deepEqual(await settle("update", "Director"), [["Lead", "Director"]]);
-  assert.deepEqual(await settle("update", "Director", { action: "fix", note: "she is the owner", fixes: [{ value: "Owner" }] }), [["Lead", "Owner"]], "the refused value was never current");
+});
+
+test("approved changes are steps whatever their dates; a renewal is none, also after a dispute", async (context) => {
+  const D = "Director";
+  const run = async (steps: readonly (readonly [string, string, string, Record<string, unknown>?])[]) => {
+    const root = await base(context, [lead(), meeting(CHECK_IN, "Acme check-in", "2026-11-08")]);
+    const send = sender(root);
+    for (const [index, [kind, after, from, how]] of steps.entries()) {
+      const { created } = await send(["proposal", "new"], { proposals: [{ kind, title: "Lena Ortiz role", target: LENA, field: "role", after, from, why: "Said in the meeting.", source: CHECK_IN, passages: [CHECK_IN], ...(kind === "update_fact" && after === D ? { expires: `2027-0${index + 1}-01` } : {}) }] });
+      const { decisions } = await send(["apply"], { decisions: [{ proposal: created[0].id, action: "approve", decided_at: `2026-11-09T0${index + 1}:00:00Z`, decided_by: "chat", ...how }] });
+      assert.equal(decisions[0].result, "applied", JSON.stringify(decisions));
+    }
+    return roleChanges(root);
+  };
+  for (const [one, two] of [["2026-11", "2026-11"], ["2026-11", "2026-11-08"]] as const) {
+    assert.deepEqual(await run([["update_fact", D, one], ["update_fact", "Owner", two]]), [[D, "Owner"]], `${one}, ${two}`);
+    assert.deepEqual(await run([["update_fact", D, one], ["update_fact", "Lead", two]]), [[D, "Lead"]], `back, ${one}, ${two}`);
+    assert.deepEqual(await run([["update_fact", D, one], ["update_fact", D, two]]), [], `renewed, ${one}, ${two}`);
+    assert.deepEqual(await run([["contradiction", D, one], ["update_fact", D, one], ["update_fact", D, two]]), [], `settled, then renewed, ${one}, ${two}`);
+  }
+  const chosen = { action: "edit", value: D };
+  assert.deepEqual(await run([["contradiction", D, "2026-11"], ["contradiction", "Owner", "2026-11", chosen]]), [["Lead", D]], "a claim chosen in place");
+  assert.deepEqual(await run([["contradiction", D, "2026-11"], ["contradiction", "Owner", "2026-11", chosen], ["update_fact", "Owner", "2026-11"]]), [[D, "Owner"]], "a claim chosen in place was current");
 });
 
 test("a fix on a folded dated fact keeps the source's end date off your value", async (context) => {
