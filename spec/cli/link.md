@@ -46,11 +46,20 @@ The brain is read-only from this repo. Never edit its files from here.
 **Workflow lines** (skills-delivery §9.7). When the linked skills include `brain-workflow`:
 - a paragraph goes between the `How:` paragraph and the read-only line, with one blank line before and after it: ``To track this repo's work, the standard way or connected to a Notion Project or Area, use the `brain-workflow` skill.`` When the linked skills also include `brain-workflow-adopt`, its final `.` is replaced by ``; to take over its existing plans and tasks, use `brain-workflow-adopt`.``
 - the read-only line gains, after one space, ``A connected workflow's records change only through `brain workflow` commands.``
+- **Where things go** (0.23.0, CC-475; [connected-workflows.md §16](../connected-workflows.md#16-where-things-go-in-a-connected-folder-or-a-factory-0230-0133-9-cc-475)): a paragraph goes right after the workflow paragraph, with one blank line before it:
+
+  ```markdown
+  Where things go: this folder's work is tracked as the `brain-workflow` skill says, on its Factory when it has one. Any other to-do or commitment goes to Notion's Tasks; anything else for the brain becomes an Inbox row. Plans stay here. Write a clear request at once; offer what was settled in one question at the close, as that skill's where-things-go reference says.
+  ```
+
+  It is the whole of 0133 §1 to §5 in a folder's block (63 words); the rules are in the skill's reference. A block an earlier release wrote lacks it, and `brain link`, or `brain upgrade` for a registered linked project (§5.15 step 9), writes it.
 
 With all three skills linked, the end of the block reads:
 
 ```markdown
 To track this repo's work, the standard way or connected to a Notion Project or Area, use the `brain-workflow` skill; to take over its existing plans and tasks, use `brain-workflow-adopt`.
+
+Where things go: this folder's work is tracked as the `brain-workflow` skill says, on its Factory when it has one. Any other to-do or commitment goes to Notion's Tasks; anything else for the brain becomes an Inbox row. Plans stay here. Write a clear request at once; offer what was settled in one question at the close, as that skill's where-things-go reference says.
 
 The brain is read-only from this repo. Never edit its files from here. A connected workflow's records change only through `brain workflow` commands.
 <!-- ultimate-brain:end -->

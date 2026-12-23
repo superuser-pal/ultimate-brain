@@ -18,6 +18,10 @@ Detail for SKILL.md step 5 and "Turning a module on or off". Decisions 0113 and 
 
 **Document asked and Keep as document** (decision 0100; spec/setup.md §6.2.2), once, in the same questions. A checkbox named Document asked already there: map it without asking (`brain config set notion.tasks.properties.document_asked '"Document asked"'`), and ask only about the button. Otherwise ask: "Add a Keep as document button to your tasks, so the brain keeps a task's page as a document at the next catch-up? a) yes, add it (recommended) b) no: ask me in the session instead". On a), add the checkbox through the MCP with the user's yes, read it back, then map it. The button is added by hand (an API can't create one): give the steps: "open the database, add a property of type Button named **Keep**, label it **Keep as document**, and set its action to edit Document asked on this page to checked". On b), or when the write fails, leave `document_asked` as `""`: the user keeps a task as a document by asking in the session. Ask again only when the user asks to change the mapping.
 
+## Agent on the user's own tasks database (step 5)
+
+Tasks for the brain (decision 0133 §7; spec/setup.md §6.2.5). When the database already has a select named Agent with the option Brain, map it without asking. Otherwise ask: "Add an Agent property to your tasks database, so you can give a task to the brain and the next session in the brain does it with you? a) yes, add it (recommended) b) no: tasks for the brain stay off". On a), add the select with the one option Brain through the MCP and read it back, then `brain config set notion.tasks.properties.agent '"Agent"'`, and give the steps for the For the brain template and tab from `<product.path>/notion/migrations/0034-documents-origin-session-and-tasks-for-the-brain.md` B2 and B3, with the user's names. On b), or when the write fails, `agent` stays `""`. Ask again only when the user asks to change the mapping.
+
 ## Domains turned on
 
 In "turn on domains", and for setup's seeding, after the module is on:

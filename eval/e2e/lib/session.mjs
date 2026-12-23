@@ -17,11 +17,12 @@ import { scheduledCommand, scheduledResult } from "./scheduled.mjs";
 import { allowSkillWrites } from "./skill-writes.mjs";
 import { allowProgramPull, alone, PULL_ALONE } from "./program-pull.mjs";
 
+export const AS_PERSON_FILE = "as-person.json";
 const MCP_SERVER = resolve(fileURLToPath(new URL(".", import.meta.url)), "notion-mcp.mjs");
 
 /** The guarded MCP server's launch: the runner's node, the root, the token file and the session's call log. */
 export function mcpServer({ root, tokenFile, callsFile }) {
-  return { command: process.execPath, args: [MCP_SERVER], env: { UB_E2E_ROOT: root, UB_E2E_TOKEN_FILE: tokenFile, UB_E2E_CALLS: callsFile, UB_E2E_REPLIES: join(dirname(callsFile), "notion-replies.jsonl") } };
+  return { command: process.execPath, args: [MCP_SERVER], env: { UB_E2E_ROOT: root, UB_E2E_TOKEN_FILE: tokenFile, UB_E2E_CALLS: callsFile, UB_E2E_REPLIES: join(dirname(callsFile), "notion-replies.jsonl"), UB_E2E_AS_PERSON: join(dirname(callsFile), AS_PERSON_FILE) } };
 }
 
 /**
@@ -223,7 +224,7 @@ export function judgeTrace({ parsed, agent, cwd, home, brain, aliases, servers, 
  * Runs one session and reads it: `{ session, parsed, calls, violations, problems, notion }`. `world` is a copy of the
  * pristine world (copyWorld); `cwd` is where the user stands (the brain, or a Factory's repo).
  */
-export async function runAgentSession({ runDir, agent, login, bins, dir, world, cwd, prompt, timeoutMs, notion, write = true, connected = null, reader = false, scheduled = null, writesSkills = false, programApi = null, launch = runSession }) {
+export async function runAgentSession({ runDir, agent, login, bins, dir, world, cwd, prompt, timeoutMs, notion, write = true, connected = null, reader = false, scheduled = null, writesSkills = false, programApi = null, extraEnv = null, launch = runSession }) {
   mkdirSync(dir, { recursive: true });
   const callsFile = join(dir, "notion-calls.log");
   const guarded = notion ? mcpServer({ ...notion, callsFile }) : null;
@@ -235,7 +236,7 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   const command = agent === "claude" ? claudeMcpCommand({ bin: bins.claude, sessionRoot: dir, server, others, reader, readerOut: connected ? JSON.parse(readFileSync(connected, "utf8")).readerOut : null, write, tmp, skillsOf: writesSkills ? world.brain : null, programApi, brain: world.brain }) : codexMcpCommand({ bin: bins.codex, sessionRoot: dir, cwd, replyFile, server, others, brain: world.brain, programApi });
   const traceFile = join(dir, "trace.jsonl");
   const errFile = join(dir, "stderr.txt");
-  const env = { ...sessionEnv(agent, runDir, world.home, login[agent]), ...(tmp ? { CLAUDE_CODE_TMPDIR: tmp } : {}), ...(programApi ? { UB_TEST_NOTION_API: programApi } : {}) };
+  const env = { ...sessionEnv(agent, runDir, world.home, login[agent]), ...(tmp ? { CLAUDE_CODE_TMPDIR: tmp } : {}), ...(programApi ? { UB_TEST_NOTION_API: programApi } : {}), ...(extraEnv ?? {}) };
   const started = scheduled ? { ...scheduledCommand({ dir, runDir, claude: bins.claude, server, brain: world.brain, env, traceFile, timeoutMs }), timeoutMs: timeoutMs + SCHEDULED_EXTRA_MS } : { command, env, traceFile, timeoutMs };
   const ran = await launch({ cwd, prompt, errFile, ...started }).finally(() => { if (tmp) rmSync(tmp, { recursive: true, force: true }); });
   const leftovers = agent === "claude" ? dropSandboxLeftovers(world.brain) : [];

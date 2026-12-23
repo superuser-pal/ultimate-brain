@@ -9,7 +9,7 @@ import { buildExtractPlan } from "../src/lib/extract.ts";
 import { parseFrontmatter, serializeFrontmatter } from "../src/lib/frontmatter.ts";
 import { textHash } from "../src/lib/wording.ts";
 import { approveNote, fixtureCopy } from "./helpers.ts";
-import { form, fromV1, fromV2, NotEstablished } from "./notion-markdown-forms.ts";
+import { form, fromV1, fromV2, NotEstablished, shownText } from "./notion-markdown-forms.ts";
 import { brain, ignoreRuns } from "./pull-fixture.ts";
 
 const FIXTURE = join(import.meta.dirname, "fixtures", "notion-markdown");
@@ -17,6 +17,9 @@ const fixture = (name: string) => readFile(join(FIXTURE, name), "utf8");
 const EXPECTED = await fixture("expected.md");
 const V1 = JSON.parse(await fixture("v1-reply.json")).markdown as string;
 const V2 = JSON.parse(await fixture("v2-reply.json")).markdown as string;
+const SHOWN = await fixture("shown.md");
+const NOTION_TAG = /<\/?(?:details|summary|toggle|callout|mention[a-z-]*|date|span|b|i|s|u|br|p|empty-block|meeting-notes[a-z-]*|notes|transcript|todo|quote|h[1-6])(?=[\s/>])[^>]*>|\{(?:toggle|color)="/;
+const outsideCode = (text: string) => text.replace(/```[\s\S]*?```|`[^`\n]*`/g, "");
 const NOW = "2026-12-17T10:05:00Z";
 const LATER = "2026-12-17T11:05:00Z";
 const PAGE = "c4040000-0000-4000-8000-0000000000a1";
@@ -145,4 +148,24 @@ test("a Document body recorded from the v1 text plans nothing when its page is r
     assert.equal(applied.code, 0, applied.stdout);
     assert.deepEqual(await tree(dir), before);
   }
+});
+
+test("the text shown to the person keeps every toggle's title and lines and no Notion tag, from either reply (cli §5.14.13, CC-662)", () => {
+  assert.equal(shownText(fromV1(V1)), SHOWN);
+  assert.equal(shownText(fromV2(V2)), SHOWN);
+  assert.ok(V2.includes("<toggle>\nFor the brain"), "the v2 reply holds the toggle's tag");
+  assert.equal(NOTION_TAG.exec(outsideCode(SHOWN)), null);
+  for (const kept of ["For the brain\n\nAttendees: Ana, Ben, Carla\n\nProjects: Community garden", "Scope\n\nDone when: the council confirms the warranty", "## My notes\n\nThe shed key is with Carla.", "- [ ] Send Ben the `supplier-list` file [q1]\n- [x] Share the notes with Community garden [q2]", "# Garden call minutes\n\n", "a gap of < 2 weeks.", "[s3] Selection: Meeting only"]) assert.ok(SHOWN.includes(kept), kept);
+});
+
+test("a regular Markdown page reads as the same text and is shown with its content whole", () => {
+  const page = "## Hours\nCore hours 10:00 to 16:00.\n## Deploys\n- No deploy on Thursday after 16:00\n- Ask Carmen first\n```\n<details> stays in code\n```\n";
+  assert.equal(form(page.replace(/```[\s\S]*```\n/, "")), "either");
+  assert.equal(fromV1(page), `${page}\n`);
+  assert.equal(shownText(fromV1(page)), "## Hours\n\nCore hours 10:00 to 16:00.\n\n## Deploys\n\n- No deploy on Thursday after 16:00\n- Ask Carmen first\n\n```\n<details> stays in code\n```\n");
+});
+
+test("a form Notion's documentation doesn't show is never shown as a guess", () => {
+  assert.throws(() => shownText('Ask <mention-user url="user://c4040000-0000-4000-8000-0000000000c1">Ana</mention-user>\n'), NotEstablished);
+  assert.throws(() => shownText("<columns>\nOne\n</columns>\n"), NotEstablished);
 });

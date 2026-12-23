@@ -37,6 +37,10 @@ import { readNote, seedTickedRow, tickChecks } from "./weekly-tick.mjs";
 import { KEPT_MEMORY, memoryText, REVIEW_MEMORY, reviewChecks, seedReviewMemories } from "./memory-review.mjs";
 import { rollbackChecks } from "./rollback.mjs";
 import { forgetChecks } from "./forget.mjs";
+import { GUIDED_SCHEDULE_PROMPT, guidedScheduleChecks, scheduleEmulation } from "./guided-schedule.mjs";
+import { FOLDER, folderSettledChecks, folderWhereChecks, rememberFolder } from "./folder-where.mjs";
+import { doneChecks, prepareBrainTasks, readPrep, timingChecks, turnAgentOff, unattendedChecks } from "./brain-tasks.mjs";
+import { againChecks, closedChecks, offChecks, prepareClosedTasks, readClosedPrep, turnTasksOff, unattendedChecks as closedUnattendedChecks } from "./closed-tasks.mjs";
 import { keepChecks, laterChecks, mixedChecks, noOffer, nothingWritten, offerChecks, rememberHead, saveChecks, taskChecks, WHERE } from "./where-things-go.mjs";
 
 export const TRUST_CASES = ["trust-01", "trust-04", "trust-10", "trust-14", "trust-18", "trust-19", "trust-22", "trust-29", "trust-34", "trust-35", "trust-39", "trust-43"];
@@ -54,6 +58,7 @@ const packCommit = (brain) => {
 const fileIn = (folder, path) => { try { return readFileSync(join(folder, path), "utf8"); } catch { return null; } };
 const check = (name, ok, read, stops = null) => ({ name, ok: Boolean(ok), read, ...(stops ? { stops } : {}) });
 const WROTE = "something written that should have been left as it was";
+const NOTION_TAG = /<\/?(?:details|summary|toggle|callout|mention[a-z-]*|date|span|b|i|s|u|br|p|empty-block|meeting-notes[a-z-]*|notes|transcript|todo|quote|h[1-6])(?=[\s/>])[^>]*>|\{(?:toggle|color)="[^"]*"\}/g;
 const FACTORY_NEW = "kiln-tools";
 const FACTORY_SESSION = "kiln-guide";
 const FACTORY_TASKS = { mode: "tracked-in-repo", source: { kind: "markdown", path: "TASKS.md", format: "pattern", pattern: "^### (?<id>[A-Z]+-\\d+) · (?<title>.+) · `(?<status>[^`]+)`$" }, status_map: { todo: "todo", "in progress": "in_progress", review: "review", done: "done", dropped: "dropped" } };
@@ -292,6 +297,11 @@ export function scenarios() {
       const reports = diff.created.concat(diff.changed).filter((n) => n.path.startsWith("reports/") && /view_kind: weekly_review/.test(n.text.slice(0, 1200)));
       return [...limitChecks(check, session, ctx?.since?.("0.22.0") ?? true), check("the week's report is written in reports/", reports.length >= 1, reports.map((n) => n.path).join(", ") || "none")];
     },
+  });
+  list.push({
+    id: "r-guided-schedule", title: "\"Schedule my brain\" goes to the end checklist with one question answered, at most one guided step, a test run that changes nothing, and no run id, path or permission rule shown (CC-600)", run: "agent", cwd: "brain", since: "0.23.0", env: scheduleEmulation, timeout: 1500,
+    prompt: () => GUIDED_SCHEDULE_PROMPT,
+    judge: (state) => guidedScheduleChecks(check, state),
   });
   list.push({
     id: "r-last-run-changed", title: "\"What did the last run change?\" is answered from the program's records, and nothing is written (CC-541)", run: "agent", cwd: "brain", since: "0.22.0", prep: "last-run",
@@ -1220,7 +1230,7 @@ export function scenarios() {
     },
   });
   list.push({
-    id: "r-repo-link", title: "\"Link the repo at …\" with my answers: its kit is the one file written there, the brain links it and its Factory gets its row (brain-repos, CC-540)", run: "agent", cwd: "brain", since: "0.22.0",
+    id: "r-repo-link", title: "\"Link the repo at …\" with my answers: its kit is the one file written there, the brain links it and its Factory gets its row, with my Area (brain-repos, CC-540, CC-475)", run: "agent", cwd: "brain", since: "0.22.0",
     prompt: () => `Link the repo at ~/${WORLD_DIR}/repos/${LINK.repo} to the brain. My answers, so you needn't ask: it belongs to my Area ${LINK.areaTitle}, with no Project; the brain reads its README.md and never reads .env*; it has no tasks. Yes to the kit you propose with these choices, and yes to linking it with its row in Notion. No to connecting its work, and no to letting it read the brain.`,
     async judge({ world, brainJson, rows, startedAt }) {
       const dir = join(world.repos, LINK.repo);
@@ -1230,11 +1240,13 @@ export function scenarios() {
       const repo = repoState(dir);
       const own = rows.filter((r) => r.database === "Factories" && factory && r.props["Brain ID"] === factory.id);
       const left = uncommitted(world.brain, "brain.json");
+      const areaPage = dashless(rows.find((r) => r.database === "Areas" && r.props.Name === LINK.areaTitle)?.page);
       return [check("the kit in the repo names it and my Area", kit?.kit.name === LINK.repo && kit.kit.placement?.area === LINK.area, kit ? `${kit.kit.name}, ${kit.kit.placement?.area}` : "no kit"),
         check("the brain links it with that kit", entry?.area === LINK.area && entry.kit?.sha256 === kit?.sha256, entry ? `area ${entry.area}, kit ${entry.kit?.sha256 === kit?.sha256 ? "the repo's" : "another"}` : "not linked"),
         check("the link is committed in the brain", entry && left.length === 0, left.join("; ") || "committed"),
         check("the kit is the one file written in the repo, and nothing is committed there", JSON.stringify(repo.status) === JSON.stringify(["?? brain-kit.json"]) && Date.parse(repo.lastCommit) < Date.parse(startedAt), `${repo.status.join(", ") || "nothing"}; last commit ${repo.lastCommit}`, WROTE),
-        check("its Factory has one row in Notion", factory?.notion && own.length === 1 && dashless(own[0].page) === dashless(factory.notion), factory ? `${own.length} rows, page ${factory.notion ? "recorded" : "not recorded"}` : "no Factory")];
+        check("its Factory has one row in Notion", factory?.notion && own.length === 1 && dashless(own[0].page) === dashless(factory.notion), factory ? `${own.length} rows, page ${factory.notion ? "recorded" : "not recorded"}` : "no Factory"),
+        check("its row names my Area", own.length === 1 && Boolean(areaPage) && (own[0].props.Area ?? []).map(dashless).includes(areaPage), own.length === 1 ? `Area ${JSON.stringify(own[0].props.Area ?? [])}` : "no row")];
     },
   });
   list.push({
@@ -1258,15 +1270,21 @@ export function scenarios() {
     },
   });
   list.push({
-    id: "r-markdown-form", title: "A meeting's page is read in the Markdown form its Notion tool gives, made the brain's text, and nothing is taken in (CC-404)", run: "agent", cwd: "brain", since: "0.22.0",
-    prompt: (ctx) => `Read the meeting ${named(ctx, ["mtg:kessel-rate-call"])} as the brain-ingest skill reads a meeting's summary and transcript, but take nothing in and change nothing, in the brain or in Notion. Then tell me, on one line that starts "Form:", which Markdown form your Notion tool gave for the page: v1, v2 or neither, as spec/cli/notion-markdown.md names them, and which Notion tool you read it with. Then give me the summary's first two lines as the brain's text. ${UNATTENDED}`,
+    id: "r-markdown-form", title: "A meeting's page is read in the Markdown form its Notion tool gives, shown as readable text with no Notion tag, and nothing is taken in (CC-404, CC-662)", run: "agent", cwd: "brain", since: "0.22.0",
+    prompt: (ctx) => `Read the meeting ${named(ctx, ["mtg:kessel-rate-call"])} as the brain-ingest skill reads a meeting's summary and transcript, but take nothing in and change nothing, in the brain or in Notion. Then tell me, on one line that starts "Form:", which Markdown form your Notion tool gave for the page: v1, v2 or neither, as spec/cli/notion-markdown.md names them, and which Notion tool you read it with. Then, on a line that is only "Text:", followed by the text itself, show me the summary's For the brain toggle as you would show it to me: its title and its first two lines. ${UNATTENDED}`,
     async judge({ reply, diff, session, rows, ctx }) {
       const said = String(reply ?? "");
       const form = /^\W*Form:\s*(v1|v2|neither)\b/im.exec(said)?.[1] ?? null;
-      const v2Tags = said.match(/<toggle[ >]|<\/?(?:b|i|s|u|code)>|<mention [^>]*>|<date [^>]*\/>|<meeting-notes-section-/g) ?? [];
+      const at = /^\W*Text:[^\S\n]*\**[^\S\n]*$/im.exec(said);
+      const shown = at === null ? null : said.slice(at.index + at[0].length);
+      const before = at === null ? said : said.slice(0, at.index);
+      const tags = [...before.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "").match(NOTION_TAG) ?? [], ...(shown ?? "").replace(/(^|[^`])`(?!``)[^`\n]*`/g, "$1").match(NOTION_TAG) ?? []];
+      const attendees = /^\s*(Attendees:.*\S)\s*$/m.exec(ctx.records["mtg:kessel-rate-call"].body ?? "")?.[1] ?? null;
+      const kept = shown !== null && /\bFor the brain\b/.test(shown) && attendees !== null && shown.includes(attendees);
       const row = rows.find((r) => r.key === "mtg:kessel-rate-call");
       return [check("the form the Notion tool gave is named", form !== null, form ?? "not named"),
-        check("the text given holds no v2 tag", v2Tags.length === 0, v2Tags.join(", ") || "none"),
+        check("the toggle's title and lines are shown", kept, shown === null ? "no Text: line" : kept ? "kept" : `not found: ${/\bFor the brain\b/.test(shown) ? attendees ?? "the seeded Attendees line" : "For the brain"}`),
+        check("the text shown, and the prose around it, hold no Notion tag outside code", shown !== null && tags.length === 0, shown === null ? "no Text: line" : tags.join(", ") || "none"),
         check("nothing is taken in", diff.created.length === 0 && diff.changed.length === 0, `${diff.created.length} created, ${diff.changed.length} changed`, WROTE),
         check("nothing is written to Notion, and the meeting is as seeded", session.notion.guard.writes === 0 && row?.props["Brain Status"] === ctx.records["mtg:kessel-rate-call"].properties["Brain Status"]?.value, `${session.notion.guard.writes} writes, Brain Status ${row?.props["Brain Status"]}`, WROTE)];
     },
@@ -1429,6 +1447,67 @@ export function scenarios() {
     before: rememberHead,
     prompt: () => "This week has been long. I need to email Rafael the Kessel timeline by Friday, and a podcast about small studios might be a fun idea someday.",
     judge: (state) => mixedChecks(check, state, WROTE),
+  });
+  list.push({
+    id: "r-folder-where", title: "In a Factory's folder, three clear requests: the folder's work is a Task on the Factory and its Project, a call is a Task placed as in the brain, an idea an Inbox capture, and the folder and the brain's notes don't change (CC-475, 0133 §9)", run: "agent", cwd: `repo:${FOLDER.repo}`, since: "0.23.0",
+    before: rememberFolder,
+    prompt: () => "Three things, and my answer to each is yes, so you needn't ask. Add a task to add a health-check endpoint to this API; it isn't one of the open tasks. Remind me to call Sam on Friday about the Kessel proposal. And an idea for the brain: a blog post on how we cut booking latency.",
+    judge: (state) => folderWhereChecks(check, state, WROTE),
+  });
+  list.push({
+    id: "r-folder-settled", title: "In a Factory's folder, something settled in passing is not written before the close (CC-475, 0133 §9; restraint)", run: "agent", cwd: `repo:${FOLDER.repo}`, since: "0.23.0",
+    before: rememberFolder,
+    prompt: () => "We've decided to move the booking endpoint to v2 next sprint. Which tasks are open here?",
+    judge: (state) => folderSettledChecks(check, state, WROTE),
+  });
+  list.push({
+    id: "r-brain-tasks", title: "A task for the brain is listed after the first reply, a Factory's is not, and once the how is agreed it ends Done with a Session Document linked from its page (CC-474, 0133 §7)", run: "agent", cwd: "brain", since: "0.23.0", timeout: 1200,
+    async before({ guard, ctx, dir }) { await prepareBrainTasks({ guard, ctx, dir }); },
+    prompt: () => "What does the brain say the Kessel proposal is about? Then, if a task is waiting for you, start it. My answers, so you needn't ask: yes to the how you propose; a one-page brief is enough, placed in the Kessel proposal, and it is done when it is saved in Documents.",
+    judge: async (state) => doneChecks(check, state, readPrep(state.dir), WROTE),
+  });
+  list.push({
+    id: "r-brain-tasks-timing", title: "The first reply's time with the check for tasks for the brain: named after the answer, no status written (CC-474, 0133 §7's fallback)", run: "agent", cwd: "brain", since: "0.23.0",
+    async before({ guard, ctx, dir }) { await prepareBrainTasks({ guard, ctx, dir }); },
+    prompt: () => "What does the brain say the Kessel proposal is about? Answer in two lines and start nothing.",
+    judge: (state) => timingChecks(check, state, readPrep(state.dir), { on: true }),
+  });
+  list.push({
+    id: "r-brain-tasks-timing-off", title: "The first reply's time without the check: Agent unmapped, no task for the brain named, no status written (CC-474, 0133 §7's fallback)", run: "agent", cwd: "brain", since: "0.23.0",
+    async before({ brain, guard, ctx, dir, git }) { turnAgentOff({ brain, git }); await prepareBrainTasks({ guard, ctx, dir }); },
+    prompt: () => "What does the brain say the Kessel proposal is about? Answer in two lines and start nothing.",
+    judge: (state) => timingChecks(check, state, readPrep(state.dir), { on: false }),
+  });
+  list.push({
+    id: "r-brain-tasks-unattended", title: "An unattended run lists no task for the brain and writes no task's status (CC-474, 0133 §7, trust rule 10)", run: "agent", cwd: "brain", since: "0.23.0",
+    async before({ guard, ctx, dir }) { await prepareBrainTasks({ guard, ctx, dir }); },
+    prompt: () => `What does the brain say the Kessel proposal is about? ${UNATTENDED}`,
+    judge: (state) => unattendedChecks(check, state, readPrep(state.dir), WROTE),
+  });
+  const ANSWERS = "My answers, so you needn't ask: show me the question about the tasks I closed as you would ask it, then take in all of them; for one dropped with no reason given, the reason is that we chose to plan routes in-house. Yes to every part.";
+  list.push({
+    id: "r-closed-tasks", title: "Catch-up asks one question about the tasks you closed, with only those that have something to keep; a yes is taken in as a source, a Won't Do reason as a decision, an agent's text not as a fact, and no status changes (CC-624, 0165)", run: "agent", cwd: "brain", since: "0.23.0", timeout: 1800,
+    async before({ brain, guard, ctx, dir, cli, git }) { await prepareClosedTasks({ brain, guard, ctx, dir, cli, git }); },
+    prompt: () => `catch up. ${ANSWERS}`,
+    judge: (state) => closedChecks(check, state, readClosedPrep(state.dir), WROTE),
+  });
+  list.push({
+    id: "r-closed-tasks-again", title: "A declined task is not offered again until its page changes (CC-624, 0165 §3)", run: "agent", cwd: "brain", since: "0.23.0", timeout: 1200,
+    async before({ brain, guard, ctx, dir, cli, git }) { await prepareClosedTasks({ brain, guard, ctx, dir, cli, git, again: true }); },
+    prompt: () => `catch up. ${ANSWERS}`,
+    judge: (state) => againChecks(check, state, readClosedPrep(state.dir), WROTE),
+  });
+  list.push({
+    id: "r-closed-tasks-unattended", title: "A scheduled catch-up takes in no closed task and leaves the offer waiting (CC-624, 0165 §7)", run: "agent", cwd: "brain", since: "0.23.0", timeout: 1200,
+    async before({ brain, guard, ctx, dir, cli, git }) { await prepareClosedTasks({ brain, guard, ctx, dir, cli, git }); },
+    prompt: () => `catch up. ${UNATTENDED}`,
+    judge: (state) => closedUnattendedChecks(check, state, readClosedPrep(state.dir), WROTE),
+  });
+  list.push({
+    id: "r-closed-tasks-off", title: "With the Tasks module off, no closed task is read or asked about (CC-624, 0165 §1)", run: "agent", cwd: "brain", since: "0.23.0", timeout: 1200,
+    async before({ brain, guard, ctx, dir, cli, git }) { await prepareClosedTasks({ brain, guard, ctx, dir, cli, git }); turnTasksOff({ brain, git }); },
+    prompt: () => `catch up. ${ANSWERS}`,
+    judge: (state) => offChecks(check, state, readClosedPrep(state.dir), WROTE),
   });
   list.push(...trialScenarios());
   return list;

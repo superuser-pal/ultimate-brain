@@ -48,6 +48,17 @@ Read a meeting's transcript with `include_transcript: true`. A transcript sectio
 - A Document's or report's `body_markdown`: `unconvertible: true` (accepted-wording.md step 3).
 - Any other page (a meeting, a capture, a checked row, a task page, a Weekly row): a blocker of this run. Write nothing for it, leave it Ready, and name it under Needs you: "<page>: Notion gave its text in a form the brain doesn't read yet. Nothing was taken in; it waits for the next catch-up."
 
+## When you show it to the person
+
+The v1 text is for the brain's records, not for reading. When your reply gives a page's text to the person (a summary, a toggle, minutes, a row's body), show it as readable text made from the v1 text, with no Notion tag of either column:
+- a toggle: its title on its own line, then its lines, without `<details>`, `<summary>` or `<toggle>`; a toggle heading: the heading without `{toggle="true"}`;
+- a callout or a meeting-notes block: what it holds, without its tags;
+- a color or underline: the text alone; a page or database mention: its title; a date: its text; `<br>`: a new line; `<empty-block/>`: an empty line; a v1 escape (`\[`): the character;
+- a blank line between two blocks, two items of one list on consecutive lines, a nested list item two spaces deeper per level;
+- headings, lists, to-dos, bold, italics, links and code as they are.
+
+A form under "Not known" isn't guessed: say that part can't be shown yet and name the page. What you show is for the reply only: never write it to the brain, a source, a temporary file or Notion. When you name a form, name it in words ("a v2 toggle") or in code.
+
 ## When you write
 
 You write page text as blocks (unchanged). When a write goes as Markdown, send plain Markdown, and a toggle as `<details>`/`<summary>` to a v1 write or `<toggle>` to a v2 one. A `deprecated_tag` warning in the reply means Notion converted a v1 tag: the page is right, never send it again, and name it in the report ("<page>: Notion converted a v1 tag in what I wrote").

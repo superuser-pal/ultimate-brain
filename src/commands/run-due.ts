@@ -11,7 +11,9 @@ import {
   changeOwner, createLock, LOCK_PATH, lockIsLive, lockOf, lockText, newRunId, readRunLog, removeLockIf, unreadableLockIsHeld, updateRunLog, type Lock, type Run, type RunLog,
 } from "../lib/run-log.ts";
 import { codexRunPrompt, makeRunFolder, removeRunFolder, runPrompt, type RunFolder } from "../lib/run-folder.ts";
-import { JOBS, JOB_NAMES, platformOf, scheduleSetting, slotOf, type Job, type ScheduleObject, type Slot } from "../lib/schedule.ts";
+import { JOBS, JOB_NAMES, jobModel, platformOf, scheduleSetting, slotOf, type Job, type ScheduleObject, type Slot } from "../lib/schedule.ts";
+import { runScheduleTest, takeRequest, writeResult } from "../lib/schedule-test.ts";
+import { isRecord } from "../lib/input.ts";
 import { ownSkill } from "../lib/own-skills.ts";
 import { competingCopies } from "../lib/skills-competing.ts";
 import { gitSlotLines, pausesOf } from "../lib/schedule-status.ts";
@@ -25,7 +27,7 @@ import { saveYourChanges } from "../lib/save-first.ts";
 import { takeBaseline, type Baseline } from "../lib/write-list.ts";
 import { which } from "./schedule.ts";
 
-type Done = "nothing-scheduled" | "paused" | "locked" | "nothing-due" | "ran";
+type Done = "nothing-scheduled" | "paused" | "locked" | "nothing-due" | "tested" | "ran";
 
 interface RunDueData {
   done: Done;
@@ -39,6 +41,7 @@ const LINES: Record<Exclude<Done, "ran">, string> = {
   paused: "Paused.",
   locked: "Another run is going.",
   "nothing-due": "Nothing due.",
+  tested: "Tested the schedule.",
 };
 
 export const runDueCommand: Command = {
@@ -76,6 +79,20 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
   const host = context.environment.hostname ?? hostname();
   const none = (done: Done): RunDueData => ({ done, job: null, slot: null, run: null });
   if (typeof setting !== "object" || setting === null) return none("nothing-scheduled");
+
+  const home = context.environment.homeDirectory ?? homedir();
+  const request = await takeRequest(home, root, context.now);
+  if (request !== null) {
+    const env = context.environment.env ?? process.env;
+    const result = await runScheduleTest({
+      root, config, setting, env, request, context: "scheduler", clock, output: process.stderr, host,
+      executable: await which(agentNames(setting.agent, platformOf(env) === "win32"), env.PATH),
+      store: context.environment.secureStore ?? systemStore(platformOf(env), env),
+      ...(context.environment.agentProcess === undefined ? {} : { process: context.environment.agentProcess }),
+    });
+    await writeResult(home, root, result);
+    return none("tested");
+  }
 
   const bound: Bound[] = [];
   for (const job of JOB_NAMES) {
@@ -255,12 +272,12 @@ async function launch(context: CommandContext, setting: ScheduleObject, job: Job
   const env = context.environment.env ?? process.env;
   const { executable } = ready;
   let { token } = ready;
-  const budget = job === "weekly-review" && setting.agent === "claude" ? weeklySettings(context.brain!.config).max_usd : undefined;
+  const budget = setting.agent !== "claude" ? undefined : job === "weekly-review" ? weeklySettings(context.brain!.config).max_usd : catchUpCeiling(context.brain!.config);
   const weekly = dirname(weeklySnapshotPath(root, context.environment.homeDirectory ?? homedir()));
   const folder = await runFolder(runId, setting.agent === "claude" ? weekly : null);
   if (folder === null) return null;
   const command = agentCommand({
-    agent: setting.agent, executable, model: setting.model, prompt: setting.agent === "claude" ? runPrompt(job, JOBS[job].prompt, folder) : codexRunPrompt(job, JOBS[job].prompt, folder.files), ...(budget === undefined ? {} : { budget }),
+    agent: setting.agent, executable, model: jobModel(setting, job), prompt: setting.agent === "claude" ? runPrompt(job, JOBS[job].prompt, folder) : codexRunPrompt(job, JOBS[job].prompt, folder.files), ...(budget === undefined ? {} : { budget }),
     limits: folder.limits, folders: [folder.files, weekly],
   });
   try {
@@ -275,6 +292,12 @@ async function launch(context: CommandContext, setting: ScheduleObject, job: Job
   } finally {
     await removeFolder(runId);
   }
+}
+
+export function catchUpCeiling(config: Record<string, unknown>): number | undefined {
+  const settings = isRecord(config.settings) ? config.settings : {};
+  const unattended = isRecord(settings.unattended) ? settings.unattended : {};
+  return typeof unattended.max_usd === "number" && unattended.max_usd > 0 ? unattended.max_usd : undefined;
 }
 
 async function runFolder(runId: string, weekly: string | null): Promise<RunFolder | null> {

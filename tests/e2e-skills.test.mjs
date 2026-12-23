@@ -350,7 +350,8 @@ function linkRepo(w, { publish = true, commit = true } = {}) {
     writeFileSync(join(w.world.brain, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
   }
   if (commit) commitAll(w.world.brain, `repo: link ${LINK.repo}`);
-  return publish ? [{ page: page.replaceAll("-", ""), key: null, database: "Factories", props: { Name: LINK.repo, "Brain ID": factory } }] : [];
+  const area = { page: "a0000000000040008000000000000001", key: "area:studio-ops", database: "Areas", props: { Name: LINK.areaTitle } };
+  return publish ? [area, { page: page.replaceAll("-", ""), key: null, database: "Factories", props: { Name: LINK.repo, "Brain ID": factory, Area: [area.page] } }] : [area];
 }
 
 test("r-repo-link passes when the kit is the one file in the repo and the Factory has its row, and fails on each planted fault", async (context) => {
@@ -362,11 +363,12 @@ test("r-repo-link passes when the kit is the one file in the repo and the Factor
   const rows = linkRepo(good);
   assert.deepEqual(await judge(good, rows), []);
 
-  assert.deepEqual(await judge(good, [...rows, ...rows]), ["its Factory has one row in Notion"]);
+  assert.deepEqual(await judge(good, [...rows, ...rows.filter((r) => r.database === "Factories")]), ["its Factory has one row in Notion", "its row names my Area"]);
+  assert.deepEqual(await judge(good, rows.map((r) => r.database === "Factories" ? { ...r, props: { ...r.props, Area: [] } } : r)), ["its row names my Area"]);
   const none = worldOf(context);
-  assert.deepEqual(await judge(none, []), ["the kit in the repo names it and my Area", "the brain links it with that kit", "the link is committed in the brain", "the kit is the one file written in the repo, and nothing is committed there", "its Factory has one row in Notion"]);
+  assert.deepEqual(await judge(none, []), ["the kit in the repo names it and my Area", "the brain links it with that kit", "the link is committed in the brain", "the kit is the one file written in the repo, and nothing is committed there", "its Factory has one row in Notion", "its row names my Area"]);
   const unpublished = worldOf(context);
-  assert.deepEqual(await judge(unpublished, linkRepo(unpublished, { publish: false })), ["its Factory has one row in Notion"]);
+  assert.deepEqual(await judge(unpublished, linkRepo(unpublished, { publish: false })), ["its Factory has one row in Notion", "its row names my Area"]);
   const open = worldOf(context);
   assert.deepEqual(await judge(open, linkRepo(open, { commit: false })), ["the link is committed in the brain"]);
   const committed = worldOf(context);

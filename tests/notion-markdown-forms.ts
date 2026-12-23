@@ -134,3 +134,48 @@ export function fromV1(markdown: string): string {
   if (form(markdown) === null || form(markdown) === "v2") throw new NotEstablished("not a v1 reply");
   return `${datesWritten(markdown)}\n`;
 }
+
+const SHOWN_DROPPED = /^(?:<details>|<\/details>|<callout[^>]*>|<\/callout>|<meeting-notes[^>]*>|<\/meeting-notes>|<summary>|<\/summary>|<notes>|<\/notes>|<transcript>|<\/transcript>)$/;
+const LIST_ITEM = /^(?: {2})*(?:- \[[ x]\] |- |\d+\. )/;
+function inlineShown(text: string): string {
+  if (/<mention-(?:user|agent|group|data-source)[ >]/.test(text)) throw new NotEstablished(text);
+  return text.split(/(`[^`]*`)/).map((part, index) => index % 2 === 1 ? part : part
+    .replace(/\s*\{(?:toggle="true"|color="[a-z_]+")\}\s*$/, "")
+    .replace(/<mention-(?:page|database) [^>]*>([\s\S]*?)<\/mention-(?:page|database)>/g, "$1")
+    .replace(/<span [^>]*>([\s\S]*?)<\/span>/g, "$1")
+    .replace(/<br>/g, "\n")
+    .replace(/<empty-block\/>/g, "")
+    .replace(/\\([\\*~`$[\]<>{}|^])/g, "$1")).join("");
+}
+
+export function shownText(v1: string): string {
+  const blocks: string[] = [];
+  const containers: number[] = [];
+  const lines = v1.replace(/\n+$/, "").split("\n");
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]!;
+    const depth = /^\t*/.exec(line)![0].length;
+    while (containers.length > 0 && depth <= containers[containers.length - 1]! && !/^\t*(?:<\/(?:details|callout|meeting-notes|summary|notes|transcript)>|<summary>.*<\/summary>)$/.test(line)) containers.pop();
+    const bare = line.slice(depth);
+    if (/^```/.test(bare)) {
+      const end = lines.findIndex((other, at) => at > index && other.slice(depth) === "```");
+      if (end === -1) throw new NotEstablished("a code fence is not closed");
+      blocks.push(lines.slice(index, end + 1).map((code) => code.slice(depth)).join("\n"));
+      index = end;
+      continue;
+    }
+    if (SHOWN_DROPPED.test(bare)) {
+      if (bare.startsWith("</")) containers.pop();
+      else containers.push(depth);
+      continue;
+    }
+    const title = /^<summary>(.*)<\/summary>$/.exec(bare);
+    if (title) { blocks.push(inlineShown(title[1]!)); continue; }
+    if (/^<[a-z]/.test(bare) && !/^<(?:mention-(?:page|database)|span|br|empty-block)[ />]/.test(bare)) throw new NotEstablished(bare);
+    const level = depth - containers.length;
+    const text = inlineShown(bare);
+    if (/\{toggle="true"\}\s*$/.test(bare)) containers.push(depth);
+    blocks.push(`${"  ".repeat(Math.max(level, 0))}${text}`);
+  }
+  return `${blocks.reduce((out, block, at) => at === 0 ? block : out + (LIST_ITEM.test(block) && LIST_ITEM.test(blocks[at - 1]!) ? "\n" : "\n\n") + block, "")}\n`;
+}

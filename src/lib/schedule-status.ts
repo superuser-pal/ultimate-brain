@@ -1,4 +1,5 @@
-import { logLinesOf } from "./runs.ts";
+import { allLogLines, logLinesOf } from "./runs.ts";
+import type { ParsedLogLine } from "./log.ts";
 import { openReviews } from "./run-check.ts";
 import { lockIsLive, readLock, readRunLog, type Run } from "./run-log.ts";
 import {
@@ -39,12 +40,29 @@ export interface ScheduleFacts {
   latestLocal: (Run & { job: Job }) | null;
   lineFailures: Record<Job, { failed: number; failures: string } | null>;
   reviews?: Array<{ job: Job; run: string; slot: string; paths: string[] }>;
+  offer?: boolean;
+}
+
+export const OFFER_AFTER_CATCH_UPS = 3;
+
+export async function scheduleOffered(root: string, config: Record<string, unknown>): Promise<boolean> {
+  return offeredIn(config, await allLogLines(root));
+}
+
+function offeredIn(config: Record<string, unknown>, lines: readonly ParsedLogLine[]): boolean {
+  if (scheduleSetting(config) !== null) return false;
+  if (lines.some((line) => line.op === "upgrade")) return true;
+  return lines.filter((line) => line.op === "catch-up" && line.pairs.mode !== "unattended").length >= OFFER_AFTER_CATCH_UPS;
 }
 
 const OP: Record<Job, string> = { "catch-up": "catch-up", "weekly-review": "weekly" };
 
+function slotLinesIn(lines: readonly ParsedLogLine[], job: Job) {
+  return lines.filter((line) => line.op === OP[job] && line.pairs.mode === "unattended" && typeof line.pairs.slot === "string" && !Number.isNaN(Date.parse(line.pairs.slot)));
+}
+
 export async function gitSlotLines(root: string, job: Job) {
-  return (await logLinesOf(root, OP[job])).filter((line) => line.pairs.mode === "unattended" && typeof line.pairs.slot === "string" && !Number.isNaN(Date.parse(line.pairs.slot)));
+  return slotLinesIn(await logLinesOf(root, OP[job]), job);
 }
 
 export function pausesOf(config: Record<string, unknown>): Pause[] {
@@ -73,11 +91,12 @@ export async function scheduleFacts(root: string, config: Record<string, unknown
   const jobs = {} as Record<Job, JobStatus>;
   const lineFailures = {} as Record<Job, { failed: number; failures: string } | null>;
   let latestLocal: (Run & { job: Job }) | null = null;
+  const logLines = await allLogLines(root).catch(() => [] as ParsedLogLine[]);
   for (const job of JOB_NAMES) {
     const slot = slotOf(setting, job);
     const perJob = entries.find((file) => file.entry.job === job)?.entry ?? null;
     const log = await readRunLog(root, job);
-    const lines = await gitSlotLines(root, job);
+    const lines = slotLinesIn(logLines, job);
     const localLast = [...log.runs].reduce<Run | null>((latest, run) => (latest === null || Date.parse(run.slot) >= Date.parse(latest.slot) ? run : latest), null);
     const gitLast = lines.reduce<(typeof lines)[number] | null>((latest, line) => (latest === null || Date.parse(line.pairs.slot!) >= Date.parse(latest.pairs.slot!) ? line : latest), null);
     let last: LastRun | null = null;
@@ -121,5 +140,6 @@ export async function scheduleFacts(root: string, config: Record<string, unknown
     latestLocal,
     lineFailures,
     reviews: (await openReviews(root).catch(() => [])).map(({ review, waiting }) => ({ job: review.job, run: review.run, slot: review.slot, paths: waiting })),
+    offer: offeredIn(config, logLines),
   };
 }
