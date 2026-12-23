@@ -372,3 +372,26 @@ test("a merge of two projects leaves the duplicate's own views alone (CC-148, sc
   assert.equal(lint.json.data.errors, 0, JSON.stringify(lint.json.data.issues));
   assert.deepEqual(lint.json.data.issues.filter((issue: { rule: string }) => issue.rule === "view-stale"), []);
 });
+
+test("the source's end date stays with the source's value and is never put on yours", async (context) => {
+  const cases = [
+    { fields: { kind: "update_fact", target: "prj-9x4t1b7e", field: "budget", before: "80000 EUR", after: "95000 EUR" }, path: PROJECT },
+    { fields: { kind: "contradiction", target: "per-9t2c6m4a", field: "role", before: "Developer", after: "Tech lead" }, path: CARLOS },
+  ];
+  for (const { fields, path } of cases) {
+    const after = async (action: string, extra: Record<string, unknown> = {}) => {
+      const dir = await fixtureCopy(context);
+      await proposal(dir, "prp-0a1b2c3d", { ...fields, from: "2026-12-08", expires: "2027-03-31" });
+      const run = await apply(dir, { decisions: [{ ...decide("prp-0a1b2c3d", action), ...extra }] });
+      assert.equal(run.json.data.decisions[0].result, "applied", run.stdout);
+      await assertLintClean(dir);
+      const { attributes } = parseFrontmatter(await readFile(join(dir, path), "utf8"));
+      return Object.fromEntries((attributes.timeline as Array<Record<string, unknown>>).filter((entry) => entry.field === fields.field).map((entry) => [entry.value, entry.expires ?? null]));
+    };
+    assert.equal((await after("approve"))[fields.after], "2027-03-31");
+    const fixed = await after("fix", { fixes: [{ value: "Mine" }], note: "it is mine" });
+    assert.equal(fixed.Mine, null);
+    assert.equal(fixed[fields.before], null);
+    if (fields.kind === "update_fact") assert.equal(fixed[fields.after], "2027-03-31");
+  }
+});

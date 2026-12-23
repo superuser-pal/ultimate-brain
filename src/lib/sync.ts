@@ -1191,7 +1191,7 @@ export function showTheChange(proposal: Note, workspace: Workspace): string[] {
       const contested = Array.isArray(a.before) ? a.before.filter(isRecord) : undefined;
       const before = contested === undefined ? shown(a.before) : contested.map((entry) => `${String(entry.value)} (${inputTitle(entry.source)})`).join(" or ");
       const settles = contested === undefined ? [] : [`A yes makes ${shown(a.after)} the current value and closes the others.`, ...(Array.isArray(a.withheld) && a.withheld.includes("before") ? ["A value you excluded isn't shown."] : [])];
-      return [`${String(a.field).replace(/^facts\./, "")}: ${before} → ${shown(a.after)}`, ...settles, ...(input === undefined ? [] : [`From ${String(input.attributes.title ?? input.id)}${date === "" ? "" : `, ${date}`}.`])];
+      return [`${String(a.field).replace(/^facts\./, "")}: ${before} → ${shown(a.after)}`, ...(typeof a.expires === "string" ? [`Current until ${dayMonthYear(a.expires)}.`] : []), ...settles, ...(input === undefined ? [] : [`From ${String(input.attributes.title ?? input.id)}${date === "" ? "" : `, ${date}`}.`])];
     }
     case "add_to_note": return [`Adds to ${title(a.target)}${typeof a.section === "string" ? ` (${a.section})` : ""}:`, ...String(a.content ?? "").split("\n").filter((line) => line.trim() !== "")];
     case "merge": {

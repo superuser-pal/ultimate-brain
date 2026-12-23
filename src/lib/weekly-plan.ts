@@ -204,9 +204,9 @@ export function computePlan(input: PlanInput): PlanData {
       const learned = dateOf(entry.learned);
       const key = `changed:${note.id}:${entry.field}:${learned}`;
       if (!inWindow(learned, key)) return;
-      const earlier = timeline.slice(0, index).filter((other) => other.field === entry.field && JSON.stringify(other.value) !== JSON.stringify(entry.value));
-      if (earlier.length === 0) return;
-      add({ key, kind: "changed", date: learned!, field: entry.field, before: earlier.at(-1)!.value, after: entry.value, ...fromNote(note) });
+      const previous = timeline.slice(0, index).filter((other) => other.field === entry.field).at(-1);
+      if (previous === undefined || JSON.stringify(previous.value) === JSON.stringify(entry.value)) return;
+      add({ key, kind: "changed", date: learned!, field: entry.field, before: previous.value, after: entry.value, ...fromNote(note) });
     });
   }
   for (const proposal of proposals) {

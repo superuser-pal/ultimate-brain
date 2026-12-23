@@ -162,8 +162,8 @@
         },
         {
           "path": "references/cli-inputs.md",
-          "sha256": "fde6e0694b4c7f26ed261d1b00aa2aef02f9bbc72a49259df77efabb15106bab",
-          "bytes": 31409
+          "sha256": "4394dd5357bad5e3a0d42adaf68d6c3e6651e5abe960318bdb08f6f031c3a203",
+          "bytes": 31694
         },
         {
           "path": "references/desktop.md",
@@ -177,8 +177,8 @@
         },
         {
           "path": "references/extraction.md",
-          "sha256": "dc45f93cf7bee1f26e5bec56031cf4c99fbf862ca79e55b91547970186c217c1",
-          "bytes": 31683
+          "sha256": "4eaf72c19f1da043f0d7bce68f1e96fd392f6bd64679a6f8ca5b7d3dde8eb61f",
+          "bytes": 32065
         },
         {
           "path": "references/ledger.md",
