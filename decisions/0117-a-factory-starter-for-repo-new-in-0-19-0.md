@@ -8,6 +8,8 @@
 **Amended by:** [0119](0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) (2026-11-30): the factory starter ships in 0.20.0, its rules unchanged
 **Amended by:** [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) (2026-12-10; 0.20.0 to 0.24.0): the factory starter ships in 0.23.0, its rules unchanged
 
+**Answered in:** CC-415's row in [build/TASKS.md](../build/TASKS.md) (2026-12-20; #802): the checks of §6 with their evidence, and the author's answers to its four lines to settle. The contract they gave is [spec/linked-repos.md](../spec/linked-repos.md) §7.2
+
 ## Context
 
 Dogfood issue #502 came from the author's set-up on 0.17.0, while retiring older per-repo project templates on 2026-11-25. Those templates aren't portable: a per-repo Obsidian vault, bitemporal nodes, a stored hot cache and a lint guardian each contradict the fixed architecture (one brain, Obsidian never required, hot context never stored). One shape in them was worth keeping: a task that says what it produces, how it is accepted, and where work stopped.

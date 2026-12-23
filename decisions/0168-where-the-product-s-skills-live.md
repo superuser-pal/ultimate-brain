@@ -58,6 +58,7 @@ So:
 
 ## Consequences
 
+- **The published copy lives at its tags** (made explicit 2026-12-23, CC-678): each product release pushes only a `brain-v` tag to the public repository, never a branch (skills-delivery §10.6, §10.7). The `brain/` on that repository's `main` is the fork's last one from before CC-642 and may be older than the newest release. Read a release's skills at its `brain-v` tag or in its asset, and the source here.
 - Until CC-642 merges nothing moves: skills are written in the fork and vendored as spec/skills-delivery.md §9.5 says.
 - From CC-642, a skill change and the product change it needs are one PR, checked by the scenarios CC-540 added.
 - The count of fork releases per month stays 0142's measure; from CC-642 it becomes the count of product releases that change a skill.

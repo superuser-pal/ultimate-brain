@@ -577,6 +577,7 @@ function corrected(workspace: Workspace, p: Record<string, unknown>, fixes: Arra
         const change = changes[entry.change as number]!;
         if (change.kind === "update_fact") {
           if (typeof entry.value !== "string" && typeof entry.value !== "number") shape("a fact value is a string or a number");
+          if (!isDeepStrictEqual(change.after, entry.value)) delete change.expires;
           change.after = entry.value;
         } else if (change.kind === "replace_line") {
           if (!isOneLine(entry.value)) shape("a fix on a replace_line is one non-empty line");
@@ -827,12 +828,12 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
     case "update_fact":
       if (contested !== undefined) supersedeEntries(a, contested.positions, String(p.from));
       if (correctedBy !== undefined && V !== undefined && !isDeepStrictEqual(V, p.after) && sourceExcluded) setFact(a, field, V, String(p.from), D, `user-correction:${correctedBy}`);
-      else if (correctedBy !== undefined && V !== undefined && !isDeepStrictEqual(V, p.after)) setFactCorrected(a, field, V, p.after, String(p.from), D, String(p.source), correctedBy);
-      else setFact(a, field, V ?? p.after, String(p.from), D, String(p.source));
+      else if (correctedBy !== undefined && V !== undefined && !isDeepStrictEqual(V, p.after)) setFactCorrected(a, field, V, p.after, String(p.from), D, String(p.source), correctedBy, p.expires);
+      else setFact(a, field, V ?? p.after, String(p.from), D, String(p.source), V === undefined || isDeepStrictEqual(V, p.after) ? p.expires : undefined);
       break;
     case "contradiction":
-      if (V === undefined) contest(a, field, p.after, String(p.from), D, String(p.source));
-      else resolveContradiction(a, field, V, String(p.from), D, String(p.source), p.after, String(p.id), contested?.positions);
+      if (V === undefined) contest(a, field, p.after, String(p.from), D, String(p.source), p.expires);
+      else resolveContradiction(a, field, V, String(p.from), D, String(p.source), p.after, String(p.id), contested?.positions, p.expires);
       break;
     case "add_to_note": {
       if (p.section === "from_the_brain") {
@@ -1019,11 +1020,11 @@ function isOneLine(value: unknown): boolean {
   return typeof value === "string" && value.trim() !== "" && !/[\r\n]/.test(value);
 }
 
-function setFact(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string): void {
+function setFact(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string, expires?: unknown): void {
   a.timeline = [
     ...list(a.timeline).map((entry) =>
       isRecord(entry) && entry.field === field && entry.assessment === "accepted" ? entryWith(entry, { until: from, assessment: "superseded" }) : entry),
-    timelineEntry(field, value, from, learned, source, "accepted"),
+    timelineEntry(field, value, from, learned, source, "accepted", expires),
   ];
   a.facts = { ...record(a.facts), [field]: value };
 }
@@ -1032,21 +1033,21 @@ function supersedeEntries(a: Record<string, unknown>, positions: ReadonlySet<num
   a.timeline = list(a.timeline).map((entry, position) => positions.has(position) ? entryWith(record(entry), { until, assessment: "superseded" }) : entry);
 }
 
-function setFactCorrected(a: Record<string, unknown>, field: string, value: unknown, original: unknown, from: string, learned: string, source: string, proposal: string): void {
+function setFactCorrected(a: Record<string, unknown>, field: string, value: unknown, original: unknown, from: string, learned: string, source: string, proposal: string, expires?: unknown): void {
   a.timeline = [
     ...list(a.timeline).map((entry) =>
       isRecord(entry) && entry.field === field && entry.assessment === "accepted" ? entryWith(entry, { until: from, assessment: "superseded" }) : entry),
-    entryWith(timelineEntry(field, original, from, learned, source, "superseded"), { until: from }),
+    entryWith(timelineEntry(field, original, from, learned, source, "superseded", expires), { until: from }),
     timelineEntry(field, value, from, learned, `user-correction:${proposal}`, "accepted"),
   ];
   a.facts = { ...record(a.facts), [field]: value };
 }
 
-function contest(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string): void {
+function contest(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string, expires?: unknown): void {
   a.timeline = [
     ...list(a.timeline).map((entry) =>
       isRecord(entry) && entry.field === field && entry.assessment === "accepted" ? entryWith(entry, { assessment: "contested" }) : entry),
-    timelineEntry(field, value, from, learned, source, "contested"),
+    timelineEntry(field, value, from, learned, source, "contested", expires),
   ];
   const facts = { ...record(a.facts) };
   delete facts[field];
@@ -1054,7 +1055,7 @@ function contest(a: Record<string, unknown>, field: string, value: unknown, from
   else a.facts = facts;
 }
 
-function resolveContradiction(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string, claimed: unknown, proposal: string, named?: ReadonlySet<number>): void {
+function resolveContradiction(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string, claimed: unknown, proposal: string, named?: ReadonlySet<number>, expires?: unknown): void {
   const timeline = list(a.timeline);
   const live = timeline
     .map((entry, index) => ({ entry, index }))
@@ -1066,7 +1067,10 @@ function resolveContradiction(a: Record<string, unknown>, field: string, value: 
   for (const { entry, index } of live) {
     next[index] = index === keep?.index ? entryWith(record(entry), { assessment: "accepted" }) : entryWith(record(entry), { until: from, assessment: "superseded" });
   }
-  if (keep === undefined) next.push(timelineEntry(field, value, from, learned, isDeepStrictEqual(value, claimed) ? source : `user-correction:${proposal}`, "accepted"));
+  if (keep === undefined) {
+    const chosen = isDeepStrictEqual(value, claimed);
+    next.push(timelineEntry(field, value, from, learned, chosen ? source : `user-correction:${proposal}`, "accepted", chosen ? expires : undefined));
+  }
   a.timeline = next;
   a.facts = { ...record(a.facts), [field]: value };
 }
@@ -1242,11 +1246,11 @@ function titleOf(workspace: Workspace, id: string): string {
   return proposal === undefined ? "" : loggedTitle(proposal, workspace);
 }
 
-function timelineEntry(field: string, value: unknown, from: string, learned: string, source: string, assessment: string): Record<string, unknown> {
-  return { field, value, from, learned, source, assessment };
+function timelineEntry(field: string, value: unknown, from: string, learned: string, source: string, assessment: string, expires?: unknown): Record<string, unknown> {
+  return { field, value, from, ...(expires === undefined ? {} : { expires }), learned, source, assessment };
 }
 
-const ENTRY_ORDER = ["field", "value", "from", "until", "learned", "source", "assessment", "note"];
+const ENTRY_ORDER = ["field", "value", "from", "until", "expires", "learned", "source", "assessment", "note"];
 
 function entryWith(entry: Record<string, unknown>, changes: Record<string, unknown>): Record<string, unknown> {
   const merged = { ...entry, ...changes };

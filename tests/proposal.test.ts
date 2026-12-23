@@ -263,3 +263,25 @@ test("proposal new handles review edge cases from #14", async (context) => {
   const trailing = await brain(["proposal", "list", "--status", "pending,", "--brain", dir, "--json"]);
   assert.equal(trailing.code, 0, trailing.stdout);
 });
+
+test("the date a fact stops being current is kept on its proposal, folded or not, and refused on any other kind or shape", async (context) => {
+  const dir = await fixtureCopy(context);
+  const dated = { ...budget, expires: "2027-01-31" };
+  const run = await proposalNew(dir, [dated]);
+  assert.equal(run.code, 0, run.stdout);
+  assert.match(await readFile(join(dir, run.json.data.created[0].path), "utf8"), /\nfrom: 2026-12-03\nexpires: 2027-01-31\n/);
+  assert.equal((await proposalNew(dir, [dated])).json.data.skipped[0].reason, "DUPLICATE_PENDING");
+  const later = await proposalNew(dir, [{ ...budget, expires: "2027-06-30" }]);
+  assert.equal(later.json.data.created.length, 1, "another date is another change");
+
+  const folded = await proposalNew(dir, [{ kind: "review_notes", source: budget.source, notes: [] }, { ...budget, field: "deposit", after: "9000 EUR", expires: "2027-01-31" }]);
+  assert.equal(folded.code, 0, folded.stdout);
+  assert.match(await readFile(join(dir, folded.json.data.created[0].path), "utf8"), /expires: 2027-01-31/);
+
+  const other = await proposalNew(dir, [{ kind: "add_to_note", title: "Add", target: "prj-9x4t1b7e", content: "A line.", why: "Said.", source: budget.source, expires: "2027-01-31" }]);
+  assert.equal(other.json.error.code, "INPUT_INVALID");
+  assert.equal(other.json.error.details[0].pointer, "/proposals/0/expires");
+  const month = await proposalNew(dir, [{ ...budget, after: "1 EUR", expires: "2027-01" }]);
+  assert.equal(month.json.error.code, "INPUT_INVALID", month.stdout);
+  assert.equal((await brain(["lint", "--brain", dir, "--json"])).json.data.errors, 0);
+});

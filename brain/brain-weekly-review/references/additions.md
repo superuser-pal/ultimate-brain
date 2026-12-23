@@ -49,5 +49,5 @@ The row's lines are information. Nothing below happens in the weekly run, attend
 | **Knowledge upkeep:** facts that expire | read the note and ask if the fact still holds; a new value is an `update_fact` proposal. Nothing expires a fact by itself |
 | **Knowledge upkeep:** notes that cite an earlier source version, long notes | brain-reflect references/upkeep.md |
 | **Memories to review** | "review my memories" (brain-query references/memory.md §8) |
-| An Action **Did … happen by …?** | brain-apply references/expectation.md. A tick asks for the question; it answers nothing |
+| An Action **Did this happen by …?** | brain-apply references/expectation.md. A tick asks for the question; it answers nothing |
 | **Not shown:** n more notices | read `<base>.additions.json` with the Read tool. When its `week` is the ISO week of the row the user means (`Week of 9 Nov 2026` is `2026-W46`), tell the user the lines that row left out, in the words above. No file, or another `week`: say you no longer have them, and that the next review shows them again if they still hold |

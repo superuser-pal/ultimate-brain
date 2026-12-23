@@ -7,7 +7,7 @@ import type { Warning } from "./command.ts";
 import { BrainError } from "./errors.ts";
 import { factoryPath, factoryWorkflow, type Factory } from "./factories.ts";
 import { assertNoProblems, isRecord, unknownKeys, type InputProblem } from "./input.ts";
-import { FACTORY_PLAN, FACTORY_STATUS_MAP, FACTORY_TASK_SOURCE, matchesAny, readKitFile, validKit, type Kit, type Meaning, type TaskSource } from "./link-kit.ts";
+import { FACTORY_PLAN, FACTORY_STATUS_MAP, FACTORY_TASK_SOURCE, hasFactoryPlan, matchesAny, readKitFile, validKit, type Kit, type Meaning, type TaskSource } from "./link-kit.ts";
 import { scanNotes } from "./notes.ts";
 import { blameAtHead, expandPath, fileAtHead, fileDirty, linkedRepos, modeAtHead, openRepo, type LinkedRepo } from "./repos.ts";
 import { checkIssueInput, checklistMap, countItems, countsLine, dedupe, formatAsOf, formatDay, parseIssues, parseMarkdownLines, percentOf, sourceLabel, statusMap, type Counts, type IssueInput, type MarkdownSource, type TaskItem } from "./repo-tasks.ts";
@@ -181,7 +181,7 @@ export async function readFactory(brain: Brain, entry: Factory, issues: unknown,
   } else if (kit?.tasks?.mode === "tracked-in-repo" && kit.tasks.source.kind === "markdown") {
     await markdown(files.get(kit.tasks.source.path) ?? null, kit.tasks.source, statusMap(kit));
   } else {
-    const factoryPlan = kit?.starter?.name === "factory" && kit.tasks?.mode === "connected";
+    const factoryPlan = hasFactoryPlan(kit);
     for (const [path, file] of files) {
       if (factoryPlan && path === FACTORY_PLAN) await markdown(file, FACTORY_TASK_SOURCE, new Map(Object.entries(FACTORY_STATUS_MAP)));
       else await markdown(file, CHECKLIST, checklistMap());
