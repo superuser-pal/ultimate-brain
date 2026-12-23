@@ -8,7 +8,7 @@ import { runCli, type CliIo } from "../src/cli.ts";
 import { AGREED_PATH, baselineNotes, serializeAgreed } from "../src/lib/agreed.ts";
 import { scanNotes } from "../src/lib/notes.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
-import { serializeManifest, type Manifest } from "../src/lib/skills-snapshot.ts";
+import { computeIntegrity, serializeManifest, type Manifest } from "../src/lib/skills-snapshot.ts";
 import { planStructure } from "../src/lib/structure.ts";
 import { indexNotes, loadSuppressions } from "../src/lib/suppressions.ts";
 import { disableGitAutoMaintenance } from "./git-env.ts";
@@ -48,7 +48,7 @@ export async function releasePackageRoot(): Promise<string> {
   const path = join(root, ".agents", "skills", "snapshot.json");
   const manifest = JSON.parse(await readFile(path, "utf8")) as Manifest;
   const repository = `https://github.com/${/github\.com\/([^/]+\/[^/.]+)/.exec(JSON.parse(await readFile(join(REPO, "package.json"), "utf8")).repository.url)![1]}`;
-  await writeFile(path, serializeManifest({ ...manifest, version: RELEASE_SHAPED_VERSION, source: { repository, commit: "0".repeat(40) } }));
+  await writeFile(path, serializeManifest({ ...manifest, version: RELEASE_SHAPED_VERSION, source: { repository, commit: "0".repeat(40) }, integrity: computeIntegrity(manifest.skills) }));
   releaseRoot = root;
   return root;
 }
