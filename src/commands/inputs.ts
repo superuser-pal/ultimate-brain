@@ -15,14 +15,14 @@ import { dropFolder } from "../lib/setup.ts";
 import { requireOwnPlan } from "../lib/sync-pull.ts";
 import { formatTimestamp } from "../lib/time.ts";
 import { Workspace } from "../lib/workspace.ts";
+import { inputsPrintedTexts } from "../text/findings.ts";
+import { staysEnglish } from "../text/language.ts";
 import { ensureIgnored } from "./schedule.ts";
 
-const usage = (message: string): BrainError => new BrainError("USAGE", message);
 const listOption = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
-const count = (number: number, word: string): string => `${number} ${word}${number === 1 ? "" : "s"}`;
 
 function chosen<T extends string>(value: unknown, allowed: readonly T[], option: string): T {
-  if (typeof value !== "string" || !(allowed as readonly string[]).includes(value)) throw usage(`${option} takes one of ${allowed.join(", ")}`);
+  if (typeof value !== "string" || !(allowed as readonly string[]).includes(value)) throw new BrainError("USAGE", `${option} takes one of ${allowed.join(", ")}`);
   return value as T;
 }
 
@@ -39,14 +39,14 @@ const inputsList: Command = {
     const unattended = args.options.unattended === true || (env.UB_RUN_JOB ?? "") !== "";
     const named = listOption(args.options.file);
     const asked = args.options.only === undefined ? null : listOption(args.options.only);
-    if (unattended && (asked !== null || named.length > 0)) throw usage("An unattended listing covers every place: it takes no --only and no --file");
+    if (unattended && (asked !== null || named.length > 0)) throw new BrainError("USAGE", "An unattended listing covers every place: it takes no --only and no --file");
     const snapshotPath = args.options.snapshot as string | undefined;
     const failed = args.options["notion-failed"];
-    if (failed !== undefined && snapshotPath !== undefined) throw usage("--notion-failed says that Notion couldn't be read: give it without --snapshot");
+    if (failed !== undefined && snapshotPath !== undefined) throw new BrainError("USAGE", "--notion-failed says that Notion couldn't be read: give it without --snapshot");
     const notionFailed = failed === undefined ? null : chosen(failed, ["login", "unreachable"], "--notion-failed");
     const pulls = [];
     for (const path of listOption(args.options.pull)) pulls.push(await readPullPlan(path));
-    if (new Set(pulls.map((plan) => plan.place)).size < pulls.length) throw usage("--pull gives two plans of one source");
+    if (new Set(pulls.map((plan) => plan.place)).size < pulls.length) throw new BrainError("USAGE", "--pull gives two plans of one source");
 
     const read = await readLedgers(root);
     const workspace = await Workspace.open(brain!);
@@ -63,13 +63,13 @@ const inputsList: Command = {
     const open = openInputs(ledger, effects, others, going, files);
     return {
       data: { run: ledger.id, resumed, places: ledger.places, open, closed: closedInputs(ledger, files), budget: unattended ? maxInputs(config) : null },
-      human: `${ledger.id}: ${count(open.length, "input")} to take in\n${open.map((input) => `${input.id} ${input.kind} ${input.key}\n`).join("")}${failedPlaces(ledger).map((place) => `not listed: ${place}\n`).join("")}`,
+      human: inputsPrintedTexts().list(ledger.id, open.length, open.map((input) => `${input.id} ${input.kind} ${input.key}\n`).join(""), failedPlaces(ledger).map(inputsPrintedTexts().not_listed).join("")),
     };
   },
 };
 
 function requireRun(args: CommandContext["args"], command: string): string {
-  if (typeof args.options.run !== "string") throw usage(`brain ${command} needs --run <ledger id>, the run that brain inputs list gave`);
+  if (typeof args.options.run !== "string") throw new BrainError("USAGE", `brain ${command} needs --run <ledger id>, the run that brain inputs list gave`);
   return args.options.run;
 }
 
@@ -86,9 +86,9 @@ const OUTCOME_OPTIONS = ["taken", "proposed", "duplicate", "dropped", "empty", "
 
 async function wantedOf({ options }: CommandContext["args"], root: string, ledger: Ledger): Promise<Wanted> {
   const given = OUTCOME_OPTIONS.filter((name) => options[name] !== undefined);
-  if (given.length !== 1) throw usage(`brain inputs close takes one outcome: ${OUTCOME_OPTIONS.map((name) => `--${name}`).join(", ")}`);
+  if (given.length !== 1) throw new BrainError("USAGE", `brain inputs close takes one outcome: ${OUTCOME_OPTIONS.map((name) => `--${name}`).join(", ")}`);
   const outcome = given[0]!;
-  const only = (option: string, allowed: boolean) => { if (options[option] !== undefined && !allowed) throw usage(`--${option} doesn't go with --${outcome}`); };
+  const only = (option: string, allowed: boolean) => { if (options[option] !== undefined && !allowed) throw new BrainError("USAGE", `--${option} doesn't go with --${outcome}`); };
   only("no-notes", outcome === "taken");
   only("plan", outcome === "blocked" && options.blocked === "ROW_CONFLICTED");
   only("code", outcome === "deferred" && options.deferred === "question");
@@ -100,19 +100,19 @@ async function wantedOf({ options }: CommandContext["args"], root: string, ledge
     case "empty": return { outcome };
     case "blocked": {
       const code = chosen(options.blocked, BLOCKERS, "--blocked");
-      if (code === "ROW_CONFLICTED" && options.plan === undefined) throw usage("--blocked ROW_CONFLICTED needs --plan <plan.json>");
+      if (code === "ROW_CONFLICTED" && options.plan === undefined) throw new BrainError("USAGE", "--blocked ROW_CONFLICTED needs --plan <plan.json>");
       return { outcome, code, conflicted: options.plan === undefined ? null : await conflictedPages(String(options.plan), root, ledger) };
     }
     case "deferred": {
       const reason = chosen(options.deferred, REASONS, "--deferred");
-      return reason === "question" ? { outcome, reason, code: chosen(options.code, QUESTIONS, "--deferred question needs --code, which") } : { outcome, reason };
+      return reason === "question" ? { outcome, reason, code: chosen(options.code, QUESTIONS, staysEnglish("--deferred question needs --code, which")) } : { outcome, reason };
     }
   }
 }
 
 function requireRestReason(wanted: Wanted): void {
   if (wanted.outcome === "deferred" && (wanted.reason === "budget" || wanted.code === "LEFT_BY_USER")) return;
-  throw usage("--rest takes --deferred budget, or --deferred question --code LEFT_BY_USER");
+  throw new BrainError("USAGE", "--rest takes --deferred budget, or --deferred question --code LEFT_BY_USER");
 }
 
 const inputsClose: Command = {
@@ -126,7 +126,7 @@ const inputsClose: Command = {
     const { root, config } = brain!;
     const run = requireRun(args, "inputs close");
     const [id] = args.positionals;
-    if ((id === undefined) === (args.options.rest !== true)) throw usage("brain inputs close needs an input id, or --rest for every input still open");
+    if ((id === undefined) === (args.options.rest !== true)) throw new BrainError("USAGE", "brain inputs close needs an input id, or --rest for every input still open");
     const read = await readLedgers(root);
     const ledger = requireOpenLedger(read, run);
     const wanted = await wantedOf(args, root, ledger);
@@ -137,7 +137,7 @@ const inputsClose: Command = {
     if (next !== ledger) await updateLedger(root, read, next);
     const closed = closedInputs(next, new Map()).filter((input) => ids.includes(input.id));
     const { open } = countsOf(next);
-    return { data: { run, closed, open }, human: `${closed.map((input) => `${input.id} ${input.outcome}\n`).join("")}${open} open\n` };
+    return { data: { run, closed, open }, human: inputsPrintedTexts().closed(closed.map((input) => `${input.id} ${input.outcome}\n`).join(""), open) };
   },
 };
 
@@ -165,7 +165,7 @@ const inputsFinish: Command = {
     return {
       data: { run, complete, counts, failures, open, failed_places: places },
       exitCode: complete ? 0 : 1,
-      human: complete ? `Complete: ${counts.inputs} in, ${counts.left} left, ${counts.skipped} skipped, ${counts.failed} failed\n` : `Incomplete.\n${open.map((input) => `open: ${input.id} ${input.kind} ${input.key}\n`).join("")}${places.map((place) => `not listed: ${place}\n`).join("")}`,
+      human: complete ? inputsPrintedTexts().complete(counts.inputs, counts.left, counts.skipped, counts.failed) : inputsPrintedTexts().incomplete(open.map((input) => inputsPrintedTexts().open(input.id, input.kind, input.key)).join(""), places.map(inputsPrintedTexts().not_listed).join("")),
     };
   },
 };
@@ -179,13 +179,13 @@ const inputsMove: Command = {
   needsBrain: true,
   async run({ args, brain, environment }) {
     const [file] = args.positionals;
-    if (file === undefined || file.trim() === "") throw usage("brain inputs move needs the file, as brain inputs list names it");
+    if (file === undefined || file.trim() === "") throw new BrainError("USAGE", "brain inputs move needs the file, as brain inputs list names it");
     const { root } = brain!;
     const home = environment.homeDirectory;
     const { ledgers } = await readLedgers(root);
     const effects = new Effects(await Workspace.open(brain!));
     const data = await moveFromQueue(file, { root, folder: await dropFolder(root, home), home, skipped: args.options.skipped === true, job: (environment.env ?? process.env).UB_RUN_JOB ?? "", ledgers, effects });
-    return { data, human: data.moved ? `${file} moved to ${data.to}\n` : `Nothing to move: ${data.to} is already there\n` };
+    return { data, human: data.moved ? inputsPrintedTexts().moved(file, data.to) : inputsPrintedTexts().nothing_to_move(data.to) };
   },
 };
 

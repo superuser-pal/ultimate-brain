@@ -20,6 +20,92 @@ const CLASE_DE_PROPUESTA: Readonly<Record<string, string>> = {
   add_link: "añadir un enlace", replace_line: "cambiar una línea", tracked_task: "tarea en seguimiento", orphan: "nota sin su página",
 };
 
+export const writePrintedTexts = texts({
+  created: (path: string, dryRun: boolean) => `${dryRun ? "would create" : "created"} ${path}\n`,
+  skipped: (list: "notes" | "proposals", index: number, reason: string) => `skipped ${list}[${index}]: ${reason}\n`,
+  nothing: "Nothing to write.\n",
+  nothing_to_apply: "Nothing to apply.\n",
+  nothing_to_mark: "Nothing to mark.\n",
+  marked: (id: string, fields: string) => `marked ${id}: ${fields}\n`,
+  same_content: (id: string) => `same content as ${id}`,
+  withheld_match: (type: "org" | "person", id: string) => `matches ${type} ${id}, whose name the brain withholds; not created again`,
+}, {
+  created: (path, dryRun) => `${dryRun ? "se crearía" : "creado"} ${path}\n`,
+  skipped: (list, index, reason) => `omitido ${list}[${index}]: ${reason}\n`,
+  nothing: "No hay nada que escribir.\n",
+  nothing_to_apply: "No hay nada que aplicar.\n",
+  nothing_to_mark: "No hay nada que marcar.\n",
+  marked: (id, fields) => `marcado ${id}: ${fields}\n`,
+  same_content: (id) => `tiene el mismo contenido que ${id}`,
+  withheld_match: (type, id) => `coincide con la ${type === "org" ? "organización" : "persona"} ${id}, cuyo nombre retiene el cerebro; no se crea otra vez`,
+});
+
+export const proposalPrintedTexts = texts({
+  skip: {
+    DUPLICATE_PENDING: "same as a pending proposal",
+    ALREADY_LINKED: "already linked",
+    NOTHING_TO_REVIEW: "nothing to review",
+    ALREADY_ANSWERED: "the question already has an answer",
+    NO_CHANGE: "no change",
+    SOURCE_EXCLUDED: "rests on content you excluded from the brain",
+  },
+  held_title: "held: rests on content you excluded from the brain",
+  none_waiting: "Nothing waiting for your decision.\n",
+  held: (n: number) => `${n} held: ${n === 1 ? "it rests" : "they rest"} on content you excluded from the brain\n`,
+  none: "No proposals.\n",
+  nothing_to_settle: "Nothing to settle.\n",
+}, {
+  skip: {
+    DUPLICATE_PENDING: "ya hay una propuesta igual por decidir",
+    ALREADY_LINKED: "ya está enlazado",
+    NOTHING_TO_REVIEW: "no hay nada que revisar",
+    ALREADY_ANSWERED: "la pregunta ya tiene respuesta",
+    NO_CHANGE: "no cambia nada",
+    SOURCE_EXCLUDED: "se basa en contenido que excluiste del cerebro",
+  },
+  held_title: "retenida: se basa en contenido que excluiste del cerebro",
+  none_waiting: "No hay nada que espere tu decisión.\n",
+  held: (n) => `${n === 1 ? "1 retenida: se basa" : `${n} retenidas: se basan`} en contenido que excluiste del cerebro\n`,
+  none: "No hay propuestas.\n",
+  nothing_to_settle: "No hay nada que registrar.\n",
+});
+
+export const inputsPrintedTexts = texts({
+  list: (run: string, n: number, inputs: string, places: string) => `${run}: ${count(n, "input")} to take in\n${inputs}${places}`,
+  not_listed: (place: string) => `not listed: ${place}\n`,
+  closed: (inputs: string, open: number) => `${inputs}${open} open\n`,
+  complete: (inputs: number, left: number, skipped: number, failed: number) => `Complete: ${inputs} in, ${left} left, ${skipped} skipped, ${failed} failed\n`,
+  incomplete: (open: string, places: string) => `Incomplete.\n${open}${places}`,
+  open: (id: string, kind: string, key: string) => `open: ${id} ${kind} ${key}\n`,
+  moved: (file: string, to: string) => `${file} moved to ${to}\n`,
+  nothing_to_move: (to: string) => `Nothing to move: ${to} is already there\n`,
+}, {
+  list: (run, n, inputs, places) => `${run}: ${count(n, "entrada")} por procesar\n${inputs}${places}`,
+  not_listed: (place) => `no se pudo leer la lista de: ${place}\n`,
+  closed: (inputs, open) => `${inputs}${open} sin cerrar\n`,
+  complete: (inputs, left, skipped, failed) => `Completo: ${count(inputs, "procesada")}, ${left} por procesar, ${count(skipped, "omitida")}, ${failed} con fallos\n`,
+  incomplete: (open, places) => `Incompleto.\n${open}${places}`,
+  open: (id, kind, key) => `sin cerrar: ${id} ${kind} ${key}\n`,
+  moved: (file, to) => `${file} se movió a ${to}\n`,
+  nothing_to_move: (to) => `No hay nada que mover: ${to} ya está ahí\n`,
+});
+
+export const sourcePrintedTexts = texts({
+  same: "no lines changed\n",
+  extract: (n: number, required: boolean) => `${n} paragraph(s) would enter the extract; write ${required ? "required" : "not required"}\n`,
+  blocked: (problems: string) => `blocked: ${problems}\n`,
+  affected: (notes: number, tasks: number, documents: number) => `${notes} note(s), ${tasks} Task(s), ${documents} Document(s) affected\n`,
+  checked: (title: string, original: string) => `checked row: ${title} (changed from ${original})\n`,
+  forgotten: (n: number, already: number, dryRun: boolean) => `${dryRun ? "dry run: " : ""}${n} ${n === 1 ? "item" : "items"} forgotten${already > 0 ? `, ${already} already` : ""}\n`,
+}, {
+  same: "no cambió ninguna línea\n",
+  extract: (n, required) => `${n === 1 ? "1 párrafo entraría" : `${n} párrafos entrarían`} en el extracto; ${required ? "hay que escribirlo" : "no hace falta escribirlo"}\n`,
+  blocked: (problems) => `bloqueado: ${problems}\n`,
+  affected: (notes, tasks, documents) => `afecta a ${count(notes, "nota")}, ${count(tasks, "tarea")} y ${count(documents, "Documento")}\n`,
+  checked: (title, original) => `fila por revisar: ${title} (original: ${original})\n`,
+  forgotten: (n, already, dryRun) => `${dryRun ? "simulación: " : ""}${count(n, "elemento olvidado", "elementos olvidados")}${already > 0 ? `, ${already} ya lo ${already === 1 ? "estaba" : "estaban"}` : ""}\n`,
+});
+
 export const findingsTexts = texts({
   signals: {
     task_overdue: "overdue tasks", task_stalled: "stalled tasks", project_stalled: "stalled projects",

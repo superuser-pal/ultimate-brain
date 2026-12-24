@@ -117,6 +117,7 @@ export const MACOS_FILES = [
   "tests/sync-pull-notion.test.ts",
   "tests/sync-sends.test.ts",
   "tests/text-access.test.ts",
+  "tests/text-printed.test.ts",
   "tests/text-status.test.ts",
   "tests/unattended-guard.test.ts",
   "tests/unattended.test.ts",

@@ -3,6 +3,7 @@ import { assertNoProblems, isRecord, readJsonInput, unknownKeys } from "../lib/i
 import { assertQuotesInPassages, assertStagedValid, checkNoteInput, stageNotes, type NoteInput, type SkippedNote } from "../lib/note-new.ts";
 import { Workspace } from "../lib/workspace.ts";
 import { lintWarnings } from "../lib/warnings.ts";
+import { writePrintedTexts } from "../text/findings.ts";
 
 export const noteNewCommand: Command = {
   name: "note new",
@@ -31,14 +32,13 @@ export const noteNewCommand: Command = {
     if (!dryRun) {
       await workspace.commit(staged.created.map((note) => ({ op: "note-new", id: note.id, title: workspace.get(note.id)?.attributes.pulled_by === undefined ? note.title : "" })), now);
     }
-    const human = staged.created.map((note) => `${dryRun ? "would create" : "created"} ${note.path}\n`).join("")
-      + staged.skipped.map((skip) => `skipped notes[${skip.input_index}]: ${skipReason(skip)}\n`).join("");
-    return { data: { created: staged.created, skipped: staged.skipped, dry_run: dryRun }, warnings, human: human || "Nothing to write.\n" };
+    const human = staged.created.map((note) => writePrintedTexts().created(note.path, dryRun)).join("")
+      + staged.skipped.map((skip) => writePrintedTexts().skipped("notes", skip.input_index, skipReason(skip))).join("");
+    return { data: { created: staged.created, skipped: staged.skipped, dry_run: dryRun }, warnings, human: human || writePrintedTexts().nothing };
   },
 };
 
 function skipReason(skip: SkippedNote): string {
-  if (skip.reason !== "WITHHELD_MATCH") return `same content as ${skip.existing}`;
-  const type = skip.existing.startsWith("org-") ? "org" : "person";
-  return `matches ${type} ${skip.existing}, whose name the brain withholds; not created again`;
+  if (skip.reason !== "WITHHELD_MATCH") return writePrintedTexts().same_content(skip.existing);
+  return writePrintedTexts().withheld_match(skip.existing.startsWith("org-") ? "org" : "person", skip.existing);
 }
