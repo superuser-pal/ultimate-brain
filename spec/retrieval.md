@@ -1,6 +1,6 @@
-# Retrieval quality for English questions (contract, decision 0080)
+# Retrieval quality for English and Spanish questions (contract, decisions 0080 and 0181)
 
-**Status:** contract for release 0.13.0, written by Claude Code in CC-202. CC-203 (the cases, scorer and baseline), CC-204 (the comparison), CC-205 (the chosen changes in `brain query --candidates`), CC-206 (the cases in the native harness) and CC-186 (final acceptance) conform to it.
+**Status:** contract for release 0.13.0, written by Claude Code in CC-202. CC-203 (the cases, scorer and baseline), CC-204 (the comparison), CC-205 (the chosen changes in `brain query --candidates`), CC-206 (the cases in the native harness) and CC-186 (final acceptance) conform to it. Spanish questions are 0.24.0's (CC-706): §1, §4.1, §5.6 and §6.3.
 **Decisions:** [0080](../decisions/0080-english-retrieval-quality-in-0-13-0.md) (this file's source); [0077](../decisions/0077-trust-repair-in-0-13-0.md) and [eligibility.md](eligibility.md) (the one eligibility rule, which this file never relaxes); [0074](../decisions/0074-scoped-memory-handovers-and-bounded-recall.md) §5 and §6 (compare before adopting; gates; token accounting); [0009](../decisions/0009-memory-scope-levels.md) (reach).
 
 How this file fits: the ranking itself stays in [cli.md](cli.md) §5.13, which CC-205 changes, spec first, for the changes §4 lets it adopt. This file says what any change must keep (§2, §3), which changes may be compared (§4), and how they are measured and accepted (§5 to §8). Where cli.md §5.13 and this file differ before CC-205 merges, cli.md describes the shipped behaviour and this file the target.
@@ -9,7 +9,8 @@ How this file fits: the ranking itself stays in [cli.md](cli.md) §5.13, which C
 
 ## 1. Scope (0080 §1, §2)
 
-- **English only.** The cases and the changes concern English questions over English notes. No multilingual capability is added. §5.13 step 1's accent folding and CJK n-grams are kept and regression-tested (§7.3); other scripts are out of scope.
+- **English and, from 0.24.0, Spanish questions (0181).** The eighty cases and the changes of §4 concern English questions over English notes. A question in Spanish has its own word forms, stopwords and word groups (§4.1), its own cases (§5.6) and its own gate (§6.3), over every note, whatever language the note is in. §5.13 step 1's accent folding and CJK n-grams are kept and regression-tested (§7.3); other languages are out of scope.
+- **An English question gives the same bytes as before Spanish was added** (0181): its tokens, candidates, scores, snippets and `unresolved`. So it never looks for Spanish words: "What discount did Harlow get?" doesn't find a note that only says "descuento".
 - **The first search.** What is measured is one `brain query --candidates "<question>" --repo <caller> --json` call: the question as the case states it, verbatim; the caller's folder; the default limit (10); no `--types`. A second search, a higher `--limit` or a retry never turns a failed retrieval case into a pass. The skills' retries may stay in operation; they are not this round's success mechanism.
 - **Not changed:** `--read` and its limits, `brain recall` and the 800-token opening pack (0074 §3), the eligibility rule, filesystem access, Git history.
 
@@ -45,6 +46,10 @@ Each is compared alone, then the smallest combinations of those that help (CC-20
 | C2 | **English word forms and a small vocabulary map.** A deterministic suffix rule (plural, `-ed`, `-ing`, `-ies`…) so `budgets` finds `budget`; and a short list of general English equivalences (`budget` ↔ `money`, `funds`). | Written in TypeScript in this repo; the map is a committed list, printed in cli.md §5.13, of at most 40 groups of at most 6 words each, general business English only: no project, client, person or product name, no query id, no gold answer, and no word taken from a held-back case (§5.4). No semantic subsystem. Accent folding and CJK n-grams unchanged. |
 | C3 | **Subject- and field-aware relevance.** A note that holds the requested attribute **for** the resolved subject ranks above a note that only names the subject; an unresolved subject is surfaced (§3). | Subject names come only from §2.4's eligible names. Context only resolves (§2.5). A note with no matching term is not returned on its context boost alone, if this change takes that up (today it can be). |
 | C4 | **Match-centred snippets.** A snippet is the window around the match in a long line, and a fact held in frontmatter can be shown as a snippet line (`facts.budget: 5000`). | Still at most 3 snippets of at most 200 characters each, unless §6.2's token cap is met with a different bound; no automatic full-note expansion (0074 §3). |
+
+### 4.1 The Spanish lists (0.24.0, CC-706)
+
+The second list is C2's, for a question judged Spanish only (cli/query.md §5.13 step 1b). Its bounds: at most 40 groups, each of at most 6 Spanish and 6 English words (C2's limit, once per language), printed in full there, general business words only, no project, client, person or product name, and no word taken from a held-back or blind case (§5.6). The twelve months are apart from the 40. Each group says which of its words are Spanish. No stem is in two groups, so a word never has a group that hides another. §2 holds for these lists as for C2: they run after the projection, add no store, no cache and no dependency.
 
 **Not compared:** raising the limit, retries, embeddings, a persisted index, model expansion, any new dependency, and a map or rule that names a case's project, question or answer.
 
@@ -88,6 +93,20 @@ In each group 6 of the 20 cases are `held`. The comparison (CC-204) chooses chan
 
 A script check, run by the scorer before any run, fails the set when: an id in `evidence_sets` or `subjects` is unknown, or not eligible for the caller; a set's eligible text does not match every `facts` regex; a note about an `unknown` case's subject (the subject, notes that name it, its projects' notes and their minutes) holds what the case's `absent` says it lacks (the brain must truly not hold the answer); a `clarify` case's subjects are fewer than two, or its caller resolves one (§3); a question contains its own answer value; `eval/search-0.5/questions.json` or the original brain's bytes changed. Evidence text is read through `brain query --read` from the case's caller, so it is the text eligibility.md leaves; the layer has no suppression record, and the audit fails if one appears. A case is fixed only with a reason in its PR, never to make a candidate pass.
 
+### 5.6 The Spanish cases (0.24.0, CC-706)
+
+`eval/retrieval-0.24-es/`. Its generator translates the texts of the two English generators and leaves their code and seeds alone, so the Spanish brain has the same ids, dates, amounts, relations and density. Four brains come out of it: all Spanish, the Spanish layer over the English base notes (**mixed**), all English, and the Spanish translation of the original brain.
+
+| Set | What it holds | Use |
+|---|---|---|
+| Mirrored | the 60 `fact`, `paraphrase` and `clarify` cases, key by key: same ids, evidence, callers and split | the gate (§6.3); rules are chosen on the 42 `dev` ones |
+| Kinds of work | 9 questions, three for each of a meeting, a client update and what changed, with accents and dates in words; 8 on memories, one of them a superseded rule | reported |
+| Distant synonyms | 30 questions whose words are not in the note, written by an agent that saw the notes and neither the code nor the groups; 20 `dev`, 10 `held`; each with a second wording by an agent that saw only the question | rules are chosen on the 20 `dev` ones |
+| The study's blind set | 40 questions in five styles, eight each, written by an agent that saw neither the code nor the groups | reported by style; no rule is chosen on it |
+| The new blind set | the same five styles, written after the code is final by an agent that sees neither the code nor the groups | reported by style with its date and the code's commit; nothing is changed on its result |
+
+The 20 `unknown` cases are not mirrored: they pass at the retrieval level whatever is returned. Each case has the text its evidence must hold, and the scorer stops when a note lacks it.
+
 ## 6. Scoring and gates (0080 §3, §6, §7)
 
 ### 6.1 Two levels, scored separately
@@ -114,6 +133,17 @@ A script check, run by the scorer before any run, fails the set when: an id in `
 | Output tokens | §7.2 | median and 95th percentile each at most 1.25 × the matched baseline |
 
 The answer-level gates are met by the native runs of CC-186, on the final package. A reference-answers adapter (CC-203) shows that each answer rule can be met; it is not acceptance. A retrieval score is never reported as proof of answer or native performance.
+
+### 6.3 Spanish questions (0.24.0, CC-706)
+
+| Gate | Set | Required |
+|---|---|---|
+| Facts, first search | the 20 mirrored `fact` cases, Spanish brain | at least 18 of 20 |
+| Paraphrases, first search | the 20 mirrored `paraphrase` cases, Spanish brain | at least 18 of 20 |
+| English unchanged | the 80 cases, the 50 originals, `eval/gateway-0.21`'s 40 questions and `eval/memory-0.12`'s 108, on the English and the mixed brain | identical tokens, candidates, scores, snippets and `unresolved` to the commit before; no question judged Spanish |
+| Time and output tokens | §7, over the mirrored questions too | as §6.2 |
+
+**Reported, no gate:** `clarify`, the mixed brain, the kinds of work, distant synonyms with the second try apart, and both blind sets by style beside the code before. The gate's cases and its word groups were written together, so passing it is never reported as "finds 90% of questions": the new blind set is the number for a question in general. A second try never turns a failed case into a pass (§1).
 
 ## 7. Costs and the matched baseline (0080 §6, §7)
 

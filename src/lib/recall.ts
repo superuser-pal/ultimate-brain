@@ -286,18 +286,15 @@ export function buildPack(input: PackInput): Pack {
   return { caller: input.caller, budget: input.budget, tokens: estimateTokens(text), work, memories, omitted, work_unread: input.work.unread, text };
 }
 
-const AREA_MATCH = "\u0000";
 const MEMORY_TYPES = queryTypes("memory");
 
 function scored(candidates: readonly Candidate[], query: string, caller: RecallCaller, areas: readonly string[]): SearchResult[] {
   const byId = new Map(candidates.map((candidate) => [candidate.note.id, candidate]));
-  const notes = candidates.map(({ note }) => {
-    const attributes = { ...note.attributes };
-    delete attributes.area;
-    if (list(note.attributes.areas).some((area) => areas.includes(area))) attributes.area = AREA_MATCH;
-    return { ...note, attributes };
-  });
-  return rankCandidates(notes, queryTerms(query), MEMORY_TYPES, { repo: caller.repo, project: caller.project, area: AREA_MATCH }, (note) => note)
+  const reach = ({ attributes }: Note): number => {
+    if (caller.project !== null && list(attributes.projects).includes(caller.project)) return 3;
+    return list(attributes.areas).some((area) => areas.includes(area)) ? 2 : 0;
+  };
+  return rankCandidates(candidates.map(({ note }) => note), queryTerms(query), MEMORY_TYPES, caller, (note) => note, reach)
     .map((candidate) => {
       const found = byId.get(candidate.id)!;
       const result: SearchResult = { ...packMemory(found.note), score: candidate.score };
