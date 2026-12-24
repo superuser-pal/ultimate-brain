@@ -98,13 +98,13 @@
         },
         {
           "path": "references/unattended.md",
-          "sha256": "69e828668669fbd2c5f02e332757e79fc6c3e4924ae9d6a25a3fc3b5dd12e685",
-          "bytes": 25606
+          "sha256": "c045c85d932083089c9a40cff9e19173181ca45c2939b0f542eb72fae65af476",
+          "bytes": 25672
         },
         {
           "path": "references/weekly-ticks.md",
-          "sha256": "e5a16d5a97a700ea9f8f54724f50f1418dc221afac746eae14ec6223fe17c6e7",
-          "bytes": 9824
+          "sha256": "47f37b315ae3adaf806b548c2f7aff165208fc669f9cc2d11578ec9ffca7be3e",
+          "bytes": 12393
         }
       ]
     },
@@ -116,8 +116,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "722e8948fdeabbaa83914084aeedf7a436435f06de0c389f1fb4986d197dfb54",
-          "bytes": 21777
+          "sha256": "a78dbe583dd66ba96a8632babc20ccaaa7a1f7df828c7f9ab1041e7f4670ee3f",
+          "bytes": 22611
         },
         {
           "path": "references/databases.md",

@@ -17,6 +17,7 @@ import type { PageWrite } from "../lib/notion-change.ts";
 import { parseNote } from "../lib/notes.ts";
 import { decisionFingerprint, stageProposals } from "../lib/proposals.ts";
 import { loadSchemas } from "../lib/schemas.ts";
+import { heldFact, heldFactsLine, type HeldFact } from "../lib/shared-space.ts";
 import { requireSuppressions } from "../lib/suppressions.ts";
 import { formatTimestamp } from "../lib/time.ts";
 import { cleanupAuto, findTidyItems, type TidyItem } from "../lib/tidy.ts";
@@ -190,7 +191,7 @@ export const cleanupUndoCommand: Command = {
 
 type TickResult = "applied" | "declined" | "open" | "stale" | "waiting" | "ask" | "undone" | "kept" | "already" | "skipped" | "failed";
 interface TickItem { label: string; ticked: boolean; note: string }
-interface Outcome { label: string; proposal: string | null; result: TickResult; reason?: string; note?: string; expectation?: { question: string; task: string; due: string } }
+interface Outcome { label: string; proposal: string | null; result: TickResult; reason?: string; note?: string; question?: string; expectation?: { question: string; task: string; due: string } }
 
 const labelOrder = (label: string): [number, number] => ["A", "C", "U"].indexOf(label[0]!) === -1 ? [3, 0] : [["A", "C", "U"].indexOf(label[0]!), Number(label.slice(1))];
 
@@ -230,6 +231,7 @@ export const cleanupTicksCommand: Command = {
     const remove: string[] = [];
     const unticked: TickItem[] = [];
     const undoLog: LogEntry[] = [];
+    const held: HeldFact[] = [];
     const sorted = [...items].sort((a, b) => { const [x, y] = [labelOrder(a.label), labelOrder(b.label)]; return x[0] - y[0] || x[1] - y[1]; });
     const decide = (id: string, action: "approve" | "reject", note?: string) => applyAll(workspace, { decisions: [{ proposal: id, action, decided_at: decidedAt, decided_by: "tick", ...(note === undefined ? {} : { note }) }] }, { now, recordOnly: false });
     const expectations = { ...entry!.expectations };
@@ -292,6 +294,12 @@ export const cleanupTicksCommand: Command = {
         continue;
       }
       if (NOTION_KINDS.has(String(a.kind)) && !publishAuto && !attended) { results.push({ ...base, result: "waiting", reason: "PUBLISH_ASK" }); continue; }
+      const waits = heldFact(workspace, proposal, item.label);
+      if (waits !== undefined) {
+        held.push(waits);
+        results.push({ ...base, result: attended ? "ask" : "waiting", reason: waits.reason, ...(attended ? { question: waits.question } : {}) });
+        continue;
+      }
       const applied = decide(proposal.id, "approve");
       writes.push(...applied.notion_writes);
       const outcome = applied.decisions[0]!;
@@ -320,7 +328,7 @@ export const cleanupTicksCommand: Command = {
     return {
       data: { week, results, notion_writes: writes, done },
       exitCode: results.some((result) => result.result === "failed") ? 1 : 0,
-      human: findingsTexts().cleanup.ticks(results.map((result) => `${result.label} ${result.result}${result.reason === undefined ? "" : ` (${result.reason})`}`).join("\n"), done),
+      human: findingsTexts().cleanup.ticks(results.map((result) => `${result.label} ${result.result}${result.reason === undefined ? "" : ` (${result.reason})`}`).join("\n"), done) + heldFactsLine(held, attended),
     };
   },
 };
