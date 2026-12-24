@@ -8,6 +8,7 @@ import { runCli, type CliIo } from "../src/cli.ts";
 import { AGREED_PATH, baselineNotes, serializeAgreed } from "../src/lib/agreed.ts";
 import { scanNotes } from "../src/lib/notes.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
+import { computeIntegrity, serializeManifest, type Manifest } from "../src/lib/skills-snapshot.ts";
 import { planStructure } from "../src/lib/structure.ts";
 import { indexNotes, loadSuppressions } from "../src/lib/suppressions.ts";
 import { disableGitAutoMaintenance } from "./git-env.ts";
@@ -33,10 +34,27 @@ export async function testPackageRoot(): Promise<string> {
   cpSync(join(REPO, "templates", "brain", "AGENTS.md"), join(root, "templates", "brain", "AGENTS.md"));
   cpSync(join(REPO, "templates", "brain", "gitattributes"), join(root, "templates", "brain", "gitattributes"));
   cpSync(join(REPO, "templates", "brain", ".claude"), join(root, "templates", "brain", ".claude"), { recursive: true });
+  cpSync(join(REPO, "templates", "brain", ".agents"), join(root, "templates", "brain", ".agents"), { recursive: true });
   cpSync(join(REPO, ".agents", "skills"), join(root, ".agents", "skills"), { recursive: true });
   packageRoot = root;
   return root;
 }
+
+let releaseRoot: string | undefined;
+export async function releasePackageRoot(): Promise<string> {
+  if (releaseRoot !== undefined) return releaseRoot;
+  const root = mkdtempSync(join(tmpdir(), "brain-release-package-"));
+  process.on("exit", () => rmSync(root, REMOVE));
+  cpSync(await testPackageRoot(), root, { recursive: true });
+  const path = join(root, ".agents", "skills", "snapshot.json");
+  const manifest = JSON.parse(await readFile(path, "utf8")) as Manifest;
+  const repository = `https://github.com/${/github\.com\/([^/]+\/[^/.]+)/.exec(JSON.parse(await readFile(join(REPO, "package.json"), "utf8")).repository.url)![1]}`;
+  await writeFile(path, serializeManifest({ ...manifest, version: RELEASE_SHAPED_VERSION, source: { repository, commit: "0".repeat(40) }, integrity: computeIntegrity(manifest.skills) }));
+  releaseRoot = root;
+  return root;
+}
+
+export const RELEASE_SHAPED_VERSION = "99.0.0";
 
 let preparedFixture: Promise<string> | undefined;
 
@@ -52,6 +70,7 @@ function prepareFixture(): Promise<string> {
     cpSync(shipped, join(brain, ".claude", "skills"), { recursive: true, filter: skillFolder(shipped) });
     cpSync(join(REPO, "templates", "brain", "AGENTS.md"), join(brain, "AGENTS.md"));
     cpSync(join(REPO, "templates", "brain", ".claude", "agents"), join(brain, ".claude", "agents"), { recursive: true });
+    cpSync(join(REPO, "templates", "brain", ".agents"), join(brain, ".agents"), { recursive: true });
     const config = JSON.parse(await readFile(join(brain, "brain.json"), "utf8")) as Record<string, unknown>;
     const structure = await planStructure(brain, indexNotes((await scanNotes(brain)).notes, loadSuppressions(brain)), config);
     if (structure.after !== undefined) await writeFile(join(brain, "AGENTS.md"), structure.after);

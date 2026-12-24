@@ -197,7 +197,7 @@ claude
 set up my brain
 ```
 
-Your agent walks you through the rest, one step at a time: your settings, connecting Notion, the meeting minutes prompt and Notion Brain Assistant when your plan has them, the names you appear under, a short description of your work, a first check, and then when the weekly review and a daily catch-up run on their own. Stop whenever you like. Say "set up my brain" again to pick up where you left off.
+Your agent walks you through the rest, one step at a time: your settings, connecting Notion, the brain's own Notion token if you own the Notion workspace (about five minutes, once, and you can say no: [why](docs/setup.md#your-notion-token-for-the-workspaces-owner)), the meeting minutes prompt and Notion Brain Assistant when your plan has them, the names you appear under, a short description of your work, a first check, and then when the weekly review and a daily catch-up run on their own. Stop whenever you like. Say "set up my brain" again to pick up where you left off.
 
 ### 6. What you'll have at the end
 
@@ -206,7 +206,7 @@ Your agent walks you through the rest, one step at a time: your settings, connec
 - **Meetings that feed your brain:** Notion AI, another tool or your agent writes the minutes, you set the meeting Ready, and the next catch-up turns it into your tasks and notes.
 - **Notion Brain Assistant's skills:** in Notion, with its buttons, when you have Notion credits (ask it "Run Today"); otherwise ask your agent for the same skills ("what's due today").
 - **A first check that passed:** tasks that are really yours, a report on your main project, notes in the right place, and an answer that cites its source.
-- **A schedule, if you keep it:** on a Mac or on Windows, your computer starts Claude Code for the weekly review every Monday at 08:00 and a catch-up every day at 07:30, or at the times you choose. A scheduled run in Codex isn't ready yet: use Claude Code for the schedule, even if you work in Codex. The weekly review is a row in your Notion Inbox: tick what you agree with, set it Ready, and the next catch-up does it.
+- **A schedule, if you keep it:** on a Mac or on Windows, your computer starts Claude Code for the weekly review every Monday at 08:00 and a catch-up every day at 07:30, or at the times you choose. A scheduled run in Codex isn't ready yet: use Claude Code for the schedule, even if you work in Codex. From 0.22.0 a scheduled run in Codex reads Notion with your saved Notion token, and without one it doesn't run and says why. The weekly review is a row in your Notion Inbox: tick what you agree with, set it Ready, and the next catch-up does it.
 
 ### Later: your folders and your Domains
 
@@ -230,13 +230,20 @@ Say these to your agent in your brain folder. Each one is explained in [docs/set
 | Bring in mail you labelled in Gmail | "bring in my emails labelled For the brain" once, then "pull my tagged mail" |
 | Bring in the files of a Google Drive folder (from 0.21.0) | "bring in my Drive folder For the brain" once, then "pull my Drive folder" |
 | Bring in messages you forward to a Slack channel (from 0.21.0) | "bring in my Slack channel for-the-brain" once, then "pull my Slack channel" |
+| Bring in a Teams channel or chat (from 0.21.0) | "bring in my Teams channel Acme / Delivery" once, then "pull my Teams channel" |
+| Bring in the events of a Google Calendar (from 0.21.0) | "bring in my Google Calendar For the brain" once, then "pull my calendar" |
+| Use your brain from Claude Desktop (from 0.21.0) | "switch on Claude Desktop", once [the extension](docs/setup.md#your-brain-in-claude-desktop) is in; then "show my captures" |
+| Keep a note off Notion and Claude Desktop (from 0.21.0) | "keep this one on my computer" |
+| Change how a skill works, for your brain only (from 0.21.0) | "change how catch-up works"; after an upgrade, "show what changed in brain-catch-up" |
 | Let it read a Notion database of yours | "connect my Reading list database" |
+| Correct a database you keep, or take it off the list (from 0.22.0) | "move my Reading list database to the Learning area", "remove my Reading list database from the brain" |
+| See what the last scheduled run changed, and how to undo it (from 0.22.0) | "what did the last run change?" |
+| Have a project's brief written again in Notion (from 0.22.0) | "write the brief again" |
+| Let the brain read and update Notion itself, if you own the workspace (from 0.22.0) | "set up my Notion token" |
 | Take your context to another app | "make my context pack for ChatGPT", or "for Claude" |
 | Fix or finish the backup | "fix my backup", "save my changes" |
 | Answer for a change it didn't see you agree to | "that change is mine" |
 | Report a fault in Ultimate Brain | "report this problem" |
-
-An extension for Claude Desktop comes in 0.21.0.
 
 Why each step is there, every setting, and what to do when something fails: [docs/setup.md](docs/setup.md).
 
@@ -254,6 +261,8 @@ brain upgrade
 ```
 
 `brain upgrade` refreshes the brain's product-owned rules and skills, then commits and pushes. It never touches your notes. Your uncommitted work stays as it is and out of its commit; when a change of yours is in a file it must write, it stops before writing and lists each such file with what to do.
+
+**What changes in 0.22.0,** such as a scheduled catch-up in Claude Code that finishes again: [Coming to 0.22.0](docs/setup.md#updating-later).
 
 **Coming from a version before 0.20.0 with a schedule on?** Say "schedule my brain" to your agent once, after the upgrade, on the computer that runs it. What else changes: [Coming to 0.20.0](docs/setup.md#updating-later).
 

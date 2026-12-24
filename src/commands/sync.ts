@@ -1,27 +1,35 @@
 import { assertNoProblems, isRecord, readJsonInput, type InputProblem } from "../lib/input.ts";
-import { applyTransition, buildPlan, pullProperties, parseEarlierRender, parsePlan, parseSnapshot, planHolds, record, render, renderPending, renderQuestionTask, renderTasks, transitionProblems, unpublishDrafts } from "../lib/sync.ts";
-import type { RenderItem, RowStates, SyncPlan } from "../lib/sync.ts";
-import { applyBoundPlan, checkWordingArguments, parseVerified } from "../lib/sync-apply.ts";
-import { baselineOf, bindPlan, bindTransition, expectedDatabases, isTransition, outcomesOf, planRunSaver, pullRequired, readPull, recordPublication, recordSnapshot, requireApplicable, requireOwnPlan, requirePublishable, requireSamePull, type Binding } from "../lib/sync-pull.ts";
+import { buildPlan, HOLDING_IGNORED, pullProperties, parseEarlierRender, parsePlan, planHolds, record, render, renderPending, renderQuestionTask, renderTasks, unpublishDrafts } from "../lib/sync.ts";
+import type { RenderItem, RowStates, Snapshot, SyncPlan } from "../lib/sync.ts";
+import { applyBoundPlan, parseVerified } from "../lib/sync-apply.ts";
+import { baselineOf, bindPlan, cutOffs, expectedDatabases, nextCutOff, outcomesOf, planRunSaver, pullRequired, readPull, recordPublication, recordSnapshot, requireApplicable, requireOwnPlan, requirePublishable, requireSamePull, type Binding } from "../lib/sync-pull.ts";
 import { requireCurrentSnapshot } from "../lib/current-snapshot.ts";
 import type { Command, CommandResult } from "../lib/command.ts";
 import { Workspace } from "../lib/workspace.ts";
-import { commitJournaled } from "../lib/journal.ts";
 import { factoriesOf, factoriesOn, factoryById, readFactories } from "../lib/factories.ts";
 import { modulesOf } from "../lib/modules.ts";
 import { BrainError } from "../lib/errors.ts";
+import { withPublishLock } from "../lib/records-lock.ts";
 import { lintWarnings } from "../lib/warnings.ts";
-import { applyQuestionStatus, buildQuestionsPlan, splitQuestionStatus } from "../lib/questions-transition.ts";
 import { trackedQuestions } from "../lib/tracked-tasks.ts";
 import { buildSnapshot, type SnapshotInput } from "../lib/sync-snapshot.ts";
 import { wordingCandidates } from "../lib/wording-candidates.ts";
-import { formatTimestamp } from "../lib/time.ts";
+import { formatTimestamp, normalizeTimestamp } from "../lib/time.ts";
 import { RUNS_IGNORE } from "../lib/run-log.ts";
 import { brainLabel } from "../lib/weekly-state.ts";
 import { compareCodePoints } from "../lib/notes.ts";
 import { ensureIgnored } from "./schedule.ts";
-import { readdir, stat, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { requireMigration0027 } from "../lib/notion-migrations.ts";
+import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import type { Brain } from "../lib/brain.ts";
+import { NOTION_PACE, readNotion, Reader, type NotionSend } from "../lib/notion-read.ts";
+import { settledLines, settleWrites, unsureSettlement, type Settlement } from "../lib/notion-settle.ts";
+import { databaseId } from "../lib/modules.ts";
+import { notionAccess, notionCall, type NotionAccess } from "../lib/notion-token.ts";
+import { openWriteRecord, parsePublishRender, publishItems, type PublishResult } from "../lib/notion-write.ts";
+import { publishTasks, taskLines, type TasksReply } from "../lib/notion-tasks.ts";
+import { checkBodies, keepEntries, readSends, writeSends, type Form } from "../lib/task-sends.ts";
 
 export const syncTrackedCommand: Command = {
   name: "sync tracked", usage: "brain sync tracked [--json]", summary: "List the tracked questions and their tasks' page ids, for the sync snapshot.", options: {}, maxPositionals: 0, needsBrain: true,
@@ -45,92 +53,246 @@ export const syncWordingCommand: Command = {
 
 export const syncPropertiesCommand: Command = {
   name: "sync properties", usage: "brain sync properties [--json]", summary: "List the properties each Notion query of a pull asks for.", options: {}, maxPositionals: 0, needsBrain: true,
-  async run({ brain }) {
-    const databases = pullProperties(brain!.config as Record<string, unknown>);
-    return { data: { databases }, human: Object.entries(databases).map(([key, names]) => `${key}: ${names.join(", ")}\n`).join("") };
+  async run({ brain, now }) {
+    const config = brain!.config as Record<string, unknown>;
+    const databases = pullProperties(config);
+    const since = cutOffs(config, await readPull(brain!.root), Object.keys(databases), formatTimestamp(now));
+    return { data: { databases, since }, human: Object.entries(databases).map(([key, names]) => `${key}: ${names.join(", ")}${since[key] === null ? "" : ` (since ${since[key]})`}\n`).join("") };
   },
 };
 
+async function readSince(brain: Brain, path: string | undefined): Promise<Record<string, string | null> | undefined> {
+  if (path === undefined) return undefined;
+  const raw = await readJsonInput(path, "sync snapshot");
+  const holder = isRecord(raw) && isRecord(raw.data) ? raw.data : raw;
+  const given = isRecord(holder) && isRecord(holder.since) ? holder.since : holder;
+  const since: Record<string, string | null> = {};
+  for (const [database, value] of Object.entries(isRecord(given) ? given : { "": undefined })) {
+    const time = value === null ? null : normalizeTimestamp(value);
+    if (time === undefined) throw new BrainError("USAGE", "--since takes the file of sync properties' since: { \"<database>\": \"<time>\" | null, … }");
+    since[database] = time;
+  }
+  const times = Object.values(since).filter((time): time is string => time !== null);
+  if (times.length === 0) return undefined;
+  const pulled = await readPull(brain.root);
+  const recorded = pulled.state === "read" ? pulled.pull.cut_off?.at : undefined;
+  const late = times.find((time) => recorded !== undefined && Date.parse(time) > Date.parse(recorded));
+  if (recorded === undefined || late !== undefined) throw new BrainError("CUT_OFF_NOT_RECORDED", recorded === undefined ? "This brain has no cut-off recorded for a pull: read every database whole and run brain sync snapshot with no --since" : `The cut-off recorded is ${recorded}, earlier than ${late} in --since: read from the times sync properties gives, or every database whole with no --since`);
+  return since;
+}
+
+async function writeSnapshot(brain: Brain, paths: readonly string[], output: string, now: Date, since?: Record<string, string | null>) {
+  const files: string[] = [];
+  for (const path of paths) {
+    const info = await stat(path).catch((error: unknown) => { throw new BrainError("INPUT_UNREADABLE", `Cannot read input ${path}: ${error instanceof Error ? error.message : String(error)}`); });
+    if (!info.isDirectory()) { files.push(path); continue; }
+    const names = (await readdir(path, { withFileTypes: true })).filter((entry) => entry.isFile() && entry.name.endsWith(".json")).map((entry) => entry.name).sort();
+    files.push(...names.map((name) => join(path, name)));
+  }
+  const inputs: SnapshotInput[] = [];
+  for (const file of files) inputs.push({ path: file, modified: formatTimestamp((await stat(file)).mtime), value: await readJsonInput(file, "sync snapshot") });
+  const notion = (brain.config.notion ?? {}) as { databases?: Record<string, string>; tasks?: { database?: string; properties?: Record<string, string> } };
+  const databases: Record<string, string> = { ...(notion.databases ?? {}) };
+  if (typeof notion.tasks?.database === "string" && notion.tasks.database !== "") databases.tasks = notion.tasks.database;
+  const built = buildSnapshot(inputs, { databases, taskProperties: notion.tasks?.properties ?? {}, factories: factoriesOn(brain.config), brain: brainLabel(brain.root), expected: expectedDatabases(brain.config), ...(since === undefined ? {} : { since }) }, formatTimestamp(now));
+  const target = resolve(output);
+  await ensureIgnored(brain.root, RUNS_IGNORE);
+  await writeFile(target, `${JSON.stringify(built.snapshot, null, 2)}\n`);
+  await recordSnapshot(brain.root, built.snapshot);
+  return { target, built, data: { output: target, rows: built.snapshot.rows.length, examples_left_out: built.examples_left_out, databases: built.databases, reads: built.snapshot.reads } };
+}
+
 export const syncSnapshotCommand: Command = {
-  name: "sync snapshot", usage: "brain sync snapshot --input <file|dir> [--input <file|dir> …] --output <snapshot.json> [--json]", summary: "Write the sync snapshot from saved Notion query replies.", options: { input: "list", output: "string" }, maxPositionals: 0, needsBrain: true,
+  name: "sync snapshot", usage: "brain sync snapshot --input <file|dir> [--input <file|dir> …] --output <snapshot.json> [--since <file>] [--json]", summary: "Write the sync snapshot from saved Notion query replies.", options: { input: "list", output: "string", since: "string" }, maxPositionals: 0, needsBrain: true,
   async run({ args, brain, now }) {
     const paths = args.options.input as string[] | undefined; const output = args.options.output as string | undefined;
     if (paths === undefined || output === undefined) throw new BrainError("USAGE", "sync snapshot needs --input and --output");
-    const files: string[] = [];
-    for (const path of paths) {
-      const info = await stat(path).catch((error: unknown) => { throw new BrainError("INPUT_UNREADABLE", `Cannot read input ${path}: ${error instanceof Error ? error.message : String(error)}`); });
-      if (!info.isDirectory()) { files.push(path); continue; }
-      const names = (await readdir(path, { withFileTypes: true })).filter((entry) => entry.isFile() && entry.name.endsWith(".json")).map((entry) => entry.name).sort();
-      files.push(...names.map((name) => join(path, name)));
-    }
-    const inputs: SnapshotInput[] = [];
-    for (const file of files) inputs.push({ path: file, modified: formatTimestamp((await stat(file)).mtime), value: await readJsonInput(file, "sync snapshot") });
-    const notion = (brain!.config.notion ?? {}) as { databases?: Record<string, string>; tasks?: { database?: string; properties?: Record<string, string> } };
-    const databases: Record<string, string> = { ...(notion.databases ?? {}) };
-    if (typeof notion.tasks?.database === "string" && notion.tasks.database !== "") databases.tasks = notion.tasks.database;
-    const built = buildSnapshot(inputs, { databases, taskProperties: notion.tasks?.properties ?? {}, factories: factoriesOn(brain!.config), brain: brainLabel(brain!.root), expected: expectedDatabases(brain!.config) }, formatTimestamp(now));
-    const target = resolve(output);
-    await ensureIgnored(brain!.root, RUNS_IGNORE);
-    await writeFile(target, `${JSON.stringify(built.snapshot, null, 2)}\n`);
-    await recordSnapshot(brain!.root, built.snapshot);
-    return { data: { output: target, rows: built.snapshot.rows.length, examples_left_out: built.examples_left_out, databases: built.databases, reads: built.snapshot.reads }, warnings: built.warnings, human: `${built.snapshot.rows.length} rows written to ${target}; ${built.examples_left_out} example rows left out\n` };
+    const since = await readSince(brain!, args.options.since as string | undefined);
+    const { target, built, data } = await writeSnapshot(brain!, paths, output, now, since);
+    return { data, warnings: built.warnings, human: `${built.snapshot.rows.length} rows written to ${target}; ${built.examples_left_out} example rows left out\n` };
   },
 };
 
-function transitionSnapshot(raw: unknown, database: "review" | "questions"): ReturnType<typeof parseSnapshot> {
-  const databases = isRecord(raw) && Array.isArray(raw.rows) ? raw.rows.map((row) => (isRecord(row) ? row.database : undefined)) : [];
-  const snapshot = parseSnapshot(raw);
-  const name = database === "review" ? "Review" : "Questions";
-  assertNoProblems(databases.flatMap((from, index) => from === database ? [] : [{ pointer: `/rows/${index}/database`, message: `must be ${database}: the transition reads ${name} rows only` }]));
-  return snapshot;
+export const syncPullCommand: Command = {
+  name: "sync pull", usage: "brain sync pull --output <snapshot.json> [--ready | --catch-up] [--json]", summary: "Read Notion with the brain's token, every database to its last page, and write the sync snapshot.", options: { output: "string", ready: "boolean", "catch-up": "boolean" }, maxPositionals: 0, needsBrain: true,
+  async run({ brain, args, now, environment }) {
+    const output = args.options.output as string | undefined;
+    if (output === undefined) throw new BrainError("USAGE", "sync pull needs --output");
+    if (args.options.ready === true && args.options["catch-up"] === true) throw new BrainError("USAGE", "Pass --ready or --catch-up, not both: a catch-up reads what is Ready too");
+    const config = brain!.config as Record<string, unknown>;
+    const access = programAccess(await notionAccess(brain!.root, config, environment.secureStore, environment.env ?? process.env), "read", "read it through your agent, then brain sync snapshot");
+    const folder = join(dirname(resolve(output)), "notion");
+    await mkdir(folder, { recursive: true });
+    if ((await readdir(folder)).length > 0) throw new BrainError("USAGE", `Pass an --output in a new folder: ${folder} already holds files, and a reply from an earlier read is never taken as this one's`);
+    const modules = modulesOf(config);
+    const tracked = modules.tasks ? trackedQuestions(await Workspace.open(brain!)) : [];
+    const send: NotionSend = async (method, path, body) => notionCall(brain!.root, access, method, path, body);
+    const pace = environment.notionPace ?? NOTION_PACE;
+    const reader = new Reader(send, pace);
+    const settlement = await settleFirst(brain!, reader, now);
+    const properties = pullProperties(config);
+    const since = cutOffs(config, await readPull(brain!.root), Object.keys(properties), formatTimestamp(now));
+    const notion = await readNotion(send, { config, properties, since, tracked, ready: args.options.ready === true, catchUp: args.options["catch-up"] === true, folder }, pace, reader);
+    const { target, built, data } = await writeSnapshot(brain!, [folder], output, now, since);
+    return { data: { ...data, replies: folder, notion, settled: settlement.settled }, warnings: built.warnings, human: `${built.snapshot.rows.length} rows read from Notion in ${Math.round(notion.ms / 1000)} s and written to ${target}; ${built.examples_left_out} example rows left out\n${settledLines(settlement.settled)}` };
+  },
+};
+
+function settleRecords(workspace: Workspace, settlement: Settlement, syncedAt: string) {
+  if (settlement.records.length === 0) return { records: [], warnings: [] };
+  return record(workspace, { records: settlement.records.map((entry) => ({ id: entry.id, ...(entry.notion === null ? {} : { notion: entry.notion }), synced_at: syncedAt, published: entry.published })) });
 }
 
+async function settleFirst(brain: Brain, reader: Reader, now: Date): Promise<Settlement> {
+  if ((await openWriteRecord(brain.root, () => now)).open().length === 0) return { settled: [], records: [] };
+  return withPublishLock(brain.root, () => settleUnderLock(brain, reader, now));
+}
+
+async function settleUnderLock(brain: Brain, reader: Reader, now: Date): Promise<Settlement> {
+  const settlement: Settlement = { settled: [], records: [] };
+  let stopped: unknown = null;
+  try {
+    await settleWrites(reader, { root: brain.root, now: () => new Date(), databaseIdOf: (database) => databaseIdOf(brain.config, database) }, settlement);
+  } catch (error) {
+    stopped = error;
+  }
+  if (settlement.records.length > 0) {
+    const workspace = await Workspace.open(brain);
+    const { records } = settleRecords(workspace, settlement, formatTimestamp(now));
+    await workspace.commit([], now);
+    if (records.some((item) => item.result === "recorded")) await recordPublication(brain.root, now);
+  }
+  if (stopped !== null) throw stopped;
+  return settlement;
+}
+
+function databaseIdOf(config: Record<string, unknown>, database: string): string | null {
+  const id = database === "tasks" ? (config.notion as { tasks?: { database?: unknown } } | undefined)?.tasks?.database : databaseId(config, database);
+  return typeof id === "string" && id !== "" ? id : null;
+}
+
+function programAccess(access: NotionAccess, verb: string, instead: string): Extract<NotionAccess, { path: "program" }> {
+  if (access.path === "program") return access;
+  const Instead = `${instead[0]!.toUpperCase()}${instead.slice(1)}`;
+  throw new BrainError("NOTION_TOKEN_NOT_IN_USE", access.reason === "not-set" ? `No Notion token is saved for this brain, so the program doesn't ${verb} Notion: ${instead}.` : `${access.says} ${Instead} this time; to fix it, run brain notion token set in a terminal of your own.`, { reason: access.reason });
+}
+
+const PUBLISH_COUNTS = ["written", "kept", "waiting", "differs", "unknown", "failed"] as const;
+
+function tasksFailed(tasks: TasksReply): boolean {
+  return tasks.settled.some((entry) => entry.outcome === "left" || entry.outcome === "unsure") || tasks.items.some((item) => !["written", "waiting", "orphaned"].includes(item.result))
+    || tasks.records.some((entry) => entry.result === "failed");
+}
+
+function publishedLines(items: readonly PublishResult[]): string {
+  const lines: string[] = [];
+  for (const item of items) {
+    for (const kept of item.kept ?? []) if (kept.reason === "CHANGED_IN_NOTION" || kept.reason === "NO_BASELINE") lines.push(`${item.id}: ${kept.property} kept as Notion holds it (${kept.reason})`);
+    if (item.result === "unknown" || item.result === "failed" || item.result === "differs") lines.push(`${item.id}: ${item.result}${item.reason === undefined ? "" : ` (${item.reason})`}${item.fields !== undefined && item.result === "differs" ? `: ${item.fields.join(", ")}` : ""}`);
+    if (item.waiting !== undefined) lines.push(`${item.id}: waits for the agent (${item.waiting})`);
+  }
+  return lines.map((line) => `${line}\n`).join("");
+}
+
+export const syncPublishCommand: Command = {
+  name: "sync publish", usage: "brain sync publish (--render <render.json> [--tasks] | --tasks) [--json]", summary: "Write a publication render's properties to Notion with the brain's token, each page read first and read back, and record them; with --tasks, create the kept tasks too.", options: { render: "string", tasks: "boolean" }, maxPositionals: 0, needsBrain: true,
+  async run({ brain, args, now, environment }) {
+    const path = args.options.render as string | undefined;
+    const withTasks = args.options.tasks === true;
+    if (path === undefined && !withTasks) throw new BrainError("USAGE", "sync publish needs --render, --tasks or both");
+    if (withTasks && !modulesOf(brain!.config).tasks) throw new BrainError("MODULE_OFF", "The Tasks module is off: brain modules on tasks");
+    const config = brain!.config as Record<string, unknown>;
+    const access = programAccess(await notionAccess(brain!.root, config, environment.secureStore, environment.env ?? process.env), "write", withTasks && path === undefined ? "create the kept tasks through your agent (brain sync sends --start)" : "write the render through your agent, then brain sync record");
+    if (path === undefined) {
+      const send: NotionSend = async (method, notionPath, body) => notionCall(brain!.root, access, method, notionPath, body);
+      const reader = new Reader(send, NOTION_PACE);
+      const { warnings: taskWarnings, ...tasks } = await withPublishLock(brain!.root, async () => publishTasks(reader, brain!.root, await Workspace.open(brain!), config, () => new Date()));
+      return { warnings: taskWarnings, data: { tasks, notion: { calls: reader.calls, retries: reader.retries, waited_ms: Math.round(reader.waited), ms: reader.ms } }, exitCode: tasksFailed({ ...tasks, warnings: taskWarnings }) ? 1 : 0, human: `${tasks.items.filter((item) => item.result === "written").length} tasks made in Notion\n${taskLines({ ...tasks, warnings: taskWarnings })}` };
+    }
+    const rendered = parsePublishRender(await readJsonInput(path, "sync publish"));
+    return withPublishLock(brain!.root, async () => {
+      const pulled = await readPull(brain!.root);
+      requireSamePull(rendered, pulled, now);
+      const workspace = await Workspace.open(brain!);
+      const baseline = (id: string): Record<string, unknown> => {
+        const factory = factoryById(workspace.config, id) as { published?: unknown } | undefined;
+        const published = factory !== undefined ? factory.published : workspace.get(id)?.attributes.notion_published;
+        return isRecord(published) ? published : {};
+      };
+      const send: NotionSend = async (method, notionPath, body) => notionCall(brain!.root, access, method, notionPath, body);
+      const reader = new Reader(send, NOTION_PACE);
+      const results: PublishResult[] = [];
+      const settlement: Settlement = { settled: [], records: [] };
+      let tasks: TasksReply | null = null;
+      let stopped: unknown = null;
+      let notion: Awaited<ReturnType<typeof publishItems>> | null = null;
+      const syncedAt = formatTimestamp(now);
+      let settledRecords: { records: Array<Record<string, unknown>>; warnings: Array<{ code: string; message: string; id: string }> } = { records: [], warnings: [] };
+      try {
+        await settleWrites(reader, { root: brain!.root, now: () => new Date(), databaseIdOf: (database) => databaseIdOf(brain!.config, database) }, settlement);
+        settledRecords = settleRecords(workspace, settlement, syncedAt);
+        notion = await publishItems(send, { root: brain!.root, render: rendered, readFrom: pulled.state === "read" ? pulled.pull.snapshot.read_from : null, baseline, now: () => new Date() }, results, NOTION_PACE, reader);
+      } catch (error) {
+        if (settledRecords.records.length === 0 && settlement.records.length > 0) settledRecords = settleRecords(workspace, settlement, syncedAt);
+        stopped = error;
+      }
+      const written = results.filter((item) => item.result === "written" && item.page_id !== null);
+      const published = written.length === 0 ? { records: [], warnings: [] } : record(workspace, { records: written.map((item) => ({ id: item.id, notion: item.page_id, synced_at: syncedAt, published: item.recorded ?? {} })) });
+      const records = [...settledRecords.records, ...published.records];
+      const warnings = [...settledRecords.warnings, ...published.warnings];
+      if (records.length > 0) {
+        await workspace.commit([], now);
+        if (records.some((item) => item.result === "recorded")) await recordPublication(brain!.root, now);
+      }
+      if (stopped !== null) throw stopped;
+      if (withTasks) {
+        tasks = await publishTasks(reader, brain!.root, await Workspace.open(brain!), config, () => new Date());
+        notion = { ...notion!, calls: reader.calls, retries: reader.retries, waited_ms: Math.round(reader.waited), ms: reader.ms };
+      }
+      const items = results.map(({ recorded: _recorded, ...item }) => item);
+      const summary = Object.fromEntries(PUBLISH_COUNTS.map((name) => [name, items.filter((item) => item.result === name).length]));
+      const { queries: _queries, ...counts } = notion!;
+      const failed = summary.differs! + summary.unknown! + summary.failed! + records.filter((item) => item.result === "failed").length + settlement.settled.filter(unsureSettlement).length + (tasks !== null && tasksFailed(tasks) ? 1 : 0);
+      const kept = items.reduce((sum, item) => sum + (item.kept ?? []).filter((entry) => entry.reason === "CHANGED_IN_NOTION" || entry.reason === "NO_BASELINE").length, 0);
+      const waits = items.filter((item) => item.waiting !== undefined).length;
+      return {
+        data: { rendered_at: rendered.rendered_at, snapshot: rendered.snapshot, settled: settlement.settled, items, summary, records, notion: counts, ...(tasks === null ? {} : { tasks: { bodies: tasks.bodies, settled: tasks.settled, items: tasks.items, records: tasks.records } }) },
+        warnings: [...warnings, ...(tasks === null ? [] : tasks.warnings)], exitCode: failed > 0 ? 1 : 0,
+        human: `${summary.written} pages written to Notion, ${kept} fields of yours kept, ${waits} pages wait for the agent; ${summary.unknown} writes not confirmed\n${settledLines(settlement.settled)}${publishedLines(items)}${tasks === null ? "" : taskLines(tasks)}`,
+      };
+    });
+  },
+};
+
 export const syncPlanCommand: Command = {
-  name: "sync plan", usage: "brain sync plan --input <snapshot|-> [--review-transition | --questions-transition] [--json]", summary: "Compare a Notion snapshot with the brain without writing.", options: { input: "string", "review-transition": "boolean", "questions-transition": "boolean" }, maxPositionals: 0, needsBrain: true,
+  name: "sync plan", usage: "brain sync plan --input <snapshot|-> [--json]", summary: "Compare a Notion snapshot with the brain without writing.", options: { input: "string" }, maxPositionals: 0, needsBrain: true,
   async run({ args, brain }) {
     const input = args.options.input as string | undefined; if (input === undefined) throw new BrainError("USAGE", "sync plan needs --input");
-    const reviewTransition = args.options["review-transition"] === true;
-    const notion = brain!.config.notion as { databases?: Record<string, unknown> } | undefined;
-    if (args.options["questions-transition"] === true) {
-      if (reviewTransition) throw new BrainError("USAGE", "--review-transition and --questions-transition are separate steps of the 0.16.0 migration: run them one at a time");
-      if (notion?.databases === undefined || !Object.hasOwn(notion.databases, "questions")) throw new BrainError("QUESTIONS_RETIRED", "The Questions database was archived by the 0.16.0 migration, or this space never had one: its rows are not read again. Open questions are in your project and area Briefs.");
-      const snapshot = transitionSnapshot(await readJsonInput(input, "sync plan"), "questions");
-      const plan = bindTransition(brain!.root, buildQuestionsPlan(await Workspace.open(brain!), snapshot), { review_transition: false, questions_transition: true });
-      return { data: plan, human: `${plan.question_status.length} question statuses to record\n` };
-    }
-    if (reviewTransition && (notion?.databases === undefined || !Object.hasOwn(notion.databases, "review"))) throw new BrainError("REVIEW_RETIRED", "The Review database was archived by the 0.16.0 migration: its rows are not read again. Decide proposals in the session.");
-    const raw = await readJsonInput(input, "sync plan");
-    const workspace = await Workspace.open(brain!);
-    const plan = reviewTransition
-      ? bindTransition(brain!.root, buildPlan(workspace, transitionSnapshot(raw, "review"), { reviewTransition }), { review_transition: true, questions_transition: false })
-      : await planOfPull(workspace, raw);
-    return { data: plan, human: `${plan.create.length} creates, ${plan.updates.length} updates, ${plan.corrections.length} corrections, ${plan.tracked_tasks.length} finished tracked tasks\n` };
+    requireMigration0027(brain!.config);
+    const plan = await planOfPull(await Workspace.open(brain!), await readJsonInput(input, "sync plan"));
+    return { data: plan, human: `${plan.create.length} creates, ${plan.updates.length} updates, ${plan.corrections.length} corrections, ${plan.tracked_tasks.length} finished tracked tasks, ${plan.orphans.length} orphans\n` };
   },
 };
 
 async function planOfPull(workspace: Workspace, raw: unknown): Promise<SyncPlan & { binding: Binding }> {
   const { digest, snapshot, pull, bound, matched } = await requireCurrentSnapshot(workspace, raw);
-  const plan = buildPlan(workspace, snapshot);
+  const plan = buildPlan(workspace, snapshot, { read_from: bound.read_from, reads: bound.reads, cutOff: pull.cut_off });
   const compared = [...new Set([...matched.map((note) => note.id), ...plan.updates.map((item) => String(item.id))])].sort(compareCodePoints);
-  return bindPlan(plan, { brain: bound.brain, snapshot: digest, read_from: bound.read_from, compared, baseline: baselineOf(workspace, compared, pull.plans), options: { review_transition: false, questions_transition: false } });
+  const cut_off = nextCutOff(workspace.config, pull.cut_off, bound, askingRows(plan, snapshot));
+  return bindPlan(plan, { brain: bound.brain, snapshot: digest, read_from: bound.read_from, compared, baseline: baselineOf(workspace, compared, pull.plans), options: {}, cut_off });
 }
 
-async function readPlan(path: string, command: string, root: string): Promise<{ plan: SyncPlan; binding: Binding; questionStatus: ReturnType<typeof splitQuestionStatus>["questionStatus"] }> {
+function askingRows(plan: SyncPlan, snapshot: Snapshot): Array<string | null> {
+  const edited = new Map<string, string | null>([...snapshot.rows, ...snapshot.tasks].map((row) => [row.page_id, row.last_edited]));
+  const pages = [...plan.conflicts.map((item) => item.page_id), ...plan.ignored.filter((item) => HOLDING_IGNORED.has(String(item.reason))).map((item) => item.page_id)];
+  return pages.map((page) => edited.get(String(page)) ?? null);
+}
+
+async function readPlan(path: string, command: string, root: string): Promise<{ plan: SyncPlan; binding: Binding }> {
   const raw = await readJsonInput(path, command);
-  const split = splitQuestionStatus(structuredClone(raw));
-  assertNoProblems(split.problems);
-  const plan = parsePlan(split.plan);
-  return { plan, binding: requireOwnPlan(raw as Record<string, unknown>, root), questionStatus: split.questionStatus };
+  const plan = parsePlan(structuredClone(raw));
+  return { plan, binding: requireOwnPlan(raw as Record<string, unknown>, root) };
 }
-
-function addQuestionStatus(data: Record<string, unknown>, applied: ReturnType<typeof applyQuestionStatus>): void {
-  data.question_status = applied.results;
-  const summary = data.summary as Record<string, number>;
-  for (const item of applied.results) if (typeof item.result === "string" && Object.hasOwn(summary, item.result)) summary[item.result] += 1;
-  (data.log as unknown[]).push(...applied.log);
-}
-
-const writesReview = (data: Record<string, unknown>): boolean => (data.review_results as Array<{ result: string }>).some((entry) => ["applied", "closed", "deferred"].includes(entry.result)) || (data.revision_results as Array<{ result: string }>).some((entry) => entry.result === "recorded");
 
 export const syncApplyCommand: Command = {
   name: "sync apply", usage: "brain sync apply --input <plan|-> [--verified <file>] [--hold <note id>]… [--record-only] [--skip-conflicted] [--dry-run] [--json]", summary: "Apply a sync plan once, item by item, or resume it.", options: { input: "string", verified: "string", hold: "list", "record-only": "boolean", "skip-conflicted": "boolean", "dry-run": "boolean" }, maxPositionals: 0, needsBrain: true,
@@ -140,25 +302,12 @@ export const syncApplyCommand: Command = {
     const verifiedPath = args.options.verified as string | undefined;
     const recordOnly = args.options["record-only"] === true; const skipConflicted = args.options["skip-conflicted"] === true; const dryRun = args.options["dry-run"] === true;
     const workspace = await Workspace.open(brain!);
-    const { plan, binding, questionStatus } = await readPlan(input, "sync apply", brain!.root);
+    const { plan, binding } = await readPlan(input, "sync apply", brain!.root);
     const verified = verifiedPath === undefined ? [] : parseVerified(await readJsonInput(verifiedPath, "sync apply"));
     const hold = [...new Set((args.options.hold as string[] | undefined) ?? [])];
-    if (isTransition(binding)) {
-      assertNoProblems(transitionProblems(plan));
-      checkWordingArguments(plan, verified, hold, {});
-      const data = applyTransition(workspace, plan, now, recordOnly, skipConflicted);
-      if (questionStatus !== undefined) addQuestionStatus(data, applyQuestionStatus(workspace, questionStatus, now));
-      workspace.refuseUnreadableAgreed();
-      const warnings = lintWarnings(workspace.warnings());
-      const { log, ...output } = data;
-      let op: string | undefined;
-      if (!dryRun && writesReview(data) && workspace.changedPaths.length > 0) op = await commitJournaled(brain!.root, workspace, log as [], now, "sync apply: review decisions");
-      else if (!dryRun) await workspace.commit(log as [], now);
-      return applied({ dry_run: dryRun, plan: binding.id, ...(op === undefined ? {} : { op }), ...output }, warnings);
-    }
-    if (questionStatus !== undefined) assertNoProblems([{ pointer: "/question_status", message: "is made by a questions-transition plan only" }]);
-    const resumed = requireApplicable(binding, await readPull(brain!.root), { record_only: recordOnly, skip_conflicted: skipConflicted }, workspace);
-    const { data, changed } = await applyBoundPlan(workspace, { plan, id: binding.id, now, recordOnly, skipConflicted, dryRun, verified, hold, resumed, save: planRunSaver(brain!.root, binding.snapshot!) });
+    const pulled = await readPull(brain!.root);
+    const resumed = requireApplicable(binding, pulled, { record_only: recordOnly, skip_conflicted: skipConflicted }, workspace);
+    const { data, changed } = await applyBoundPlan(workspace, { plan, id: binding.id, now, recordOnly, skipConflicted, dryRun, verified, hold, resumed, save: planRunSaver(brain!.root, binding.snapshot!, pulled, binding.id, binding.cut_off) });
     return applied({ dry_run: dryRun, ...data }, lintWarnings(workspace.warnings(changed)));
   },
 };
@@ -200,11 +349,11 @@ function renderMode(options: Record<string, unknown>): RenderMode {
 }
 
 const NOT_WITH_UNPUBLISH = ["changed", "ids", "first", "preview", "pending", "skip-conflicted", "row-state"];
-const NO_PLAN = "A publication needs the run's pull: read Notion (brain sync snapshot, then brain sync plan) and give its plan with --plan. To only look, use --preview";
+const NO_PLAN = "A publication needs the run's pull: read Notion (with your Notion token saved: brain sync pull, then brain sync plan; without it: brain sync snapshot, then brain sync plan) and give its plan with --plan. To only look, use --preview";
 
 function requireFirst(workspace: Workspace, items: readonly RenderItem[]): void {
   const published = workspace.notes.some((note) => note.attributes.notion !== undefined) || factoriesOf(workspace.config).some((factory) => factory.notion !== undefined);
-  if (published || items.some((item) => item.action !== "create")) throw pullRequired("NOT_FIRST", "The brain already has something in Notion, so this is no first publication: read Notion (brain sync snapshot, then brain sync plan) and render with --plan");
+  if (published || items.some((item) => item.action !== "create")) throw pullRequired("NOT_FIRST", "The brain already has something in Notion, so this is no first publication: read Notion (with your Notion token saved: brain sync pull, then brain sync plan; without it: brain sync snapshot, then brain sync plan) and render with --plan");
 }
 
 function holdRows(plan: SyncPlan, skipConflicted: boolean, rendered: readonly RenderItem[]): { items: RenderItem[]; skipped: Array<{ id: string; reason: string }> } {
@@ -244,7 +393,7 @@ export const syncRenderCommand: Command = {
     }
     const earlier = mode === "pending" ? parseEarlierRender(await readJsonInput(options.pending as string, "sync render")) : undefined;
     if (earlier !== undefined) requireSamePull(earlier, pulled, now);
-    const head = { rendered_at: formatTimestamp(now), snapshot: pulled.state === "read" ? pulled.pull.snapshot.digest : null, preview: mode === "preview" };
+    const head = { rendered_at: formatTimestamp(earlier === undefined ? now : new Date(earlier.rendered_at)), snapshot: pulled.state === "read" ? pulled.pull.snapshot.digest : null, preview: mode === "preview" };
 
     const workspace = await Workspace.open(brain!);
     if (trash) {
@@ -272,19 +421,29 @@ function holdBody(item: RenderItem): void {
 }
 
 export const syncTasksCommand: Command = {
-  name: "sync tasks", usage: "brain sync tasks (--meeting <mtg-id> | --source <src-id> [--asked] | --direct | --question <que-id>) --input <file|-> [--json]", summary: "Render task payloads for a meeting's or source's action items, for tasks said yes to in a chat (--direct), or for the task that tracks a question or risk (--question).", options: { meeting: "string", source: "string", asked: "boolean", direct: "boolean", question: "string", input: "string" }, maxPositionals: 0, needsBrain: true,
+  name: "sync tasks", usage: "brain sync tasks (--meeting <mtg-id> | --source <src-id> [--asked] | --direct | --question <que-id>) --input <file|-> [--keep] [--json]", summary: "Render task payloads for a meeting's or source's action items, for tasks said yes to in a chat (--direct), or for the task that tracks a question or risk (--question); --keep saves them until each is in Notion.", options: { meeting: "string", source: "string", asked: "boolean", direct: "boolean", question: "string", input: "string", keep: "boolean" }, maxPositionals: 0, needsBrain: true,
   async run({ args, brain }) {
     const meeting = args.options.meeting as string | undefined; const source = args.options.source as string | undefined; const direct = args.options.direct === true; const question = args.options.question as string | undefined; const input = args.options.input as string | undefined;
     if ([meeting !== undefined, source !== undefined, direct, question !== undefined].filter(Boolean).length !== 1 || input === undefined) throw new BrainError("USAGE", "sync tasks needs exactly one of --meeting, --source, --direct or --question, and --input");
     const asked = args.options.asked === true;
     if (asked && source === undefined) throw new BrainError("USAGE", "--asked goes only with --source");
+    const keep = args.options.keep === true;
+    if (keep && direct) throw new BrainError("USAGE", "--keep goes with --meeting, --source or --question: a task from a chat is made at once and belongs to no note");
     if (!modulesOf(brain!.config).tasks) throw new BrainError("MODULE_OFF", "The Tasks module is off: brain modules on tasks");
-    if (question !== undefined) {
-      const { warnings, ...data } = renderQuestionTask(await Workspace.open(brain!), question, await readJsonInput(input, "sync tasks"));
-      return { data, warnings, human: "Task payload rendered.\n" };
-    }
-    const { warnings, ...data } = renderTasks(await Workspace.open(brain!), direct ? undefined : meeting ?? source!, await readJsonInput(input, "sync tasks"), asked);
-    return { data, warnings, human: "Task payloads rendered.\n" };
+    const given = await readJsonInput(input, "sync tasks");
+    checkBodies(isRecord(given) ? given.items : undefined, keep);
+    const rendered = question !== undefined ? renderQuestionTask(await Workspace.open(brain!), question, given) : renderTasks(await Workspace.open(brain!), direct ? undefined : meeting ?? source!, given, asked);
+    const { warnings, ...data } = rendered;
+    const human = question !== undefined ? "Task payload rendered.\n" : "Task payloads rendered.\n";
+    if (!keep) return { data, warnings, human };
+    const note = (question ?? meeting ?? source)!;
+    const form: Form = question !== undefined ? "question" : meeting !== undefined ? "meeting" : "source";
+    const kept = await withPublishLock(brain!.root, async () => {
+      const done = keepEntries(await readSends(brain!.root), note, form, asked, (given as { items: unknown[] }).items, new Date());
+      await writeSends(brain!.root, done.entries);
+      return done.kept;
+    });
+    return { data: { ...data, kept }, warnings, human: `${human}${kept.length} kept until each is in Notion.\n` };
   },
 };
 

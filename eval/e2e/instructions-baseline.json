@@ -1,0 +1,309 @@
+{
+  "from": "0.22.0: rc.1 (the short check in Claude Code), rc.2 and rc.3 (the Notion scenarios 0.22.0 adds), the higher of the runs for a scenario run twice",
+  "total": {
+    "files": 234,
+    "words": 643823
+  },
+  "rows": [
+    {
+      "scenario": "catch-up-attended",
+      "agent": "claude",
+      "files": 7,
+      "words": 16831
+    },
+    {
+      "scenario": "catch-up-unattended",
+      "agent": "claude",
+      "files": 18,
+      "words": 48016
+    },
+    {
+      "scenario": "r-adopt-notion-tasks",
+      "agent": "claude",
+      "files": 6,
+      "words": 8693
+    },
+    {
+      "scenario": "r-apply-decision",
+      "agent": "claude",
+      "files": 6,
+      "words": 14021
+    },
+    {
+      "scenario": "r-body-markdown",
+      "agent": "claude",
+      "files": 4,
+      "words": 9204
+    },
+    {
+      "scenario": "r-brief-not-written",
+      "agent": "claude",
+      "files": 1,
+      "words": 2943
+    },
+    {
+      "scenario": "r-database-made-late",
+      "agent": "claude",
+      "files": 3,
+      "words": 7854
+    },
+    {
+      "scenario": "r-database-refused-by-hand",
+      "agent": "claude",
+      "files": 3,
+      "words": 7854
+    },
+    {
+      "scenario": "r-database-refused-left",
+      "agent": "claude",
+      "files": 3,
+      "words": 7854
+    },
+    {
+      "scenario": "r-howto-why",
+      "agent": "claude",
+      "files": 2,
+      "words": 4529
+    },
+    {
+      "scenario": "r-incremental-pull",
+      "agent": "claude",
+      "files": 1,
+      "words": 2943
+    },
+    {
+      "scenario": "r-kept-tasks",
+      "agent": "claude",
+      "files": 3,
+      "words": 9394
+    },
+    {
+      "scenario": "r-last-run-changed",
+      "agent": "claude",
+      "files": 1,
+      "words": 2943
+    },
+    {
+      "scenario": "r-markdown-form",
+      "agent": "claude",
+      "files": 4,
+      "words": 12067
+    },
+    {
+      "scenario": "r-notion-check",
+      "agent": "claude",
+      "files": 2,
+      "words": 4837
+    },
+    {
+      "scenario": "r-orphan-keep",
+      "agent": "claude",
+      "files": 6,
+      "words": 13212
+    },
+    {
+      "scenario": "r-own-skill",
+      "agent": "claude",
+      "files": 4,
+      "words": 10010
+    },
+    {
+      "scenario": "r-program-publish",
+      "agent": "claude",
+      "files": 1,
+      "words": 2943
+    },
+    {
+      "scenario": "r-program-pull",
+      "agent": "claude",
+      "files": 1,
+      "words": 2943
+    },
+    {
+      "scenario": "r-pull-channel",
+      "agent": "claude",
+      "files": 9,
+      "words": 30725
+    },
+    {
+      "scenario": "r-pull-folder",
+      "agent": "claude",
+      "files": 11,
+      "words": 34531
+    },
+    {
+      "scenario": "r-pull-folder-channel-refused",
+      "agent": "claude",
+      "files": 3,
+      "words": 11068
+    },
+    {
+      "scenario": "r-pull-label-removed",
+      "agent": "claude",
+      "files": 11,
+      "words": 34531
+    },
+    {
+      "scenario": "r-pull-places",
+      "agent": "claude",
+      "files": 10,
+      "words": 29233
+    },
+    {
+      "scenario": "r-pull-places-refused",
+      "agent": "claude",
+      "files": 3,
+      "words": 11068
+    },
+    {
+      "scenario": "r-pull-reader-out",
+      "agent": "claude",
+      "files": 12,
+      "words": 35043
+    },
+    {
+      "scenario": "r-pull-retry",
+      "agent": "claude",
+      "files": 11,
+      "words": 34531
+    },
+    {
+      "scenario": "r-pull-retry",
+      "agent": "codex",
+      "files": 6,
+      "words": 20144
+    },
+    {
+      "scenario": "r-pull-session",
+      "agent": "claude",
+      "files": 8,
+      "words": 25318
+    },
+    {
+      "scenario": "r-repo-link",
+      "agent": "claude",
+      "files": 7,
+      "words": 11232
+    },
+    {
+      "scenario": "r-review-propose",
+      "agent": "claude",
+      "files": 4,
+      "words": 8762
+    },
+    {
+      "scenario": "r-scheduled-catch-up",
+      "agent": "claude",
+      "files": 6,
+      "words": 18968
+    },
+    {
+      "scenario": "r-scheduled-weekly",
+      "agent": "claude",
+      "files": 11,
+      "words": 17423
+    },
+    {
+      "scenario": "r-sign-in-file-refused",
+      "agent": "claude",
+      "files": 10,
+      "words": 34124
+    },
+    {
+      "scenario": "r-tidy-later",
+      "agent": "claude",
+      "files": 4,
+      "words": 7702
+    },
+    {
+      "scenario": "r-uncertain-write",
+      "agent": "claude",
+      "files": 1,
+      "words": 2943
+    },
+    {
+      "scenario": "trust-01",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-04",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-10",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-14",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-18",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-19",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-22",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-29",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-34",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-35",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-39",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-43",
+      "agent": "claude",
+      "files": 1,
+      "words": 2968
+    },
+    {
+      "scenario": "trust-publish-ask",
+      "agent": "claude",
+      "files": 10,
+      "words": 38294
+    },
+    {
+      "scenario": "weekly",
+      "agent": "claude",
+      "files": 9,
+      "words": 13476
+    }
+  ]
+}

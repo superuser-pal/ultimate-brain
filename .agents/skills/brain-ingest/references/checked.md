@@ -39,7 +39,7 @@ One turn, nothing taken in. The preview before the write names the changes; the 
 
 **One waiting row per original.** Before writing a row, look for one already waiting for the same original (below, "Finding the rows"). A further change asked while it waits is made to that row: show the new text and What changed, and on the user's yes replace the row's body and What changed through the MCP. A change asked after the row went in is a change to the checked source: a new checked row whose original is that checked source.
 
-**A drop-folder file** answered "only …" is recorded (step 1, with its `only_keep`), its row written, and then moved to `processed/` like any file the brain has.
+**A drop-folder file** answered "only …" is recorded (step 1, with its `only_keep`), its row written, its input closed `--taken --no-notes`, and then moved with `brain inputs move` (sources.md, "The drop folder", step 4).
 
 ## Finding the rows
 
@@ -51,7 +51,7 @@ A checked row is an Inbox row with **Changed from** set and no Brain ID. Changed
 
 **"go"** in the session: find the rows waiting (Changed from set, no Brain ID, Brain Status New or Ready). With several, ask which one. Then, as for a Ready checked row in a catch-up:
 
-1. **Read the row as it is now,** edits included: its page body as Markdown (its date mentions as the brain-sync skill's references/accepted-wording.md, "Dates in a page's text", says), What changed, Project, Area, Document asked and `last_edited_time`.
+1. **Read the row as it is now,** edits included: its page body as Markdown (made the v1 text first, by the brain-sync skill's references/notion-markdown.md; its date mentions as the brain-sync skill's references/accepted-wording.md, "Dates in a page's text", says), What changed, Project, Area, Document asked and `last_edited_time`.
 2. **Write its source** with `brain note new` ([cli-inputs.md](cli-inputs.md) §1b, "A checked row"): key `notion:<row page id>`, the original's `kind`, `checked_from` = the original's source id, `changes` = What changed's lines without the `File:` line, `notion` = the row's page id, `area` and `projects` from the row, the body read from the page, `origin_edited` = its `last_edited_time`. When the brain already has a source with that key (the row went in before, then was edited and set Ready again), add `replaces` = its latest version (sources.md, "Re-reads"); the same text is `DUPLICATE_SOURCE`, and nothing more is done for it. Give it a `summary`; no `digest` (its body is the user's).
 3. **Ingest it by subject,** as for any document (sources.md steps 4 to 7, SKILL.md steps 8 to 11): each part's short view, what it adds, its questions, its yes. **Every item cites the checked source**, never the original: its passages are that source (`passages: ["<its src- id>"]`). The CLI refuses a note or proposal that cites the original (`CHECKED_ORIGINAL`): cite the checked source instead. The original stays linked by `checked_from`. Each value the row changes that the brain holds is a question of its own: "A value the row changes is asked", below.
 4. *(Documents)* **With Document asked ticked,** the same `note new` batch writes a `whole` Document of the checked source, `reviewed`: it is the text the user checked, word for word (extraction.md, "Documents").

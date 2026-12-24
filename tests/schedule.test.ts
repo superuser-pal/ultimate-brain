@@ -373,6 +373,7 @@ test("codex: no FOLDER_TRUST, NO_SPEND_CEILING with a weekly review, --max-budge
   const outside = await world(context, "darwin");
   const before = await readFile(join(outside.dir, "brain.json"), "utf8");
   assert.equal((await schedule(outside, ["install", "catch-up", "--agent", "codex", "--model", CODEX_MODEL])).json.error.code, "BRAIN_NOT_GIT");
+  assert.equal(await settingOf(outside), undefined, "nothing written");
   assert.equal(await readFile(join(outside.dir, "brain.json"), "utf8"), before);
 });
 
@@ -405,7 +406,9 @@ test("install refuses a bad job, time, day, agent or model, a missing agent, a m
   assert.equal(await code(["catch-up", "--agent", "gemini", "--model", CLAUDE_MODEL]), "USAGE");
   assert.equal(await code(["catch-up", "--model", "sonnet"]), "USAGE");
   assert.equal(await code(["catch-up"]), "USAGE");
-  assert.equal(await code(["catch-up", "--model", CLAUDE_MODEL, "--max-budget-usd", "2"]), "USAGE");
+  assert.equal(await code(["catch-up", "--agent", "codex", "--model", CODEX_MODEL, "--max-budget-usd", "2"]), "USAGE");
+  assert.equal(await code(["catch-up", "--model", CLAUDE_MODEL, "--job-model", "opus"]), "USAGE");
+  assert.equal(await code(["--job-model", CLAUDE_MODEL]), "USAGE");
   assert.equal(await code(["catch-up", "--model", CLAUDE_MODEL], { ...w.env, PATH: join(w.home, "nowhere") }), "AGENT_NOT_FOUND");
   const noBrain = await world(context, "darwin", { brain: false });
   const refused = await schedule(noBrain, ["install", "catch-up", "--model", CLAUDE_MODEL]);

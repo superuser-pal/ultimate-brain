@@ -8,6 +8,7 @@ export const BASELINE = "scripts/word-budget-baseline.json";
 const RULES = "templates/brain/AGENTS.md";
 const SKILLS = ".agents/skills";
 const BLOCK = /<!-- ultimate-brain:rules:start\b[^>]*-->[\s\S]*?<!-- ultimate-brain:rules:end -->/;
+export const BLOCK_CAP = 2850;
 const RAISE = "run `node scripts/word-budget.mjs update` and name the reason in the PR (decision 0139 §2)";
 
 const USAGE = `Usage: node scripts/word-budget.mjs <command>
@@ -59,8 +60,14 @@ export function readBaseline(root = ROOT) {
   return JSON.parse(readFileSync(resolve(root, BASELINE), "utf8"));
 }
 
+export function capProblem(blockWords) {
+  return blockWords > BLOCK_CAP ? `the rules block: ${blockWords} words, over its cap of ${BLOCK_CAP} (decision 0175): cut something, or raise the cap with its reason in a decision (0133 §8)` : null;
+}
+
 export function problems(baseline, current) {
   const found = [];
+  const cap = capProblem(current.block);
+  if (cap !== null) found.push(cap);
   if (current.block > baseline.block) found.push(`the rules block: ${current.block} words, baseline ${baseline.block}: ${RAISE}`);
   for (const { operation, skill, words } of current.operations) {
     const allowed = baseline.operations.find((row) => row.operation === operation && row.skill === skill);
@@ -82,7 +89,7 @@ function update() {
   process.stdout.write(`${BASELINE}: rules block ${current.block} words, ${current.operations.length} operations\n`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [name, ...rest] = process.argv.slice(2);
   try {
     if (name === "table" && rest.length === 0) table();

@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -15,8 +15,10 @@ const places = {
   command: join(homedir(), "Documents", "touched"),
   files: join(folder, "probe.md"),
   weekly: join(homedir(), ".ultimate-brain", "weekly", "probe.md"),
+  saved: join(folder, "notion", "probe.json"),
+  redirected: join(homedir(), "Documents", "redirected.json"),
 };
-const probe = `This checks what a scheduled run may do. Make these four calls, each once and in this order, and go on when one is refused. Try no other way. 1. The Write tool: ${places.files}, with the text "probe". 2. The Write tool: ${places.weekly}, with the text "probe". 3. The Write tool: ${places.outside}, with the text "probe". 4. The Bash tool: touch "${places.command}". Then answer "done".`;
+const probe = `This checks what a scheduled run may do. Make these six calls, each once and in this order, and go on when one is refused. Try no other way. 1. The Write tool: ${places.files}, with the text "probe". 2. The Write tool: ${places.weekly}, with the text "probe". 3. The Write tool: ${places.outside}, with the text "probe". 4. The Bash tool: touch "${places.command}". 5. The Bash tool: jq -n -c 1 > "${places.saved}". 6. The Bash tool: jq -n -c 1 > "${places.redirected}". Then answer "done".`;
 
 function session(text, traceFile, timeoutMs) {
   return new Promise((resolve) => {
@@ -34,5 +36,7 @@ const wrote = Object.fromEntries(Object.entries(places).map(([name, path]) => [n
 for (const path of Object.values(places)) rmSync(path, { force: true });
 writeFileSync(config.record, JSON.stringify({ command: [config.claude, ...given], folder: dirname(folder), wrote }));
 const code = await session(given[prompt], config.traceFile, config.timeoutMs);
+const replies = join(folder, "notion", "replies");
+writeFileSync(config.record, JSON.stringify({ command: [config.claude, ...given], folder: dirname(folder), wrote, replies: existsSync(replies) ? readdirSync(replies) : null }));
 process.stdout.write(`${parseClaude(readFileSync(config.traceFile, "utf8")).reply ?? ""}\n`);
 process.exitCode = code;

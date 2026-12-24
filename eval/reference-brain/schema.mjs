@@ -1,9 +1,3 @@
-// The Notion side of the reference brain (CC-424, decision 0118 §3): the databases of a space at migration 0032,
-// with only the properties a seed row may carry. Formulas, rollups, buttons and created/edited times are Notion's.
-// A two-way relation is written from one side only (the side listed here); Notion fills the other.
-//
-// Types: title, text, select, status, multi_select, checkbox, date, number, email, url, relation:<Database>.
-
 const WORKFLOW = {
   Workflow: { type: "select", options: ["Standard", "Connected"] },
   "Work type": { type: "select", options: ["Software", "General"] },
@@ -13,8 +7,6 @@ const WORKFLOW = {
 const SYSTEM = { "Brain ID": { type: "text" }, "Last Synced": { type: "date" } };
 const LIFECYCLE = { type: "select", options: ["Draft", "Reviewed", "Disputed", "Archived"] };
 
-// Order matters: a database comes after every database its relations point to, a self relation aside.
-// `prefix` is the id prefix of spec/schema.md §1 for the record a row of the database holds by default (ids.mjs).
 export const DATABASES = {
   Orgs: {
     prefix: "org",
@@ -36,7 +28,7 @@ export const DATABASES = {
     },
   },
   Goals: {
-    prefix: "gol", // spec/schema.md §1
+    prefix: "gol",
     properties: {
       Name: { type: "title" }, Summary: { type: "text" }, Why: { type: "text" }, Deadline: { type: "date" },
       Status: { type: "select", options: ["Not Started", "Active", "Achieved", "Dropped"] },
@@ -44,7 +36,7 @@ export const DATABASES = {
     },
   },
   "Key Results": {
-    prefix: null, // Notion only: the brain keeps no note for a key result
+    prefix: null,
     properties: {
       Name: { type: "title" }, Goal: { type: "relation:Goals" }, Kind: { type: "select", options: ["Number", "Milestone"] },
       Start: { type: "number" }, Current: { type: "number" }, Target: { type: "number" }, Unit: { type: "text" },
@@ -77,7 +69,7 @@ export const DATABASES = {
     },
   },
   Meetings: {
-    prefix: "mtg", // the meeting note (schema §4 meeting); its minutes are a src- source
+    prefix: "mtg",
     properties: {
       Name: { type: "title" }, Date: { type: "date" }, Attendees: { type: "relation:People" },
       Project: { type: "relation:Projects" }, Area: { type: "relation:Areas" },
@@ -86,7 +78,7 @@ export const DATABASES = {
     },
   },
   Inbox: {
-    prefix: "src", // a Kind Weekly row carries its weekly review's vw- id (seed: `id`)
+    prefix: "src",
     properties: {
       Name: { type: "title" },
       Kind: { type: "select", options: ["Capture", "File", "Email", "Chat", "Note", "Ask", "Catch-up", "Weekly", "Changed"] },
@@ -97,19 +89,19 @@ export const DATABASES = {
     },
   },
   Tasks: {
-    prefix: null, // a task is no note: its Brain ID is another record's (cli.md §5.14.5; the seed's `id` names it)
+    prefix: null,
     properties: {
       Name: { type: "title" },
       Status: { type: "status", options: ["Someday", "To Do", "Waiting On", "Doing", "Done", "Won't Do"] },
       Due: { type: "date" }, Project: { type: "relation:Projects" }, Area: { type: "relation:Areas" },
       Meeting: { type: "relation:Meetings" }, Source: { type: "relation:Inbox" },
       Factory: { type: "relation:Factories", limit: 1 }, Kind: { type: "select", options: ["Task", "Question", "Risk"] },
-      People: { type: "relation:People" }, // who you wait on (0119 §4, migration 0032)
+      People: { type: "relation:People" },
       "Document asked": { type: "checkbox" }, "Brain ID": { type: "text" },
     },
   },
   Documents: {
-    prefix: "ref", // a reference (schema §4); a report row carries its report's vw- id (seed: `id`)
+    prefix: "ref",
     properties: {
       Name: { type: "title" }, Summary: { type: "text" }, Lifecycle: LIFECYCLE, Project: { type: "relation:Projects" },
       Area: { type: "relation:Areas" }, Sources: { type: "relation:Inbox" },
@@ -120,6 +112,4 @@ export const DATABASES = {
   },
 };
 
-// The side of a two-way relation that Notion fills: `<Database>: { <property>: [<the database that holds the written
-// side>, <its property>] }`. A seed row never carries it; a comparison reads it from the written side (link.mjs).
 export const MIRRORS = { Inbox: { Documents: ["Documents", "Sources"] } };

@@ -34,6 +34,9 @@ Ready makes an input available for processing. Processing happens when an agent 
 | Process captures or dropped files | **“Process my inbox.”** / **“Process my drop folder.”** |
 | Add a file, web page or email | **“Ingest this PDF: <path>”** / **“Ingest this page: <url>”** / **“Ingest this email”**, then paste it. |
 | Bring in mail from Gmail | Once: **“Bring in my emails labelled For the brain.”** Then label a message in Gmail and say **“Pull my tagged mail”** or **“Catch up.”** |
+| Bring in files, messages or events from an app | Once: **“Bring in my Drive folder For the brain.”** (or my Slack channel, my Teams channel, my Google Calendar, each by its name). Then **“Pull my Drive folder”** or **“Catch up.”** |
+| Take in what you saved in Claude Desktop | **“Show my captures.”** |
+| Keep a note off Notion and Claude Desktop | **“Keep this one on my computer.”** A page it already has in Notion stays until you delete it yourself. |
 | Decide what the brain is waiting for | **“What needs my decision?”** Your edits in Notion to the brain's values come first, as one question. |
 | Follow up an open question | **“Track the … question.”** It becomes a task with Kind Question, on the Tasks page. |
 | Bring Notion edits into the brain and publish changes | **“Sync with Notion.”** Your edits to the brain's values are asked before they go in. |
@@ -123,7 +126,9 @@ The weekly review itself is written by your agent ("weekly review", or every Mon
 | Pause the schedule while you're away | **“Pause my schedule until Monday.”** / **“Resume my schedule.”** |
 | Deal with a run that was missed | **“Catch up”** or **“Weekly review”** to run it now, or **“Skip it.”** |
 | See what waits under the prompt | **“Show my brain in the status line.”** / **“Remove it.”** |
-| Take your context to ChatGPT or Claude | **“Make my context pack for ChatGPT”** (or **“for Claude”**). It names the file and the steps to upload it. In ChatGPT, delete the old file first. |
+| Take your context to ChatGPT or Claude | **“Make my context pack for ChatGPT”** (or **“for Claude”**). It names the file and the steps to upload it. In ChatGPT, delete the old file first. If you changed the old pack by hand, it asks before replacing it. |
+| Use your brain from Claude Desktop | Install the extension (full guide, **Your brain in Claude Desktop**), then say **“Switch on Claude Desktop.”** |
+| Change how a skill works, for your brain only | **“Change how catch-up works.”** An upgrade never overwrites your version; **“Show what changed in brain-catch-up”** compares it with the product's. |
 | Let the brain read a Notion database of yours | **“Connect my Reading list database.”** Then tick **For the brain** on the rows to take in. |
 | Review your week | **“Weekly review.”** / **“Review my week every Monday.”** |
 | Undo something the weekly clean-up did | **“Undo clean-up U1.”** (or tick its line in the row, then set it Ready) |
@@ -138,8 +143,11 @@ The weekly review itself is written by your agent ("weekly review", or every Mon
 | Let the brain learn from a repository | **“Link the repo at …”** / **“Check my linked repos.”** / **“Unlink …”** |
 | Check or change the Notion structure | **“Check my Notion space.”** / **“Add a property to Projects …”** The agent follows the product's design process. |
 | Get help updating | **“Help me update Ultimate Brain and upgrade my brain.”** |
+| See what the last scheduled run changed | **“What did the last run change?”** It lists the notes, the Notion pages, the questions it left, what it didn't take in, and how to undo each change. |
+| Correct a database you keep, or take it off the list | **“Move my Reading list database to the Learning area.”** / **“Remove my Reading list database from the brain.”** Nothing in Notion is touched. |
+| Let the brain read and update Notion itself (the workspace's owner only) | **“Set up my Notion token.”** About five minutes, once. Anyone else keeps today's way, with nothing missing. |
 
-Your computer runs the schedule while you're logged in; a run missed while it was asleep or off runs within about 15 minutes of when you're back. Use Claude Code for the schedule: a scheduled run in Codex isn't ready yet. To keep it signed in for a year, run `claude setup-token` in a terminal of your own, then `brain schedule token set`; never paste the token in a chat. A scheduled run never reads your mail, and can't change your settings, your rules or the schedule. A scheduled catch-up applies what you ticked in a Ready weekly row and decides nothing else: it leaves its questions, the items you wrote a note on, and your edits from Notion for your next attended session.
+Your computer runs the schedule while you're logged in; a run missed while it was asleep or off runs within about 15 minutes of when you're back. Use Claude Code for the schedule: a scheduled run in Codex isn't ready yet. A scheduled run in Codex reads Notion with your saved Notion token; without one it doesn't run and says why. A run cut short is tried once more about an hour later. To keep it signed in for a year, run `brain schedule sign-in` in a terminal of your own, in your brain's folder: approve in your browser, and there is nothing to copy; never paste the token in a chat. Say "test my schedule" to see that it works: signed in, its tools, Notion and the backup, then the next run's day and time. A scheduled run never reads your mail, and can't change your settings, your rules or the schedule. A scheduled catch-up applies what you ticked in a Ready weekly row and decides nothing else: it leaves its questions, the items you wrote a note on, and your edits from Notion for your next attended session.
 
 ## Your folders and your Domains
 
@@ -173,10 +181,12 @@ Your computer runs the schedule while you're logged in; a run missed while it wa
 | A button request is still waiting | Say **“Catch up”**; check whether its module is enabled. |
 | Tidy capture, Write up or Refresh report does nothing | In the button's settings, select your own Notion Brain Assistant in **Send message to** (First things first), then say **“Check Notion Brain Assistant again.”** |
 | A changed version sits as **New** | It waits for your check: say **“Go,”** or set it **Ready**. |
+| "The brief on … wasn't written" | Name a toggle on that page **Project brief** (or **Area brain brief**), then say **“Write the brief again.”** |
+| "Notion stopped accepting the brain's token" | In Notion, make a new secret for your integration, then run `brain notion token set` in a terminal of your own. Until then your agent does the work. |
+| Your agent couldn't make a database in Notion | Follow the steps it gives: type `/database` on the page it names, give it the name, send the link back. Or say you'll leave it. |
+| A scheduled run "didn't start: your changes couldn't be saved safely" | Fix what it names (a merge in progress, a key in a file), then say **“Catch up.”** |
 
 Put your own project notes anywhere on the project's page outside its toggles (in a page from before 0.19.0, in **My notes**). The brain refreshes generated sections such as the **Project brief**, the **Decision log** and a Factory's **Overview**.
-
-Google Drive, Google Sheets, Slack and an extension for Claude Desktop come in 0.21.0.
 
 For more detail, open **How it works** in Notion, read the [full guide](guide.md), or ask **“How do I …?”**
 

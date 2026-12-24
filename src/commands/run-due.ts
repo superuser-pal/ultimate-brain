@@ -1,28 +1,33 @@
-import { access, mkdir } from "node:fs/promises";
+import { access, mkdir, rm } from "node:fs/promises";
 import { homedir, hostname } from "node:os";
 import { dirname, join } from "node:path";
 
 import { agentCommand, agentNames, readOutcome, startAgent, type ReadOutcome } from "../lib/agent-start.ts";
 import type { Command, CommandContext } from "../lib/command.ts";
 import { leftOutBy } from "../lib/inputs-outcome.ts";
-import { JOB_TABLE } from "../lib/job-table.ts";
 import { interruptedWrite } from "../lib/journal.ts";
+import { notionAccess } from "../lib/notion-access.ts";
 import {
-  createLock, lockExists, lockIsLive, newRunId, readLock, readRunLog, removeLock, unreadableLockIsHeld, updateRunLog, type Run, type RunLog,
+  changeOwner, createLock, LOCK_PATH, lockIsLive, lockOf, lockText, newRunId, readRunLog, removeLockIf, unreadableLockIsHeld, updateRunLog, type Lock, type Run, type RunLog,
 } from "../lib/run-log.ts";
-import { makeRunFolder, removeRunFolder, type RunFolder } from "../lib/run-folder.ts";
-import { JOBS, JOB_NAMES, platformOf, scheduleSetting, slotOf, type Job, type ScheduleObject, type Slot } from "../lib/schedule.ts";
+import { codexRunPrompt, makeRunFolder, removeRunFolder, runPrompt, type RunFolder } from "../lib/run-folder.ts";
+import { JOBS, JOB_NAMES, jobModel, platformOf, scheduleSetting, slotOf, type Job, type ScheduleObject, type Slot } from "../lib/schedule.ts";
+import { runScheduleTest, takeRequest, writeResult } from "../lib/schedule-test.ts";
+import { isRecord } from "../lib/input.ts";
 import { ownSkill } from "../lib/own-skills.ts";
 import { competingCopies } from "../lib/skills-competing.ts";
 import { gitSlotLines, pausesOf } from "../lib/schedule-status.ts";
+import { retryOf } from "../lib/run-retry.ts";
 import { systemStore, tokenItem } from "../lib/secure-store.ts";
 import { LOOKBACK_DAYS, dueSlots, latestSlotTime, pauseNow, slotStamp, type Pause } from "../lib/slots.ts";
 import { formatTimestamp } from "../lib/time.ts";
 import { weeklySettings, weeklySnapshotPath } from "../lib/weekly-state.ts";
-import { takeBaseline, outsideWriteList } from "../lib/write-list.ts";
+import { checkEarlierLaunch, checkRun, keepPending, removeCheck } from "../lib/run-check.ts";
+import { saveYourChanges } from "../lib/save-first.ts";
+import { takeBaseline, type Baseline } from "../lib/write-list.ts";
 import { which } from "./schedule.ts";
 
-type Done = "nothing-scheduled" | "paused" | "locked" | "nothing-due" | "ran";
+type Done = "nothing-scheduled" | "paused" | "locked" | "nothing-due" | "tested" | "ran";
 
 interface RunDueData {
   done: Done;
@@ -36,6 +41,7 @@ const LINES: Record<Exclude<Done, "ran">, string> = {
   paused: "Paused.",
   locked: "Another run is going.",
   "nothing-due": "Nothing due.",
+  tested: "Tested the schedule.",
 };
 
 export const runDueCommand: Command = {
@@ -54,7 +60,9 @@ export const runDueCommand: Command = {
 function lineOf(data: RunDueData): string {
   if (data.done !== "ran") return LINES[data.done];
   const run = data.run!;
-  return `Ran the ${data.job} for ${data.slot}: ${run.outcome}${run.reason === undefined ? "" : ` (${run.reason})`}.`;
+  const saved = run.saved === undefined ? "" : " Saved your changes first.";
+  const checked = run.check === "outside" ? ` It changed files it may not: ${(run.paths ?? []).join(", ")}.` : run.check === "unknown" ? " What it changed couldn't be checked." : "";
+  return `Ran the ${data.job} for ${data.slot}${run.retry === true ? " once more" : ""}: ${run.outcome}${run.reason === undefined ? "" : ` (${run.reason})`}.${saved}${checked}`;
 }
 
 interface Bound {
@@ -72,6 +80,20 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
   const none = (done: Done): RunDueData => ({ done, job: null, slot: null, run: null });
   if (typeof setting !== "object" || setting === null) return none("nothing-scheduled");
 
+  const home = context.environment.homeDirectory ?? homedir();
+  const request = await takeRequest(home, root, context.now);
+  if (request !== null) {
+    const env = context.environment.env ?? process.env;
+    const result = await runScheduleTest({
+      root, config, setting, env, request, context: "scheduler", clock, output: process.stderr, host,
+      executable: await which(agentNames(setting.agent, platformOf(env) === "win32"), env.PATH),
+      store: context.environment.secureStore ?? systemStore(platformOf(env), env),
+      ...(context.environment.agentProcess === undefined ? {} : { process: context.environment.agentProcess }),
+    });
+    await writeResult(home, root, result);
+    return none("tested");
+  }
+
   const bound: Bound[] = [];
   for (const job of JOB_NAMES) {
     const slot = slotOf(setting, job);
@@ -88,57 +110,83 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
     return none("paused");
   }
 
-  if (await lockExists(root)) {
-    const lock = await readLock(root);
+  const seen = await lockText(root);
+  if (seen !== null) {
+    const lock = lockOf(seen);
     if (lock === null ? await unreadableLockIsHeld(root, now) : lockIsLive(lock, now, host)) return none("locked");
-    if (lock !== null) {
-      for (const run of (await readRunLog(root, lock.job)).runs) if (run.slot === lock.slot && run.outcome === "running") await removeFolder(run.id);
-      await updateRunLog(root, lock.job, (log) => ({
-        ...log,
-        runs: log.runs.map((run) => (run.slot === lock.slot && run.outcome === "running" ? { ...run, ended: formatTimestamp(now), outcome: "failed", reason: "died" } : run)),
-      }));
-    }
-    await removeLock(root);
+    await context.environment.runDueHold?.("stale-lock-seen");
+    const taken = await changeOwner(root, now, async () => {
+      if ((await lockText(root)) !== seen) return false;
+      if (lock !== null) await markDied(root, lock, now);
+      await rm(join(root, LOCK_PATH), { force: true });
+      return true;
+    }).catch(() => false);
+    if (!taken) return none("locked");
   }
 
-  const due: Array<{ job: Job; slot: Slot; time: Date }> = [];
-  for (const item of bound) {
+  const dueOf = async (item: Bound): Promise<{ time: Date; retry: boolean } | undefined> => {
     const log = await readRunLog(root, item.job);
-    const counted = [...log.runs.map((run) => run.slot), ...(await gitSlotLines(root, item.job)).map((line) => line.pairs.slot!)];
+    const lines = await gitSlotLines(root, item.job);
+    const counted = [...log.runs.map((run) => run.slot), ...lines.map((line) => line.pairs.slot!)];
     const latest = dueSlots({ slot: item.slot, boundSince: log.bound!.since, dismissedTo: log.dismissed_to, pauses, counted }, now)[0];
-    if (latest !== undefined) due.push({ job: item.job, slot: item.slot, time: latest });
+    if (latest !== undefined) return { time: latest, retry: false };
+    const again = await retryOf(root, log, lines, now);
+    return again === null ? undefined : { time: again, retry: true };
+  };
+  const due: Array<{ item: Bound; time: Date; retry: boolean }> = [];
+  for (const item of bound) {
+    const latest = await dueOf(item);
+    if (latest !== undefined) due.push({ item, ...latest });
   }
   if (due.length === 0) return none("nothing-due");
   const chosen = due.reduce((first, item) => (item.time.getTime() < first.time.getTime() ? item : first));
+  const job = chosen.item.job;
   const slot = slotStamp(chosen.time);
   const started = formatTimestamp(now);
-  if (!(await createLock(root, { job: chosen.job, slot, pid: process.pid, host, started }))) return none("locked");
+  await context.environment.runDueHold?.("due-found");
+  const own = await createLock(root, { job, slot, pid: process.pid, host, started }).catch(() => null);
+  if (own === null) return none("locked");
+  if ((await dueOf(chosen.item))?.time.getTime() !== chosen.time.getTime()) {
+    await removeLockIf(root, now, own).catch(() => false);
+    return none("nothing-due");
+  }
 
   try {
     const id = newRunId();
-    const running: Run = { id, slot, started, ended: null, outcome: "running" };
-    await updateRunLog(root, chosen.job, (log) => ({ ...log, runs: [...log.runs, running] }));
-    const baseline = await takeBaseline(root);
-    const ended = await attempt(context, setting, chosen.job, slot, id);
-    let outcome = ended;
-    if (outcome.outcome === "complete" || outcome.outcome === "waiting" || (outcome.outcome === "failed" && (outcome.reason === "exit" || outcome.reason === "no-outcome"))) {
-      const outside = await outsideWriteList(root, JOB_TABLE[chosen.job].writeList, baseline);
-      if (outside === null) outcome = { outcome: "failed", reason: "git-unreadable" };
-      else if (outside.length > 0) outcome = { outcome: "failed", reason: "wrote-outside", paths: outside };
-    }
-    if (chosen.job === "catch-up" && outcome.outcome === "complete") {
+    const running: Run = { id, slot, started, ended: null, outcome: "running", ...(chosen.retry ? { retry: true } : {}) };
+    await updateRunLog(root, job, (log) => ({ ...log, runs: [...log.runs, running] }));
+    const ended = await attempt(context, setting, job, slot, id);
+    let outcome = ended.outcome;
+    const checked = ended.baseline === undefined ? null : await checkRun(root, job, id, ended.baseline, slot, formatTimestamp(clock()));
+    if (job === "catch-up" && outcome.outcome === "complete" && checked?.check === "passed") {
       const leftOut = await leftOutBy(root, running);
       if (leftOut !== null) outcome = { outcome: "failed", reason: "incomplete", ...leftOut };
     }
-    const finished: Run = { ...running, ended: formatTimestamp(clock()), ...recordOf(outcome) };
-    await updateRunLog(root, chosen.job, (log) => ({ ...log, runs: log.runs.map((run) => (run.id === id ? finished : run)) }));
-    return { done: "ran", job: chosen.job, slot, run: finished };
+    const finished: Run = { ...running, ended: formatTimestamp(clock()), ...recordOf(outcome), ...(checked ?? {}), ...(ended.saved === null ? {} : { saved: ended.saved }) };
+    await updateRunLog(root, job, (log) => ({ ...log, runs: log.runs.map((run) => (run.id === id ? finished : run)) }));
+    return { done: "ran", job, slot, run: finished };
   } finally {
-    await removeLock(root);
+    await removeLockIf(root, clock(), own).catch(() => false);
   }
 }
 
-type Ended = ReadOutcome & { paths?: string[]; open?: number; places?: string[]; skill?: string };
+export const CODEX_NEEDS_TOKEN = "A scheduled run in Codex reads Notion with your token. Without it, schedule with Claude Code, or say catch up yourself.";
+
+async function markDied(root: string, lock: Lock, now: Date): Promise<void> {
+  for (const run of (await readRunLog(root, lock.job)).runs) if (run.slot === lock.slot && run.outcome === "running") await removeFolder(run.id);
+  await updateRunLog(root, lock.job, (log) => ({
+    ...log,
+    runs: log.runs.map((run) => (run.slot === lock.slot && run.outcome === "running" ? { ...run, ended: formatTimestamp(now), outcome: "failed", reason: "died" } : run)),
+  }));
+}
+
+type Ended = ReadOutcome & { paths?: string[]; open?: number; places?: string[]; skill?: string; why?: string; review?: string };
+
+interface Attempted {
+  outcome: Ended;
+  baseline?: Baseline;
+  saved: { commit: string; count: number } | null;
+}
 
 function recordOf(outcome: Ended): Partial<Run> {
   const out: Partial<Run> = { outcome: outcome.outcome };
@@ -147,16 +195,51 @@ function recordOf(outcome: Ended): Partial<Run> {
     out.says = outcome.says ?? "";
   }
   if (outcome.outcome === "waiting") out.says = outcome.says ?? "";
+  if (outcome.reason === "notion-token") out.says = outcome.says ?? "";
   if (outcome.reason !== undefined) out.reason = outcome.reason;
   if (outcome.exit !== undefined) out.exit = outcome.exit;
   if (outcome.paths !== undefined) out.paths = outcome.paths;
   if (outcome.open !== undefined) out.open = outcome.open;
   if (outcome.places !== undefined) out.places = outcome.places;
   if (outcome.skill !== undefined) out.skill = outcome.skill;
+  if (outcome.why !== undefined) out.why = outcome.why;
+  if (outcome.review !== undefined) out.review = outcome.review;
   return out;
 }
 
-async function attempt(context: CommandContext, setting: ScheduleObject, job: Job, slot: string, runId: string): Promise<Ended> {
+async function attempt(context: CommandContext, setting: ScheduleObject, job: Job, slot: string, runId: string): Promise<Attempted> {
+  const root = context.brain!.root;
+  const unreadable: Ended = { outcome: "not-run", reason: "state-unreadable" };
+  if ((await checkEarlierLaunch(root, formatTimestamp(context.now)).catch(() => "unreadable" as const)) === "unreadable") return { outcome: unreadable, saved: null };
+  const stopped = await preflight(context, setting, job);
+  if ("outcome" in stopped) return { outcome: stopped, saved: null };
+  const before = await saveYourChanges(root, job, context.brain!.config);
+  if (!before.go) {
+    const { go, saved, ...refusal } = before;
+    return { outcome: { outcome: "not-run", ...refusal }, saved };
+  }
+  const { saved } = before;
+  const baseline = await takeBaseline(root);
+  if (baseline === null) return { outcome: unreadable, saved };
+  try {
+    await keepPending(root, job, runId, baseline);
+  } catch {
+    return { outcome: unreadable, saved };
+  }
+  const launched = await launch(context, setting, job, slot, runId, stopped);
+  if (launched === null) {
+    await removeCheck(root).catch(() => undefined);
+    return { outcome: { outcome: "failed", reason: "run-folder" }, saved };
+  }
+  return { outcome: launched, baseline, saved };
+}
+
+interface Ready {
+  executable: string;
+  token: string | null;
+}
+
+async function preflight(context: CommandContext, setting: ScheduleObject, job: Job): Promise<Ended | Ready> {
   const root = context.brain!.root;
   const env = context.environment.env ?? process.env;
   if (interruptedWrite(root) !== "none") return { outcome: "not-run", reason: "recovery-needed" };
@@ -168,6 +251,9 @@ async function attempt(context: CommandContext, setting: ScheduleObject, job: Jo
   if (notAllowed !== undefined) return { outcome: "not-run", reason: "skill-not-allowed", skill: notAllowed };
   const executable = await which(agentNames(setting.agent, platformOf(env) === "win32"), env.PATH);
   if (executable === null) return { outcome: "failed", reason: "agent-not-found" };
+  if (setting.agent === "codex" && (await notionAccess(root, context.brain!.config as Record<string, unknown>, context.environment.secureStore, env)).path === "agent") {
+    return { outcome: "failed", reason: "notion-token", says: CODEX_NEEDS_TOKEN };
+  }
   let token: string | null = null;
   if (setting.agent === "claude" && setting.token !== undefined) {
     const store = context.environment.secureStore ?? systemStore(platformOf(env), env);
@@ -178,12 +264,20 @@ async function attempt(context: CommandContext, setting: ScheduleObject, job: Jo
     }
     if (token === null || token === "") return { outcome: "failed", reason: "secret-store" };
   }
-  const budget = job === "weekly-review" && setting.agent === "claude" ? weeklySettings(context.brain!.config).max_usd : undefined;
+  return { executable, token };
+}
+
+async function launch(context: CommandContext, setting: ScheduleObject, job: Job, slot: string, runId: string, ready: Ready): Promise<Ended | null> {
+  const root = context.brain!.root;
+  const env = context.environment.env ?? process.env;
+  const { executable } = ready;
+  let { token } = ready;
+  const budget = setting.agent !== "claude" ? undefined : job === "weekly-review" ? weeklySettings(context.brain!.config).max_usd : catchUpCeiling(context.brain!.config);
   const weekly = dirname(weeklySnapshotPath(root, context.environment.homeDirectory ?? homedir()));
   const folder = await runFolder(runId, setting.agent === "claude" ? weekly : null);
-  if (folder === null) return { outcome: "failed", reason: "run-folder" };
+  if (folder === null) return null;
   const command = agentCommand({
-    agent: setting.agent, executable, model: setting.model, prompt: JOBS[job].prompt, ...(budget === undefined ? {} : { budget }),
+    agent: setting.agent, executable, model: jobModel(setting, job), prompt: setting.agent === "claude" ? runPrompt(job, JOBS[job].prompt, folder) : codexRunPrompt(job, JOBS[job].prompt, folder.files), ...(budget === undefined ? {} : { budget }),
     limits: folder.limits, folders: [folder.files, weekly],
   });
   try {
@@ -198,6 +292,12 @@ async function attempt(context: CommandContext, setting: ScheduleObject, job: Jo
   } finally {
     await removeFolder(runId);
   }
+}
+
+export function catchUpCeiling(config: Record<string, unknown>): number | undefined {
+  const settings = isRecord(config.settings) ? config.settings : {};
+  const unattended = isRecord(settings.unattended) ? settings.unattended : {};
+  return typeof unattended.max_usd === "number" && unattended.max_usd > 0 ? unattended.max_usd : undefined;
 }
 
 async function runFolder(runId: string, weekly: string | null): Promise<RunFolder | null> {

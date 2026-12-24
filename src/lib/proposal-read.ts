@@ -17,7 +17,7 @@ export const EXCLUDED_VALUE = "a value you excluded";
 export const EXCLUDED_LINE = "a line you excluded";
 export const HELD_ITEM = "held: it rests on content you excluded from the brain";
 
-const HELD_WITHOUT = ["title", "why", "before", "after", "from", "content", "answer", "answer_note", "note", "links", "supersedes", "merge_into", "fingerprint", "notion_published", "revisions"];
+const HELD_WITHOUT = ["title", "why", "before", "after", "from", "expires", "content", "answer", "answer_note", "note", "hub_body", "split_into", "links", "supersedes", "merge_into", "fingerprint", "notion_published", "revisions"];
 const PAGE_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);

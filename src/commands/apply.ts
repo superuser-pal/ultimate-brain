@@ -1,6 +1,7 @@
 import { applyAll, parseApplyInput } from "../lib/apply.ts";
 import type { Command } from "../lib/command.ts";
 import { readJsonInput } from "../lib/input.ts";
+import { readPull } from "../lib/sync-pull.ts";
 import { Workspace } from "../lib/workspace.ts";
 import { lintWarnings } from "../lib/warnings.ts";
 
@@ -16,7 +17,9 @@ export const applyCommand: Command = {
     const input = path === undefined ? { decisions: null } : parseApplyInput(await readJsonInput(path, "apply"));
     const dryRun = args.options["dry-run"] === true;
     const workspace = await Workspace.open(brain!);
-    const result = applyAll(workspace, input, { now, recordOnly: args.options["record-only"] === true });
+    const pulled = await readPull(brain!.root);
+    const latestReadApplied = pulled.state === "read" && pulled.pull.plans.some((run) => run.finished !== null);
+    const result = applyAll(workspace, input, { now, recordOnly: args.options["record-only"] === true, latestReadApplied });
     workspace.refuseUnreadableAgreed();
     const warnings = lintWarnings(workspace.warnings());
 

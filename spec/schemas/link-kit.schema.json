@@ -115,7 +115,7 @@
       "required": ["name", "version"],
       "additionalProperties": false,
       "properties": {
-        "name": { "const": "generic" },
+        "name": { "enum": ["generic", "factory"] },
         "version": { "type": "string", "minLength": 1 }
       }
     }

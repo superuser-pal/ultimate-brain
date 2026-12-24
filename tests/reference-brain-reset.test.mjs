@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 import { DATABASES } from "../eval/reference-brain/schema.mjs";
 import { build } from "../eval/reference-brain/build.mjs";
-import { bodyOf, planCounts, planOf, writtenAt } from "../eval/reference-brain/link.mjs";
+import { bodyOf, comparedBody, planCounts, planOf, writtenAt } from "../eval/reference-brain/link.mjs";
 import { writeBrain } from "../eval/reference-brain/make-brain.mjs";
 import { convertMarkdown } from "../eval/e2e/lib/pull.mjs";
 
@@ -217,7 +217,7 @@ test("the reset keeps each compared body as Notion gives it back, and the next p
     const compared = records.rows.filter((r) => r.database === "Documents" && r.brain_id && ["Promoted", "Workflow", "Report"].includes(r.properties.Origin?.value));
     assert.equal(compared.length, 23);
     assert.match(first.out, /· 23 bodies read back ·/);
-    for (const r of compared) assert.equal(map[r.key].notion_body, sha(back(r.key)), r.key);
+    for (const r of compared) assert.equal(map[r.key].notion_body, sha(comparedBody(r, back(r.key))), r.key);
     const changed = compared.filter((r) => back(r.key) !== bodyOf(r, page)).map((r) => r.key);
     assert.equal(changed.length, 11, changed.join(", "));
     for (const key of changed) assert.notEqual(map[key].notion_body, sha(bodyOf(records.rows.find((r) => r.key === key), page)), key);

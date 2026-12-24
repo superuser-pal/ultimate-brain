@@ -1,5 +1,3 @@
-// Adapter: hand-written correct answers (cases.mjs `ref`, resolved into reference-answers.json). A check that every answer
-// rule can be met; not acceptance (spec/retrieval.md §6.2).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 

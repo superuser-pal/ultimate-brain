@@ -1,11 +1,4 @@
-// The synthetic contextual prefix put before each chunk before it is indexed.
-// `synthetic` is adapted from claude-obsidian scripts/contextual-prefix.py (`synthetic_prefix`: the page title and the first
-// sentence of the page body, at most 300 characters; prefixes capped at 1,000 characters) at commit
-// 2e545563172f97f02ecaaaab376ceea1246a0583, MIT License, Copyright (c) 2026 AgriciDaniel. Written in TypeScript from
-// reading the file; none of its code is run. Left out: the model-written prefixes (Anthropic API, Ollama): this product
-// adds no model call to retrieval.
-// `fromMetadata` is this repo's adaptation: the brain's own title, aliases, summary and other frontmatter (nested facts
-// and timeline values included) frame the chunk instead of the body's first sentence.
+// Adapted from claude-obsidian scripts/contextual-prefix.py (`synthetic_prefix`) at commit 2e545563172f97f02ecaaaab376ceea1246a0583, MIT License, Copyright (c) 2026 AgriciDaniel.
 import { field, otherStrings, strings, type Note } from "./corpus.ts";
 
 const MAX = 1000;

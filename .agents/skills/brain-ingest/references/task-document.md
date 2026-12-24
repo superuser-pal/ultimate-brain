@@ -11,7 +11,7 @@ What a task gathers (the research done for it, the answer to the question it tra
 
 ## Keeping it
 
-1. **Read the page** through the MCP: its Name, its Project and Area relations, and its body as Markdown (its date mentions as the brain-sync skill's references/accepted-wording.md, "Dates in a page's text", says). An empty body has nothing to keep: say so ("nothing to keep on *Check go-live with hosting*"), and clear a ticked box.
+1. **Read the page** through the MCP: its Name, its Project and Area relations, and its body as Markdown (made the v1 text first, by the brain-sync skill's references/notion-markdown.md; its date mentions as the brain-sync skill's references/accepted-wording.md, "Dates in a page's text", says). An empty body has nothing to keep: say so ("nothing to keep on *Check go-live with hosting*"), and clear a ticked box.
 2. **The source** ([cli-inputs.md](cli-inputs.md) §1b, "A task page"): key `notion:<task page id>`, `kind: task`, title the task's Name, body the page body **word for word** (the properties are not part of it), `area` and `projects` the task's Area and Project mapped to the brain's notes by their `notion` (a page the brain doesn't know is left out; a `task_documents` item already gives them). No `notion`, no `digest`, no `only_keep`: the page is the task's, in Tasks, and has no Inbox row.
 3. **The Document,** in the same `note new` batch: `origin: whole`, `sources` exactly the task source, its body the source's body byte for byte, and:
    - `area` and `projects` the source's;

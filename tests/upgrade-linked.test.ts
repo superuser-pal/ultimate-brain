@@ -6,10 +6,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
 
-import { brain, fixtureCopy, testPackageRoot } from "./helpers.ts";
+import { brain, fixtureCopy, releasePackageRoot, testPackageRoot } from "./helpers.ts";
 import { run } from "./skills-fixtures.ts";
 import { skillsDiffer } from "../src/lib/upgrade-projects.ts";
-import { aroundBlock, blockOf, changedPaths, oldInstallation, PROJECT, PROJECTS, treeDigest, type OldInstallation, type ProjectName } from "./upgrade-0-12-fixture.ts";
+import { aroundBlock, asMigration0027Leaves, blockOf, changedPaths, oldInstallation, PROJECT, PROJECTS, treeDigest, type OldInstallation, type ProjectName } from "./upgrade-0-12-fixture.ts";
 
 const exec = promisify(execFile);
 const REPO = join(import.meta.dirname, "..");
@@ -31,7 +31,7 @@ function projectsOf(run: { json: any }): Map<string, { state: string; reason: st
 }
 
 async function upgrade(install: OldInstallation, ...extra: string[]) {
-  return run(["upgrade", "--brain", install.brain, "--now", NOW, ...extra], { product: await testPackageRoot(), home: install.home });
+  return run(["upgrade", "--brain", install.brain, "--now", NOW, ...extra], { product: await releasePackageRoot(), home: install.home });
 }
 
 async function digests(install: OldInstallation): Promise<Map<string, Map<string, string>>> {
@@ -57,6 +57,10 @@ test("one brain upgrade on a 0.12.0 installation reaches the brain and its regis
   const { projects } = install;
   const outside = { bystander: await treeDigest(install.bystander), home: await treeDigest(install.home), package: await treeDigest(install.package.root) };
   const owned = Object.fromEntries(await Promise.all((["AGENTS.md", "CLAUDE.md"] as const).map(async (file) => [file, aroundBlock(await text(join(projects.owned, file)))]))) as Record<string, { before: string; after: string }>;
+  const unmigrated = await digests(install);
+  const refused = await upgrade(install, "--json");
+  const afterRefused = await digests(install);
+  await asMigration0027Leaves(install);
   const before = await digests(install);
 
   const dry = await upgrade(install, "--dry-run", "--json");
@@ -68,6 +72,11 @@ test("one brain upgrade on a 0.12.0 installation reaches the brain and its regis
   const afterSecond = await digests(install);
   const human = await upgrade(install);
   const reported = projectsOf(first);
+
+  await context.test("before migration 0027 has run, the upgrade refuses with MIGRATION_0027_FIRST and changes nothing in the brain or a project (CC-347)", () => {
+    assert.equal(refused.json?.error?.code, "MIGRATION_0027_FIRST", refused.stdout || refused.stderr);
+    for (const [name, digest] of unmigrated) assert.deepEqual(changedPaths(digest, afterRefused.get(name)!), [], name);
+  });
 
   await context.test("a dry run judges and plans the same and writes nothing", () => {
     for (const [name, digest] of before) assert.deepEqual(changedPaths(digest, afterDry.get(name)!), [], name);
@@ -127,8 +136,8 @@ test("one brain upgrade on a 0.12.0 installation reaches the brain and its regis
     for (const name of UNFINISHED) assert.equal(projectsOf(second).get(name)?.state, "unfinished", name);
   });
 
-  await context.test("with the snapshot CC-180 vendors, Claude Code's and Codex's definition paths hold the corrected definitions", async () => {
-    const vendored = JSON.parse(await text(join(REPO, ".agents/skills/snapshot.json")));
+  await context.test("with a release of the product's snapshot, Claude Code's and Codex's definition paths hold the corrected definitions", async () => {
+    const vendored = JSON.parse(await text(join(await releasePackageRoot(), ".agents/skills/snapshot.json")));
     const old = JSON.parse(await text(join(install.package.root, ".agents/skills/snapshot.json")));
     assert.notEqual(vendored.version, old.version, "the vendored snapshot is newer than the one 0.12.0 shipped");
     const lock = JSON.parse(await text(join(install.brain, "skills.lock.json")));

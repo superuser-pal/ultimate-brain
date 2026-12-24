@@ -4,8 +4,11 @@ import { join } from "node:path";
 
 import { parse } from "yaml";
 
-import { REQUIRED_CI_JOBS, sharedDecisionNumberProblem } from "../scripts/common.mjs";
+import { MACOS_CI_JOB, REQUIRED_CI_JOBS, sharedDecisionNumberProblem } from "../scripts/common.mjs";
+import { PLANNING_FILES } from "../scripts/passed-suite.mjs";
 import { test, temporaryRoot, run, fakeCommands, taskRows, mergeReviewPath, claudeTask, prFormatPath, historyFormatPath, mergeabilityPath, guardRepo, guardPath, mergeReadyPath, ownRowPath } from "./scripts-helpers.mjs";
+
+const SUITE_JOBS = ["test-part", "test-package", "test-windows-part", "test-windows-package", MACOS_CI_JOB];
 
 test("merge dry-run requires a green, mergeable PR and does not merge it", (t) => {
   const root = temporaryRoot();
@@ -181,23 +184,68 @@ test("a claude/ PR passes with the Claude reviewer sub-agent's verdict or Codex'
   }
 });
 
-test("merge dry-run refuses a pass from the same agent, from the PR's author, naming another commit, posted by another account or no user, and no pass", (t) => {
+test("merge dry-run refuses a claude/ PR's pass from its own agent, naming another commit, posted by another account or no user, and no pass", (t) => {
   const pass = (reviewer, at = "abcdef0", user = '"user":{"login":"owner"},') => `[[{${user}"body":"Review (${reviewer}): pass at ${at}"}]]`;
-  for (const [review, message, task, branch] of [
-    [pass("Codex"), /other agent/],
-    [pass("Claude Code"), /no pass from the other agent \(Codex or Claude reviewer\) at abcdef0/, claudeTask, "claude/CC-1-one"],
-    [pass("Claude reviewer"), /other agent \(Claude Code\)/],
-    [pass("Claude Code", "deadbee"), /other agent/],
-    [pass("Claude Code", "abcdef0", '"user":{"login":"someone-else"},'), /other agent/],
-    [pass("Claude Code", "abcdef0", ""), /other agent/],
-    ["[]", /other agent/],
+  for (const review of [
+    pass("Claude Code"),
+    pass("Claude reviewer", "deadbee"),
+    pass("Claude reviewer", "abcdef0", '"user":{"login":"someone-else"},'),
+    pass("Claude reviewer", "abcdef0", ""),
+    "[]",
+  ]) {
+    const root = temporaryRoot();
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const result = run("merge.mjs", ["12", "--dry-run"], { root, env: { PATH: mergeReviewPath(root, review, claudeTask, "claude/CC-1-one") } });
+    assert.equal(result.status, 1, review);
+    assert.match(result.stderr, /no pass from the other agent \(Codex or Claude reviewer\) at abcdef0/, review);
+  }
+});
+
+test("a codex/ PR merges with no second agent's pass, whatever verdicts it holds (decision 0171)", (t) => {
+  for (const [review, task, branch] of [
+    ["[]", undefined, undefined],
+    ['[[{"user":{"login":"owner"},"body":"Review (Codex): pass at abcdef0"}]]', undefined, undefined],
+    ["[]", claudeTask, "codex/CC-1-one"],
   ]) {
     const root = temporaryRoot();
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const result = run("merge.mjs", ["12", "--dry-run"], { root, env: { PATH: mergeReviewPath(root, review, task, branch) } });
-    assert.equal(result.status, 1, review);
-    assert.match(result.stderr, message, review);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Would merge #12/);
   }
+});
+
+test("merge-ready is green on a codex/ PR with no verdict and red on a claude/ PR without one (decision 0171)", (t) => {
+  const root = temporaryRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const status = (options) => {
+    assert.equal(run("merge-ready.mjs", ["12"], { root, env: { PATH: mergeReadyPath(root, options) } }).status, 0);
+    return readFileSync(join(root, "status"), "utf8");
+  };
+  assert.match(status({ review: "[]", task: claudeTask, branch: "codex/CC-1-one" }), /^description=Ready to merge$/m);
+  const claude = status({ review: "[]", task: claudeTask, branch: "claude/CC-1-one" });
+  assert.match(claude, /^state=failure$/m);
+  assert.match(claude, /^description=no pass from the other agent \(Codex or Claude reviewer\) at abcdef0$/m);
+  assert.match(status({ review: '[[{"user":{"login":"owner"},"body":"Review (Claude reviewer): pass at abcdef0"}]]', task: claudeTask, branch: "claude/CC-1-one" }), /^state=success$/m);
+});
+
+test("merge-ready reads the reviews again when GitHub fails, and never calls an unread list a missing pass (CC-672)", (t) => {
+  const root = temporaryRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const status = (failures, answer) => {
+    const gh = join(mergeReadyPath(root, { review: '[[{"user":{"login":"owner"},"body":"Review (Claude reviewer): pass at abcdef0"}]]', task: claudeTask, branch: "claude/CC-1-one" }).split(":")[0], "gh");
+    const seen = join(root, "seen");
+    writeFileSync(seen, "");
+    const path = fakeCommands(root, { gh: `if [ "$2" = repos/owner/repo/pulls/12/reviews ] && [ "$(wc -l < '${seen}')" -lt ${failures} ]; then echo x >> '${seen}'; ${answer}; fi\nexec '${gh}' "$@"` });
+    const result = run("merge-ready.mjs", ["12"], { root, env: { PATH: path, UB_READ_RETRY_MS: "1" } });
+    assert.equal(result.status, 0, result.stderr);
+    return readFileSync(join(root, "status"), "utf8");
+  };
+  for (const answer of ["echo 'HTTP 502: Bad Gateway' >&2; exit 1", "printf '<html>'; exit 0"]) assert.match(status(2, answer), /^state=success$/m, answer);
+  const failed = status(9, "echo 'HTTP 502: Bad Gateway' >&2; exit 1");
+  assert.match(failed, /^state=failure$/m);
+  assert.match(failed, /^description=cannot read the PR's reviews and comments: HTTP 502: Bad Gateway$/m);
+  assert.doesNotMatch(failed, /no pass/);
 });
 
 test("merge dry-run accepts a user review override with a warning", (t) => {
@@ -325,14 +373,14 @@ test("merge-ready sets success on a done PR with ticked boxes and a fresh pass",
 test("merge-ready sets failure naming each problem, and still exits 0", (t) => {
   const root = temporaryRoot();
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const path = mergeReadyPath(root, { task: "### CX-1 · One · `review`\n**Release:** 0.4.0\n**Changelog:** One\n", body: "- [ ] unchecked", review: "[]" });
+  const path = mergeReadyPath(root, { task: "### CC-1 · One · `review`\n**Release:** 0.4.0\n**Changelog:** One\n", body: "- [ ] unchecked", review: "[]", branch: "claude/CC-1-one" });
   const result = run("merge-ready.mjs", ["12"], { root, env: { PATH: path } });
   assert.equal(result.status, 0, result.stderr);
   const status = readFileSync(join(root, "status"), "utf8");
   assert.match(status, /^state=failure$/m);
   assert.match(status, /unticked checklist boxes/);
-  assert.match(status, /CX-1 is `review`, not `done` \(#12\)/);
-  assert.match(status, /no pass from the other agent \(Claude Code\) at abcdef0$/m);
+  assert.match(status, /CC-1 is `review`, not `done` \(#12\)/);
+  assert.match(status, /no pass from the other agent \(Codex or Claude reviewer\) at abcdef0…?$/m);
   assert.ok(status.split("\n").find((line) => line.startsWith("description=")).length <= "description=".length + 140);
 });
 
@@ -372,23 +420,57 @@ test("the merge-ready workflow recomputes when CI completes and may read check r
   assert.match(workflow, /github\.event\.workflow_run\.pull_requests\[0\]\.number/);
   const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
   assert.match(ci, /^name: CI$/m);
-  for (const job of REQUIRED_CI_JOBS) assert.match(ci, new RegExp(`^  ${job}:$`, "m"));
+  for (const job of [...REQUIRED_CI_JOBS, MACOS_CI_JOB]) assert.match(ci, new RegExp(`^  ${job}:$`, "m"));
 });
 
 test("CI tests a PR's push once, whatever the PR's base, and every push to main (decision 0143)", () => {
   const ci = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
   assert.deepEqual(ci.on, { push: { branches: ["main"] }, pull_request: null });
-  for (const job of REQUIRED_CI_JOBS) assert.equal(ci.jobs[job].if, undefined, job);
+  for (const job of SUITE_JOBS.filter((name) => name !== MACOS_CI_JOB)) assert.equal(ci.jobs[job].if, undefined, job);
   assert.deepEqual(ci.concurrency, {
     group: "ci-${{ github.event.pull_request.number || github.run_id }}",
     "cancel-in-progress": "${{ github.event.action == 'synchronize' }}",
   });
 });
 
-test("test-macos runs on a Mac exactly what test runs on Ubuntu (decision 0149)", () => {
+test("test-macos runs on a Mac, in one job, every check that Ubuntu's jobs run (decisions 0149, 0174, 0179)", () => {
   const { jobs } = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
-  assert.equal(jobs["test-macos"]["runs-on"], "macos-latest");
-  assert.deepEqual(jobs["test-macos"].steps, jobs.test.steps);
+  const runs = (job) => jobs[job].steps.map((step) => step.run).filter(Boolean);
+  assert.equal(jobs["test-macos"]["runs-on"], "macos-15-intel");
+  const macos = runs("test-macos").map((run) => run.replace("passed-suite.mjs test-macos ", "passed-suite.mjs test "));
+  const parts = runs("test-part").map((run) => (run.includes("--test-shard") ? "npm test" : run));
+  assert.deepEqual([...parts, ...runs("test-package")].filter((run) => !macos.includes(run)), ["npm run pretest"], "npm test runs pretest itself");
+});
+
+test("each system typechecks before it runs the long checks, so a type error shows in a minute (CC-672)", () => {
+  const { jobs } = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
+  for (const [job, long] of [["test-package", "npm run test:package"], ["test-windows-package", "npm run test:package"], [MACOS_CI_JOB, "npm test"]]) {
+    const runs = jobs[job].steps.map((step) => step.run);
+    assert.ok(runs.includes("npm run typecheck") && runs.includes(long), job);
+    assert.ok(runs.indexOf("npm run typecheck") < runs.indexOf(long), job);
+  }
+});
+
+test("a CI test job leaves out only the suite's steps, only on a PR and only after an earlier pass; the leak check always runs (decision 0177)", () => {
+  const { jobs } = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
+  const always = /^(actions\/|git config |"TEMP=|node --no-warnings --experimental-strip-types scripts\/leak-check\.mjs$)/;
+  for (const job of SUITE_JOBS) {
+    const at = jobs[job].steps.findIndex((step) => step.id === "suite");
+    const suite = jobs[job].steps[at];
+    assert.deepEqual([suite.if, suite["continue-on-error"]], ["github.event_name == 'pull_request'", true], job);
+    assert.match(suite.run, new RegExp(`^node scripts/passed-suite\\.mjs ${job.replace(/-(part|package)$/, "")} "\\$\\{\\{ github\\.event\\.pull_request\\.number \\}\\}" "\\$\\{\\{ github\\.event\\.pull_request\\.head\\.sha \\}\\}"$`));
+    for (const [index, step] of jobs[job].steps.entries()) {
+      if (index === at) continue;
+      const text = step.uses ?? step.run;
+      assert.equal(step.if, always.test(text) ? undefined : "steps.suite.outputs.passed == ''", `${job}: ${text}`);
+      if (step.if !== undefined) assert.ok(index > at, `${job}: ${text}`);
+    }
+    const runs = jobs[job].steps.map((step) => step.run);
+    const removed = runs.indexOf(`git rm --quiet ${PLANNING_FILES.join(" ")}`);
+    const tests = runs.flatMap((run, index) => (/^npm test$|--test-shard|^npm run (pretest|test:package)$/.test(run ?? "") ? [index] : []));
+    assert.ok(removed > 0 && tests.length > 0 && tests[0] === removed + 1, job);
+  }
+  assert.equal(jobs["pr-format"].if, "github.event_name == 'pull_request'");
 });
 
 test("merge-ready's runs for one PR wait for each other, and none is cancelled (decision 0143)", () => {
@@ -404,12 +486,13 @@ test("merge-ready turns green on a done row below later fixes once CI passes aft
     assert.equal(run("merge-ready.mjs", ["12"], { root, env: { PATH: mergeReadyPath(root, options) } }).status, 0);
     return readFileSync(join(root, "status"), "utf8");
   };
-  const listed = JSON.stringify([[{ user: { login: "owner" }, body: "Review (Claude Code): pass at abcdef0\n\nSmall findings, for an issue:\n- P2 docs/x.md:3: a typo" }]]);
-  const running = status({ review: listed, checks: "test\\tin_progress\\t\\ntest-windows\\tqueued\\t\\ntest-macos\\tqueued\\t\\n" });
+  const listed = JSON.stringify([[{ user: { login: "owner" }, body: "Review (Claude reviewer): pass at abcdef0\n\nSmall findings, for an issue:\n- P2 docs/x.md:3: a typo" }]]);
+  const claude = { task: claudeTask, branch: "claude/CC-1-one" };
+  const running = status({ ...claude, review: listed, checks: "test\\tin_progress\\t\\ntest-windows\\tqueued\\t\\ntest-macos\\tqueued\\t\\n" });
   assert.match(running, /^state=failure$/m);
   assert.match(running, /^description=CI at abcdef0: test is running, test-windows is running, test-macos is running$/m);
-  assert.match(status({ review: listed }), /^state=success$/m);
-  assert.match(status({ review: JSON.stringify([[{ user: { login: "owner" }, body: "Review (Claude Code): pass at 1234567" }]]) }), /^state=failure$/m);
+  assert.match(status({ ...claude, review: listed }), /^state=success$/m);
+  assert.match(status({ ...claude, review: JSON.stringify([[{ user: { login: "owner" }, body: "Review (Claude reviewer): pass at 1234567" }]]) }), /^state=failure$/m);
 });
 
 test("merge refuses while test-windows failed on the head commit (decision 0124)", (t) => {

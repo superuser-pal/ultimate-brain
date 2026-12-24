@@ -40,50 +40,6 @@ test("sync plan refuses as_of on a row; it belongs at the snapshot's top (#122)"
   assert.match(run.stdout, /unknown key/);
 });
 
-test("the transition reads a pre-0.5.0 Edit as Fix: with a Note it is for the skill, without one a conflict", async (context) => {
-  const dir = await fixtureCopy(context);
-  const linkProposal = "prp-0a1b2c3d";
-  const supersedeProposal = "prp-1a1b2c3d";
-  await writeFile(join(dir, "_proposals/2026-12-10-add-alias.md"), serializeNewFile({
-    id: linkProposal, type: "proposal", title: "Add Mari alias", created: "2026-12-10", updated: "2026-12-10",
-    kind: "add_link", target: MARIA, field: "aliases", after: "Mari", status: "pending",
-  }, ""));
-  await writeFile(join(dir, "_proposals/2026-12-10-supersede.md"), serializeNewFile({
-    id: supersedeProposal, type: "proposal", title: "Supersede Firebase", created: "2026-12-10", updated: "2026-12-10",
-    kind: "supersede", target: "dec-7k2m9q4x", supersedes: "dec-2p9f6h1r", status: "pending",
-  }, ""));
-  const snapshot = { as_of: NOW, rows: [[linkProposal, "Mari is a nickname, not an alias"], [supersedeProposal, ""]].map(([proposal, note], index) => ({
-    database: "review", page_id: `10000000-0000-4000-8000-0000000000e${index}`, last_edited: "2026-12-10T08:00:00Z", properties: {
-      "Brain ID": proposal, Decision: "Edit", Note: note, State: "Pending",
-    },
-  })) };
-
-  const planned = await brain(["sync", "plan", "--review-transition", "--brain", dir, "--input", await input(dir, "snapshot-link-edit.json", snapshot), "--json"]);
-  assert.equal(planned.code, 0, planned.stdout);
-  assert.deepEqual(planned.json.data.decisions, []);
-  assert.deepEqual(planned.json.data.conflicts.map((item: { code: string; brain_id: string; property: string }) => [item.code, item.brain_id, item.property]), [
-    ["FIX_TO_READ", linkProposal, "What to fix"],
-    ["FIX_WITHOUT_TEXT", supersedeProposal, "What to fix"],
-  ]);
-
-  const applied = await brain(["sync", "apply", "--brain", dir, "--now", NOW, "--input", await input(dir, "link-edit-plan.json", planned.json.data), "--json"]);
-  assert.equal(applied.code, 0, applied.stdout);
-  assert.deepEqual(applied.json.data.decisions, []);
-  assert.deepEqual(applied.json.data.conflicts.map((item: { code: string }) => item.code), ["FIX_TO_READ", "FIX_WITHOUT_TEXT"]);
-});
-
-test("the transition leaves an approval Note for the skill to interpret", async (context) => {
-  const dir = await fixtureCopy(context);
-  const snapshot = { as_of: NOW, rows: [{
-    database: "review", page_id: "2f3a4b5c-6d7e-4f8a-9b0c-1d2e3f4a5b6c", last_edited: "2026-12-10T08:00:00Z",
-    properties: { "Brain ID": "prp-9d3f7h2k", Decision: "Approve", Note: "all except Carlos", State: "Pending" },
-  }] };
-  const run = await brain(["sync", "plan", "--review-transition", "--brain", dir, "--input", await input(dir, "review-note.json", snapshot), "--json"]);
-  assert.equal(run.code, 0, run.stdout);
-  assert.deepEqual(run.json.data.decisions, []);
-  assert.deepEqual(run.json.data.conflicts.map((item: { code: string; property: string; notion_value: string }) => [item.code, item.property, item.notion_value]), [["NOTE_TO_READ", "What to fix", "all except Carlos"]]);
-});
-
 test("sync accepts fractional-second timestamps and stores seconds precision", async (context) => {
   const dir = await fixtureCopy(context);
   const snapshot = { as_of: "2026-12-10T09:00:00.000Z", rows: [{ database: "people", page_id: MARIA_PAGE, last_edited: "2026-12-10T08:00:00.123Z", properties: { "Brain ID": MARIA } }] };

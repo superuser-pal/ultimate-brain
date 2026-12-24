@@ -14,6 +14,7 @@ export interface Withheld { whole: boolean; changes: Set<number>; notes: Set<str
 
 export function proposedText(p: Record<string, unknown>): string | null {
   for (const value of [p.content, p.answer, p.line_after, isRecord(p.note) ? p.note.body : undefined]) if (typeof value === "string") return value;
+  if (p.kind === "split_note") return [p.hub_body, ...(Array.isArray(p.split_into) ? p.split_into.map((item) => (isRecord(item) ? item.body : undefined)) : [])].filter((value): value is string => typeof value === "string").join("\n\n");
   return null;
 }
 
@@ -29,7 +30,7 @@ export function itemPassages(p: Record<string, unknown>, kind: "change" | "note"
 export function proposalWithheld(proposal: Note, workspace: Pick<Workspace, "get">, context: Context): Withheld {
   const a = proposal.attributes;
   const out: Withheld = { whole: false, changes: new Set(), notes: new Set(), links: new Set() };
-  if (context.suppressions.length === 0 || a.kind === "notion_change" || a.kind === "notion_correction" || a.kind === "tracked_task" || isRecord(a.cleanup)) return out;
+  if (context.suppressions.length === 0 || a.kind === "notion_change" || a.kind === "notion_correction" || a.kind === "tracked_task" || a.kind === "orphan" || isRecord(a.cleanup)) return out;
   if (a.kind !== "review_notes") {
     out.whole = withheldSupport({ source: a.source, passages: a.passages, text: proposedText(a) }, context);
     return out;

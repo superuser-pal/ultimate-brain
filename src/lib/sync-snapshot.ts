@@ -3,8 +3,10 @@ import { isDeepStrictEqual } from "node:util";
 
 import { assertNoProblems, escapePointer, isRecord, type InputProblem } from "./input.ts";
 import { compareCodePoints } from "./notes.ts";
+import { cappedReply } from "./notion-read.ts";
 import { isReadyDatabase, ReadyRows, type SnapshotInputs } from "./ready-inputs.ts";
 import { requireEveryRead, snapshotDigest, type DatabaseRead, type SnapshotBinding } from "./sync-pull.ts";
+import { propertyLabels } from "./notion-manifest.ts";
 import { DATABASES, parseSnapshot } from "./sync.ts";
 
 export interface SnapshotInput {
@@ -19,6 +21,7 @@ export interface SnapshotConfig {
   factories: boolean;
   brain: string;
   expected: readonly string[];
+  since?: Readonly<Record<string, string | null>>;
 }
 
 export interface BuiltSnapshot {
@@ -53,7 +56,7 @@ const optionName = (value: unknown): string | null => isRecord(value) && typeof 
 const stringOrNull = (value: unknown): string | null => typeof value === "string" && value !== "" ? value : null;
 const relationIds = (value: unknown): string[] => (Array.isArray(value) ? value : []).filter(isRecord).map((item) => String(item.id));
 
-function normalize(property: Record<string, unknown>, truncated: () => void): unknown {
+export function normalize(property: Record<string, unknown>, truncated: () => void): unknown {
   const type = property.type;
   switch (type) {
     case "title": case "rich_text": return text(property[type]);
@@ -91,7 +94,7 @@ const pick = (properties: Record<string, unknown>, names: readonly string[]): Re
 
 function reportRow(properties: Record<string, unknown>): Record<string, unknown> | undefined {
   const asks = properties["Refresh asked"] === true || properties.Refresh === true || !blank(properties["What to fix"]);
-  return asks ? pick(properties, ["Brain ID", "Refresh asked", "Refresh", "What to fix"]) : undefined;
+  return asks ? pick(properties, ["brain_id", "refresh_asked", "what_to_fix"].flatMap((key) => propertyLabels("documents", key))) : undefined;
 }
 
 function shape(database: string, properties: Record<string, unknown>, config: SnapshotConfig): Record<string, unknown> | undefined {
@@ -156,9 +159,12 @@ class Reads {
     return [...this.named.values()].filter((read) => read.query === READY_QUERY && isReadyDatabase(read.database)).map((read) => read.database).sort(compareCodePoints);
   }
 
-  finished(expected: readonly string[]): DatabaseRead[] {
+  finished(expected: readonly string[], since: Readonly<Record<string, string | null>> = {}): DatabaseRead[] {
     const databases = new Set([...[...this.named.values()].filter((read) => read.query !== READY_QUERY).map((read) => read.database), ...this.unnamed.keys()]);
-    return [...databases].sort(compareCodePoints).map((database) => ({ database, expected: expected.includes(database), finished: true }));
+    return [...databases].sort(compareCodePoints).map((database) => {
+      const time = since[database];
+      return { database, expected: expected.includes(database), finished: true, ...(typeof time === "string" ? { since: time } : {}) };
+    });
   }
 }
 
@@ -187,7 +193,7 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
       continue;
     }
     if (!isReply(input.value)) { problems.push({ pointer: at, message: "is neither a Notion query reply (\"object\": \"list\" with results) nor a rows file ({ \"rows\": [...] } only)" }); continue; }
-    const more = input.value.has_more === true;
+    const more = input.value.has_more === true || cappedReply(input.value);
     const name = replyName(input.path);
     if (name !== undefined) reads.addNamed(name, more);
     if (input.modified < readFrom) readFrom = input.modified;
@@ -255,7 +261,7 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
   }
 
   assertNoProblems(problems);
-  const finished = reads.finished(config.expected);
+  const finished = reads.finished(config.expected, config.since);
   requireEveryRead(config.expected, finished);
   const sorted = [...rows.values()].sort((a, b) => a.database === b.database ? (a.page_id < b.page_id ? -1 : a.page_id > b.page_id ? 1 : 0) : a.database < b.database ? -1 : 1);
   const unsigned = { version: 2 as const, brain: config.brain, as_of: asOf, read_from: readFrom, reads: finished, rows: sorted, inputs: { databases: reads.ready(), rows: readyRows.ready() } };

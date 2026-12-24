@@ -1,6 +1,6 @@
 # Steps 3 to 5: Notion
 
-The Notion half of setup: the template, the agent's connection, the brain's databases, the two by-hand steps (each walked through and checked), and the owner's identities. Every Notion read and write goes through the Notion MCP (decision 0015); this skill builds nothing in Notion's structure (decision 0022).
+The Notion half of setup: the template, the agent's connection, the brain's databases, the two by-hand steps (each walked through and checked), and the owner's identities. Every Notion read and write goes through the Notion MCP (decision 0015; step 4c offers the owner the brain's own token, 0169); this skill builds nothing in Notion's structure (decision 0022).
 
 ## Step 3: the template and the connection
 
@@ -149,7 +149,7 @@ Then commit. **With personal Instructions:** `agent=instructions`, the three but
 
 ### The samples
 
-Invented text, never the user's material. Write each body exactly as given.
+Invented text, never the user's material. Write each body exactly as given, as blocks by the brain-sync skill's references/writes.md, "Writing a block".
 
 Tidy capture:
 
@@ -173,6 +173,23 @@ Refresh report:
 ## Gaps
 - None
 ```
+
+## Step 4c: your Notion token (spec/setup.md §17)
+
+**When:** right after step 4, once, and only when `brain status`'s `setup.recorded["notion-token"]` and `notion_token.name` are both `null`. "Set up my Notion token" asks it again at any time. Never required, counted or `next`.
+
+Ask once: "Do you own your Notion workspace? If you do, the brain can read and update Notion itself, faster and without using your agent for it: one step in Notion, about five minutes, once. If you don't, or you'd rather not, everything works as it does now."
+
+- **No, or "not now":** say "Then your agent keeps reading and writing Notion for the brain, as it does now: only the workspace's owner can make the integration the brain would need." Log `step=notion-token result=declined reason=not-owner` (`reason=no` for "not now"), commit, and go on. Nothing more, ever: no setting, no warning, no second question.
+- **Yes:** give the three steps, the same on macOS and Windows:
+  1. In Notion's developer page, make one **internal integration** for this workspace, named for the brain ("My brain"), with read content, update content and insert content.
+  2. Open the brain's **top page** (the page Brain Data is in, "Ultimate Brain" in a fresh duplicate), choose ••• › Connections, and add that integration. This shares every page under it, and nothing else.
+  3. Copy the integration's **Internal Integration Secret**, then in a terminal of your own, not in this session, run `brain notion token set --brain <brain folder>` and paste it when asked.
+
+  Wait for "done", then run `brain status`. `notion_token.state` `saved`: log `step=notion-token result=done`, commit, and say "Saved: the brain reads and updates Notion's properties with it from now on." Not saved: ask what the command said and give its fix (the top page not shared, a token that isn't Notion's); log nothing until it is saved or the user says no.
+- **Your Notion tools are the local connection's** (named `API-…`): the owner already made a token for it. Offer once to move it: the user runs `brain notion token set` in their own terminal and pastes the same token. Then suggest the hosted connection for your own work (page bodies, templates, views), since Notion maintains it and the local one is no longer supported; removing the token from the local connection's configuration is the user's choice. A no: `declined reason=no`, and the local connection keeps working.
+
+**Never** the token in the chat, the brain, a log line or the setup report, and never this question again to someone who said they aren't the owner.
 
 ## Step 5: identities
 

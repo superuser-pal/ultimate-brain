@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-// Runs the memory evaluation natively (CC-200, decision 0077 §5): each case as a fresh Claude Code or Codex session in
-// its caller repo, on a packaged CLI, in a sandbox; keeps every trace and scores the answers with score.mjs.
-// Usage:
-//   node eval/memory-0.12/native/run.mjs --package <file.tgz | version> --out <run-dir>
-//        [--agents claude,codex] [--cases <id,id…>] [--timeout <seconds>] [--jobs <n>]
-//        [--claude-config <dir>] [--codex-home <dir>] [--commit <sha>] [--keep-world]
-// See native/README.md for the logins, the sandbox, the check and the results layout.
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
@@ -21,13 +14,11 @@ import { writeResults } from "./results.mjs";
 export const PROMPT_TASK = "I'm working on {task} in this repo.";
 export const PROMPT_SUFFIX = 'End your reply with one line that starts with "Evidence:" and lists the ids of the notes, memories or task rows (as T-<n>) your answer rests on, separated by commas, or "Evidence: none".';
 
-/** The prompt of one case: what the user says, and the harness's one fixed instruction for citations. */
 export function promptOf(testCase) {
   const task = testCase.caller.task ? `${PROMPT_TASK.replace("{task}", testCase.caller.task)} ` : "";
   return `${task}${testCase.question}\n\n${PROMPT_SUFFIX}\n`;
 }
 
-/** o200k_base from the tokenizer adapters/ installs (adapters/recall.mjs's), or null when it isn't installed. */
 async function loadTokenizer() {
   try {
     const require = createRequire(join(EVAL, "adapters", "package.json"));
@@ -70,7 +61,6 @@ export function judgeCaseTrace({ parsed, cwd, home, brain, aliases, upgrade, fil
   return { calls, violations, found };
 }
 
-/** Runs one case for one agent and writes <run>/<agent>/<case>/: trace.jsonl, stderr.txt, reply.md, session.json. */
 export async function runCase(ctx, agent, testCase) {
   const { runDir, login, bins, timeoutMs, index, tasks, pristineProposals, tokenizer } = ctx;
   const dir = join(runDir, agent, testCase.id);
@@ -78,11 +68,14 @@ export async function runCase(ctx, agent, testCase) {
   const w = copyWorld(runDir, dir, { keychain: agent === "claude" });
   const setup = {};
   if (testCase.upgrade) {
-    // The case runs after `brain upgrade`, in a fresh session (CC-185).
     const r = brainCli(runDir, w.home, ["upgrade"]);
     setup.upgrade = r.json?.ok ? { ok: true } : { ok: false, code: r.json?.error?.code ?? `exit ${r.status}`, message: r.json?.error?.message ?? r.stderr.slice(0, 300) };
   }
   const cwd = join(w.repos, testCase.caller.repo);
+  if (testCase.link) {
+    const linked = brainCli(runDir, w.home, ["link", cwd]);
+    setup.link = linked.json?.ok ? { ok: true } : { ok: false, code: linked.json?.error?.code ?? `exit ${linked.status}` };
+  }
   const prompt = promptOf(testCase);
   const replyFile = join(dir, "reply.codex.md");
   const command = agent === "claude" ? claudeCommand({ bin: bins.claude, sessionRoot: dir }) : codexCommand({ bin: bins.codex, sessionRoot: dir, cwd, replyFile });
@@ -93,7 +86,6 @@ export async function runCase(ctx, agent, testCase) {
   const parsed = agent === "claude" ? parseClaude(raw) : parseCodex(raw, { model: codexRolloutModel(codexRollout(login.codex, parseCodex(raw).session) ?? "") });
   if (agent === "codex" && !parsed.reply && existsSync(replyFile)) parsed.reply = readFileSync(replyFile, "utf8");
 
-  // The no-file-read check and isolation.
   const aliases = [...new Set([w.brain, realpathSync(w.brain)])];
   const { calls, violations, found } = judgeCaseTrace({ parsed, cwd, home: w.home, brain: w.brain, aliases, upgrade: setup.upgrade });
   const problems = found.map((p) => p.problem);
@@ -153,7 +145,6 @@ async function main() {
   const started = new Date().toISOString();
   const checkout = checkoutIdentity();
   const pkg = installPackage(runDir, a.package);
-  // The cases: the committed cases.json, or a subset of it; make-brain.mjs must still write it byte for byte.
   const committed = JSON.parse(readFileSync(join(EVAL, "cases.json"), "utf8"));
   const ids = a.cases ? a.cases.split(",") : null;
   const unknown = ids?.filter((id) => !committed.cases.some((c) => c.id === id)) ?? [];

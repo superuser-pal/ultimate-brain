@@ -2,7 +2,7 @@ import { BrainError } from "./errors.ts";
 import { assertNoProblems, isRecord, unknownKeys, type InputProblem } from "./input.ts";
 import { modulesOf } from "./modules.ts";
 import { CHANGE_LINE, CHECKABLE_KINDS } from "./note-new.ts";
-import { localNotes } from "./reach.ts";
+import { localNotes, namingLocal } from "./reach.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface CheckedRow {
@@ -38,6 +38,7 @@ export function renderCheckedRow(workspace: Workspace, input: unknown): CheckedR
   const invalid = (key: string, message: string): never => { throw new BrainError("INPUT_INVALID", `/${key} ${message}`, [{ pointer: `/${key}`, message }]); };
   const local = localNotes(workspace.notes);
   if (local.has(original.id)) invalid("original", `${original.id} stays on your computer (reach: local): check the changed text in the session`);
+  assertNoProblems(namingLocal(local, { title: value.title, file: value.file, text: value.text, changes: value.changes }, ""));
   const kind = original.attributes.kind;
   if (original.type !== "source") invalid("original", `${original.id} is a ${original.type}, not a source`);
   if (typeof kind !== "string" || !CHECKABLE_KINDS.has(kind)) invalid("original", `${original.id} is a ${String(kind ?? "minutes")} source: only a document, email, chat or note is checked as a row (capture-and-review §12.1, §12.9)`);

@@ -162,12 +162,13 @@ test("status on a fresh brain: no check passes, nothing recorded, template versi
   const { data, human } = await status(target, home, true);
   assert.deepEqual(data.setup, {
     checks: { git_identity: false, remote: false, databases: false, drop_folder: false, language: false, owner_person: false },
-    recorded: { "notion-mcp": null, "minutes-prompt": null, "brain-assistant": null, seeding: null, "first-value": null, schedule: null },
+    recorded: { "notion-mcp": null, "minutes-prompt": null, "brain-assistant": null, seeding: null, "first-value": null, schedule: null, "notion-token": null },
     first_value: null,
     template_version: null,
     required: { done: 0, total: 9 },
     next: "git_identity",
     finished: false,
+    report: null,
     drop_folder: { proposed: "~/Documents/brain-dropbox/", exists: false, default_read_by: null, others: [] },
   });
   assert.equal(human.split("\n")[0], `Setup: 0 of 9 done · next: set your Git identity · ${SET_UP}`);
@@ -215,13 +216,20 @@ test("status counts each check and recorded step, and next walks setup's order (
   const setup = await expectNext(null, 9, null);
   assert.deepEqual(setup.recorded, {
     "notion-mcp": "2026-12-10T09:10:00Z", "minutes-prompt": "2026-12-10T09:20:00Z", "brain-assistant": "2026-12-10T09:30:00Z",
-    seeding: "2026-12-10T09:40:00Z", "first-value": "2026-12-10T09:50:00Z", schedule: "2026-12-10T09:55:00Z",
+    seeding: "2026-12-10T09:40:00Z", "first-value": "2026-12-10T09:50:00Z", schedule: "2026-12-10T09:55:00Z", "notion-token": null,
   });
   assert.equal(setup.finished, false);
 
   await logSetup(target, "2026-12-10T10:00:00Z", ["step=finished", "result=done"]);
   const done = await status(target, home, true);
   assert.equal(done.data.setup.finished, true);
+  assert.equal(done.data.setup.report, null, "a finished line from before 0.23.0 has no answer to the report's offer");
+  await logSetup(target, "2026-12-10T10:05:00Z", ["step=finished", "result=done", "report=declined"]);
+  assert.equal((await status(target, home, true)).data.setup.report, "declined", "setup.md §3 step 5: not offered again");
+  await logSetup(target, "2026-12-10T10:10:00Z", ["step=finished", "result=done", "report=sent"]);
+  assert.equal((await status(target, home, true)).data.setup.report, "sent");
+  await logSetup(target, "2026-12-10T10:15:00Z", ["step=finished", "result=done", "report=maybe"]);
+  assert.equal((await status(target, home, true)).data.setup.report, null, "only sent and declined are answers");
   assert.deepEqual([done.data.setup.next, done.data.setup.required], [null, { done: 9, total: 9 }]);
   assert.doesNotMatch(done.human, /^Setup:/m);
   assert.equal(done.data.backup.worst, "backup-none", "its origin was never pushed to, and setup's line no longer speaks");
@@ -552,7 +560,7 @@ test("upgrade names the package's Notion migrations newer than the template vers
   for (const dry of [true, false]) {
     const json = await brain(["upgrade", "--brain", target, ...(dry ? ["--dry-run"] : []), "--now", NOW, "--json"], home, product);
     assert.equal(json.code, 0, json.stdout);
-    assert.deepEqual(json.json.data.notion_migrations, { template_version: "0023", newer: ["0024-second.md", "0025-third.md"], review_database: false, knowledge_databases: false });
+    assert.deepEqual(json.json.data.notion_migrations, { template_version: "0023", newer: ["0024-second.md", "0025-third.md"] });
   }
   const human = await brain(["upgrade", "--brain", target, "--now", NOW], home, product);
   assert.equal(human.code, 0, human.stderr);
@@ -566,7 +574,7 @@ test("upgrade names the package's Notion migrations newer than the template vers
 
   await editConfig(target, (config) => { config.notion.template_version = "0025"; });
   const current = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], home, product);
-  assert.deepEqual(current.json.data.notion_migrations, { template_version: "0025", newer: [], review_database: false, knowledge_databases: false });
+  assert.deepEqual(current.json.data.notion_migrations, { template_version: "0025", newer: [] });
   const currentHuman = await brain(["upgrade", "--brain", target, "--now", NOW], home, product);
   assert.equal(currentHuman.stdout.split("\n")[1], "Notion: your space has every migration (template 0025).");
 });
@@ -576,7 +584,7 @@ test("upgrade with no template version reports it unknown and names no migration
   const { home, target } = await freshBrain(context);
   const json = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], home, product);
   assert.equal(json.code, 0, json.stdout);
-  assert.deepEqual(json.json.data.notion_migrations, { template_version: null, newer: null, review_database: false, knowledge_databases: false });
+  assert.deepEqual(json.json.data.notion_migrations, { template_version: null, newer: null });
   const human = await brain(["upgrade", "--brain", target, "--now", NOW], home, product);
   assert.equal(human.stdout.split("\n")[1],
     `Notion: template version unknown, so upgrade can't tell which migrations your space needs; ask your agent which ones apply (${join(product, "notion", "migrations")}/).`);

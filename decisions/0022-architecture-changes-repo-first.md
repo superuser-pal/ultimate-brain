@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-10-11
+**Amended by:** [0167](0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md) (2026-12-16; 0.22.0): what you add to your own space is yours, needs no change in this repo and is not drift (§1)
 
 ## Context
 The Notion space and the brain schema will keep evolving (new databases, properties, views, note types). For users of the product, changes need one clear, AI-assisted path, versioned and repeatable, instead of ad-hoc edits in Notion.

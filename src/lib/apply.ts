@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { posix } from "node:path";
 
@@ -5,15 +6,17 @@ import { heldOnlyAsContested } from "./contested.ts";
 import { loggedTitle, shownEntries, valueShown } from "./proposal-read.ts";
 import { contentLines, sectionLine, withSectionLines } from "./from-the-brain.ts";
 import { assertNoProblems, isRecord, unknownKeys, type InputProblem } from "./input.ts";
-import type { NoteInput } from "./note-new.ts";
+import { stageNotes, type NoteInput } from "./note-new.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
-import { areaGroup, createTaskWrite, fixValueProblem, notionWrite, projectsProblem, type NotionWrite } from "./notion-change.ts";
+import { areaGroup, createTaskWrite, fixValueProblem, notionWrite, projectsProblem, type PageWrite } from "./notion-change.ts";
+import { NO_LIFECYCLE_PROPERTY } from "./note-new.ts";
 import { localNotes } from "./reach.ts";
 import { bodyHash, bodyOf, decisionFingerprint, reviewTitle, sourceTitle, stageNewItem, subjectLabel, writeProposal } from "./proposals.ts";
 import { brainFieldValue, settlePublished } from "./notion-corrections.ts";
-import { acceptCleanupItem, cleanupItemView, CLEANUP_KINDS, CleanupSkip, reconcile } from "./cleanup-row.ts";
+import { itemInputs } from "./cleanup.ts";
+import { acceptCleanupItem, CLEANUP_KINDS, CleanupSkip, reconcile } from "./cleanup-row.ts";
 import { loadSchemas } from "./schemas.ts";
-import { lineageOf, restrictedSources } from "./eligibility.ts";
+import { forgottenInputs, lineageOf, restrictedSources } from "./eligibility.ts";
 import { citedPassages, linkRefs, proposalWithheld, proposedText } from "./passages.ts";
 import { citesPassage, contextFor, requireSuppressions, withheldSupport } from "./suppressions.ts";
 import { formatDate, normalizeTimestamp } from "./time.ts";
@@ -73,13 +76,15 @@ export interface NoteResult {
 export interface ApplyResult {
   decisions: Array<{ proposal: string; kind?: string; action: string } & ItemResult>;
   summary: Record<"applied" | "closed" | "recorded" | "awaiting_notion" | "skipped" | "failed", number>;
-  notion_writes: NotionWrite[];
+  notion_writes: PageWrite[];
   log: LogEntry[];
 }
 
 const ACTIONS = ["approve", "reject", "fix", "edit"];
 export const EDITABLE = new Set(["update_fact", "contradiction", "add_to_note", "update_body", "replace_line", "answer"]);
 const FIX_KEYS = ["value", "change", "note", "field", "link", "item"];
+const ORPHAN_FIXES = ["archive", "publish_again", "trash"];
+const isOrphanFix = (entry: unknown): boolean => isRecord(entry) && Object.keys(entry).length === 1 && ORPHAN_FIXES.some((key) => entry[key] === true);
 const isTrackedFix = (entry: unknown): boolean => isRecord(entry) && ((typeof entry.answer === "string" && Object.keys(entry).length === 1) || (entry.drop === true && Object.keys(entry).length === 1));
 const PAIR_FIELDS = new Set(["decisions", "questions", "decided_in", "raised_in"]);
 const KNOWLEDGE_TYPES = new Set(["domain", "area", "goal", "project", "person", "org", "meeting", "decision", "question", "concept", "reference", "memory"]);
@@ -104,7 +109,7 @@ export function parseApplyInput(input: unknown): ApplyInput {
     if (typeof item.proposal !== "string") problems.push({ pointer: `${pointer}/proposal`, message: "must be a proposal id" });
     if (!ACTIONS.includes(item.action as string)) problems.push({ pointer: `${pointer}/action`, message: "must be approve, reject, fix or edit" });
     if (item.action === "fix" && (typeof item.note !== "string" || item.note === "")) problems.push({ pointer: `${pointer}/note`, message: "is required for fix: the user's words" });
-    if (item.action === "fix" && (!Array.isArray(item.fixes) || item.fixes.length === 0 || item.fixes.some((entry) => !isTrackedFix(entry) && (!isRecord(entry) || !Object.hasOwn(entry, "value") || Object.keys(entry).some((key) => !FIX_KEYS.includes(key)))))) problems.push({ pointer: `${pointer}/fixes`, message: "must be a non-empty list of entries with a value, or a tracked_task's {answer} or {drop: true} (spec/schema.md §11.3)" });
+    if (item.action === "fix" && (!Array.isArray(item.fixes) || item.fixes.length === 0 || item.fixes.some((entry) => !isTrackedFix(entry) && !isOrphanFix(entry) && (!isRecord(entry) || !Object.hasOwn(entry, "value") || Object.keys(entry).some((key) => !FIX_KEYS.includes(key)))))) problems.push({ pointer: `${pointer}/fixes`, message: "must be a non-empty list of entries with a value, or a tracked_task's {answer} or {drop: true}, or an orphan's {archive}, {publish_again} or {trash} (spec/schema.md §11.3)" });
     if (item.action !== "fix" && item.fixes !== undefined) problems.push({ pointer: `${pointer}/fixes`, message: "is only allowed for fix" });
     if (item.action === "edit" && (item.value === undefined || item.value === null)) problems.push({ pointer: `${pointer}/value`, message: "is required for edit" });
     if (item.action !== "edit" && item.value !== undefined) problems.push({ pointer: `${pointer}/value`, message: "is only allowed for edit" });
@@ -120,7 +125,7 @@ export function parseApplyInput(input: unknown): ApplyInput {
   };
 }
 
-export function applyAll(workspace: Workspace, input: ApplyInput, options: { now: Date; recordOnly: boolean }): ApplyResult {
+export function applyAll(workspace: Workspace, input: ApplyInput, options: { now: Date; recordOnly: boolean; latestReadApplied?: boolean }): ApplyResult {
   const today = formatDate(options.now);
   const result: ApplyResult = {
     decisions: [],
@@ -133,7 +138,7 @@ export function applyAll(workspace: Workspace, input: ApplyInput, options: { now
   for (const decision of decisions) {
     const proposal = workspace.get(decision.proposal);
     const kind = proposal?.type === "proposal" ? String(proposal.attributes.kind) : undefined;
-    const item = runItem(workspace, () => applyDecision(workspace, decision, today, options.recordOnly));
+    const item = runItem(workspace, () => applyDecision(workspace, decision, today, options.recordOnly, options.latestReadApplied === true));
     if (item.write !== undefined) result.notion_writes.push(item.write);
     result.decisions.push({ proposal: decision.proposal, ...(kind === undefined ? {} : { kind }), action: item.action ?? decision.action, ...item.outcome });
     result.summary[item.outcome.result] += 1;
@@ -156,7 +161,7 @@ interface Outcome {
   legacy?: boolean;
   reconciled?: boolean;
   action?: string;
-  write?: NotionWrite;
+  write?: PageWrite;
 }
 
 class ItemFailure extends Error {
@@ -168,7 +173,7 @@ class ItemFailure extends Error {
   }
 }
 
-function runItem(workspace: Workspace, run: () => Outcome): { outcome: ItemResult; action?: string; write?: NotionWrite } {
+function runItem(workspace: Workspace, run: () => Outcome): { outcome: ItemResult; action?: string; write?: PageWrite } {
   const start = workspace.checkpoint();
   let outcome: Outcome;
   try {
@@ -190,7 +195,7 @@ function runItem(workspace: Workspace, run: () => Outcome): { outcome: ItemResul
   return { outcome: { ...rest, changed }, action, write };
 }
 
-function applyDecision(workspace: Workspace, input: DecisionInput, today: string, recordOnly: boolean): Outcome {
+function applyDecision(workspace: Workspace, input: DecisionInput, today: string, recordOnly: boolean, latestReadApplied: boolean): Outcome {
   const proposal = workspace.get(input.proposal);
   if (proposal === undefined || proposal.type !== "proposal") throw new ItemFailure("UNKNOWN_ID", `No proposal with id ${input.proposal}`);
   const document = workspace.edit(proposal);
@@ -205,9 +210,12 @@ function applyDecision(workspace: Workspace, input: DecisionInput, today: string
   } else if (recorded !== undefined) {
     decision = recorded;
   }
+  if (p.kind === "split_note" && decision.action !== "approve" && decision.action !== "reject") throw new ItemFailure("INPUT_INVALID", "a split_note takes approve or reject: a changed split is a fresh proposal (spec/cli/apply.md §5.7)");
+  if (p.kind === "split_note" && (decision.decided_by === "tick" || decision.decided_by === "cleanup")) throw new ItemFailure("INPUT_INVALID", "a split_note is decided in the session, never by a Weekly tick or the clean-up");
   if (decision.action === "edit" && !EDITABLE.has(String(p.kind))) {
     throw new ItemFailure("EDIT_NOT_ALLOWED", `edit is not allowed on a ${String(p.kind)} proposal (spec/schema.md §11.1); use fix`);
   }
+  if (p.kind === "orphan" && decision.action === "approve") throw new ItemFailure("INPUT_INVALID", "an orphan takes fix ({archive: true} or {publish_again: true} on a missing page, {trash: true} on a missing note) or reject (keep it), not approve: approve names no answer (spec/cli.md §5.7)");
   if (p.kind === "tracked_task" && decision.action === "approve") throw new ItemFailure("INPUT_INVALID", "a tracked_task takes fix ({answer} or {drop: true}) or reject (keep it open), not approve: approve names no answer (spec/cli.md §5.7)");
   const cleanup = p.kind === "review_notes" && isRecord(p.cleanup);
   if (cleanup) checkCleanupDecision(p, decision);
@@ -249,6 +257,23 @@ function applyDecision(workspace: Workspace, input: DecisionInput, today: string
     }
     return { result: "awaiting_notion", action, write: createTaskWrite(workspace, proposal.id, title, project!) };
   }
+  if (p.kind === "orphan" && p.orphan === "no_note" && decision.action === "fix") {
+    if (recordOnly) {
+      p.decision = decision; p.status = "edited"; p.updated = today;
+      workspace.save(proposal.path, document);
+      return { result: "recorded", action };
+    }
+    if (workspace.get(String(p.brain_id)) !== undefined) {
+      p.decision = decision; p.status = "closed"; p.closed_reason = "stale"; p.updated = today;
+      workspace.save(proposal.path, document);
+      return { result: "closed", reason: "STALE_PROPOSAL", message: `${String(p.brain_id)} is in the brain again`, action };
+    }
+    if (!(recorded !== undefined && decision === recorded && p.status === "edited")) {
+      p.decision = decision; p.status = "edited"; p.updated = today;
+      workspace.save(proposal.path, document);
+    }
+    return { result: "awaiting_notion", action, write: { proposal: proposal.id, database: String(p.database), page_id: String(p.page), action: "trash", expect: { "Brain ID": String(p.brain_id) } } };
+  }
   if (p.kind === "notion_change" && decision.action !== "reject") {
     const write = recordOnly ? undefined : notionWrite(workspace, proposal.id, p, decision.action === "fix" ? fixed.value : p.value_after);
     if (write !== undefined && "reason" in write) throw new ItemFailure(write.reason, write.message);
@@ -281,8 +306,9 @@ function applyDecision(workspace: Workspace, input: DecisionInput, today: string
   if (cleanup) return applyCleanup(workspace, proposal, document, decision, today, action);
   const D = decision.decided_at.slice(0, 10);
   const V = decision.action === "edit" ? decision.value : fixed.value;
-  if (p.kind === "notion_correction" || p.kind === "tracked_task") {
-    const stale = p.kind === "notion_correction" ? applyNotionCorrection(workspace, p, V, today, decision.action === "fix" ? proposal.id : undefined) : applyTrackedAnswer(workspace, p, V as Record<string, unknown>, D, today);
+  if (p.kind === "orphan" && isRecord(V) && (V.archive === true || V.publish_again === true) && !latestReadApplied) throw new ItemFailure("READ_NOT_APPLIED", "Notion was read again and that read isn't applied yet: it may show the page back. Apply its plan (brain sync apply), then answer again");
+  if (p.kind === "notion_correction" || p.kind === "tracked_task" || p.kind === "orphan") {
+    const stale = p.kind === "notion_correction" ? applyNotionCorrection(workspace, p, V, today, decision.action === "fix" ? proposal.id : undefined) : p.kind === "orphan" ? applyOrphanAnswer(workspace, p, V as Record<string, unknown>, today) : applyTrackedAnswer(workspace, p, V as Record<string, unknown>, D, today);
     p.status = stale === null ? "applied" : "closed";
     if (stale !== null) p.closed_reason = "stale";
     workspace.save(proposal.path, document);
@@ -329,7 +355,8 @@ function applyDecision(workspace: Workspace, input: DecisionInput, today: string
     return { result: "closed", reason: "SOURCE_EXCLUDED", message: p.passages === undefined ? "the proposal was written before passages and its input has content you excluded: it can be proposed again from that input's current version" : "the proposal rests on evidence the user excluded from the brain", action, ...reproposal(workspace, p, p.passages === undefined) };
   }
   const sourceExcluded = own && withheldSupport({ source: p.source, passages: p.passages, text: proposed }, context);
-  const stale = applyKind(workspace, fixed.q, proposal.path, V, D, today, exclude as Array<{ field: string; value: unknown }>, own ? proposal.id : undefined, sourceExcluded);
+  const changedSince = p.kind === "split_note" && typeof decision.proposed_hash === "string" && decision.proposed_hash !== decisionFingerprint(p) ? "the split changed after it was decided" : null;
+  const stale = changedSince ?? applyKind(workspace, fixed.q, proposal.path, V, D, today, exclude as Array<{ field: string; value: unknown }>, own ? proposal.id : undefined, sourceExcluded);
   if (stale !== null) {
     p.status = "closed";
     p.closed_reason = "stale";
@@ -380,7 +407,8 @@ function withheldItems(workspace: Workspace, proposal: Note, exclude: Array<Reco
   const open = [...entries.values()].filter((entry) => !decided.has(String(entry.item_id)) && !deferred(entry));
   const context = contextFor(workspace.notes, requireSuppressions(workspace.root));
   const found = proposalWithheld(proposal, workspace, context);
-  const sourceRestricted = typeof a.source === "string" && restrictedSources(context).has(a.source);
+  const forgottenCleanup = isRecord(a.cleanup) && forgottenInputs(context.suppressions).has(String(a.cleanup.input));
+  const sourceRestricted = typeof a.source === "string" && restrictedSources(context).has(a.source) && !forgottenCleanup;
   const excluded = (entry: Record<string, unknown>): boolean => (CLEANUP_KINDS as readonly unknown[]).includes(entry.kind) ? sourceRestricted
     : entry.kind === "note" ? found.notes.has(String(entry.ref)) : entry.kind === "link" ? linkRefs(entry.ref).some((ref) => found.links.has(ref)) : entry.kind === "change" ? found.changes.has(Number(entry.ref)) : false;
   for (const entry of entries.values()) {
@@ -439,6 +467,7 @@ function applyCleanup(workspace: Workspace, proposal: Note, document: Frontmatte
   const withheld = withheldItems(workspace, proposal, []);
   const entries: Array<Record<string, unknown>> = [];
   const held: string[] = [];
+  const resolvedInputs = new Set([input]);
   let accepted = 0;
   for (const entry of list(p.items).map(record)) {
     const id = String(entry.item_id);
@@ -446,9 +475,9 @@ function applyCleanup(workspace: Workspace, proposal: Note, document: Frontmatte
     const stamp = { item_id: id, decided_at: decision.decided_at, decided_by: decision.decided_by };
     if (rejected.has(id)) { entries.push({ ...stamp, decision: "reject" }); continue; }
     if (withheld.ids.has(id)) { held.push(id); entries.push({ ...stamp, decision: "reject", state: "closed", reason: "source_excluded" }); continue; }
-    const proposed = fixes.get(id) ?? (entry.kind === "remove" ? cleanupItemView(proposal, entry, workspace).proposed : entry.kind === "restore" ? "Restore" : "Remove");
-    try { acceptCleanupItem(workspace, proposal, entry, proposed, today); } catch (error) { if (error instanceof CleanupSkip) throw new ItemFailure(error.code, `${id}: ${error.message}`); throw error; }
+    try { acceptCleanupItem(workspace, proposal, entry, fixes.get(id), today); } catch (error) { if (error instanceof CleanupSkip) throw new ItemFailure(error.code, `${id}: ${error.message}`); throw error; }
     accepted += 1;
+    for (const covered of itemInputs(entry, input)) resolvedInputs.add(covered);
     entries.push({ ...stamp, decision: "accept", ...(fixes.has(id) ? { edited: true } : {}) });
   }
   p.item_decisions = [...list(p.item_decisions), ...entries];
@@ -459,7 +488,7 @@ function applyCleanup(workspace: Workspace, proposal: Note, document: Frontmatte
     workspace.save(proposal.path, document);
     return { result: "closed", reason: "SOURCE_EXCLUDED", message: "no item has eligible support: the input this cleanup is for is excluded", action, ...extra };
   }
-  const reconciled = accepted > 0 && reconcile(workspace, input, decision.decided_at);
+  const reconciled = accepted > 0 && [...resolvedInputs].filter((covered) => reconcile(workspace, covered, decision.decided_at)).includes(input);
   p.status = "applied";
   workspace.save(proposal.path, document);
   return { result: "applied", action, ...extra, ...(reconciled ? { reconciled } : {}) };
@@ -550,6 +579,7 @@ function corrected(workspace: Workspace, p: Record<string, unknown>, fixes: Arra
         const change = changes[entry.change as number]!;
         if (change.kind === "update_fact") {
           if (typeof entry.value !== "string" && typeof entry.value !== "number") shape("a fact value is a string or a number");
+          if (!isDeepStrictEqual(change.after, entry.value)) delete change.expires;
           change.after = entry.value;
         } else if (change.kind === "replace_line") {
           if (!isOneLine(entry.value)) shape("a fix on a replace_line is one non-empty line");
@@ -583,6 +613,12 @@ function corrected(workspace: Workspace, p: Record<string, unknown>, fixes: Arra
     const problem = correctionValueProblem(workspace, String(p.field), value);
     if (problem !== undefined) shape(problem);
     return { q, value, noteFixes };
+  }
+  if (kind === "orphan") {
+    const entry = fixes[0]!;
+    const allowed = p.orphan === "no_page" ? ["archive", "publish_again"] : ["trash"];
+    if (fixes.length !== 1 || !isOrphanFix(entry) || !allowed.some((key) => isRecord(entry) && entry[key] === true)) shape(`a fix on an orphan ${String(p.orphan)} is exactly one ${allowed.map((key) => `{${key}: true}`).join(" or ")} (spec/schema.md §11.3)`);
+    return { q, value: entry, noteFixes };
   }
   if (kind === "tracked_task") {
     const entry = fixes[0]!;
@@ -696,6 +732,23 @@ function applyTrackedAnswer(workspace: Workspace, p: Record<string, unknown>, V:
   return null;
 }
 
+function applyOrphanAnswer(workspace: Workspace, p: Record<string, unknown>, V: Record<string, unknown>, today: string): string | null {
+  const note = workspace.get(String(p.target));
+  if (note === undefined) return `${String(p.target)} is gone from the brain`;
+  if (note.attributes.notion !== p.page) return `${note.id} no longer has the page ${String(p.page)}`;
+  const document = workspace.edit(note);
+  const a = document.attributes;
+  if (V.archive === true) {
+    a.lifecycle = "archived";
+    a.notion_published = { ...(isRecord(a.notion_published) ? a.notion_published : {}), ...(NO_LIFECYCLE_PROPERTY.has(note.type) ? { Archived: true } : { Lifecycle: "Archived" }) };
+  } else {
+    delete a.notion; delete a.notion_published; delete a.last_synced;
+  }
+  a.updated = today;
+  workspace.save(note.path, document, V.archive === true ? ["lifecycle"] : []);
+  return null;
+}
+
 function rejectFromNotion(workspace: Workspace, p: Record<string, unknown>, today: string): void {
   if (p.kind === "notion_correction") {
     const note = existing(workspace, String(p.target));
@@ -732,6 +785,7 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
     return null;
   }
 
+  if (kind === "split_note") return applySplit(workspace, p, today);
   const target = existing(workspace, String(p.target));
   const document = workspace.edit(target);
   const a = document.attributes;
@@ -776,12 +830,12 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
     case "update_fact":
       if (contested !== undefined) supersedeEntries(a, contested.positions, String(p.from));
       if (correctedBy !== undefined && V !== undefined && !isDeepStrictEqual(V, p.after) && sourceExcluded) setFact(a, field, V, String(p.from), D, `user-correction:${correctedBy}`);
-      else if (correctedBy !== undefined && V !== undefined && !isDeepStrictEqual(V, p.after)) setFactCorrected(a, field, V, p.after, String(p.from), D, String(p.source), correctedBy);
-      else setFact(a, field, V ?? p.after, String(p.from), D, String(p.source));
+      else if (correctedBy !== undefined && V !== undefined && !isDeepStrictEqual(V, p.after)) setFactCorrected(a, field, V, p.after, String(p.from), D, String(p.source), correctedBy, p.expires);
+      else setFact(a, field, V ?? p.after, String(p.from), D, String(p.source), V === undefined || isDeepStrictEqual(V, p.after) ? p.expires : undefined);
       break;
     case "contradiction":
-      if (V === undefined) contest(a, field, p.after, String(p.from), D, String(p.source));
-      else resolveContradiction(a, field, V, String(p.from), D, String(p.source), p.after, String(p.id), contested?.positions);
+      if (V === undefined) contest(a, field, p.after, String(p.from), D, String(p.source), p.expires);
+      else resolveContradiction(a, field, V, String(p.from), D, String(p.source), p.after, String(p.id), contested?.positions, p.expires);
       break;
     case "add_to_note": {
       if (p.section === "from_the_brain") {
@@ -852,6 +906,27 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
   }
   a.updated = today;
   workspace.save(target.path, document, decidedWhole(kind, field));
+  return null;
+}
+
+function applySplit(workspace: Workspace, p: Record<string, unknown>, today: string): string | null {
+  const target = existing(workspace, String(p.target));
+  if (`sha256:${createHash("sha256").update(target.raw, "utf8").digest("hex")}` !== p.file_hash) return `${target.id} changed after the split was proposed`;
+  const drafts = list(p.split_into).map((entry) => record(entry));
+  const taken = drafts.find((entry) => workspace.get(String(entry.id)) !== undefined);
+  if (taken !== undefined) return `${String(taken.id)} is in use`;
+  const start = workspace.checkpoint();
+  const items = drafts.map((entry) => ({ id: String(entry.id), type: String(entry.type), title: String(entry.title), file_date: String(entry.file_date), frontmatter: record(entry.frontmatter), body: String(entry.body) }));
+  const staged = stageNotes(workspace, items, (index) => `/split_into/${index}`, { now: new Date(`${today}T00:00:00Z`), lifecycle: "draft" });
+  const moved = drafts.find((entry) => staged.created.find((note) => note.id === entry.id)?.path !== entry.path);
+  if (moved !== undefined) {
+    workspace.restore(start);
+    return `${String(moved.path)} is taken, so ${String(moved.id)} can't be written where the hub links it`;
+  }
+  const document = workspace.edit(target);
+  document.body = String(p.hub_body);
+  document.attributes.updated = today;
+  workspace.save(target.path, document, ["body"]);
   return null;
 }
 
@@ -947,11 +1022,11 @@ function isOneLine(value: unknown): boolean {
   return typeof value === "string" && value.trim() !== "" && !/[\r\n]/.test(value);
 }
 
-function setFact(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string): void {
+function setFact(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string, expires?: unknown): void {
   a.timeline = [
     ...list(a.timeline).map((entry) =>
       isRecord(entry) && entry.field === field && entry.assessment === "accepted" ? entryWith(entry, { until: from, assessment: "superseded" }) : entry),
-    timelineEntry(field, value, from, learned, source, "accepted"),
+    timelineEntry(field, value, from, learned, source, "accepted", expires),
   ];
   a.facts = { ...record(a.facts), [field]: value };
 }
@@ -960,21 +1035,21 @@ function supersedeEntries(a: Record<string, unknown>, positions: ReadonlySet<num
   a.timeline = list(a.timeline).map((entry, position) => positions.has(position) ? entryWith(record(entry), { until, assessment: "superseded" }) : entry);
 }
 
-function setFactCorrected(a: Record<string, unknown>, field: string, value: unknown, original: unknown, from: string, learned: string, source: string, proposal: string): void {
+function setFactCorrected(a: Record<string, unknown>, field: string, value: unknown, original: unknown, from: string, learned: string, source: string, proposal: string, expires?: unknown): void {
   a.timeline = [
     ...list(a.timeline).map((entry) =>
       isRecord(entry) && entry.field === field && entry.assessment === "accepted" ? entryWith(entry, { until: from, assessment: "superseded" }) : entry),
-    entryWith(timelineEntry(field, original, from, learned, source, "superseded"), { until: from }),
+    entryWith(timelineEntry(field, original, from, learned, source, "superseded", expires), { until: from }),
     timelineEntry(field, value, from, learned, `user-correction:${proposal}`, "accepted"),
   ];
   a.facts = { ...record(a.facts), [field]: value };
 }
 
-function contest(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string): void {
+function contest(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string, expires?: unknown): void {
   a.timeline = [
     ...list(a.timeline).map((entry) =>
       isRecord(entry) && entry.field === field && entry.assessment === "accepted" ? entryWith(entry, { assessment: "contested" }) : entry),
-    timelineEntry(field, value, from, learned, source, "contested"),
+    timelineEntry(field, value, from, learned, source, "contested", expires),
   ];
   const facts = { ...record(a.facts) };
   delete facts[field];
@@ -982,7 +1057,7 @@ function contest(a: Record<string, unknown>, field: string, value: unknown, from
   else a.facts = facts;
 }
 
-function resolveContradiction(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string, claimed: unknown, proposal: string, named?: ReadonlySet<number>): void {
+function resolveContradiction(a: Record<string, unknown>, field: string, value: unknown, from: string, learned: string, source: string, claimed: unknown, proposal: string, named?: ReadonlySet<number>, expires?: unknown): void {
   const timeline = list(a.timeline);
   const live = timeline
     .map((entry, index) => ({ entry, index }))
@@ -994,7 +1069,10 @@ function resolveContradiction(a: Record<string, unknown>, field: string, value: 
   for (const { entry, index } of live) {
     next[index] = index === keep?.index ? entryWith(record(entry), { assessment: "accepted" }) : entryWith(record(entry), { until: from, assessment: "superseded" });
   }
-  if (keep === undefined) next.push(timelineEntry(field, value, from, learned, isDeepStrictEqual(value, claimed) ? source : `user-correction:${proposal}`, "accepted"));
+  if (keep === undefined) {
+    const chosen = isDeepStrictEqual(value, claimed);
+    next.push(timelineEntry(field, value, from, learned, chosen ? source : `user-correction:${proposal}`, "accepted", chosen ? expires : undefined));
+  }
   a.timeline = next;
   a.facts = { ...record(a.facts), [field]: value };
 }
@@ -1170,11 +1248,11 @@ function titleOf(workspace: Workspace, id: string): string {
   return proposal === undefined ? "" : loggedTitle(proposal, workspace);
 }
 
-function timelineEntry(field: string, value: unknown, from: string, learned: string, source: string, assessment: string): Record<string, unknown> {
-  return { field, value, from, learned, source, assessment };
+function timelineEntry(field: string, value: unknown, from: string, learned: string, source: string, assessment: string, expires?: unknown): Record<string, unknown> {
+  return { field, value, from, ...(expires === undefined ? {} : { expires }), learned, source, assessment };
 }
 
-const ENTRY_ORDER = ["field", "value", "from", "until", "learned", "source", "assessment", "note"];
+const ENTRY_ORDER = ["field", "value", "from", "until", "expires", "learned", "source", "assessment", "note"];
 
 function entryWith(entry: Record<string, unknown>, changes: Record<string, unknown>): Record<string, unknown> {
   const merged = { ...entry, ...changes };

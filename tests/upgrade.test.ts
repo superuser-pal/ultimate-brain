@@ -213,12 +213,12 @@ test("upgrade renames references to documents and writes a modules block with ev
   const configPath = join(target, "brain.json");
   const config = JSON.parse(await readFile(configPath, "utf8"));
   delete config.modules;
-  config.notion.databases = { review: "review-id", references: "refs-id", inbox: "inbox-id" };
+  config.notion.databases = { projects: "projects-id", references: "refs-id", inbox: "inbox-id" };
   await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
   const run = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
   assert.equal(run.code, 0, run.stdout);
   const upgraded = JSON.parse(await readFile(configPath, "utf8"));
-  assert.deepEqual(upgraded.notion.databases, { review: "review-id", documents: "refs-id", inbox: "inbox-id" });
+  assert.deepEqual(upgraded.notion.databases, { projects: "projects-id", documents: "refs-id", inbox: "inbox-id" });
   assert.deepEqual(Object.keys(upgraded), ["schema_version", "owner", "budgets", "settings", "modules", "notion"]);
   assert.deepEqual(upgraded.modules, { domains: false, orgs: true, documents: true, reports: true, tasks: true, planning: true }, "no Knowledge module since 0.16.0 (0099)");
 
@@ -233,12 +233,12 @@ test("upgrade keeps a configured Inbox id, replaces an empty one, and warns for 
   const { root, target } = await freshBrain(context);
   const configPath = join(target, "brain.json");
   const config = JSON.parse(await readFile(configPath, "utf8"));
-  config.notion.databases = { review: "review-id", capture_inbox: "capture-id", inbox: "inbox-id" };
+  config.notion.databases = { projects: "projects-id", capture_inbox: "capture-id", inbox: "inbox-id" };
   await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
   const retained = await brain(["upgrade", "--brain", target, "--now", NOW, "--json"], root);
   assert.equal(retained.code, 0, retained.stdout);
   let upgraded = JSON.parse(await readFile(configPath, "utf8"));
-  assert.deepEqual(Object.keys(upgraded.notion.databases), ["review", "inbox"]);
+  assert.deepEqual(Object.keys(upgraded.notion.databases), ["projects", "inbox"]);
   assert.equal(upgraded.notion.databases.inbox, "inbox-id");
 
   upgraded.notion.databases.capture_inbox = "capture-id";

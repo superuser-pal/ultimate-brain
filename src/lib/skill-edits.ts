@@ -1,9 +1,9 @@
 import { ownFrom, SKILL_FILE, skillIn } from "./own-skills.ts";
 import { holds } from "./own-skills-write.ts";
+import { isProductFile, isReleasedProductFile } from "./product-files.ts";
 import { LOCK, parseLock, type Lock } from "./skills-pin.ts";
-import type { InstalledProduct } from "./skills.ts";
+import { WRITE_PATH, type InstalledProduct } from "./skills.ts";
 import { byteOrder, packageSnapshot, TREES } from "./skills-snapshot.ts";
-import { isReleasedSubAgent, isSubAgent } from "./sub-agents.ts";
 import { isNoise } from "./tree-files.ts";
 import { git } from "./upgrade-git.ts";
 
@@ -32,7 +32,7 @@ async function lockAt(root: string, revision: string): Promise<Lock | null> {
 export async function refusedEdits(root: string, product: InstalledProduct): Promise<RefusedEdit[]> {
   const staged = (await stagedFiles(root)).filter(({ path }) => !isNoise(path));
   const inTree = (path: string) => TREES.find((tree) => path.startsWith(`${tree}/`));
-  if (!staged.some(({ path }) => inTree(path) !== undefined || isSubAgent(path))) return [];
+  if (!staged.some(({ path }) => inTree(path) !== undefined || isProductFile(path))) return [];
   const lock = await lockAt(root, "");
   if (lock === null) return [];
   const before = await lockAt(root, "HEAD");
@@ -41,9 +41,9 @@ export async function refusedEdits(root: string, product: InstalledProduct): Pro
   const own = new Map<string, boolean>();
   const refused: RefusedEdit[] = [];
   for (const { path, deleted } of staged) {
-    if (isSubAgent(path)) {
+    if (isProductFile(path)) {
       const bytes = deleted ? null : await blob(root, `:./${path}`);
-      if (bytes !== null && !isReleasedSubAgent(path, bytes)) refused.push({ path, skill: null });
+      if (bytes !== null && !isReleasedProductFile(path, bytes)) refused.push({ path, skill: null });
       continue;
     }
     const tree = inTree(path);
@@ -69,16 +69,19 @@ export const refusedName = (edit: RefusedEdit): string => edit.skill ?? edit.pat
 
 export function refusedMessage(edits: readonly RefusedEdit[]): string {
   const skills = [...new Set(edits.flatMap((edit) => edit.skill ?? []))];
-  const agents = edits.filter((edit) => edit.skill === null).map((edit) => edit.path);
+  const files = edits.filter((edit) => edit.skill === null).map((edit) => edit.path);
+  const changed = edits.every((edit) => edit.path === WRITE_PATH) ? "the writing rules" : "a skill";
   return [
-    "The brain stopped this commit: it changes a skill Ultimate Brain ships, and an upgrade would ask you about it.",
+    `The brain stopped this commit: it changes ${changed} Ultimate Brain ships, and an upgrade would ask you about it.`,
     ...edits.map((edit) => `  ${edit.path}`),
     ...skills.flatMap((skill) => [
       `To keep the change as your own version, which no upgrade overwrites: brain skills own ${skill}, then commit again.`,
       `To drop it: git restore --staged --worktree ${TREES.filter((tree) => edits.some((edit) => edit.path.startsWith(`${tree}/${skill}/`))).map((tree) => `${tree}/${skill}`).join(" ")}`,
     ]),
-    ...agents.flatMap((path) => [
-      "To keep the change, save the file in .claude/agents/ under another file name, with another name: in it, then drop this one.",
+    ...files.flatMap((path) => [
+      path === WRITE_PATH
+        ? 'To keep the change, put it as a rule of yours under "My rules" in AGENTS.md, then drop this one.'
+        : "To keep the change, save the file in .claude/agents/ under another file name, with another name: in it, then drop this one.",
       `To drop it: git restore --staged --worktree ${path}`,
     ]),
     'If the product is wrong, say "report this problem".',

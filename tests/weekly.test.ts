@@ -558,7 +558,9 @@ test("schedule install weekly-review: Monday 08:00 by default, its budget cap ke
   assert.equal(capped.code, 0, JSON.stringify(capped.json));
   const config = JSON.parse(await readFile(join(root, "brain.json"), "utf8"));
   assert.deepEqual([config.settings.weekly.max_usd, config.settings.schedule.weekly_review], [1.5, { at: ["07:30"], days: ["sun"] }]);
-  assert.equal((await schedule(root, ["install", "catch-up", "--model", "claude-sonnet-5-5", "--max-budget-usd", "2"], env, home)).json.error.code, "USAGE");
+  assert.equal((await schedule(root, ["install", "catch-up", "--model", "claude-sonnet-5-5", "--max-budget-usd", "2"], env, home)).code, 0);
+  const ceilings = JSON.parse(await readFile(join(root, "brain.json"), "utf8")).settings;
+  assert.deepEqual([ceilings.unattended.max_usd, ceilings.weekly.max_usd], [2, 1.5]);
   assert.equal((await schedule(root, ["install", "weekly-review", "--model", "claude-sonnet-5-5", "--max-budget-usd", "0"], env, home)).json.error.code, "USAGE");
 
   const linux = await scheduleEnv(context, "linux");
@@ -638,4 +640,14 @@ test("skills you tried to change are named in one line after the waiting line, a
   const quiet = await world(context, []);
   await recordRefusals(quiet, ["brain-ingest"], new Date(NOW));
   assert.equal((await plan(quiet, snapshot({ as_of: NOW }), NOW)).json.data.quiet, true);
+});
+
+test("weekly record keeps the checked marks of drafts in the state (CC-666, upkeep §2)", async (context) => {
+  const root = await busy(context);
+  const mark = { version: `sha256:${"a".repeat(64)}`, evidence: `sha256:${"b".repeat(64)}`, marked_at: "2026-11-08T09:00:00Z" };
+  await mkdir(join(root, "_weekly"), { recursive: true });
+  await writeFile(join(root, STATE), `${JSON.stringify({ version: 1, last_success: null, weeks: {}, shown: [], queued: [], carry: { clusters: [] }, corrections: { checked_on: null, done_on_date: [], open: [] }, checked: { [LENA]: mark } }, null, 2)}\n`);
+  const week = await runWeek(root, busySnapshot(), NOW, { judge });
+  assert.equal(week.record!.code, 0, week.record!.stdout);
+  assert.deepEqual((await state(root)).checked, { [LENA]: mark });
 });

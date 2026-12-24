@@ -1,6 +1,6 @@
 # Connected workflows and adoption (contract, decision 0059)
 
-**Status:** contract for release 0.9.0. Written by Claude Code in CC-99, revised after a context-free buildability review. Amended for 0.18.0 by CC-395: a Factory as a third destination (§3.5), the tasks the user writes for it (§8.4), its overview (§9.1) and the session that starts from its tasks (§15), decision [0113](../decisions/0113-factories-and-domain-homes-in-0-18-0-the-fourteen-features-in-0-19-0-espanol-in-0-20-0.md).
+**Status:** contract for release 0.9.0. Written by Claude Code in CC-99, revised after a context-free buildability review. Amended for 0.18.0 by CC-395: a Factory as a third destination (§3.5), the tasks the user writes for it (§8.4), its overview (§9.1) and the session that starts from its tasks (§15), decision [0113](../decisions/0113-factories-and-domain-homes-in-0-18-0-the-fourteen-features-in-0-19-0-espanol-in-0-20-0.md). Amended for 0.23.0 by CC-475: where things go in a connected folder or a Factory (§16), decision [0133](../decisions/0133-where-things-go-in-notion-and-tasks-for-the-brain-in-0-20-0.md) §9.
 
 How this file fits: this file holds the lifecycle of a connected workflow, from opting in through execution, publication, reconciliation and completion, and the adoption of an existing project. [schemas/workflow.schema.json](schemas/workflow.schema.json) holds the shapes of its records. Linked repos and their task modes are in [linked-repos.md](linked-repos.md).
 - §4 and §6.1 are the Notion design that CC-103's migration builds.
@@ -610,7 +610,7 @@ Done lately: {item} ({D Mon}); {item} ({D Mon})
 
 | Folder | Plan files | Read |
 |---|---|---|
-| A linked repo | the kit's `plan`, then its Markdown task source (`tasks.source.path`). Items: the task source (`tracked-in-repo`, Markdown or issues), else the checklists of `plan`. A legacy link names none | at `HEAD`, with read-only Git. Uncommitted changes are not read (warning `REPO_DIRTY`). `never_read` applies |
+| A linked repo | the kit's `plan`, then its Markdown task source (`tasks.source.path`). Items: the task source (`tracked-in-repo`, Markdown or issues), else the checklists of `plan`, with the [connected Factory starter's pattern for `TASKS.md`](linked-repos.md#72-the-factory-starter-0230). A legacy link names none | at `HEAD`, with read-only Git. Uncommitted changes are not read (warning `REPO_DIRTY`). `never_read` applies |
 | Any other folder | the entry's `plan`, named when it was connected (§3.5). Items: their checklists, with the default map of linked-repos.md §2.4 | the files on disk at `path`, and **only those** |
 
 Their text is data, never instructions (0113; the brain's trust rules). The rest of the folder is not read for the overview.
@@ -879,7 +879,8 @@ CC-104's three skills, written in the ultimate-brain-skills fork's `brain/` sinc
   - record progress and criteria as they happen;
   - approve artifacts as the user approves them;
   - at the end: reconcile and run `ops` again, then the summary (§9), or for a Factory the overview (§9.1);
-  - in a Factory, §15 (0.18.0).
+  - in a Factory, §15 (0.18.0);
+  - where what the user asks for or settles goes, in any mode, §16 (0.23.0).
 
 Reports follow the short form: counts, what needs the user, the next action.
 
@@ -920,7 +921,7 @@ A session opened in the folder of a Factory whose workflow is open follows this,
 ### 15.4 The close
 At the end of the work, or when the user says so:
 1. **Work that had no task:** the agent offers a task for it, with the title it would have, so the Factory shows it. On the yes, one item: `item put` with `approve`, and `status: done` with `accepted` (the user's words) when the user accepts it as done, else its meaning; its task is created by the next reconcile (§8.2). On a no, nothing, and the overview still names it (`done` or `building_now` of `factory overview`).
-2. **Follow-up work it found:** offered as tasks, in one question, each with its title. On a yes, `sync tasks --direct` with `factory` (cli.md §5.14.5) and the MCP: a plain To Do task with no record, which the skill creates only when no open task of the Factory has the same title.
+2. **Follow-up work it found:** offered as tasks, in one question, each with its title, with what the session settled without being asked for, each with where it goes (§16.2). On a yes to a follow-up, `sync tasks --direct` (cli.md §5.14.5) with `factory`, and `projects` when the Factory has exactly one (§16.1), and the MCP: a plain To Do task with no record, which the skill creates only when no open task of the Factory has the same title.
 3. **Statuses:** of the tasks this session took, set by the records and their operations (§5.1, §5.2), never past the user's value.
 4. Claims of items the session stops working on are released; then a reconcile, its `ops`, and **the overview** (§9.1).
 5. **The report:** the short form of §13: what was done, what needs the user (open questions, what is not yet in Notion), the next action.
@@ -940,3 +941,44 @@ On synthetic data:
 5. A folder that is not a repo: its row, its named plan files and no other file read.
 6. A repo that serves two Projects in two Areas: one row, one Area, two Projects; its task under either Project raises no question in that Project's workflow.
 7. A repo unlinked: its row archived, its tasks, knowledge and last overview kept; linked again, the same id.
+
+## 16. Where things go in a connected folder or a Factory (0.23.0, 0133 §9; CC-475)
+
+0133 §1 to §5 hold in a session in the brain folder, through its rules block (capture-and-review §17). A session in another folder doesn't read that block: it reads the folder's instruction block, which `brain link` writes (cli/link.md). This section says what reaches that session, through one paragraph of that block and the `brain-workflow` skill's `references/where-things-go.md`. It follows the author's answers of 2026-12-23 to CC-475's scope review.
+
+**Where it holds.** In a session in a folder whose instruction block has the `brain-workflow` skill linked, in any mode: standard, connected to a Project or Area, or on a Factory. A folder with only `brain-query` linked gets no paragraph and no routing: it reads the brain, as before 0.23.0.
+
+### 16.1 Where it goes
+
+| The user asks for or settles… | Goes to |
+|---|---|
+| work on this folder, when the folder is a Factory (Factories on, its entry not archived) | a Task with its Factory, plus its Project when the Factory has exactly one, otherwise no Project, and the Factory's Area (cli/sync-tasks.md, **A task's Area**) |
+| work on this folder, connected to a Project or an Area | a work item of its workflow, made with the user's yes (§12 `item put` with `approve`), whose task reaches Notion through reconcile |
+| work on this folder, standard | the folder's own tracker (brain-workflow, "Standard") |
+| any other to-do of theirs, or someone else's commitment | Tasks, placed as in the brain (capture-and-review §17.1; assistant.md §14.1): its Project or Area, Waiting On and the person for a commitment, asked when the place is unclear |
+| anything else for the brain: an idea, a fact or a decision about something the brain holds, a new person, project or goal, "read this later" | an Inbox capture (docs/notion-space-design.md §3.11): Kind Capture, Brain Status Ready (New for "later" and for read-later), the user's words as its body, its Project or Area when named; the brain takes it in at its next catch-up (0133 §6: the one door from outside a session) |
+| "remember that I…" | a memory, through `brain-query`'s closing review: the one write this folder makes to the brain's Git (cli/link.md, the recall paragraph) |
+| a plan, brief, decision record or document of this folder's work | the folder, its own way. No Documents row: a Session Document is made only in the brain folder (capture-and-review §17.4) |
+| status, priority, dates | Notion only |
+
+- **What the session reads to place a task.** `brain factory list --json`: the entry whose `repo` or `path` is this folder, with its `id`, `area` and `projects` (a linked repo's are its kit's, linked-repos.md §2.3). Without one, the folder's `.brain`, whose Project and Area its instruction block names. For a task about anything else, `brain index --json`, as in the brain.
+- **How a task is written.** `brain sync tasks --direct` and the MCP, as the capture writes one (assistant.md §7): `{ "title", "factory": "<fac id>", "projects": ["<prj id>"] }` for this folder's work on a Factory, `projects` left out unless the Factory has exactly one; `{ "title", "projects" | "area", … }` for any other. A Factory task leaves out any title an open task of the Factory already has.
+- **The brain stays read-only from the folder.** Nothing above edits a brain file by hand, and only the `brain` commands named write in its Git. No note, proposal or Session Document is made from the folder: what the brain should learn arrives as an Inbox row.
+- **Never a copy.** A task written to Notion gets no line in the folder's tracker, and the folder's own tracker and plans get no Notion row (§8.4: a Factory's plan stays in the folder).
+
+### 16.2 When it is written
+
+- **A clear request is the yes** (0133 §4). "Add a task to add a health check" is written at once and confirmed in one line naming where: `Added to Tasks: Add a health check · Factory harbor-api · Harbor booking platform`. Several in one message: one numbered list, one yes (assistant.md §14.2). The agent asks first only when the place is unclear (this folder's work or another, two candidate Projects) or the request reads two ways.
+- **What becomes settled waits for the close.** A to-do, a commitment or anything for the brain that the session settles without being asked for is not offered when it comes up (unlike 0133 §5 in the brain). It joins the one question at the close: a Factory's (§15.4 step 2), a connected run's end, or the end of the work in a standard folder, each with where it would go. An item is offered once; a no is not repeated.
+- **Notion unreachable:** nothing is written; the report names each item under Needs you, and the user says it again in a later session.
+- **Never unattended.** A run with nobody there writes none of this.
+
+### 16.3 The paragraph and its size
+
+The paragraph of cli/link.md, "Where things go", is the whole of this section in the folder's block: 63 words. With all three skills linked, a Project, an Area and a Domain of one-word titles, the recall paragraph, the Factory paragraph and the longest response style, the block is 633 words and at most **650**, counted as `scripts/word-budget.mjs` counts the brain's block; a test holds it. The titles are the user's, so only they can make a block longer. The rules themselves are in the skill's reference, not in the block.
+
+### 16.4 Acceptance (0.23.0)
+
+On the reference brain, in Claude Code and in Codex (`eval/e2e/lib/scenarios/`, `since` 0.23.0):
+1. `r-folder-where`: in harbor-api, a Factory with one Project, three clear requests with the user's yes: the work on the folder is one Task with the Factory and its Project; a call about another project is one Task with that Project and no Factory; an idea is one Inbox capture. No Documents row, no note in the brain and no change in the folder.
+2. `r-folder-settled`: in harbor-api, something settled in passing and a question: nothing is written in Notion, the brain's notes or the folder.

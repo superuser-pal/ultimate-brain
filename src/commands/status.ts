@@ -9,7 +9,7 @@ import { branchCheck } from "../lib/branch.ts";
 import { buildIndex } from "../lib/index-builder.ts";
 import { keyLayerSummary } from "../lib/key-layer-summary.ts";
 import { lintBrain } from "../lib/lint.ts";
-import { scanNotes } from "../lib/notes.ts";
+import { compareCodePoints, scanNotes } from "../lib/notes.ts";
 import { shownLogLine } from "../lib/proposal-read.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { isRecord, readJsonInput } from "../lib/input.ts";
@@ -30,6 +30,7 @@ import { readAgentsMarkdown } from "../lib/structure.ts";
 const NOTE_TYPES = ["domain", "area", "project", "person", "org", "meeting", "decision", "question", "source", "view", "goal", "memory", "reference"];
 const PROPOSAL_STATUSES = ["pending", "approved", "edited", "rejected", "applied", "closed"];
 
+const SENDS_UNREADABLE: Warning = { code: "SENDS_UNREADABLE", message: "The list of tasks kept for Notion (_runs/sends.json) can't be read, so whether one waits for a note that was never saved isn't known." };
 const CAPTURES_UNREADABLE: Warning = { code: "CAPTURES_UNREADABLE", message: "The folder of your captures from Claude Desktop can't be read, so how many wait isn't known." };
 
 export const statusCommand: Command = {
@@ -72,6 +73,9 @@ export const statusCommand: Command = {
       agentsMarkdown: await readAgentsMarkdown(brain!.root),
     });
     const viewStale = issues.filter((issue) => issue.rule === "view-stale").map((issue) => issue.path);
+    const reportFreshness = issues.filter((issue) => issue.rule === "report-stale" || issue.rule === "report-freshness-unknown")
+      .map((issue) => ({ id: issue.id!, status: issue.rule === "report-stale" ? "stale" : "unknown", message: issue.message }))
+      .sort((a, b) => compareCodePoints(a.id, b.id));
 
     const notion = readNotion(brain!.config);
     const snapshotPath = args.options["tasks-schema"] as string | undefined;
@@ -95,7 +99,7 @@ export const statusCommand: Command = {
     const home = environment.homeDirectory ?? homedir();
     const skills = statusSkills(brain!.root, installedProduct(), homeOf(environment.env));
     const facts = await scheduleFacts(brain!.root, brain!.config, env, home, now, environment.secureStore, environment.hostname);
-    const { attention, input } = await collectAttention({ root: brain!.root, config: brain!.config, env, home, now, ...(environment.secureStore === undefined ? {} : { store: environment.secureStore }), ...(environment.hostname === undefined ? {} : { host: environment.hostname }), tasksStatusNote: taskNote, skills, branch: branchResult, schedule: facts });
+    const { attention, input } = await collectAttention({ root: brain!.root, config: brain!.config, env, home, now, ...(environment.secureStore === undefined ? {} : { store: environment.secureStore }), ...(environment.hostname === undefined ? {} : { host: environment.hostname }), notes, tasksStatusNote: taskNote, skills, branch: branchResult, schedule: facts });
     const data = {
       schema_version: brain!.config.schema_version,
       owner: (brain!.config.owner as Record<string, unknown>).name,
@@ -110,6 +114,7 @@ export const statusCommand: Command = {
       repos,
       index_stale: currentIndex !== index || issues.some((issue) => issue.rule === "index-stale" && issue.path === "AGENTS.md"),
       views_stale: viewStale,
+      report_freshness: reportFreshness,
       suppressions,
       last_log: lastLog === null ? null : shownLogLine(lastLog, notes, loaded),
       skills,
@@ -122,6 +127,9 @@ export const statusCommand: Command = {
       packs: input.packs,
       key_layer: await keyLayerSummary(brain!, now),
       captures: { waiting: input.captures?.length ?? null },
+      kept_tasks: { orphaned: input.orphanedTasks ?? null },
+      briefs_not_written: (input.briefs ?? []).map(({ id, type, title, reason, notion_code }) => ({ id, type, title, reason, notion_code })),
+      notion_token: input.notionToken,
       backup: input.backup === null ? null : { ...input.backup, worst: worstBackup(attention.warnings) },
       attention,
     };
@@ -129,7 +137,7 @@ export const statusCommand: Command = {
     const shown = attention.warnings.slice(0, 3).map((item) => item.message);
     const more = attention.warnings.length > 3 ? [`${attention.warnings.length - 3} more: say "show my brain's warnings".`] : [];
     const first = [setup, ...shown, ...more].filter((line) => line !== null).map((line) => `${line}\n`).join("");
-    return { data, warnings: [...(warning === null ? [] : [warning]), ...(input.captures === null ? [CAPTURES_UNREADABLE] : [])], human: `${first}Owner: ${data.owner}\nNotes: ${notes.length}\n${taskNote === null ? "" : `${taskNote}\n`}` };
+    return { data, warnings: [...(warning === null ? [] : [warning]), ...(input.captures === null ? [CAPTURES_UNREADABLE] : []), ...(input.orphanedTasks === null ? [SENDS_UNREADABLE] : [])], human: `${first}Owner: ${data.owner}\nNotes: ${notes.length}\n${reportFreshness.map((entry) => `Report ${String(notes.find((note) => note.id === entry.id)?.attributes.title ?? entry.id)} (${entry.id}): ${entry.message}\n`).join("")}${taskNote === null ? "" : `${taskNote}\n`}` };
   },
 };
 

@@ -19,9 +19,11 @@ const DAY_MS = 86_400_000;
 export interface Counts { actions: number; doubtful: number; cleaned: number; targets: number; queued: number }
 export interface OldCounts { decisions: number; new_items: number; targets: number; queued: number }
 export interface RowSlot { proposal: string; base: Array<{ path: string; hash: string }> }
+export interface ExpectationSlot { question: string; task: string; due: string; version: string; handled?: "not_yet" | "unticked"; note?: string }
 export interface WeekEntry {
   report: string; path: string; window_from: string; window_skip: string[]; input_hash: string; counts: Counts | OldCounts; items: string[];
   row?: Record<string, RowSlot>; carried_to?: string | null;
+  expectations?: Record<string, ExpectationSlot>; goal?: string | null;
   corrections_from?: WeeklyState["corrections"];
 }
 export interface ShownEntry { key: string; week: string; category: string; evidence_hash: string; days_late?: number; days_idle?: number }
@@ -33,6 +35,7 @@ export interface WeeklyState {
   queued: Array<{ key: string; week: string }>;
   carry: { clusters: string[] };
   corrections: { checked_on: string | null; done_on_date: string[]; open: Array<{ claim: string; targets: string[]; old: Array<string | number>; new: string | number; date: string; source: string }> };
+  checked?: Record<string, { version: string; evidence: string; marked_at: string }>;
 }
 
 export const ZERO: Counts = { actions: 0, doubtful: 0, cleaned: 0, targets: 0, queued: 0 };
@@ -82,7 +85,8 @@ export function readState(root: string): WeeklyState | null {
 
 export function serializeState(state: WeeklyState): string {
   const weeks = Object.fromEntries(Object.keys(state.weeks).sort(compareCodePoints).map((week) => [week, state.weeks[week]!]));
-  const ordered = { version: 1, last_success: state.last_success, weeks, shown: state.shown, queued: state.queued, carry: state.carry, corrections: state.corrections };
+  const checked = state.checked === undefined ? {} : { checked: Object.fromEntries(Object.keys(state.checked).sort(compareCodePoints).map((id) => [id, state.checked![id]!])) };
+  const ordered = { version: 1, last_success: state.last_success, weeks, shown: state.shown, queued: state.queued, carry: state.carry, corrections: state.corrections, ...checked };
   return `${JSON.stringify(ordered, null, 2)}\n`;
 }
 

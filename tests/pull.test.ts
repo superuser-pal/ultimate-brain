@@ -250,7 +250,7 @@ test("an untagged item refuses the plan on a first and on a later pull; the refu
   await w.ok(w.record("slack", { plan: good }));
   assert.equal((await w.json("_connected/slack.json")).check.state, "passed");
   const plan = await w.ok(w.plan("slack", await fixture("slack-untagged")));
-  assert.deepEqual(plan, { rule: "slack", refused: true, untagged: 1, listed: 2, left_out: 0, duplicate: 0, passed: 0, repeated: [], unread: {}, stale: [], batches: [], taken: 0, left: 0 });
+  assert.deepEqual(plan, { rule: "slack", refused: true, untagged: 1, listed: 2, forgotten: 0, left_out: 0, duplicate: 0, passed: 0, repeated: [], unread: {}, stale: [], batches: [], taken: 0, left: 0 });
   refused(await w.record("slack", { plan, taken: ["app:slack/C0123ABCD/1733500000.000100"] }), "INPUT_INVALID", ["/taken/0"]);
   assert.deepEqual((await w.ok(w.record("slack", { plan }))).check, { state: "refused", at: NOW, untagged: 1 });
   assert.match((await w.log()).at(-1)!, /pull - "" rule=slack listed=2 untagged=1 refused=yes$/);

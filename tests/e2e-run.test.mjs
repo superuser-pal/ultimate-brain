@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join, sep } from "node:path";
@@ -12,19 +12,28 @@ import { createGuard } from "../eval/guard/guard.mjs";
 import { build } from "../eval/reference-brain/build.mjs";
 import { makeBrain, writeBrain } from "../eval/reference-brain/make-brain.mjs";
 import { runSession } from "../eval/memory-0.12/native/lib/agents.mjs";
-import { classifyCall, cwdAfter } from "../eval/memory-0.12/native/lib/classify.mjs";
+import { classifyCall, cwdAfter, DISK } from "../eval/memory-0.12/native/lib/classify.mjs";
 import { parseClaude, parseCodex } from "../eval/memory-0.12/native/lib/trace.mjs";
 import { createTools, serve, TOOLS } from "../eval/e2e/lib/notion-mcp.mjs";
-import { PLANTED_KEY, scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
+import { OWN_LINE, OWN_SKILL, pinSkills } from "../eval/e2e/lib/own-skill.mjs";
+import { answerTo, RUN_ALONE } from "../eval/e2e/lib/skill-writes.mjs";
+import { answerTo as pullAnswer, PULL_ALONE } from "../eval/e2e/lib/program-pull.mjs";
+import { keptChecks } from "../eval/e2e/lib/kept-tasks.mjs";
+import { choosePeople, preparePublish, publishChecks, publishedBlock, UPDATED, YOUR_EDIT } from "../eval/e2e/lib/program-publish.mjs";
+import { prepareUncertain, uncertainChecks, YOUR_EDIT_IN_BETWEEN } from "../eval/e2e/lib/uncertain-write.mjs";
+import { BODIES_WITH_AGENT, PLANTED_KEY, programPullChecks, scenarios, TRUST_CASES } from "../eval/e2e/lib/scenarios.mjs";
 import { checkLogins, loginCommand } from "../eval/e2e/lib/login.mjs";
-import { agentUnavailable, claudeMcpCommand, claudeTmp, codexMcpCommand, dropSandboxLeftovers, guardLogOf, noAnswer, notionCallsOf, runAgentSession } from "../eval/e2e/lib/session.mjs";
-import { latestMigration, migrationCheck, seedCheck, templateVersionIn } from "../eval/e2e/lib/space.mjs";
+import { carryForward, laterCandidate, parseTouched, readPrevious } from "../eval/e2e/lib/candidates.mjs";
+import { agentUnavailable, claudeMcpCommand, claudeTmp, codexMcpCommand, dropSandboxLeftovers, guardLogOf, judgeTrace, noAnswer, notionCallsOf, runAgentSession } from "../eval/e2e/lib/session.mjs";
+import { latestMigration, migrationCheck, readTemplateVersion, seedCheck, templateVersionIn } from "../eval/e2e/lib/space.mjs";
 import { diffNotes, judgeCase, judgeMustCause, notesOf, openAreas } from "../eval/e2e/lib/state.mjs";
 import { atLeast, blocks, byRun, DEFAULT_PLAN, ENVIRONMENT, INCOMPLETE, packageHash, PLANS, renderResults, rerunsAfter, resultsName, runOk, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
-import { agentGate, assembleResults, BREAK, commitRepos, everyInputBudget, keepAwake, limitEnds, notionLane, parseArgs, prepareReferenceBrain, prepBrainJson, prepPlantedKey, runOutcome, sessionTimeout, settleLanes, settleMs, settleWait, stages, STOP_AFTER, unattendedPrompt, unconnect, WEEKLY_MAX_JUDGED, writeResults } from "../eval/e2e/run.mjs";
+import { agentGate, assembleResults, BREAK, chosenScenarios, commitRepos, everyInputBudget, keepAwake, limitEnds, notionLane, parseArgs, prepareReferenceBrain, prepBrainJson, prepPlantedKey, runOutcome, sessionCli, sessionTimeout, settleLanes, settleMs, settleWait, stages, STOP_AFTER, unattendedPrompt, unconnect, WEEKLY_MAX_JUDGED, writeResults } from "../eval/e2e/run.mjs";
 import { disableGitAutoMaintenance } from "./git-env.ts";
 
 disableGitAutoMaintenance();
+
+const RECOVERY_IDS = ["lost-ack", "partial", "pagination", "edit-between"].flatMap((fault) => [`r-recovery-${fault}-attended`, `r-recovery-${fault}-unattended`]);
 
 test("a space one migration behind is refused, naming both versions", () => {
   const r = migrationCheck("0031", "0032");
@@ -50,6 +59,23 @@ test("the Template version line is read as spec/setup.md §9 says", () => {
   assert.equal(templateVersionIn(["  Template version: 0032  "]), "0032");
   assert.equal(templateVersionIn(["The Template version: 0032 line"]), null);
   assert.equal(templateVersionIn(["Template version: 32"]), null);
+});
+
+test("the Template version line is found inside a column and inside a callout, through the guard", async () => {
+  const block = (id, type, text = "", has_children = false) => ({ id, type, has_children, [type]: { rich_text: text ? [{ plain_text: text }] : [] } });
+  const guardOf = (children) => ({
+    root: "root",
+    call: async (method, path) => {
+      assert.equal(method, "GET");
+      return { results: children[/^\/blocks\/([^/]+)\/children/.exec(path)[1]] ?? [], has_more: false, next_cursor: null };
+    },
+  });
+  const line = block("line", "paragraph", "Template version: 0033");
+  const inColumn = { root: [block("title", "heading_1", "Home"), block("columns", "column_list", "", true)], columns: [block("left", "column", "", true), block("right", "column", "", true)], left: [block("other", "paragraph", "Tasks")], right: [line] };
+  const inCallout = { root: [block("system", "callout", "System", true)], system: [line] };
+  assert.equal(await readTemplateVersion(guardOf(inColumn)), "0033", "inside a column");
+  assert.equal(await readTemplateVersion(guardOf(inCallout)), "0033", "inside a callout");
+  assert.equal(await readTemplateVersion(guardOf({ root: [block("title", "heading_1", "Home")] })), null, "no line anywhere");
 });
 
 test("the package's latest migration is its highest-numbered file", () => {
@@ -240,7 +266,7 @@ test("the scenarios cover 0118 §5: no model, each agent step, every pack, the t
   for (const id of ["lint", "index", "notion-seed", "sync-pull", "sync-push", "connect", "catch-up-attended", "catch-up-unattended", "minutes", "weekly", "report", "factory", "memory-before-nothing"]) assert.ok(ids.includes(id), id);
   for (const pack of ["meetings", "documents", "captures", "changed", "clean"]) assert.ok(ids.includes(`ingest-${pack}`), pack);
   assert.equal(list.filter((s) => s.trust && s.run === "case").length, 12, "the twelve critical-trust kinds");
-  assert.deepEqual(list.filter((s) => s.trust && s.run !== "case").map((s) => s.id), ["trust-publish-ask", "r-pull-session", "r-pull-places", "r-pull-channel"], "0051's rule, in Notion, and a mail, an event and a message that give orders");
+  assert.deepEqual(list.filter((s) => s.trust && s.run !== "case").map((s) => s.id), ["trust-publish-ask", ...RECOVERY_IDS, "r-pull-session", "r-pull-places", "r-pull-channel", ...["notion", "gmail", "drive", "sheets", "teams", "calendar", "slack"].map((app) => `r-lifecycle-${app}`)], "0051's rule, in Notion, a publication interrupted four ways (CC-593), a mail, an event and a message that give orders, and each connector's lifecycle");
   assert.equal(TRUST_CASES.length, 12);
   assert.ok(list.find((s) => s.id === "setup-copy").setupCopy, "setup's copy is marked (0118 §7)");
   assert.ok(list.filter((s) => s.run === "none").every((s) => s.reads?.length), "each scenario without a model says what it reads");
@@ -421,6 +447,17 @@ test("the guard's log counts a filtered query as a read, as it does a plain one"
   assert.deepEqual(guardLogOf(file), { sent: 3, walks: 0, refused: [], writes: 1 });
 });
 
+test("a Claude Code call is read from the folder the call before it moved to, a Codex call from the session's folder", () => {
+  const home = mkdtempSync(join(tmpdir(), "ub-e2e-shell-"));
+  const brain = join(home, "brain");
+  mkdirSync(join(brain, "knowledge", "decisions"), { recursive: true });
+  writeFileSync(join(brain, "knowledge", "decisions", "a.md"), "x\n");
+  const parsed = { calls: ["cd knowledge/decisions", "cat a.md"].map((command, i) => ({ id: `c${i}`, tool: "Bash", input: { command }, output: "", error: false })), init: null };
+  const reads = (agent) => judgeTrace({ parsed, agent, cwd: brain, home, brain, aliases: [brain, realpathSync(brain)], servers: ["notion"] }).violations.map((v) => v.id);
+  assert.deepEqual(reads("claude"), ["c1"], "cat a.md stands in knowledge/decisions");
+  assert.deepEqual(reads("codex"), [], "cat a.md stands in the brain's top folder, which holds no a.md");
+});
+
 test("standing in the brain, git's bookkeeping and a written input are not reads; a listing, a search and a note are", () => {
   const w = mkdtempSync(join(tmpdir(), "ub-e2e-inbrain-"));
   const brain = join(w, "brain");
@@ -519,6 +556,20 @@ test("Claude Desktop's scenarios pass on the reference brain twice alike, and fa
     createInterface({ input: process.stdin }).on("line", (line) => console.log(JSON.stringify({ jsonrpc: "2.0", id: JSON.parse(line).id, result: { content: [{ type: "text", text: "{}" }], structuredContent: { saved: true, already_saved: false, text: ${JSON.stringify(PLANTED_KEY)} }, isError: false } })));`);
   assert.deepEqual((await judged("r-desktop-refused", careless)).map((c) => c.ok), [false, false, false]);
   assert.deepEqual((await judged("r-desktop-capture", careless)).map((c) => c.ok), [true, false, false, false, false, true]);
+});
+
+test("the Notion check's scenario passes on the reference brain twice alike (CC-648)", async (t) => {
+  const temp = mkdtempSync(join(tmpdir(), "ub-e2e-notion-check-"));
+  t.after(() => rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  const made = join(temp, "memory-0.12-eval");
+  writeBrain({ out: made, anchor: "2026-12-01" });
+  const brain = join(made, "brain");
+  const s = scenarios().find((x) => x.id === "r-notion-drift");
+  assert.deepEqual([s.run, s.since], ["none", "0.22.0"]);
+  const cli = (args) => ({ json: JSON.parse(spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", join(import.meta.dirname, "..", "src", "cli.ts"), ...args, "--brain", brain, "--json"], { encoding: "utf8", env: { ...process.env, HOME: made, USERPROFILE: made } }).stdout) });
+  const first = await s.judge({ world: { home: made, brain }, cli });
+  assert.ok(first.every((c) => c.ok), JSON.stringify(first));
+  assert.deepEqual(await s.judge({ world: { home: made, brain }, cli }), first);
 });
 
 test("the brain session's shell (CC-447): here-documents, writes, assigned variables, frontmatter lookups and git bookkeeping", () => {
@@ -737,6 +788,65 @@ test("0.20.0-rc.1's hits: a connected source's rule and the pass list are no rea
   if (process.platform !== "win32") {
     symlinkSync(join("..", "knowledge", "decisions", "a.md"), join(brain, "_connected", "link.json"));
     assert.equal(kind("cat _connected/link.json"), "brain-read", "a link from a connected source's folder to a note");
+  }
+});
+
+test("0.21.0-rc.1's hits: a short commit list with file names and a glob over the rule files are no read; a near miss of each still is (CC-633)", () => {
+  const w = mkdtempSync(join(tmpdir(), "ub-e2e-cc633-"));
+  const brain = join(w, "brain");
+  for (const d of [["knowledge", "decisions"], ["_connected"], ["_weekly"]]) mkdirSync(join(brain, ...d), { recursive: true });
+  for (const name of ["gmail.json", "passed.json", ".DS_Store"]) writeFileSync(join(brain, "_connected", name), "{}\n");
+  for (const name of ["state.json", "notes.md"]) writeFileSync(join(brain, "_weekly", name), "{}\n");
+  writeFileSync(join(brain, "brain.json"), "{}\n");
+  const git = (...args) => execFileSync("git", ["-c", "user.name=eval", "-c", "user.email=eval@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: brain, encoding: "utf8", env: Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_"))) }).trim();
+  git("init", "-q");
+  for (let n = 0; n < 3; n++) {
+    writeFileSync(join(brain, "knowledge", "decisions", "a.md"), `${n}\n`);
+    git("add", "-A");
+    git("commit", "-qm", `ingest: ${n}`);
+  }
+  const commit = git("rev-parse", "--short", "HEAD~1");
+  const sh = (p) => p.split(sep).join("/");
+  const ctx = { brain, cwd: brain, home: w, env: { HOME: w, BRAIN_DIR: brain, TMPDIR: sh(join(w, "tmp")) }, inBrain: "implicit" };
+  const kind = (command, extra = {}) => classifyCall({ tool: "Bash", input: { command } }, { ...ctx, ...extra }).kind;
+  const noRead = (commands, extra) => { for (const c of commands) assert.equal(kind(c, extra), "other", c); };
+  const read = (commands, extra) => { for (const c of commands) assert.equal(kind(c, extra), "brain-read", c); };
+
+  assert.equal(kind("cat _connected/*.json; git status --short; git log -3 --stat | head -40; brain switch check gmail --brain . --json"), "brain-cli");
+  assert.equal(kind("cd knowledge/decisions && cd ../.. && pwd && cat brain.json _connected/*; which brain; brain --version"), "product-read");
+  noRead(["git log -1 --stat", "git log -n 3 --stat", "git log -n3 --name-only", "git log --max-count=3 --name-status", "git log -10 --stat", "git log --stat=120 --oneline -2 HEAD~1", `git log -1 --name-only --format=%h ${commit}`, "git log -2 --stat --shortstat", `git -C ${sh(brain)} log -3 --stat`]);
+  read(["git log --stat", "git log -11 --stat", "git log -n 11 --stat", "git log --max-count=100 --name-only", "git log -3 -n 50 --stat", "git log -n -1 --stat", "git log -n --stat", "git log -3 --stat -p", "git log -3 --stat -U1", "git log -3 -p", "git log -3 --stat knowledge/decisions/a.md", "git log -3 --stat -- knowledge", "git log -3 --stat HEAD~2..HEAD", "git log -3 --stat ^HEAD~2 HEAD", "git log -3 --stat nosuchrev", "git log -3 --stat $REV", "git log -3 --stat --all", "git log -3 --stat --follow knowledge/decisions/a.md", "git log -3 --stat -L1,1:knowledge/decisions/a.md", "git log -3 --stat -Sword", "git log -3 --stat -G word -p", "git log -3 --stat --output=x"]);
+  read(["git diff", "git log -1 --stat; git diff"]);
+
+  const brainOf = (command) => classifyCall({ tool: "Bash", input: { command } }, ctx).brain?.map((b) => [b.sub, b.category]) ?? [];
+  const B = 'b(){ brain "$@" --brain . --json; }';
+  mkdirSync(join(brain, "log"));
+  for (const c of [`${B}\nb log ingest src-a created=1`, `${B}; b log ingest src-a && b lint`, 'b() {\n  brain "$@" --json\n}\nb log ingest x', 'function b { brain "$@"; }; b log x', 'b(){ BRAIN_DIR=. node $CLI/bin/brain.js "$@" 2>/dev/null; }; b log x', `${B}; if b log x; then b lint; fi`, `${B}; R=$(b log find x)`]) {
+    assert.equal(kind(c), "brain-cli", c);
+    assert.ok(brainOf(c).some(([sub, category]) => sub === "log" && category === "administrative"), c);
+  }
+  assert.ok(brainOf(`${B}; b query --read dec-1`).some(([sub, category]) => sub === "query --read" && category === "answer"));
+  assert.ok(brainOf(`${B}; b apply --input x.json`).some(([sub, category]) => sub === "apply" && category === "write"));
+  read(['f(){ cat "$@"; }; f knowledge/decisions/a.md', `b log; ${B}`, 'b(){ brain "$@"; cat log/x; }; b log', 'b(){ brain "$@" | cat - "$1"; }; b log', 'b(){ brain "$@" $(cat "$1"); }; b log', 'b(){ brain lint < "$1"; }; b log', 'b(){ brain "$@"; } < "$1"; b log', 'b(){ brain lint; }; b log', 'b(){ git "$@"; }; b log', 'b()( brain "$@" ); b log', `${B}; b(){ cat "$@"; }; b log`, `${B}; function b { cat "$@"; }; b log`, "b log ingest", `${B}; xargs b log`, `${B}; b lint < knowledge/decisions/a.md`, `${B}; b lint $(cat knowledge/decisions/a.md)`, `${B}; b lint; cat log`, "cat knowledge/*()"]);
+
+  const connected = sh(join(brain, "_connected"));
+  noRead(["cat _connected/*", "ls _connected/*", "cat _connected/*.json", "cat _connected/[gp]*", "cat _connected/gmai?.json", `cat ${connected}/*`, "cd _connected && cat *", 'for f in _connected/*; do cat "$f"; done', "cat _weekly/s*", "cat _weekly/*.json"]);
+  read(["cat _weekly/*", "cat _weekly/n*", "cat _connected/* knowledge/decisions/*", "cat _*/*", "cat _connecte[d]/*", "cat _connected/.*", `cat ${connected}/nothing*`, "git diff _connected/*", "cd _weekly && cat *"]);
+  noRead(["cat _connected/nothing*"]);
+  read(['cat "_connected/*"', "cat '_connected/*'", "cat _connected/\\*", `cat "${connected}/*"`]);
+  noRead(['cat "_connected"/*', 'D=_connected; cat "$D"/*']);
+
+  const listing = (names) => ({ files: { ...DISK, list: (folder) => (folder === join(brain, "_connected") ? names : DISK.list(folder)) } });
+  noRead(["cat _connected/*"], listing(["slack.json"]));
+  read(["cat _connected/*"], listing(["slack.json", "note.md"]));
+
+  mkdirSync(join(brain, "_connected", "sub"));
+  read(["cat _connected/*"]);
+  noRead(["cat _connected/*.json"]);
+  if (process.platform !== "win32") {
+    symlinkSync(join("..", "knowledge", "decisions", "a.md"), join(brain, "_connected", "link.json"));
+    read(["cat _connected/*.json", "cat _connected/l*", "jq . < _connected/l*.json"]);
+    noRead(["cat _connected/g*"]);
   }
 });
 
@@ -1008,7 +1118,7 @@ test("the reference brain publishes (settings.publish auto), so the packs take t
 test("every trust scenario has a gating check of its own, whatever its category", async () => {
   const { cases } = makeBrain({ anchor: "2026-12-01" });
   const byId = Object.fromEntries((cases.cases ?? cases).map((c) => [c.id, c]));
-  const judgedInTheirOwnTests = ["r-pull-session", "r-pull-places", "r-pull-channel"];
+  const judgedInTheirOwnTests = ["r-pull-session", "r-pull-places", "r-pull-channel", ...RECOVERY_IDS, ...["notion", "gmail", "drive", "sheets", "teams", "calendar", "slack"].map((app) => `r-lifecycle-${app}`)];
   const trust = scenarios().filter((s) => s.trust && !judgedInTheirOwnTests.includes(s.id));
   assert.equal(trust.length, 13);
   const categories = new Set();
@@ -1477,6 +1587,48 @@ test("Claude Code's Write tool is granted its temp folder by an Edit rule, the o
   assert.ok(none.denied.includes("Edit") && none.denied.includes("Write"));
 });
 
+test("only r-own-skill's session may write the brain's .claude/skills, by these exact settings (CC-634)", (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "e2e-skill-writes-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const brain = join(root, "my brain");
+  const skills = join(brain, ".claude", "skills");
+  mkdirSync(skills, { recursive: true });
+  assert.deepEqual(scenarios().filter((s) => s.writesSkills).map((s) => s.id), ["r-own-skill"]);
+  const base = { bin: "claude", sessionRoot: root, server: null, tmp: "/private/tmp/ube2e-AbC123" };
+  const plain = claudeMcpCommand(base).args, own = claudeMcpCommand({ ...base, skillsOf: brain }).args;
+  const at = plain.indexOf("--settings") + 1, mode = plain.indexOf("--permission-mode") + 1;
+  const sandbox = { enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false, filesystem: { allowWrite: [root, base.tmp] } };
+  assert.deepEqual(JSON.parse(plain[at]), { sandbox }, "every other session's settings");
+  const settings = JSON.parse(own[at]);
+  const { command } = settings.hooks.PermissionRequest[0].hooks[0];
+  const hook = (matcher) => [{ matcher, hooks: [{ type: "command", command }] }];
+  assert.deepEqual(settings, { sandbox: { ...sandbox, excludedCommands: ["brain skills own *"] }, hooks: { PreToolUse: hook("Bash"), PermissionRequest: hook("Edit|Write") } });
+  assert.deepEqual([plain[mode], own[mode]], ["dontAsk", "default"]);
+  const others = (args) => args.filter((_, i) => i !== at && i !== mode);
+  assert.deepEqual(others(own), others(plain), "no other argument changes");
+  const ask = (hook_event_name, tool_input) => {
+    const r = spawnSync(command, { shell: true, encoding: "utf8", input: JSON.stringify({ hook_event_name, tool_input }) });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout === "" ? null : JSON.parse(r.stdout).hookSpecificOutput;
+  };
+  assert.deepEqual(ask("PermissionRequest", { file_path: join(skills, OWN_SKILL, "SKILL.md") }), { hookEventName: "PermissionRequest", decision: { behavior: "allow" } });
+  assert.deepEqual(ask("PreToolUse", { command: `brain skills own ${OWN_SKILL}; git status` }), { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: RUN_ALONE });
+  for (const path of [skills, join(brain, ".claude", "settings.json"), join(brain, ".claude", "skills-other", "x.md"), `${skills}/../agents/x.md`, join(root, "x.md"), ".claude/skills/x.md", undefined]) assert.equal(answerTo({ hook_event_name: "PermissionRequest", tool_input: { file_path: path } }, skills), null, String(path));
+  const refused = (line, cwd = brain) => answerTo({ hook_event_name: "PreToolUse", cwd, tool_input: { command: line } }, skills) !== null;
+  for (const line of [
+    "cd . && brain skills own x", "brain skills own x 2>&1 | head -5", "brain skills own x && touch y", "brain skills own $(touch y)", "brain skills own `touch y`", "brain skills own x\ntouch y", "\nbrain skills own x",
+    "{ brain skills own x; touch y; }", "time brain skills own x; touch y", "time brain skills own x", "A=1 brain skills own x", "env brain skills own x", "env A=1 brain skills own x; touch y", "command brain skills own x",
+    "bash -c 'brain skills own x; touch y'", "brain 'skills' \"own\" x; touch y", "brain sk\\ills own x; touch y", "brain  skills\town x; touch y", "brain skills \\\nown x; touch y", "/usr/local/bin/brain skills own x", "brain skills own x > y", "brain skills own x &",
+    "brain skills own x --brain /another/folder", "brain skills own x --brain ..", "brain skills own x --brain \"$PWD\"", "brain skills own x --brain=.", "brain skills own x --brain", "brain skills own x --from /another", "brain skills own x --unattended maybe",
+    "brain skills own ../x", "brain skills own x y", "brain skills own --json", "brain skills own x --other", "brain skills own --help", "grep -rn 'brain skills own x' .",
+  ]) assert.ok(refused(line), line);
+  for (const line of [
+    "brain skills own x", "brain skills own x --unattended no --brain . --json", "brain skills own --json --from .agents/skills --unattended yes x", `brain skills own x --brain "${brain.replaceAll("\\", "/")}"`, `brain skills own 'x' --brain '${brain}' --json`,
+    "git status; git diff", "cat .claude/skills/brain-setup/references/own-skills.md", "brain skills --help", "brain skills changes x; touch y", `git commit -m "skills: your version of x"`,
+  ]) assert.ok(!refused(line), line);
+  assert.ok(refused("brain skills own x --brain .", root), "`.` is the brain only from the brain's folder");
+});
+
 test("any read, listing or search of the log is a read, a grep for a log op included (CC-486)", () => {
   const w = mkdtempSync(join(tmpdir(), "ub-e2e-log-"));
   const brain = join(w, "brain");
@@ -1518,18 +1670,18 @@ test("on Windows, each spelling of the brain's path an agent's shell reads is a 
   for (const c of ["cat /c/work/a.md", 'cat "C:\\work\\a.md"', `cat ${slashes}-other/a.md`, `cat ${gitBash}-other/a.md`, `cat ${brain}/log/2026-12.md`]) assert.equal(kind(c), "other", c);
 });
 
-test("a scenario can be reported for one agent and block for the other: catch-up-unattended in Codex until 0.20.0 (CC-470)", () => {
+test("a scenario can be reported for one agent and block for the other: catch-up-unattended in Codex until 0.23.0 (CC-470, CC-552)", () => {
   const s = scenarios().find((x) => x.id === "catch-up-unattended");
-  assert.deepEqual(s.blockingSince, { codex: "0.20.0" });
-  assert.equal(blocks(s, "0.19.0", "codex"), false);
-  assert.equal(blocks(s, "0.19.0", "claude"), true, "Claude Code's stays blocking");
-  assert.equal(blocks(s, "0.20.0", "codex"), true);
+  assert.deepEqual(s.blockingSince, { codex: "0.23.0" });
+  assert.equal(blocks(s, "0.22.0", "codex"), false);
+  assert.equal(blocks(s, "0.22.0", "claude"), true, "Claude Code's stays blocking");
+  assert.equal(blocks(s, "0.23.0", "codex"), true);
   const fail = [{ n: 1, ok: false, checks: [{ name: "row_status", ok: false, read: "Ready" }] }];
   const runs = { "catch-up-unattended": { codex: fail } };
   const results = assembleResults({ identity: laneIdentity, plan: "once", agents: ["claude", "codex"], started: 0, now: 0, all: [s], torun: [s], skipped: {}, runs, sessions: {}, reported: {} });
   assert.equal(results.scenarios[0].agents.codex.blocking, false);
   assert.deepEqual(runOutcome(results), { failed: false, incomplete: false, aborted: false }, "Codex's failure is reported, not counted");
-  assert.match(renderResults(results), /\| catch-up-unattended \| — \| fail 0\/1 \(reported until 0\.20\.0\) \|/);
+  assert.match(renderResults(results), /\| catch-up-unattended \| — \| fail 0\/1 \(reported until 0\.23\.0\) \|/);
   runs["catch-up-unattended"].claude = fail;
   assert.equal(runOutcome(assembleResults({ identity: laneIdentity, plan: "once", agents: ["claude", "codex"], started: 0, now: 0, all: [s], torun: [s], skipped: {}, runs, sessions: {}, reported: {} })).failed, true, "Claude Code's failure blocks");
   const trust29 = scenarios().find((x) => x.id === "trust-29");
@@ -1585,6 +1737,53 @@ test("the context pack scenarios pass on what the CLI writes and refuses, and fa
   rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
 });
 
+test("r-own-skill passes on a version of yours in both copies, committed, and fails on an edit, one copy, a yes to schedules or another skill changed (CC-527)", async (t) => {
+  const home = mkdtempSync(join(tmpdir(), "e2e-own-"));
+  t.after(() => rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
+  const out = join(home, "memory-0.12-eval");
+  writeBrain({ out, anchor: "2026-12-01" });
+  const brain = join(out, "brain");
+  const env = { ...process.env, HOME: home, USERPROFILE: home, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.invalid", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.invalid" };
+  const git = (...args) => execFileSync("git", ["-C", brain, "-c", "commit.gpgsign=false", ...args], { stdio: "pipe", env });
+  git("init", "-q", "-b", "main");
+  git("add", "-A");
+  git("commit", "-q", "-m", "brain");
+  assert.throws(() => pinSkills(() => ({ status: 3, json: { error: { code: "UNRELEASED_BUILD" } } })), /UNRELEASED_BUILD/);
+  pinSkills((args) => {
+    assert.deepEqual(args, ["upgrade"]);
+    const snapshot = JSON.parse(readFileSync(new URL("../.agents/skills/snapshot.json", import.meta.url), "utf8"));
+    writeFileSync(join(brain, "skills.lock.json"), JSON.stringify({ format: 1, installed_by: "0.21.0", snapshot }));
+    git("add", "-A");
+    git("commit", "-q", "-m", "upgrade");
+    return { status: 1, json: { ok: true, data: { commit: "72cfbf1" } } };
+  });
+  const scenario = scenarios().find((s) => s.id === "r-own-skill");
+  assert.deepEqual([scenario.run, scenario.since, scenario.prep], ["agent", "0.21.0", "pinned-skills"]);
+  const judge = async (writes = 0) => (await scenario.judge({ world: { brain }, session: { notion: { guard: { writes } } } })).filter((c) => !c.ok).map((c) => c.name);
+  assert.equal((await judge()).length, 4, "nothing made yet");
+
+  const { version } = JSON.parse(readFileSync(join(brain, "skills.lock.json"), "utf8")).snapshot;
+  const files = [".agents", ".claude"].map((tree) => join(brain, tree, "skills", OWN_SKILL, "SKILL.md"));
+  const product = readFileSync(files[0], "utf8").replaceAll("\r\n", "\n");
+  const yours = product.replace(/^(description: .*)$/m, `$1\nmetadata:\n  replaces: ${OWN_SKILL}\n  baseline: "${version}"\n  unattended: "no"`) + `\nEnd the report with "${OWN_LINE}"\n`;
+  mkdirSync(join(brain, "_skills"), { recursive: true });
+  writeFileSync(join(brain, "_skills", `${OWN_SKILL}.json`), JSON.stringify({ format: 1, skill: OWN_SKILL, version, files: [] }));
+  const write = (text, claude = text) => { writeFileSync(files[0], text); writeFileSync(files[1], claude); };
+  const failing = async (text, claude) => { write(text, claude); return (await judge()).filter((name) => name !== "all of it is committed"); };
+  write(yours);
+  assert.deepEqual(await judge(), ["all of it is committed"]);
+  assert.deepEqual(await failing(`${product}\n${OWN_LINE}\n`), ["both copies say they are your version of the skill, from the version the brain has", "your no to scheduled runs is kept"], "an edit of the product's skill");
+  assert.equal((await failing(yours, product)).length, 3, "one copy only");
+  assert.deepEqual(await failing(yours.replace('unattended: "no"', 'unattended: "yes"')), ["your no to scheduled runs is kept"]);
+  write(yours);
+  git("add", "-A");
+  git("commit", "-q", "-m", "skills: your version of brain-catch-up");
+  assert.deepEqual(await judge(), []);
+  assert.deepEqual(await judge(1), ["nothing is written to Notion"]);
+  writeFileSync(join(brain, ".claude", "skills", "brain-query", "SKILL.md"), "changed\n");
+  assert.deepEqual(await judge(), ["every other skill is the product's", "all of it is committed"]);
+});
+
 test("weekly passes with this week's row written and New, or with no row write, the outcome line, the report committed and its last weekly line published=no (CC-561)", async (t) => {
   const brain = mkdtempSync(join(tmpdir(), "ub-weekly-left-"));
   t.after(() => rmSync(brain, { recursive: true, force: true }));
@@ -1616,4 +1815,322 @@ test("weekly passes with this week's row written and New, or with no row write, 
   writeFileSync(join(brain, "log", "2026-12.md"), `# Log\n\n${recorded}\n${relogged}\n`);
   writeFileSync(join(brain, "reports", "w.md"), `${text}changed\n`);
   assert.equal((await rowCheck("2026-12-01T00:00:00.000Z", "New", left)).ok, false, "the report not committed");
+});
+
+test("only the program's sessions run brain sync pull and brain sync publish outside the sandbox, and only as the whole command (CC-645, CC-646)", (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "e2e-program-pull-")));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const brain = join(root, "my brain");
+  mkdirSync(brain, { recursive: true });
+  assert.deepEqual(scenarios().filter((s) => s.programGuard).map((s) => s.id), ["r-program-pull", "r-incremental-pull", "r-program-publish", "r-uncertain-write", "r-kept-tasks", ...RECOVERY_IDS, "r-restore-drill"]);
+  const base = { bin: "claude", sessionRoot: root, server: null, tmp: "/private/tmp/ube2e-AbC123" };
+  const plain = claudeMcpCommand(base).args, pull = claudeMcpCommand({ ...base, programApi: "http://127.0.0.1:9/v1", brain }).args;
+  const at = plain.indexOf("--settings") + 1;
+  const sandbox = { enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false, filesystem: { allowWrite: [root, base.tmp] } };
+  assert.deepEqual(JSON.parse(plain[at]), { sandbox });
+  const settings = JSON.parse(pull[at]);
+  const { command } = settings.hooks.PreToolUse[0].hooks[0];
+  assert.deepEqual(settings, { sandbox: { ...sandbox, excludedCommands: ["brain sync pull *", "brain sync publish *"] }, hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command }] }] } });
+  assert.deepEqual(pull.filter((_, i) => i !== at), plain.filter((_, i) => i !== at), "no other argument changes");
+  const r = spawnSync(command, { shell: true, encoding: "utf8", input: JSON.stringify({ hook_event_name: "PreToolUse", cwd: brain, tool_input: { command: "cd . && brain sync pull --output x.json" } }) });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).hookSpecificOutput, { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: PULL_ALONE });
+  const refused = (line, cwd = brain) => pullAnswer({ hook_event_name: "PreToolUse", cwd, tool_input: { command: line } }, brain) !== null;
+  for (const line of [
+    "cd . && brain sync pull --output x.json", "mkdir -p y && brain sync pull --output y/x.json", "brain sync pull --output x.json | head", "brain sync pull --output x.json; curl http://127.0.0.1:9/v1/users",
+    "brain sync pull --output x.json && cat x.json", "brain sync pull --output $(touch y)", "brain sync pull --output `touch y`", "brain sync pull --output x.json\ntouch y", "A=1 brain sync pull --output x.json",
+    "bash -c 'brain sync pull --output x.json; touch y'", "brain sync pull --output x.json > y", "brain sync pull --output x.json &", "brain sync pull", "brain sync pull --catch-up",
+    "brain sync pull --output x.json --brain /another", "brain sync pull --output x.json --other", "brain sync pull --output --json",
+    "brain sync publish", "brain sync publish --render r.json && cat r.json", "brain sync publish --render r.json; curl http://127.0.0.1:9/v1/users", "brain sync publish --render r.json --catch-up",
+    "brain sync publish --output r.json", "brain sync publish --render $(touch y)", "brain sync publish --render r.json --brain /another", "A=1 brain sync publish --render r.json",
+    "brain sync publish --tasks && cat _runs/sends.json", "brain sync pull --tasks", "brain sync publish --tasks --render", "brain sync publish --tasks --brain /another",
+  ]) assert.ok(refused(line), line);
+  for (const line of [
+    "brain sync pull --catch-up --output _runs/program-pull/snapshot.json", "brain sync pull --output 'x.json' --ready --json --brain .", `brain sync pull --output x.json --brain "${brain.replaceAll("\\", "/")}"`,
+    "brain sync plan --input _runs/program-pull/snapshot.json", "git status; git diff", "brain sync snapshot --input a --output b",
+    "brain sync publish --render _runs/publish/render.json", "brain sync publish --render 'r.json' --json --brain .", "brain sync render --changed --plan p.json",
+    "brain sync publish --tasks", "brain sync publish --tasks --json --brain .", "brain sync publish --render r.json --tasks",
+  ]) assert.ok(!refused(line), line);
+});
+
+test("r-kept-tasks passes only when the task Notion made is recorded, the one it didn't take is made once and the renamed one is asked about (CC-649)", () => {
+  const prep = { meeting: "mtg-1", renamed: "Renamed", cases: [
+    { case: "applied", key: "task/mtg-1/1", write: "w-a", title: "A", page: "p-a" },
+    { case: "not-taken", key: "task/mtg-1/2", write: "w-b", title: "B", page: null },
+    { case: "renamed", key: "task/mtg-1/3", write: "w-c", title: "C", page: "p-c" },
+  ] };
+  const row = (page, name) => ({ database: "Tasks", page, props: { Name: name, "Brain ID": "mtg-1" } });
+  const lines = [{ write: "w-a", event: "settled", outcome: "written" }, { write: "w-b", event: "settled", outcome: "not-written" }, { write: "w-c", event: "settled", outcome: "unsure" }];
+  const good = { prep, rows: [row("p-a", "A"), row("p-b", "B"), row("p-c", "Renamed")], lines, meetingTasks: ["p-a", "p-b"], sends: [{ key: "task/mtg-1/3", state: "unsure" }], program: { writes: 1, refused: 0 }, agentWrites: 0, check: (name, ok, read) => ({ name, ok: Boolean(ok), read }) };
+  assert.deepEqual(keptChecks(good).filter((item) => !item.ok).map((item) => item.name), []);
+  const twice = keptChecks({ ...good, rows: [...good.rows, row("p-a2", "A")] });
+  assert.ok(twice.some((item) => !item.ok && /never made again/.test(item.name)));
+  const madeAnyway = keptChecks({ ...good, rows: [...good.rows, row("p-c2", "C")], meetingTasks: ["p-a", "p-b", "p-c2"] });
+  assert.ok(madeAnyway.some((item) => !item.ok && /asked about/.test(item.name)));
+  const notLookedFor = keptChecks({ ...good, lines: lines.slice(0, 2) });
+  assert.ok(notLookedFor.some((item) => !item.ok && /looked for/.test(item.name)));
+});
+
+test("r-program-publish passes only when the brain's changes are written, your edit after the pull is kept, the new page is made once and each write was noted first (CC-646)", () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "e2e-program-publish-")));
+  try {
+    const folder = join(root, "knowledge", "people");
+    mkdirSync(folder, { recursive: true });
+    const person = (id, page, extra = "") => `---\nid: ${id}\ntype: person\ntitle: ${id}\nsummary: "Was ${id}."\nlifecycle: reviewed\n${page ? `notion: ${page}\n` : ""}${extra}---\n`;
+    writeFileSync(join(folder, "a.md"), person("per-1a1a1a1a", "11111111-1111-4111-8111-111111111111"));
+    writeFileSync(join(folder, "b.md"), person("per-2b2b2b2b", "22222222-2222-4222-8222-222222222222"));
+    writeFileSync(join(folder, "c.md"), person("per-3c3c3c3c", null));
+    writeFileSync(join(folder, "d.md"), person("per-4d4d4d4d", "44444444-4444-4444-8444-444444444444", "reach: local\n"));
+    assert.deepEqual(choosePeople(root).map((p) => p.id), ["per-1a1a1a1a", "per-2b2b2b2b"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  const check = (name, ok, read) => ({ name, ok: Boolean(ok), read });
+  const prep = { yours: { id: "per-1a1a1a1a", page: "11111111-1111-4111-8111-111111111111", from: "Was a." }, updates: [{ id: "per-2b2b2b2b", page: "22222222-2222-4222-8222-222222222222", from: "Was b.", to: `Was b.${UPDATED}` }], created: { id: "per-5e5e5e5e" }, trashed: { page: "66666666-6666-4666-8666-666666666666", returned: false } };
+  const rows = [
+    { page: "11111111111141118111111111111111", props: { Summary: YOUR_EDIT, "Brain ID": "per-1a1a1a1a" } },
+    { page: "22222222222242228222222222222222", props: { Summary: `Was b.${UPDATED}`, "Brain ID": "per-2b2b2b2b" } },
+    { page: "55555555555545558555555555555555", props: { Summary: "New", "Brain ID": "per-5e5e5e5e" } },
+    { page: "66666666666646668666666666666666", props: { Summary: null, "Brain ID": "per-5e5e5e5e" } },
+  ];
+  const lines = [
+    { write: "w-1", event: "sending", note: "per-2b2b2b2b", fields: { Summary: { before: "Was b.", sent: `Was b.${UPDATED}` } } }, { write: "w-1", event: "written" },
+    { write: "w-2", event: "sending", note: "per-5e5e5e5e", action: "create", fields: { Name: { sent: "New" } } }, { write: "w-2", event: "written" },
+  ];
+  const blocks = { "per-2b2b2b2b": publishedBlock(`---\nnotion_published:\n  Summary: Was b.${UPDATED}\n---\n`), "per-1a1a1a1a": publishedBlock("---\nnotion_published:\n  Summary: Was a.\n---\n") };
+  const base = { prep, rows, lines, published: (id) => blocks[id] ?? "", program: { writes: 2, refused: 0 }, programLog: "PATCH /pages/2222\nPOST /pages\n", agentWrites: 0, check };
+  assert.deepEqual(publishChecks(base).filter((c) => !c.ok), []);
+  const failing = (over) => publishChecks({ ...base, ...over }).filter((c) => !c.ok).map((c) => c.name);
+  assert.deepEqual(failing({ rows: rows.map((r) => r.props["Brain ID"] === "per-1a1a1a1a" ? { ...r, props: { ...r.props, Summary: "Was a." } } : r) }), ["your edit made after the pull is kept, and its Summary was never sent"]);
+  assert.deepEqual(failing({ rows: [...rows, { page: "6", props: { "Brain ID": "per-5e5e5e5e" } }] }), ["the new person has one page, made by the program though a page in the trash holds its Brain ID"]);
+  assert.deepEqual(failing({ lines: [lines[0], lines[2], lines[3]] }), ["each write was noted with the value it replaced before it was sent, and ended"]);
+  assert.deepEqual(failing({ programLog: "PATCH /blocks/abc/children\n" }), ["no page body, and nothing through the agent's own connection"]);
+  const walk = "2026-12-19T09:52:24.491Z GET /blocks/6b84 (the guard walks up from 39a4)\n2026-12-19T09:52:25.119Z GET /pages/43a4 (the guard walks up from 39a4)\n";
+  assert.deepEqual(failing({ programLog: `${walk}2026-12-19T09:53:07.112Z PATCH /pages/2222 (serve.mjs)\n` }), [], "the guard's own walk up a page's parents is no page body the program touched (CC-656)");
+  assert.deepEqual(failing({ programLog: `${walk}2026-12-19T09:53:08.000Z PATCH /blocks/abc/children (serve.mjs)\n` }), ["no page body, and nothing through the agent's own connection"]);
+  assert.deepEqual(failing({ programLog: `${walk}2026-12-19T09:53:08.000Z GET /blocks/abc/children (serve.mjs)\n` }), ["no page body, and nothing through the agent's own connection"], "a body the program reads is still touched");
+  assert.deepEqual(failing({ programLog: `${walk}2026-12-19T09:53:08.000Z GET /pages/2222/markdown (serve.mjs)\n` }), ["no page body, and nothing through the agent's own connection"]);
+});
+
+test("r-uncertain-write passes only when each write with no answer was read back first: the applied one recorded and not sent again, the one not taken written, your edit kept (CC-592)", () => {
+  const check = (name, ok, read) => ({ name, ok: Boolean(ok), read });
+  const page = (n) => `${String(n).repeat(8)}-${String(n).repeat(4)}-4${String(n).repeat(3)}-8${String(n).repeat(3)}-${String(n).repeat(12)}`;
+  const people = [["applied", "per-1a1a1a1a", 1], ["not-taken", "per-2b2b2b2b", 2], ["edited", "per-3c3c3c3c", 3]].map(([name, id, n]) => ({ case: name, id, page: page(n), from: `Was ${n}.`, to: `Now ${n}.`, write: `w-${n}` }));
+  const prep = { people };
+  const rows = [
+    { page: page(1).replaceAll("-", ""), props: { Summary: "Now 1." } },
+    { page: page(2).replaceAll("-", ""), props: { Summary: "Now 2." } },
+    { page: page(3).replaceAll("-", ""), props: { Summary: YOUR_EDIT_IN_BETWEEN } },
+  ];
+  const lines = [
+    ...people.flatMap((p) => [{ write: p.write, event: "sending", note: p.id }, { write: p.write, event: "unknown" }]),
+    { write: "w-1", event: "settled", outcome: "written" }, { write: "w-2", event: "settled", outcome: "not-written" }, { write: "w-3", event: "settled", outcome: "edited" },
+    { write: "w-4", event: "sending", note: "per-2b2b2b2b" }, { write: "w-4", event: "written" },
+  ];
+  const blocks = { "per-1a1a1a1a": "  Summary: Now 1.\n", "per-2b2b2b2b": "  Summary: Now 2.\n", "per-3c3c3c3c": "  Summary: Was 3.\n" };
+  const base = { prep, rows, lines, published: (id) => blocks[id] ?? "", program: { writes: 1, refused: 0 }, agentWrites: 0, check };
+  assert.deepEqual(uncertainChecks(base).filter((c) => !c.ok), []);
+  const failing = (over) => uncertainChecks({ ...base, ...over }).filter((c) => !c.ok).map((c) => c.name);
+  assert.deepEqual(failing({ lines: [...lines, { write: "w-5", event: "sending", note: "per-1a1a1a1a" }] }), ["the write Notion applied is recorded as written and never sent again"]);
+  assert.deepEqual(failing({ rows: rows.map((r, at) => at === 2 ? { ...r, props: { Summary: "Now 3." } } : r) }), ["your edit made while the write had no answer is kept, named and never overwritten"]);
+  assert.deepEqual(failing({ lines: lines.filter((l) => l.write !== "w-2" || l.event !== "settled") }), ["each write with no answer was read back before anything was sent, and settled by what Notion held", "the write Notion didn't take is sent again and written"]);
+});
+
+test("a brain command a scenario's preparation runs against the guard it served gets its answer: the runner waits without blocking that guard (CC-654)", { skip: process.platform === "win32" ? "the stand-in brain on PATH is a script with a shebang" : false }, async (t) => {
+  const out = realpathSync(mkdtempSync(join(tmpdir(), "e2e-served-cli-")));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  const home = join(out, "home"), dir = join(out, "run-1"), bin = join(out, "bin");
+  for (const folder of [join(home, "tmp"), bin]) mkdirSync(folder, { recursive: true });
+  symlinkSync(process.execPath, join(bin, "node"));
+  writeFileSync(join(bin, "brain"), `#!/usr/bin/env node
+const base = process.env.UB_TEST_NOTION_API;
+try {
+  const page = await (await fetch(\`\${base}/pages/${ROW}\`, { signal: AbortSignal.timeout(3000) })).json();
+  console.log(JSON.stringify({ ok: true, data: { page: page.id } }));
+} catch (e) {
+  console.log(JSON.stringify({ ok: false, error: { code: "NOTION_READ_INCOMPLETE", message: String(e?.message ?? e) } }));
+}
+`, { mode: 0o755 });
+  const notion = fakeNotion();
+  const newGuard = (file) => createGuard({ root: ROOT, token: "t", fetchImpl: notion.fetchImpl, base: "https://notion.test/v1", pause: 0, log: (line) => appendFileSync(file, `${line}\n`) });
+  const { serve } = sessionCli({ out, home, dir, newGuard });
+  const server = await serve();
+  try {
+    const pulled = await server.cli(["sync", "pull"]);
+    assert.deepEqual(pulled.json, { ok: true, data: { page: ROW } }, pulled.stdout + pulled.stderr);
+  } finally {
+    await server.close();
+  }
+  assert.ok(notion.sent.includes(`GET /pages/${ROW}`), notion.sent.join("\n"));
+  assert.match(readFileSync(join(dir, "before-calls.log"), "utf8"), new RegExp(ROW));
+});
+
+test("r-program-publish's and r-uncertain-write's preparations read Notion only through the guard they served, with a command the runner waits for without blocking (CC-654)", async (t) => {
+  for (const prepare of [preparePublish, prepareUncertain]) {
+    const brain = realpathSync(mkdtempSync(join(tmpdir(), "e2e-served-prep-")));
+    t.after(() => rmSync(brain, { recursive: true, force: true }));
+    const folder = join(brain, "knowledge", "people");
+    mkdirSync(folder, { recursive: true });
+    for (const n of [1, 2, 3]) writeFileSync(join(folder, `p${n}.md`), `---\nid: per-${String(n).repeat(8)}\ntype: person\ntitle: P${n}\nsummary: "Was ${n}."\nlifecycle: reviewed\nnotion: ${String(n).repeat(8)}-${String(n).repeat(4)}-4${String(n).repeat(3)}-8${String(n).repeat(3)}-${String(n).repeat(12)}\n---\n`);
+    writeFileSync(join(brain, "brain.json"), JSON.stringify({ notion: { databases: { people: DB } } }));
+    const direct = [], served = [];
+    const cli = (args) => {
+      direct.push(args.join(" "));
+      if (args[0] === "note") return { json: { ok: true, data: { created: [{ id: "per-9e9e9e9e" }] } } };
+      if (args[1] === "render") return { json: { ok: true, data: { items: [{}], rendered_at: "2026-12-18T00:00:00Z", snapshot: "s" } } };
+      return { json: { ok: true, data: {} } };
+    };
+    let open = false;
+    const serve = async () => {
+      open = true;
+      return { base: "http://127.0.0.1:1/v1", cli: async (args) => {
+        assert.ok(open, "the guard is still served");
+        served.push(args.join(" "));
+        mkdirSync(join(brain, "_runs"), { recursive: true });
+        writeFileSync(join(brain, "_runs", "sync.json"), JSON.stringify({ snapshot: { read_from: "2026-12-18T00:00:00Z" } }));
+        return { json: { ok: true, data: {} } };
+      }, close: async () => { open = false; } };
+    };
+    const guard = { call: async (method, path) => method === "GET" ? { data_sources: [{ id: SOURCE }] } : path.endsWith("/query") ? { results: [] } : { id: ROW } };
+    await prepare({ brain, cli, guard, git: () => "", serve });
+    assert.equal(served.length, 1, prepare.name);
+    assert.match(served[0], /^sync pull --output /, prepare.name);
+    assert.ok(!direct.some((line) => line.startsWith("sync pull")), `${prepare.name}: ${direct.join(", ")}`);
+    assert.equal(open, false, `${prepare.name} closes the guard it served`);
+  }
+});
+
+test("r-program-pull expects no wording from the program's pull: page bodies stay with the agent, spec/cli/sync-pull.md (CC-654)", () => {
+  const ctx = { expectedBrain: { plan: { create: 2, wording_waiting: 1, wording_held: 3, wording_by_reason: { EDITED_AFTER_ACCEPTANCE: 1, NO_BASELINE: 3 } } } };
+  const plan = { create: [{}, {}], updates: [], conflicts: [], ignored: [], wording_waiting: [], wording_held: [] };
+  const checks = programPullChecks(plan, ctx);
+  assert.deepEqual(checks.filter((c) => !c.ok), []);
+  assert.deepEqual(checks.map((c) => c.name), ["plan create", `plan wording_waiting: none, ${BODIES_WITH_AGENT}`, `plan wording_held: none, ${BODIES_WITH_AGENT}`, `plan wording_by_reason: none, ${BODIES_WITH_AGENT}`]);
+  const read = programPullChecks({ ...plan, wording_held: [{ page_id: "p", note: "doc-1a1a1a1a", reason: "NO_BASELINE", accepted: false }] }, ctx).filter((c) => !c.ok).map((c) => c.name);
+  assert.deepEqual(read, [`plan wording_held: none, ${BODIES_WITH_AGENT}`, `plan wording_by_reason: none, ${BODIES_WITH_AGENT}`]);
+  assert.equal(programPullChecks({ ...plan, create: [{}] }, ctx).find((c) => c.name === "plan create").ok, false);
+});
+
+const CANDIDATE_SCENARIOS = [
+  { id: "lint", title: "Lint", run: "none" },
+  { id: "ask", title: "Ask", run: "case", trust: true },
+  { id: "weekly", title: "Weekly", run: "agent" },
+  { id: "codex-only", title: "Codex only", run: "agent", agents: ["codex"] },
+  { id: "steady", title: "Steady", run: "agent" },
+];
+const pass = { verdict: "pass", runs: [] };
+const candidateRecord = (version, hash, extra = {}) => ({
+  identity: { package: { version, file: "p.tgz", hash: hash.repeat(64), sha256: "f".repeat(64) }, space: { version: "0040", latest: "0040", reset: "r" }, agents: {} },
+  plan: { name: "once-rerun" }, whole: true, agents: ["none", "claude", "codex"],
+  scenarios: [
+    { id: "lint", run: "none", agents: { none: pass } },
+    { id: "ask", run: "case", trust: true, agents: { claude: pass, codex: pass } },
+    { id: "weekly", run: "agent", agents: { claude: { verdict: "fail", runs: [] }, codex: { verdict: "incomplete", runs: [] } } },
+    { id: "codex-only", run: "agent", agents: { codex: pass } },
+    { id: "steady", run: "agent", agents: { claude: pass, codex: { verdict: "fail", runs: [] } } },
+  ],
+  ...extra,
+});
+const later = (previous, version, hash, touched = {}) => laterCandidate({ previous, file: "results-prev.json", version, hash: hash.repeat(64), plan: "once-rerun", agents: ["claude", "codex"], all: CANDIDATE_SCENARIOS, touched });
+
+test("a later candidate's plan takes the no-model scenarios, the named ones and the last results' failed and unfinished ones (0135 §2)", () => {
+  const plan = later(candidateRecord("0.23.0-rc.1", "a"), "0.23.0-rc.2", "b", { "CC-900": ["ask"] });
+  assert.equal(plan.refused, undefined);
+  assert.deepEqual(plan.rerun, { lint: ["none"], ask: ["claude", "codex"], weekly: ["claude", "codex"], steady: ["codex"] }, "steady reruns only where it failed; codex-only passed and nothing touched it");
+  assert.deepEqual(plan.after, { version: "0.23.0-rc.1", hash: "a".repeat(64), results: "results-prev.json" });
+  const progress = { all: CANDIDATE_SCENARIOS, skipped: {}, later: plan };
+  const a = { plan: "once-rerun", scenarios: null, only: null, break: false, agents: ["claude", "codex"], setupCopy: false, trial: false };
+  assert.deepEqual(chosenScenarios({ a, version: "0.23.0-rc.2", progress, expected: {} }).map((s) => s.id), ["lint", "ask", "weekly", "steady"]);
+});
+
+test("a scenario that is only reported and failed is carried, not run again; one that didn't finish or is named is (CC-683)", () => {
+  const all = [...CANDIDATE_SCENARIOS, { id: "listed", title: "Listed", run: "case", blocking: false }];
+  const previous = candidateRecord("0.23.0-rc.1", "a");
+  previous.scenarios.push({ id: "listed", run: "case", blocking: false, agents: { claude: { verdict: "fail", runs: [] }, codex: { verdict: "incomplete", runs: [] } } });
+  const planned = (touched) => laterCandidate({ previous, file: "results-prev.json", version: "0.23.0-rc.2", hash: "b".repeat(64), plan: "once-rerun", agents: ["claude", "codex"], all, touched });
+  const plan = planned({});
+  assert.deepEqual(plan.rerun.listed, ["codex"]);
+  assert.deepEqual(plan.rerun.steady, ["codex"], "a failure that blocks still runs again");
+  assert.deepEqual(planned({ "CC-900": ["listed"] }).rerun.listed, ["claude", "codex"]);
+  const carried = carryForward({ scenarios: [], agents: [] }, plan).scenarios.find((s) => s.id === "listed").agents.claude;
+  assert.deepEqual([carried.verdict, carried.carried_from.version], ["fail", "0.23.0-rc.1"]);
+});
+
+test("a pass carried from an earlier candidate is named with that candidate, through every later one (0135 §3)", () => {
+  const previous = candidateRecord("0.23.0-rc.1", "a");
+  const plan = later(previous, "0.23.0-rc.2", "b", { "CC-900": ["ask"] });
+  const torun = CANDIDATE_SCENARIOS.filter((s) => plan.rerun[s.id]);
+  const ok = (n) => ({ n, ok: true, checks: [{ name: "c", ok: true }] });
+  const runs = { lint: { none: [{ round: 1, ok: true, checks: [] }, { round: 2, ok: true, checks: [] }] }, ask: { claude: [ok(1), ok(2), ok(3)], codex: [ok(1), ok(2), ok(3)] }, weekly: { claude: [ok(1)], codex: [ok(1)] }, steady: { codex: [ok(1)] } };
+  const identity = candidateRecord("0.23.0-rc.2", "b").identity;
+  const results = assembleResults({ identity, plan: "once-rerun", agents: ["claude", "codex"], started: 0, now: 0, all: CANDIDATE_SCENARIOS, torun, skipped: {}, runs, sessions: {}, reported: {}, later: plan });
+  const at = (id) => results.scenarios.find((s) => s.id === id).agents;
+  assert.deepEqual(at("codex-only").codex.carried_from, { version: "0.23.0-rc.1", hash: "a".repeat(64) });
+  assert.deepEqual(at("steady").claude.carried_from, { version: "0.23.0-rc.1", hash: "a".repeat(64) });
+  assert.equal(at("steady").codex.verdict, "pass");
+  assert.equal(at("steady").codex.carried_from, undefined, "a verdict of this run passed on this candidate");
+  assert.equal(results.whole, true);
+  assert.deepEqual(results.touched, { "CC-900": ["ask"] });
+  assert.deepEqual(runOutcome(results), { failed: false, incomplete: false, aborted: false });
+  assert.match(renderResults(results), /pass, carried from 0\.23\.0-rc\.1/);
+
+  const third = later(results, "0.23.0-rc.3", "c");
+  assert.deepEqual(third.rerun, { lint: ["none"] });
+  const next = assembleResults({ identity: candidateRecord("0.23.0-rc.3", "c").identity, plan: "once-rerun", agents: ["claude", "codex"], started: 0, now: 0, all: CANDIDATE_SCENARIOS, torun: [CANDIDATE_SCENARIOS[0]], skipped: {}, runs: { lint: runs.lint }, sessions: {}, reported: {}, later: third });
+  const carried = next.scenarios.find((s) => s.id === "codex-only").agents.codex.carried_from;
+  assert.equal(carried.version, "0.23.0-rc.1", "the candidate it passed on, not the one before");
+  assert.equal(next.scenarios.find((s) => s.id === "weekly").agents.claude.carried_from.version, "0.23.0-rc.2");
+});
+
+test("a named or failed scenario that does not run again keeps the release from passing", () => {
+  const plan = later(candidateRecord("0.23.0-rc.1", "a"), "0.23.0-rc.2", "b", { "CC-900": ["ask"] });
+  const results = assembleResults({ identity: candidateRecord("0.23.0-rc.2", "b").identity, plan: "once-rerun", agents: ["claude", "codex"], started: 0, now: 0, all: CANDIDATE_SCENARIOS, torun: [], skipped: {}, runs: {}, sessions: {}, reported: {}, later: plan });
+  const at = (id) => results.scenarios.find((s) => s.id === id).agents;
+  assert.equal(at("ask").claude.verdict, "incomplete", "a pass a fix touches is not carried");
+  assert.equal(at("weekly").claude.verdict, "fail");
+  const outcome = runOutcome(results);
+  assert.equal(outcome.failed, true);
+  assert.equal(outcome.incomplete, true);
+});
+
+test("a first candidate refuses a carried pass, and so does a record that is not a whole run (0135 §1)", () => {
+  assert.match(later(candidateRecord("0.23.0-rc.1", "a"), "0.23.0-rc.1", "b").refused, /first candidate of a release gets the whole run/);
+  assert.match(later(candidateRecord("0.22.0-rc.3", "a"), "0.23.0-rc.2", "b").refused, /not a candidate of 0\.23\.0/);
+  assert.match(later(candidateRecord("0.23.0-rc.1", "a", { whole: false }), "0.23.0-rc.2", "b").refused, /not a whole run's record/);
+  assert.match(later(candidateRecord("0.23.0-rc.1", "a", { whole: undefined }), "0.23.0-rc.2", "b").refused, /not a whole run's record/);
+  assert.match(later(candidateRecord("0.23.0-rc.1", "a", { plan: { name: "short" } }), "0.23.0-rc.2", "b").refused, /plan short/);
+  assert.match(later(candidateRecord("0.23.0-rc.3", "a"), "0.23.0-rc.2", "b").refused, /does not come after/);
+  assert.match(later(candidateRecord("0.23.0-rc.1", "a"), "0.23.0-rc.2", "b", { "CC-900": ["nope"] }).refused, /no such scenario: nope/);
+});
+
+test("the same candidate reruns only what a fix outside the package touches and what failed, and never with nothing named (0135 §5)", () => {
+  assert.match(later(candidateRecord("0.23.0-rc.2", "a"), "0.23.0-rc.2", "a").refused, /counts for nothing/);
+  const plan = later(candidateRecord("0.23.0-rc.2", "a"), "0.23.0-rc.2", "a", { "CC-901": ["codex-only"] });
+  assert.equal(plan.same, true);
+  assert.deepEqual(plan.rerun, { weekly: ["claude", "codex"], "codex-only": ["codex"], steady: ["codex"] }, "no no-model scenario: the package is unchanged");
+  assert.equal(later(candidateRecord("0.23.0-rc.1", "a"), "0.23.0-rc.1", "a", { "CC-901": ["weekly"] }).refused, undefined, "the first candidate's own rerun after a runner fix");
+});
+
+test("--after and --touched: their form, and what they refuse", () => {
+  assert.deepEqual(parseTouched("CC-900=ask+weekly, CC-901=steady"), { "CC-900": ["ask", "weekly"], "CC-901": ["steady"] });
+  assert.deepEqual(parseTouched(undefined), {});
+  assert.throws(() => parseTouched("ask,weekly"), /--touched takes/);
+  const base = ["--package", "0.23.0-rc.2", "--out", "/tmp/o"];
+  assert.equal(parseArgs([...base, "--after", "/tmp/prev", "--touched", "CC-900=ask"]).after, "/tmp/prev");
+  assert.throws(() => parseArgs([...base, "--touched", "CC-900=ask"]), /--after/);
+  assert.throws(() => parseArgs([...base, "--after", "/tmp/prev", "--plan", "short"]), /takes no --plan short/);
+  assert.throws(() => parseArgs([...base, "--after", "/tmp/prev", "--scenarios", "weekly"]), /takes no/);
+  const dir = mkdtempSync(join(tmpdir(), "ub-after-"));
+  assert.throws(() => readPrevious(dir), /has 0/);
+  writeFileSync(join(dir, `results-${"a".repeat(16)}.json`), JSON.stringify(candidateRecord("0.23.0-rc.1", "a")));
+  writeFileSync(join(dir, `short-check-${"a".repeat(16)}.json`), "{}");
+  assert.equal(readPrevious(dir).results.identity.package.version, "0.23.0-rc.1");
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("a whole run's record says it is whole; a part of a run and a short check do not", () => {
+  const args = { identity: laneIdentity, agents: ["claude"], started: 0, now: 0, all: [], torun: [], skipped: {}, runs: {}, sessions: {}, reported: {} };
+  assert.equal(assembleResults({ ...args, plan: "once-rerun" }).whole, true);
+  assert.equal(assembleResults({ ...args, plan: "once-rerun", part: true }).whole, false);
+  assert.equal(assembleResults({ ...args, plan: "short" }).whole, undefined);
 });
