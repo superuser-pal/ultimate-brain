@@ -4,6 +4,7 @@ import { compareCodePoints, type Note } from "./notes.ts";
 import { activeOrUnsynced, live } from "./structure.ts";
 import { NOTE_ID } from "./suppressions.ts";
 import { belongsToProject, currentDecisions, formatFactKey, RECENT_DECISIONS, someoneElses, unansweredQuestions } from "./views.ts";
+import { ADDRESSES } from "../text/words.ts";
 
 export interface KeyNote { id: string; path: string; title: string }
 export interface KeyDecision extends KeyNote { date: string; assessment: string }
@@ -23,7 +24,6 @@ export interface KeyItems { areas: KeyArea[]; projects: KeyProject[]; people: Ke
 export interface KeyLayer extends KeyItems { withheld: number }
 export interface KeyRule { rule: number; text: string }
 
-const DROP_FOLDER = "Drop folder:";
 const PRIORITIES = ["High", "Medium", "Low"];
 
 export function selectKeyLayer(notes: readonly Note[], eligible: (note: Note) => boolean, config: Record<string, unknown>, carried: CarriedText): KeyLayer {
@@ -36,7 +36,7 @@ export function selectKeyLayer(notes: readonly Note[], eligible: (note: Note) =>
 }
 
 export function keyRules(lines: readonly string[]): KeyRule[] {
-  return lines.map((text, index) => ({ rule: index + 1, text })).filter(({ text }) => !text.startsWith(DROP_FOLDER));
+  return lines.map((text, index) => ({ rule: index + 1, text })).filter(({ text }) => !text.startsWith(ADDRESSES.drop_folder));
 }
 
 function idsIn({ areas, projects, people }: KeyItems): Set<string> {

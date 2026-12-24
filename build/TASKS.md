@@ -929,7 +929,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Output:** the 186 texts (1,969 words) of these files.
 **Acceptance:** with no language set, every existing test passes and no expected text changes; the English-unchanged check finds each moved text byte for byte; the files are listed in the task's hardcoded-text test, which passes; a text with a length limit fits it in Spanish; no Spanish outside `src/text/`; the secret scan's commit hook runs under both languages, and an English brain's hook file keeps its bytes.
 
-### CC-692 · Findings, clean-up and decisions in Spanish · `todo`
+### CC-692 · Findings, clean-up and decisions in Spanish · `in progress`
 **Release:** 0.24.0
 **Changelog:** What the brain finds, cleans up and asks you to decide is in Spanish when you choose it.
 **Output:** the 251 texts (1,358 words) of these files. Clean-up titles are saved in Git and read again ("Merge X" becomes "Merged X"), so both languages' verbs are read for good. The headings of a note stay English.
