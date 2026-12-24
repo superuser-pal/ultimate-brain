@@ -409,6 +409,16 @@ A report remembers what the notes it cites said when it was written. When one of
 
 Ask your agent "report on Maria López" or "everything about Acme" for a report about a person or an organisation: who they are, what you agreed, what is open, what they said and when, your last contact, and what the brain doesn't know. It is made in the session, from your notes only, and goes to Documents like any report.
 
+### When someone else can edit your Notion space
+
+Setup asks you once: "Can anyone else edit your Notion space?" It matters for one thing. A tick in the weekly row doesn't prove who made it, so when others can edit your space, a ticked change to a fact waits for you.
+
+Example: someone ticks "Set Atlas's budget to 95,000" and sets the row Ready. Monday's scheduled run leaves the fact as it is. When you next say "catch up", your agent asks: "C3 was ticked: change Atlas's budget from 80,000 to 95,000?" Say yes and it is changed; say no and it isn't asked again. Everything else you tick works the same as before.
+
+- **Only you can edit it?** Then your ticks on facts are applied by the next run, scheduled or not.
+- **You haven't answered yet?** Your brain treats the space as shared until you do. After an upgrade, your agent asks the first time a ticked fact is waiting.
+- **It changed?** Tell your agent: "my assistant can edit my Notion space now", or "only I can edit it now".
+
 ### What else the weekly row tells you
 
 The weekly row can add a few lines of information under Your week. None of them needs a tick, and none changes anything:
@@ -854,6 +864,7 @@ Your brain's settings file, `brain.json`, can hold settings that an earlier vers
 |---|---|---|
 | 0.24.0 | `settings.language` | the language your brain speaks to you |
 | 0.24.0 | `notion.language` | the language your Notion space was made in |
+| 0.24.0 | `notion.shared` | whether anyone else can edit your Notion space |
 | 0.23.0 | `notion.tasks.properties.agent` | the Agent field of your tasks, for tasks for the brain |
 | 0.23.0 | `settings.schedule.catch_up.model`, `settings.schedule.weekly_review.model` | a scheduled job's own model |
 | 0.23.0 | `settings.unattended.max_usd` | the spending ceiling of the scheduled catch-up |
@@ -870,6 +881,7 @@ You don't need to look up which settings you have: each command below does nothi
 cd ~/brain
 brain config unset settings.language
 brain config unset notion.language
+brain config unset notion.shared
 brain config unset notion.tasks.properties.agent
 brain config unset settings.schedule.catch_up.model
 brain config unset settings.schedule.weekly_review.model
@@ -885,7 +897,7 @@ brain config unset settings.unattended.max_usd
 
 **4. Say "save my changes".** The changes go in one commit, and your backup gets it. Nothing earlier in your brain's history is changed.
 
-**5. Check:** `brain config get notion` lists no `language` and no `agent`, and for a version before 0.22.0 neither `token` nor `properties`. Your other settings stay as they were, and so does the saved sign-in for scheduled runs. If you keep the schedule, both jobs use its one model.
+**5. Check:** `brain config get notion` lists no `language`, no `shared` and no `agent`, and for a version before 0.22.0 neither `token` nor `properties`. Your other settings stay as they were, and so does the saved sign-in for scheduled runs. If you keep the schedule, both jobs use its one model.
 
 Then go back as [above](#going-back-to-an-earlier-version): undo the upgrade commit and install the older version.
 

@@ -457,6 +457,10 @@
           "enum": ["en", "es"],
           "default": "en"
         },
+        "shared": {
+          "description": "The user's answer to whether anyone else can edit the Notion space (decision 0181 §5, §9; spec/weekly-review.md §15.4). Only false lets a ticked change to a fact be applied without the user's session. Absent: never answered, counts as shared.",
+          "type": "boolean"
+        },
         "template_version": {
           "description": "The number of the last Notion migration the user's space includes (decision 0078, spec/setup.md §9). Absent: unknown.",
           "type": "string",
