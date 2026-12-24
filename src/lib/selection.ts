@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { staysEnglish } from "../text/language.ts";
+import { staysEnglish, type Language } from "../text/language.ts";
 import { NEAR_SELECTION, NOTICE_AS_EDITED, NOTICE_OPENING } from "../text/minutes.ts";
 import { MINUTES, MINUTES_PREFIXES, readPattern, SCOPE, SELECTION, wordRead } from "../text/words.ts";
 
@@ -125,12 +125,37 @@ export function nearSelectionLine(text: string): boolean {
   return near(label, SELECTION_LABELS, 2) && (startsNearSpanishToken(value) || near(value, TOKENS, 3) || TOKENS.some((token) => value.startsWith(token)));
 }
 
+const AFTER_THE_LAST_QUOTE = /(?:“[^“”"]+[”"]|"[^“”"]+"|«[^«»]+»)[^“”„‟"«»‹›「」『』〝〞‘’‚‛'`´<>]*$/;
+
+function isControl(part: string): boolean {
+  const label = folded(part.split(/[:—–]|\s-\s/)[0] ?? "");
+  return near(label, TOKENS, 2) || near(label, SPANISH_TOKENS, 2) || SPANISH_WHOLE_PART.test(label) || nearSelectionLine(part);
+}
+
 export function quotesControl(text: string): boolean {
   const parts = text.split(QUOTE_MARKS);
-  return parts.length > 1 && parts.some((part) => {
-    const label = folded(part.split(/[:—–]|\s-\s/)[0] ?? "");
-    return near(label, TOKENS, 2) || near(label, SPANISH_TOKENS, 2) || SPANISH_WHOLE_PART.test(label) || nearSelectionLine(part);
-  });
+  return parts.length > 1 && parts.some(isControl);
+}
+
+export function controlInMarks(text: string): boolean {
+  const parts = text.split(QUOTE_MARKS).slice(1);
+  if (AFTER_THE_LAST_QUOTE.test(text)) parts.pop();
+  return parts.some(isControl);
+}
+
+const SPANISH_LAST_WORDS = SPANISH_TOKENS.map((token) => token.split(" ").at(-1)!);
+const languageOf = (text: string): Language => (folded(text).split(/[^\p{L}]+/u).some((word) => near(word, SPANISH_LAST_WORDS, 2)) ? "es" : "en");
+const TOGGLE = MINUTES.for_the_brain;
+
+export function markedOnItem(line: string, id: string, lean: boolean): string {
+  const only = SELECTION.meeting_only[languageOf(line)];
+  return staysEnglish(`a control in quotation marks is not read: ${line.slice(0, 80)} — write ${lean ? `${only}: [${id}] "…" in the ${TOGGLE.en} toggle` : `[${id}] ${only}: …`}, with no quotation marks around the words`);
+}
+
+export function titleControl(line: string, id: string, lean: boolean): string {
+  const language = languageOf(line);
+  const choice = `${SELECTION.selection[language]}: ${SELECTION.meeting_only[language]}`;
+  return staysEnglish(`a selection token in a subject title is not a control: ${line.slice(0, 80)} — to leave the subject out, write ${lean ? `[${id}] ${choice} in the ${TOGGLE[language]} toggle` : `${choice} on the line under it`}; to keep it, take those words out of the title`);
 }
 
 export function holdsControl(text: string): boolean {
@@ -153,10 +178,10 @@ export function nearDependsOn(text: string): boolean {
   return NEAR_DEPENDS.test(withoutQuotes(text)) || NEAR_DEPENDS.test(unmarked) || DEPENDS.test(unmarked);
 }
 
-export function unreadQuote(text: string): { unread?: string } {
+export function unreadQuote(text: string, line: string): { unread?: string } {
   const outside = withoutQuotes(text.replaceAll("|", " "));
   const cut = [...text.matchAll(QUOTE)].some((match) => match[1] !== undefined && /^\s/.test(match[1]) !== /\s$/.test(match[1]));
-  return cut || UNREAD_MARK.test(outside) || NESTED_STRAIGHT.test(text) || SINGLE_BESIDE_A_QUOTE.test(outside) ? { unread: normalize(text) } : {};
+  return cut || UNREAD_MARK.test(outside) || NESTED_STRAIGHT.test(text) || SINGLE_BESIDE_A_QUOTE.test(outside) ? { unread: normalize(line) } : {};
 }
 
 export function controlLike(text: string): boolean {
@@ -361,17 +386,18 @@ export function parseSummary(markdown: string): Summary {
       if (depends !== null) rest = rest.slice(0, depends.index).trim();
       const anchors = anchorsOf(rest);
       const text = normalize(rest.replace(QUOTE, ""));
-      const entry = { id: item[1] ?? "", subject: current?.id ?? null, explicit, waiting_on: waiting !== null, text, anchors, ...unreadQuote(rest), depends_on: dependsOn, line };
+      const entry = { id: item[1] ?? "", subject: current?.id ?? null, explicit, waiting_on: waiting !== null, text, anchors, ...unreadQuote(rest, line), depends_on: dependsOn, line };
       if (group === "quick") quickItems.push(entry);
       else { items.push(entry); lastItem = item[1] ?? null; }
-      if ((token === null && looksLikeToken(rest)) || controlLike(text) || mixedScript(rest) || quotesControl(rest) || holdsControl(withoutQuotes(rest)) || nearDependsOn(rest)) problems.push({ code: "SELECTION_UNREADABLE", id: item[1] ?? null, reason: staysEnglish(`unreadable item token: ${rest.slice(0, 40)}`) });
+      if (controlInMarks(rest)) problems.push({ code: "SELECTION_UNREADABLE", id: item[1] ?? null, reason: markedOnItem(line, item[1] ?? "", false) });
+      else if ((token === null && looksLikeToken(rest)) || controlLike(text) || mixedScript(rest) || quotesControl(rest) || holdsControl(withoutQuotes(rest)) || nearDependsOn(rest)) problems.push({ code: "SELECTION_UNREADABLE", id: item[1] ?? null, reason: staysEnglish(`unreadable item token: ${rest.slice(0, 40)}`) });
     } else if (subject !== null) {
       lines.push(line);
       current = { id: subject[1] ?? "", title: normalize(subject[2] ?? ""), selection: "use", raw: null };
       group = null;
       lastItem = null;
       subjects.push(current);
-      if (controlLike(current.title) || mixedScript(current.title)) problems.push({ code: "SELECTION_UNREADABLE", id: current.id, reason: staysEnglish(`a selection token in a subject title is not a control: ${current.title.slice(0, 40)}`) });
+      if (controlLike(current.title) || mixedScript(current.title)) problems.push({ code: "SELECTION_UNREADABLE", id: current.id, reason: titleControl(line, current.id, false) });
     } else if (choice !== null && current !== null) {
       lines.push(line);
       const value = selectionOf(choice[1] ?? "");
@@ -467,7 +493,7 @@ export function planExtract(summary: Summary, transcript: string): Plan {
       if (included) quotes.push({ item: item.id, anchor: null, result: "unplaced", reason: staysEnglish("no quote") });
       else { broken.add(item.id); problems.push({ code: "SELECTION_UNMAPPABLE", id: item.id, reason: staysEnglish("no anchor") }); }
     }
-    if (!included && item.unread !== undefined) { broken.add(item.id); problems.push({ code: "SELECTION_UNMAPPABLE", id: item.id, reason: staysEnglish(`a quote that can't be read: ${item.unread.slice(0, 80)}`) }); }
+    if (!included && item.unread !== undefined) { broken.add(item.id); problems.push({ code: "SELECTION_UNMAPPABLE", id: item.id, reason: staysEnglish(`a quote that can't be read, in an item to leave out: ${item.unread.slice(0, 120)} — write each of its quotes as "…", and no other quotation mark on the line`) }); }
     for (const anchor of item.anchors) {
       const hits = paras.filter((entry) => entry.text.includes(anchor));
       if (hits.length === 1) { found.push(hits[0]?.n ?? 0); continue; }

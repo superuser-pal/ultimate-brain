@@ -16,7 +16,7 @@ import { MINUTES, MINUTES_PREFIXES, SCOPE, SELECTION } from "../src/text/words.t
 import { brain, fixtureCopy } from "./helpers.ts";
 import { toSpanish } from "./spanish-minutes.ts";
 
-const ENGLISH_GONE = ["use in brain", "<details><summary>Transcript</summary>\n\n${}\n\n</details>"];
+const ENGLISH_GONE = ["use in brain", "a selection token in a subject title is not a control: ${}", "<details><summary>Transcript</summary>\n\n${}\n\n</details>"];
 
 const ROOT = join(import.meta.dirname, "..");
 const read = (path: string): string => readFileSync(join(ROOT, path), "utf8");
@@ -44,7 +44,7 @@ function isReadAsExcluded(minutes: string, name: string): void {
 }
 
 test("the files of this area take their words from src/text and hold no text of their own", () => {
-  assert.equal(ENGLISH_GONE.length, 2);
+  assert.equal(ENGLISH_GONE.length, 3);
   for (const path of ["src/lib/selection.ts", "src/lib/minutes-row.ts"]) assert.match(read(path), /from "\.\.\/text\/minutes\.ts"/, path);
   for (const path of ["src/lib/lean-minutes.ts", "src/lib/default-title.ts"]) assert.match(read(path), /from "\.\.\/text\/words\.ts"/, path);
   assert.doesNotMatch(read("src/lib/minutes-check.ts"), /text\//, "only the agent reads the check, in English");
@@ -192,6 +192,22 @@ test("a control in quotation marks is read on a Selection line, and stops the in
     }
   }
   assert.equal(planOf(inline("- [s2.i1] Ana dijo “solo la reunión del lunes cuenta” “cifra secreta”")).ok, true, "a longer quote that holds the words is a quote");
+});
+
+test("the reason of a control in quotation marks holds the line and what to write, in the control's own language", () => {
+  const says = (minutes: string, ...words: string[]) => {
+    const { problems } = planOf(minutes);
+    assert.ok(problems.some((problem) => words.every((word) => problem.reason.includes(word))), `${words.join(" and ")} in ${JSON.stringify(problems)}`);
+  };
+  for (const { label, out, toggle } of CONTROLS) {
+    says(inline(`- [s2.i1] «${out}»: La cifra “cifra secreta”`), `[s2.i1] «${out}»: La cifra`, `write [s2.i1] ${out}: …`);
+    says(lean({ toggle: `[s2.i1] "${out}": “cifra secreta”` }), `[s2.i1] "${out}"`, `write ${out}: [s2.i1] "…"`);
+    says(lean({ toggle: `"${out}": [s2.i1] “cifra secreta”` }), `"${out}": [s2.i1]`, `write ${out}: [s2.i1] "…"`);
+    says(lean({ line: `- La cifra "${out}" [s2.i1]` }), `La cifra "${out}"`, `write ${out}: [s2.i1] "…"`);
+    says(inline("- [s2.i1] La cifra “cifra secreta”", `Dinero "${out}"`), `Dinero "${out}"`, `write ${label}: ${out} on the line under it`);
+    says(lean({ title: `## Dinero "${out}" [s2]` }), `Dinero "${out}"`, `write [s2] ${label}: ${out} in the ${toggle} toggle`);
+  }
+  says(lean({ toggle: "[s2] Selección: Solo la reunión\n[s2.i1] “plan es público” “cifra secreta" }), "“cifra secreta", "write each of its quotes as \"…\"");
 });
 
 test("a dependency written in quotation marks stops the input", () => {

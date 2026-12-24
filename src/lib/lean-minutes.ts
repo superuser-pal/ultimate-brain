@@ -1,7 +1,7 @@
 import { MINUTES, MINUTES_PREFIXES, readPattern, wordRead } from "../text/words.ts";
 import {
-  anchorsOf, CONTROL, controlLike, DEPENDS, foldLine, holdsControl, LIST, looksLikeToken, mixedScript, nearDependsOn, nearSelectionLine, normalize, parseSummary, QUICK, QUOTE, quotesControl,
-  ScopeToggles, SCOPE_FIELD, SECTION, SELECTION_LABEL, SELECTION_LINE, selectionOf, summaryLines, TICKED, TODO, TOKEN, TRACK, unreadQuote, withoutQuotes,
+  anchorsOf, CONTROL, controlInMarks, controlLike, DEPENDS, foldLine, holdsControl, LIST, looksLikeToken, markedOnItem, mixedScript, nearDependsOn, nearSelectionLine, normalize, parseSummary, QUICK, QUOTE, quotesControl,
+  ScopeToggles, SCOPE_FIELD, SECTION, SELECTION_LABEL, SELECTION_LINE, selectionOf, summaryLines, TICKED, titleControl, TODO, TOKEN, TRACK, unreadQuote, withoutQuotes,
   type Item, type LeanItem, type Problem, type Quick, type Scope, type Selection, type Subject, type Summary, type Unnumbered,
 } from "./selection.ts";
 
@@ -145,7 +145,7 @@ export function parseLean(markdown: string): Summary {
       group = null;
       lastItem = null;
       oneLine = false;
-      if (controlLike(block.title) || mixedScript(block.title)) unreadable(block.id, `a selection token in a subject title is not a control: ${block.title.slice(0, 40)}`);
+      if (controlLike(block.title) || mixedScript(block.title)) unreadable(block.id, titleControl(line, block.id, true));
       continue;
     }
     if (line.startsWith("#") || SECTION.test(bare)) { group = null; lastItem = null; oneLine = false; }
@@ -194,7 +194,8 @@ export function parseLean(markdown: string): Summary {
 
   function checkControls(id: string, rest: string): RegExpExecArray | null {
     const prefix = PREFIX.exec(rest.replace(/^[*_]+/, "").replace(/^([^:]*?)[*_]+:/, "$1:"));
-    if (TOKEN.test(rest) || (prefix === null && looksLikeToken(rest))) unreadable(id, `a selection token on a readable line: it is marked in the For the brain toggle: ${rest.slice(0, 40)}`);
+    if (controlInMarks(rest)) unreadable(id, markedOnItem(rest, id, true));
+    else if (TOKEN.test(rest) || (prefix === null && looksLikeToken(rest))) unreadable(id, `a selection token on a readable line: it is marked in the For the brain toggle: ${rest.slice(0, 40)}`);
     else if (controlLike(rest) || mixedScript(rest)) unreadable(id, `unreadable item token: ${rest.slice(0, 40)}`);
     return prefix;
   }
@@ -234,7 +235,9 @@ export function parseLean(markdown: string): Summary {
     }
     const entry = QUOTE_ENTRY.exec(body);
     if (entry === null) {
-      if (controlLike(body) || mixedScript(body)) unreadable(null, `unreadable selection control: ${line.slice(0, 60)}`);
+      const markedId = /\[(s\d+\.i\d+)\]/i.exec(body)?.[1]?.toLowerCase();
+      if (markedId !== undefined && controlInMarks(body)) unreadable(markedId, markedOnItem(line, markedId, true));
+      else if (controlLike(body) || mixedScript(body)) unreadable(null, `unreadable selection control: ${line.slice(0, 60)}`);
       else if (/\[s\d+(?:\.i\d+)?\]/i.test(body)) unreadable(null, `a line with an id that is not an item: ${line.slice(0, 60)}`);
       return;
     }
@@ -247,10 +250,11 @@ export function parseLean(markdown: string): Summary {
     if (depends !== null) rest = rest.slice(0, depends.index).trim();
     const other = normalize(rest.replace(QUOTE, " "));
     if (entry[1] !== undefined && after !== null) unreadable(id, "a selection token both before and after the id of a quote entry");
+    else if (controlInMarks(rest)) unreadable(id, markedOnItem(line, id, true));
     else if ((after === null && looksLikeToken(rest)) || controlLike(other) || mixedScript(rest) || quotesControl(rest) || holdsControl(withoutQuotes(rest)) || nearDependsOn(rest)) unreadable(id, `unreadable item token in a quote entry: ${rest.slice(0, 40)}`);
     if (entries.has(id)) { problems.push({ code: "SELECTION_UNMAPPABLE", id, reason: "duplicate quote entry" }); return; }
     const token = entry[1] ?? after?.[1];
-    entries.set(id, { explicit: token === undefined ? null : selectionOf(token), anchors: anchorsOf(rest), ...unreadQuote(rest), depends_on: dependsOn });
+    entries.set(id, { explicit: token === undefined ? null : selectionOf(token), anchors: anchorsOf(rest), ...unreadQuote(rest, line), depends_on: dependsOn });
   }
 
   const subjectIds = new Set(subjects.map((entry) => entry.id));
