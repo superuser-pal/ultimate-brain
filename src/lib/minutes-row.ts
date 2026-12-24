@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
 
+import { staysEnglish } from "../text/language.ts";
+import { minutesTexts } from "../text/minutes.ts";
+import { MINUTES, said } from "../text/words.ts";
+
 export const TEXT_EXTENSIONS = new Set([".txt", ".md", ".vtt", ".srt"]);
 const CAPTIONS = new Set([".vtt", ".srt"]);
 const NAME_LIMIT = 120;
@@ -41,7 +45,7 @@ export function nameAndDate(fileName: string, modified: Date): { name: string; d
     stem = stem.slice(lead[0].length).replace(/^[ \-_.]+/, "");
   }
   const name = stem.replace(/(?<=\S)[_-]+(?=\S)/g, " ").replace(/\s+/g, " ").trim();
-  const cut = [...(name === "" ? `Meeting ${date}` : name)].slice(0, NAME_LIMIT).join("").trimEnd();
+  const cut = [...(name === "" ? minutesTexts().unnamed(date) : name)].slice(0, NAME_LIMIT).join("").trimEnd();
   return { name: cut, date };
 }
 
@@ -87,6 +91,6 @@ export function meetingRow(hash: string, name: string, date: string, transcript:
   return {
     database: "meetings", action: "create", hash,
     properties: { Name: name, Date: date, "Brain Status": "New" },
-    body: `<details><summary>Transcript</summary>\n\n${transcript}\n\n</details>`,
+    body: staysEnglish(`<details><summary>${said(MINUTES.transcript)}</summary>\n\n${transcript}\n\n</details>`),
   };
 }

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { extractBody, passageHash, paragraphs, parseSummary, planExtract } from "../src/lib/selection.ts";
+import { extractBody, passageHash, paragraphs, planExtract } from "../src/lib/selection.ts";
+import { parseSummaryAndItsSpanishTwin as parseSummary } from "./spanish-minutes.ts";
 
 const TRANSCRIPT = [
   "We start with the launch plan and agree the launch moves to February.",
