@@ -16,6 +16,8 @@ import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { requireSwitch } from "../lib/switches.ts";
 import { formatTimestamp } from "../lib/time.ts";
 import { Workspace } from "../lib/workspace.ts";
+import { forgottenInputs } from "../lib/eligibility.ts";
+import { requireSuppressions } from "../lib/suppressions.ts";
 
 const DEFAULT_BUDGET = 20;
 const EMPTY: PassList = { files: [], skipped: [] };
@@ -161,7 +163,7 @@ const pullPlanCommand: Command = {
     assertNotRefused(name, check);
     const items = checkListing(rule, await readJsonInput(args.options.input as string | undefined, "pull plan", false));
     const { notes } = await Workspace.open(brain!);
-    const plan = planPull(rule, items, notes, connected.passed ?? EMPTY, budgetOf(brain!.config));
+    const plan = planPull(rule, items, notes, connected.passed ?? EMPTY, budgetOf(brain!.config), forgottenInputs(requireSuppressions(brain!.root).suppressions));
     return { data: plan, human: plan.refused ? `${name}: refused, ${plan.untagged} without the tag\n` : `${name}: ${plan.taken} to read, ${plan.left} left\n` };
   },
 };

@@ -43,14 +43,16 @@ test("no guide says Windows can't schedule, or that every weekly decision is mad
 test("setup's guide offers the two slots on a Mac and on Windows, with Claude Code, and says what the computer needs", async () => {
   const setup = await read("docs/setup.md");
   const item = section(setup, "12. **The schedule.**", "13. **How the brain talks to you.**");
-  assert.ok(item.includes("Run the weekly review on its own every Monday at 08:00, and a catch-up every day at 07:30? Keep them, change a time or a day, or say no to either."));
+  assert.match(item, /as one question: every day at 07:30 a catch-up[^\n]*every Monday at 08:00 the weekly review[^\n]*while it's on and you're logged in/);
+  assert.match(item, /`brain schedule sign-in`|brain schedule sign-in\n/);
+  assert.match(item, /`brain schedule test`/);
   assert.match(item, /launchd on a Mac, Task Scheduler on Windows/);
   assert.match(item, /`claude -p`/);
   assert.match(item, /A scheduled run in Codex isn't ready yet/);
   assert.doesNotMatch(item, /codex exec|is woken/);
   for (const row of ["| Asleep |", "| Off |", "| You're logged out |"]) assert.ok(item.includes(row), row);
   assert.match(item, /a run missed while it was asleep or off runs within about 15 minutes of when you're back/);
-  assert.match(item, /accept its trust dialog/);
+  assert.match(item, /open Claude Code there once only when it isn't, or when it can't tell/);
   for (const command of ["claude setup-token", "brain schedule token set", "brain schedule token remove"]) assert.ok(item.includes(command), command);
   assert.match(item, /`brain schedule remove --here`/);
   assert.match(setup, /\| 8 \| The schedule \| Keep, change or decline two times/);

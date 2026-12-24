@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { test } from "node:test";
 
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
@@ -57,7 +57,7 @@ async function run(dir: string, args: string[], input?: unknown, now = NOW) {
 async function everyText(dir: string): Promise<string> {
   let all = "";
   for (const path of await readdir(dir, { recursive: true })) {
-    if (path.startsWith(".git/") || path.startsWith(".agents/") || path.startsWith(".claude/")) continue;
+    if ([".git", ".agents", ".claude"].includes(path.split(sep)[0]!)) continue;
     try { all += await readFile(join(dir, path), "utf8"); } catch {}
   }
   return all;

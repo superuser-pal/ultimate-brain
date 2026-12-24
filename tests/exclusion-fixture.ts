@@ -6,7 +6,17 @@ import { passageHash } from "../src/lib/selection.ts";
 import { brain } from "./helpers.ts";
 
 export const INPUT = "11111111-2222-4333-8444-555555555555";
-const SECRET = "Pricing was 95,000.";
+export const SECRET = "Pricing was 95,000.";
+export const mark = (n: number, text: string) => `^[src-ex1a3b4c#¶${n}:${passageHash(text)}]`;
+
+export const OTHER_INPUT = "22222222-3333-4444-8555-666666666666";
+
+export async function sameParagraphBackElsewhere(dir: string): Promise<string> {
+  const versions: Array<[string, number, string | null, Array<[number, string]>]> = [["src-tw1a3b4c", 1, null, [[2, SECRET]]], ["src-tw2a3b4c", 2, "src-tw1a3b4c", [[1, "Elsewhere."]]], ["src-tw3a3b4c", 3, "src-tw2a3b4c", [[2, SECRET]]]];
+  for (const [id, version, replaces, paragraphs] of versions) await writeFile(join(dir, `sources/notion/2026-12-11-other-v${version}.md`), extract(id, version, replaces, paragraphs).replaceAll(INPUT, OTHER_INPUT));
+  await writeFile(join(dir, "_suppressions", `${OTHER_INPUT}.json`), JSON.stringify({ input: OTHER_INPUT, records: [{ version: 2, passages: [{ extract_of: OTHER_INPUT, transcript_hash: "a".repeat(64), n: 2 }], full_copies: [], status: "active" }] }));
+  return `^[src-tw1a3b4c#¶2:${passageHash(SECRET)}]`;
+}
 
 function extract(id: string, version: number, replaces: string | null, paragraphs: Array<[number, string]>): string {
   const body = paragraphs.map(([n, text]) => `<!-- passage ¶${n} item s1 -->\n${text}\n`).join("\n");

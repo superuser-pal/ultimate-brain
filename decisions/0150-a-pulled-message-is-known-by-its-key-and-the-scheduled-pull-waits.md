@@ -8,6 +8,7 @@
 **Amended by:** [0151](0151-teams-and-google-calendar-are-pulled-from-a-place-you-name.md) (2026-12-15; 0.21.0): §2: a version replaces only a source of its own key, a Drive file excepted; Teams messages and Google Calendar events follow the rule
 **Amended by:** [0154](0154-an-unnamed-capture-is-known-by-its-row.md) (2026-12-15; 0.21.0): §2's rule also covers a capture with no text of its own
 **Amended by:** [0161](0161-a-changed-drive-file-is-compared-with-the-version-it-replaces.md) (2026-12-16; 0.21.0): §2: a Drive file's version is compared only with the version it replaces; its first pull keeps the rule
+**Amended by:** [0170](0170-narrow-0-23-0-and-move-four-features-to-1-next.md) (2026-12-18): §1: scheduled app pulls move to 1.next. The unattended compatibility checks travel with them.
 
 ## Context
 

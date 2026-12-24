@@ -3,6 +3,15 @@ import { posix } from "node:path";
 import type { Note } from "./notes.ts";
 
 export const REPORT_SECTIONS = ["Where it stands", "Timeline", "Decisions in force", "Open questions and risks", "People involved", "Gaps"];
+export const PERSON_REPORT_SECTIONS = ["Who", "Agreed", "Open", "What they said and when", "Last contact", "Gaps"];
+export const ORG_REPORT_SECTIONS = ["Who", "People involved", "Agreed", "Open", "What they said and when", "Last contact", "Gaps"];
+
+export function reportSections(subject?: unknown): readonly string[] {
+  if (typeof subject !== "string") return REPORT_SECTIONS;
+  if (subject.startsWith("per-")) return PERSON_REPORT_SECTIONS;
+  if (subject.startsWith("org-")) return ORG_REPORT_SECTIONS;
+  return REPORT_SECTIONS;
+}
 
 export function sectionHeadings(body: string): string[] {
   const headings: string[] = [];
@@ -17,9 +26,10 @@ export function sectionHeadings(body: string): string[] {
   return headings;
 }
 
-export function hasReportShape(body: string): boolean {
+export function hasReportShape(body: string, subject?: unknown): boolean {
   const headings = sectionHeadings(body);
-  return body.startsWith("## ") && headings.length === REPORT_SECTIONS.length && headings.every((heading, index) => heading === REPORT_SECTIONS[index]);
+  const sections = reportSections(subject);
+  return body.startsWith("## ") && headings.length === sections.length && headings.every((heading, index) => heading === sections[index]);
 }
 
 export function reportLinks(workspace: { notes: readonly Note[] }, body: string, resolveMentions = false): { linked: string[]; broken: string[] } {

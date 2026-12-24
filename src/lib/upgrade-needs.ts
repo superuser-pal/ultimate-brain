@@ -4,16 +4,16 @@ import type { Warning } from "./command.ts";
 import { BrainError } from "./errors.ts";
 import { changedSince, foldersNamed, NO_BASELINE, ownNames, ownSkills, readBaseline, SKILL_FILE, skillIn } from "./own-skills.ts";
 import { holds } from "./own-skills-write.ts";
+import { isReleasedProductFile } from "./product-files.ts";
 import type { Lock } from "./skills-pin.ts";
-import { assertPlainPath, SUB_AGENTS } from "./skills.ts";
+import { assertPlainPath, PRODUCT_FILES, WRITE_PATH } from "./skills.ts";
 import { byteOrder, TREES, type Manifest, type SnapshotSkill } from "./skills-snapshot.ts";
-import { isReleasedSubAgent } from "./sub-agents.ts";
 import { checkSurface, type SurfaceFind } from "./surface.ts";
 import { isNoise, listFiles, readOptionalBuffer, sameButLineEndings } from "./tree-files.ts";
 
-export type NeedKind = "edited" | "added_file" | "retired_edited" | "name_taken" | "sub_agent_edited" | "surface";
+export type NeedKind = "edited" | "added_file" | "retired_edited" | "name_taken" | "sub_agent_edited" | "rules_file_edited" | "surface";
 export interface NeedItem extends Partial<Omit<SurfaceFind, "owner" | "kind">> { kind: NeedKind; skill: string | null; paths: string[]; answers: string[]; name_kind?: SurfaceFind["kind"]; not_checked?: string[] }
-const KINDS: readonly NeedKind[] = ["edited", "added_file", "retired_edited", "name_taken", "sub_agent_edited", "surface"];
+const KINDS: readonly NeedKind[] = ["edited", "added_file", "retired_edited", "name_taken", "sub_agent_edited", "rules_file_edited", "surface"];
 
 export interface NeedsInput {
   root: string;
@@ -42,12 +42,13 @@ export async function upgradeNeeds(input: NeedsInput): Promise<Needs> {
     const pinned = new Set(old.snapshot.skills.map((skill) => skill.name));
     for (const skill of manifest.skills) if (!pinned.has(skill.name) && !own.has(skill.name)) items.push(...await namesTaken(input, skill, pinned));
   }
-  for (const path of SUB_AGENTS) {
+  for (const path of PRODUCT_FILES) {
     await assertPlainPath(root, path);
     const bytes = await readOptionalBuffer(join(root, path));
     const template = await readOptionalBuffer(join(input.templates, path));
-    if (bytes === null || isReleasedSubAgent(path, bytes) || (template !== null && sameButLineEndings(bytes, template))) continue;
-    items.push({ kind: "sub_agent_edited", skill: null, paths: [path], answers: [`save it in .claude/agents/ under another file name, with another name: in it, then delete ${path}`, `delete ${path}`] });
+    if (bytes === null || isReleasedProductFile(path, bytes) || (template !== null && sameButLineEndings(bytes, template))) continue;
+    if (path === WRITE_PATH) items.push({ kind: "rules_file_edited", skill: null, paths: [path], answers: [`put your rule under "My rules" in AGENTS.md, then delete ${path}`, `delete ${path}`] });
+    else items.push({ kind: "sub_agent_edited", skill: null, paths: [path], answers: [`save it in .claude/agents/ under another file name, with another name: in it, then delete ${path}`, `delete ${path}`] });
   }
   const { finds, notChecked } = await checkSurface({ root, config: input.config, old: old?.snapshot ?? null, shipped: manifest, recorded: old?.installed_by ?? null, running: input.running, home: input.home });
   const owners = new Map<NeedItem, SurfaceFind["owner"]>();
@@ -131,6 +132,7 @@ export function needsLines({ items, owners }: Needs): string[] {
       case "retired_edited": return [`  You changed ${skill}, which this release no longer ships (${files}).`, `    Keep it, yours alone: brain skills own ${skill}`, `    Let it go, as the product's did: brain skills product ${skill}`];
       case "name_taken": return [`  This release ships a skill named ${skill}, and you have one with that name (${files}).`, `    Yours stands in for the product's: brain skills own ${skill}`, "    Keep both, under two names: rename your folder in both trees, and the name in its SKILL.md", product];
       case "sub_agent_edited": return [`  You changed the sub-agent ${paths[0]}.`, "    Keep it: save it in .claude/agents/ under another file name, with another name: in it, then delete this one", "    Take the product's instead: delete it, and the upgrade writes the new one"];
+      case "rules_file_edited": return [`  You changed the writing rules in ${paths[0]}.`, "    Keep it: put your rule under \"My rules\" in AGENTS.md, then delete this file", "    Take the product's instead: delete it, and the upgrade writes the new one"];
       case "surface": return [
         `  Your ${owners.get(item) === "factory" ? "Factory" : "skill"} ${item.where} uses a name that ${item.release} changed: ${item.old} is ${item.new === "none" ? "gone" : item.new === item.old ? "there with another meaning" : `now ${item.new}`} (${item.path}:${item.line}).`,
         `    ${item.do} Or go on as it is: brain upgrade --anyway`,

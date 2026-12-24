@@ -51,6 +51,13 @@ export function withSwitch(config: Record<string, unknown>, name: string, state:
   return { ...config, settings: { ...settings, switches: { ...storedSwitches(config), [name]: state } } };
 }
 
+export function withoutSwitch(config: Record<string, unknown>, name: string): Record<string, unknown> {
+  const stored = storedSwitches(config);
+  if (!(name in stored)) return config;
+  const { [name]: _gone, ...switches } = stored;
+  return { ...config, settings: { ...(config.settings as Record<string, unknown>), switches } };
+}
+
 export function switchOffMessage(name: string): string {
   const label = switchLabel(name);
   const sentence = label.charAt(0).toUpperCase() + label.slice(1);

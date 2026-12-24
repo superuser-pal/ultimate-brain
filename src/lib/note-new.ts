@@ -9,6 +9,7 @@ import { compareCodePoints, type Note } from "./notes.ts";
 import { newNotePath, slugify } from "./paths.ts";
 import { citedTextFindings, QUOTE_RULE } from "./quote-check.ts";
 import { databasesOf } from "./databases.ts";
+import { isNoText, visibleText } from "./default-title.ts";
 import { KeyRemoval, withoutKeys, type RemovedKeys } from "./pulled-keys.ts";
 import { requireSwitch, switchLabel } from "./switches.ts";
 import { answerNote, citeLabel, contextFor, requireSuppressions, titleWithheld } from "./suppressions.ts";
@@ -100,7 +101,7 @@ export function checkNoteInput(value: unknown, pointer: string, withId = true, d
         if (value.frontmatter[key] !== undefined) at(`frontmatter/${key}`, "is retired in 0.6.0: Keep as document gives the whole text");
       }
     }
-    if (value.type === "reference" && value.frontmatter.origin === undefined) at("frontmatter/origin", "is required on a new Document: whole, part, promoted or workflow");
+    if (value.type === "reference" && value.frontmatter.origin === undefined) at("frontmatter/origin", "is required on a new Document: whole, part, promoted, workflow or session");
   }
   return problems;
 }
@@ -196,7 +197,7 @@ export function stageNotes(
       }
       attributes.lifecycle = "reviewed";
     }
-    if (item.type === "reference" && attributes.origin === "workflow") attributes.lifecycle = "reviewed";
+    if (item.type === "reference" && (attributes.origin === "workflow" || attributes.origin === "session")) attributes.lifecycle = "reviewed";
     if (item.type === "decision" && attributes.workflow !== undefined) attributes.lifecycle = "reviewed";
     if (item.type === "reference" && attributes.origin === "promoted") {
       attributes.lifecycle = workspace.get(String(attributes.promoted_from))?.attributes.lifecycle ?? attributes.lifecycle;
@@ -207,7 +208,7 @@ export function stageNotes(
       const pulledVersion = attributes.pulled_by !== undefined && attributes.replaces !== undefined;
       const duplicateByKey =
         attributes.replaces === undefined && typeof sourceKey === "string" && (sourceKey.startsWith("file:") || attributes.kind === "capture" || attributes.kind === "task" || attributes.checked_from !== undefined || sourceKey.startsWith("app:") || attributes.kind === "row");
-      const knownByKey = hasNoTextOfItsOwn(item) || (attributes.pulled_by !== undefined && !String(sourceKey).startsWith("app:drive/"));
+      const knownByKey = hasNoTextOfItsOwn(item) || captureHoldsFile(item, items) || (attributes.pulled_by !== undefined && !String(sourceKey).startsWith("app:drive/"));
       const duplicate = workspace.notes.find((note) => {
         if (attributes.extract === true || note.type !== "source") return false;
         const sameText = note.attributes.content_hash === hash && (note.id === attributes.replaces || !(knownByKey || pulledVersion));
@@ -248,28 +249,23 @@ export function stageNotes(
   return result;
 }
 
-export const DEFAULT_CAPTURE_NAMES = ["Untitled", "Untitled capture", "New page"];
 const EMPTY_CAPTURE = "EMPTY_CAPTURE: the capture has no text (a blank body, or only a default name) and no file. A row with no text and no file is not taken in: leave it out and name it under Check. A row with a real Name has that Name as its text: put it in the body. Only if a file is on the row, write the file's source in this batch with attached_to = this capture's id, or give that file's name in frontmatter.file_name";
 
-const EMPTY_BLOCK_LINE = /^[^\S\n]*<empty-block\s*\/>[^\S\n]*$/gm;
-
-function visibleText(text: string): string {
-  return text.replace(/\p{Cf}/gu, "").replace(EMPTY_BLOCK_LINE, "").replace(/[\p{Zs}\t\u0085]+/gu, " ").trim().toLowerCase();
+function hasNoTextOfItsOwn(item: NoteInput): boolean {
+  return item.type === "source" && item.frontmatter.kind === "capture" && item.frontmatter.extract !== true && isNoText(item.body);
 }
 
-const NO_TEXT = new Set(["", ...DEFAULT_CAPTURE_NAMES.map(visibleText)]);
-
-function hasNoTextOfItsOwn(item: NoteInput): boolean {
-  return item.type === "source" && item.frontmatter.kind === "capture" && item.frontmatter.extract !== true && NO_TEXT.has(visibleText(item.body));
+function captureHoldsFile(item: NoteInput, items: readonly NoteInput[]): boolean {
+  if (item.type !== "source" || item.frontmatter.kind !== "capture") return false;
+  const fileName = item.frontmatter.file_name;
+  const namesFile = typeof fileName === "string" && visibleText(fileName) !== "";
+  return namesFile || (item.id !== undefined && items.some((other) => other.type === "source" && other.frontmatter.attached_to === item.id));
 }
 
 function emptyCaptureProblems(items: readonly NoteInput[], pointerOf: (index: number) => string): InputProblem[] {
   return items.flatMap((item, index) => {
     if (!hasNoTextOfItsOwn(item)) return [];
-    const fileName = item.frontmatter.file_name;
-    const namesFile = typeof fileName === "string" && visibleText(fileName) !== "";
-    const hasFileInBatch = item.id !== undefined && items.some((other) => other.type === "source" && other.frontmatter.attached_to === item.id);
-    return namesFile || hasFileInBatch ? [] : [{ pointer: `${pointerOf(index)}/body`, message: EMPTY_CAPTURE }];
+    return captureHoldsFile(item, items) ? [] : [{ pointer: `${pointerOf(index)}/body`, message: EMPTY_CAPTURE }];
   });
 }
 
@@ -367,6 +363,7 @@ function documentProblems(workspace: Workspace, items: readonly NoteInput[], poi
     const at = (key: string, message: string) => problems.push({ pointer: `${pointerOf(index)}/${key}`, message });
     const { origin, sources, promoted_from: from, question } = item.frontmatter;
     if (origin === "part") return at("frontmatter/origin", "a part is no longer written: the part goes to the Inbox as a checked row, whose Document is whole (decision 0098 §4)");
+    if (origin === "session" && sources !== undefined) return at("frontmatter/sources", "a Session Document is the session's own text and names no source (decision 0133 §3)");
     if (question !== undefined) {
       if (typeof question !== "string" || workspace.get(question)?.type !== "question") at("frontmatter/question", `${String(question)} is not an existing question`);
       const id = Array.isArray(sources) && typeof sources[0] === "string" ? sources[0] : undefined;

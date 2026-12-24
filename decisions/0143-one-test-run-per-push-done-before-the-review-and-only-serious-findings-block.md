@@ -4,6 +4,9 @@
 **Date:** 2026-12-10
 **Release:** 0.20.0 (CC-504)
 **Amends:** [0063](0063-claude-sub-agent-reviews.md) (the order of the done commit and the pass; which findings block); [0124](0124-merge-ready-waits-for-test-and-test-windows.md) ("CI runs on `push` and on `pull_request`, so a job runs twice"); [0046](0046-stacked-task-branches.md) ("the done commit" among the per-PR rules); [0040](0040-web-merges-and-merge-ready.md) and [0073](0073-main-requires-merge-ready.md) (the author may let GitHub merge once `merge-ready` is green)
+**Amended by:** [0171](0171-codex-builds-0-23-0-and-claude-code-reviews-and-tests-it-at-the-end.md) (2026-12-20; 0.23.0): §2 and §3: a `codex/` PR has no reviewer; Codex ticks its own boxes, and Claude Code reviews the release's work at its end
+**Amended by:** [0177](0177-a-commit-of-the-task-list-only-keeps-the-tests-that-passed.md) (2026-12-23; 0.23.0): §1 and §2: a job leaves the suite out when it passed on an earlier commit of the PR and only the task list changed since
+**Amended by:** [0179](0179-the-tests-run-in-parts-and-macos-runs-on-main.md) (2026-12-23; 0.23.0): §1: `test-macos` runs on a PR only when its changed files need it, and on every push to `main`
 **Keeps:** one independent review of every PR; a pass that names the head commit; `test` and `test-windows` green on that head (0124); the author's approval of every merge; the ruleset (0073); the leak check; stacked PRs as drafts; no agent merges or pushes to `main` (0038)
 
 ## Context

@@ -3,13 +3,16 @@ import { basename, join, resolve } from "node:path";
 
 import { readMarker } from "./brain-marker.ts";
 import { BrainError } from "./errors.ts";
-import { kitBytesIfAny, kitProblems, KIT_FILE, parseKitBytes, type Kit, type TaskSource } from "./link-kit.ts";
+import { FACTORY_PLAN, FACTORY_STATUS_MAP, FACTORY_TASK_SOURCE, hasFactoryPlan, kitBytesIfAny, kitProblems, KIT_FILE, parseKitBytes, type Kit, type TaskSource } from "./link-kit.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
-import { queryTerms, queryTypes, queryWords, rankCandidates } from "./query.ts";
+import { queryTerms, queryTypes, queryWords, rankCandidates, retiredMemory } from "./query.ts";
 import { parseMarkdownTasks, readableLinesWithIndex, statusMap } from "./repo-tasks.ts";
 import { answerNote, citeLabel, contextFor, eligibleNote, nothingRestricted, publishableNote, titleWithheld, type Loaded } from "./suppressions.ts";
 import type { Context } from "./eligibility.ts";
 import type { LocalNotes } from "./reach.ts";
+import { isMissing } from "./unreadable.ts";
+
+type Exclusions = Parameters<typeof contextFor>[1];
 
 export interface RecallCaller { repo: string | null; project: string | null; area: string | null; stacks: string[] }
 
@@ -96,7 +99,10 @@ function sourcesAllLeftOut(note: Note, byId: ReadonlyMap<string, Note>, byKey: R
 
 interface Candidate { note: Note; original: Note; level: number; supersededBy: string | null; unrestricted: boolean }
 
-function memoriesInReach(notes: readonly Note[], loaded: Loaded, caller: RecallCaller): Candidate[] {
+export const EVERY_REACH = "every reach";
+export type ReviewCaller = RecallCaller | typeof EVERY_REACH;
+
+function memoriesInReach(notes: readonly Note[], loaded: Exclusions, caller: ReviewCaller): Candidate[] {
   const context = contextFor(notes, loaded);
   const byId = new Map(notes.map((note) => [note.id, note]));
   const byKey = new Map<string, Note[]>();
@@ -104,11 +110,11 @@ function memoriesInReach(notes: readonly Note[], loaded: Loaded, caller: RecallC
     if (note.type !== "source" || typeof note.attributes.source_key !== "string") continue;
     byKey.set(note.attributes.source_key, [...(byKey.get(note.attributes.source_key) ?? []), note]);
   }
-  const areas = callerAreas(caller, notes);
+  const areas = caller === EVERY_REACH ? [] : callerAreas(caller, notes);
   const found: Candidate[] = [];
   for (const note of notes) {
     if (note.type !== "memory") continue;
-    const level = reachLevel(note, caller, areas);
+    const level = caller === EVERY_REACH ? 0 : reachLevel(note, caller, areas);
     if (level === null) continue;
     const kept = answerNote(note, context);
     if (kept === null || sourcesAllLeftOut(note, byId, byKey, context)) continue;
@@ -118,10 +124,12 @@ function memoriesInReach(notes: readonly Note[], loaded: Loaded, caller: RecallC
 }
 
 const isEligible = (candidate: Candidate): boolean => candidate.note.attributes.lifecycle === "reviewed" && candidate.supersededBy === null;
+const isRetired = (candidate: Candidate): boolean => candidate.supersededBy === null && retiredMemory(candidate.note);
+const isHistorical = (candidate: Candidate): boolean => (candidate.supersededBy !== null && candidate.note.attributes.lifecycle !== "draft") || isRetired(candidate);
 
-export function shownMemories(notes: readonly Note[], loaded: Loaded, caller: RecallCaller, superseded: boolean): Map<string, Note> {
+export function shownMemories(notes: readonly Note[], loaded: Exclusions, caller: ReviewCaller, superseded: boolean): Map<string, Note> {
   return new Map(memoriesInReach(notes, loaded, caller)
-    .filter((candidate) => isEligible(candidate) || (superseded && candidate.supersededBy !== null && candidate.note.attributes.lifecycle !== "draft"))
+    .filter((candidate) => isEligible(candidate) || (superseded && isHistorical(candidate)))
     .map((candidate) => [candidate.note.id, candidate.note]));
 }
 
@@ -179,6 +187,7 @@ export async function readWork(root: string, notes: readonly Note[], config: Rec
   const problems = [...read.problems, ...(read.kit === null ? [] : await kitProblems(read.kit, { notes, config, repos: [] }))];
   if (problems.length > 0) return { work: [], unread: KIT_FILE };
   const kit = read.kit as Kit;
+  if (hasFactoryPlan(kit)) return readFactoryPlan(root);
   const source = kit.tasks?.source;
   if (kit.tasks?.mode !== "tracked-in-repo" || source?.kind !== "markdown") return { work: [], unread: null };
   let text: string;
@@ -188,6 +197,16 @@ export async function readWork(root: string, notes: readonly Note[], config: Rec
     return { work: [], unread: source.path };
   }
   return { work: activeItems(text, source, statusMap(kit)), unread: null };
+}
+
+async function readFactoryPlan(root: string): Promise<{ work: WorkItem[]; unread: string | null }> {
+  let text: string;
+  try {
+    text = await readFile(join(root, FACTORY_PLAN), "utf8");
+  } catch (error) {
+    return { work: [], unread: isMissing(error) ? null : FACTORY_PLAN };
+  }
+  return { work: activeItems(text, FACTORY_TASK_SOURCE, new Map(Object.entries(FACTORY_STATUS_MAP))), unread: null };
 }
 
 function activeItems(text: string, source: Extract<TaskSource, { kind: "markdown" }>, map: ReturnType<typeof statusMap>): WorkItem[] {
@@ -300,7 +319,7 @@ export function searchMemories(notes: readonly Note[], loaded: Loaded, caller: R
 
 export interface ListedMemory extends PackMemory { projects?: string[]; areas?: string[]; stacks?: string[] }
 
-export function listMemories(notes: readonly Note[], loaded: Loaded, caller: RecallCaller): ListedMemory[] {
+export function listMemories(notes: readonly Note[], loaded: Exclusions, caller: ReviewCaller): ListedMemory[] {
   return memoriesInReach(notes, loaded, caller)
     .filter(isEligible)
     .map(({ note }) => {

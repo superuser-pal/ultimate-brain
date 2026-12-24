@@ -6,6 +6,7 @@ import { BrainError, exitCodeFor } from "./errors.ts";
 import { refuseInterruptedWrite } from "./journal.ts";
 import { guardPin, PIN_EXEMPT } from "./skills-pin.ts";
 import { installedProduct } from "./skills.ts";
+import type { ReadTiming } from "./notion-read.ts";
 import type { SecureStore } from "./secure-store.ts";
 import { resolveNow } from "./time.ts";
 import { refuseWhileJobRuns } from "./unattended-guard.ts";
@@ -62,9 +63,18 @@ export interface RunEnvironment {
   scheduler?: SchedulerProcess;
   agentProcess?: AgentProcess;
   secureStore?: SecureStore;
+  notionApi?: string;
+  notionPace?: ReadTiming;
   hostname?: string;
+  runDueHold?: (point: "stale-lock-seen" | "due-found") => Promise<void>;
   terminal?: boolean;
   stdin?: InputSource;
+  setupToken?: SetupTokenProcess;
+  terminalOutput?: OutputWriter;
+}
+
+export interface SetupTokenProcess {
+  run(claude: string, env: NodeJS.ProcessEnv, output: (chunk: string, from: "output" | "errors") => void): Promise<number | null>;
 }
 
 export interface InputSource {

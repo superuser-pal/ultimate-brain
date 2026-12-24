@@ -23,13 +23,14 @@ function pullRequest(t, replies, { onWrite = "" } = {}) {
       *) echo "unexpected gh $*" >&2; exit 99 ;;
     esac`,
   });
-  const tick = (text, evidence, { script = join(source, "scripts/tick-box.mjs"), cwd = root } = {}) => {
+  const tickAll = (boxes, { script = join(source, "scripts/tick-box.mjs"), cwd = root } = {}) => {
     const env = { ...process.env, PATH: path };
     delete env.UB_ROOT;
-    return spawnSync(process.execPath, [script, "12", text, evidence], { cwd, encoding: "utf8", env });
+    return spawnSync(process.execPath, [script, "12", ...boxes], { cwd, encoding: "utf8", env });
   };
+  const tick = (text, evidence, options) => tickAll([text, evidence], options);
   const written = () => existsSync(join(root, "written")) ? JSON.parse(readFileSync(join(root, "written"), "utf8")) : undefined;
-  return { root, tick, written };
+  return { root, tick, tickAll, written };
 }
 
 function assertRefused(pr, result, reason) {
@@ -107,6 +108,36 @@ test("tick-box reports a failed write and one that reads back differently (CC-56
     assert.equal(result.status, 1);
     assert.match(result.stderr, reason);
     assert.equal(result.stdout, "");
+  }
+});
+
+test("tick-box ticks several boxes in one write (CC-676)", (t) => {
+  const pr = pullRequest(t, [{ body: BODY }, { body: BODY }]);
+  const result = pr.tickAll(["Leak check", "CI on the head", "first box", "a \"$& $1\" test", "second box", "another [ ] box"]);
+  assert.equal(result.status, 0, result.stderr);
+  const body = BODY.replace("- [ ] The first box", () => '- [x] The first box — a "$& $1" test').replace("- [ ] The second box `a`  ", "- [x] The second box `a`   — another [ ] box").replace("- [ ] Leak check passes", "- [x] Leak check passes — CI on the head");
+  assert.deepEqual(pr.written(), { body });
+  assert.equal(readFileSync(join(pr.root, "reads"), "utf8").trim(), "3");
+  assert.equal(result.stdout.split("\n").filter((line) => line.startsWith("- [x]")).length, 3);
+});
+
+test("tick-box writes no box when one of several can't be ticked (CC-676)", (t) => {
+  for (const [boxes, reason] of [
+    [["first box", "a test", "third box", "a test"], /no open box holds "third box"/],
+    [["first box", "a test", "first box", "again"], /no open box holds "first box"/],
+    [["Leak check", "a test", "box", "a test"], /2 open boxes hold "box"/],
+    [["first box", "a test", "second box", " "], /evidence is empty for "second box"/],
+    [["first box", "one\ntwo", "second box", "a test"], /line break for "first box"/],
+  ]) {
+    const pr = pullRequest(t, [{ body: BODY }, { body: BODY }]);
+    assertRefused(pr, pr.tickAll(boxes), reason);
+  }
+  for (const boxes of [[], ["first box"], ["first box", "a test", "second box"], ["first box", "a test", " ", "a test"]]) {
+    const pr = pullRequest(t, [{ body: BODY }, { body: BODY }]);
+    const result = pr.tickAll(boxes);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /^Usage:/);
+    assert.equal(pr.written(), undefined);
   }
 });
 

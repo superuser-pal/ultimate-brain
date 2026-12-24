@@ -4,8 +4,8 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { PRODUCT, sha, writePackage } from "./fixtures/github-mock.mjs";
-import { test, source, temporaryRoot, offline, run, runAsync, integrationMock, command, fakeCommands, releaseDryRun, taskRepository } from "./scripts-helpers.mjs";
+import { sha } from "./fixtures/github-mock.mjs";
+import { test, source, temporaryRoot, offline, run, command, fakeCommands, releaseDryRun, taskRepository } from "./scripts-helpers.mjs";
 
 test("task start creates an isolated worktree and marks only its task in progress", (t) => {
   const parent = mkdtempSync(join(tmpdir(), "ultimate-brain-task-"));
@@ -30,35 +30,6 @@ test("task start creates an isolated worktree and marks only its task in progres
   const worktree = join(parent, "ub-CX-1");
   assert.match(readFileSync(join(worktree, "build/TASKS.md"), "utf8"), /CX-1 · Example task · `in progress`/);
   assert.equal(command(worktree, ["config", "--get", "core.hooksPath"]).trim(), ".githooks");
-});
-
-test("task start prints the skills-integration line and never blocks (CC-106)", async (t) => {
-  for (const [online, line] of [[true, "skills integration: 1 open, 1 unclassified"], [false, "skills integration: status unknown (GitHub unreachable (ECONNREFUSED))"]]) {
-    const parent = mkdtempSync(join(tmpdir(), "ultimate-brain-task-"));
-    t.after(() => rmSync(parent, { recursive: true, force: true }));
-    const root = join(parent, "repo");
-    mkdirSync(join(root, "build"), { recursive: true });
-    writeFileSync(join(root, "package.json"), '{"name":"fixture","version":"0.0.0"}\n');
-    writeFileSync(join(root, "package-lock.json"), '{"name":"fixture","lockfileVersion":3,"packages":{}}\n');
-    writeFileSync(join(root, "build/TASKS.md"), "### CX-1 · Example task · `todo`\n**Release:** 1.2.3\n");
-    writePackage(root);
-    command(root, ["init", "-b", "main"]);
-    command(root, ["config", "user.email", "tests@example.test"]);
-    command(root, ["config", "user.name", "Tests"]);
-    command(root, ["add", "."]);
-    command(root, ["commit", "-m", "fixture"]);
-    const bare = join(parent, "origin.git");
-    execFileSync("git", ["init", "--bare", bare]);
-    command(root, ["remote", "add", "origin", bare]);
-    command(root, ["push", "-u", "origin", "main"]);
-    const path = fakeCommands(root, { npm: "exit 0" });
-    const { env, mock } = online ? await integrationMock(t, (state) => { state.issues = []; }) : { env: {}, mock: undefined };
-    const result = await runAsync("task.mjs", ["start", "CX-1"], { root, env: { ...env, GITHUB_REPOSITORY: PRODUCT, PATH: path } });
-    assert.equal(result.status, 0, result.stderr);
-    assert.ok(result.stderr.split("\n").includes(line), result.stderr);
-    assert.equal(result.stdout.trim(), join(parent, "ub-CX-1"));
-    if (mock !== undefined) assert.equal(mock.requests.filter((request) => request.method !== "GET").length, 0, "task start writes no issue");
-  }
 });
 
 test("task start --from stacks a task whose row exists only on that branch (decision 0046)", (t) => {
@@ -194,6 +165,25 @@ test("task clean removes merged task worktrees and keeps open, fresh and dirty o
   assert.match(run("task.mjs", ["clean", "CC-1"], { root }).stderr, /Usage/);
 });
 
+test("task start --codex makes a codex/ branch for a CC row, and done removes it once merged (decision 0171)", (t) => {
+  const { parent, root, path } = taskRepository("### CC-1 · Built by Codex · `todo`\n**Release:** 1.2.0\n");
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const started = run("task.mjs", ["start", "CC-1", "--codex"], { root, env: { PATH: path } });
+  assert.equal(started.status, 0, started.stderr);
+  const worktree = join(parent, "ub-CC-1");
+  assert.equal(command(worktree, ["branch", "--show-current"]).trim(), "codex/CC-1-built-by-codex");
+  assert.match(readFileSync(join(worktree, "build/TASKS.md"), "utf8"), /CC-1 · Built by Codex · `in progress`/);
+  command(worktree, ["commit", "-qam", "CC-1: work"]);
+  command(root, ["merge", "--no-ff", "-m", "Merge CC-1", "codex/CC-1-built-by-codex"]);
+  command(root, ["push", "origin", "main"]);
+  command(root, ["fetch", "-q", "origin"]);
+  const done = run("task.mjs", ["done", "CC-1"], { root, env: { PATH: path } });
+  assert.equal(done.status, 0, done.stderr);
+  assert.equal(existsSync(worktree), false);
+  assert.match(run("task.mjs", ["start", "CC-2", "--codex", "yes"], { root, env: { PATH: path } }).stderr, /Usage/);
+  assert.match(run("task.mjs", ["done", "CC-1", "--codex"], { root, env: { PATH: path } }).stderr, /Usage/);
+});
+
 test("task start --resume continues an in-progress task whose branch merged, and only that (CC-199)", (t) => {
   const { parent, root, path } = taskRepository("### CC-1 · Half built · `in progress`\n**Release:** 1.2.0\n\n### CC-2 · Fresh · `todo`\n**Release:** 1.2.0\n\n### CC-3 · Waiting · `review`\n**Release:** 1.2.0\n\n### CC-4 · Open · `in progress`\n**Release:** 1.2.0\n");
   t.after(() => rmSync(parent, { recursive: true, force: true }));
@@ -267,10 +257,36 @@ test("task check and the pre-push hook stop a task branch whose rows are wrong (
   assert.equal(hook("0000000000000000000000000000000000000000").status, 0);
 });
 
+test("the pre-push hook typechecks a task branch that changes TypeScript, and no other branch (CC-672)", (t) => {
+  const { parent, root } = taskRepository("## 1.2.0\n\n### CC-2 · Two · `todo`\n**Release:** 1.2.0\n**Changelog:** Text\n");
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const push = (npm) => {
+    const path = fakeCommands(root, { npm: `echo "npm $*" >&2\n${npm}` });
+    return spawnSync("sh", [join(source, ".githooks/pre-push")], { input: `refs/heads/x ${command(root, ["rev-parse", "HEAD"]).trim()} refs/heads/claude/CC-2-two 0\n`, encoding: "utf8", cwd: root, env: { ...process.env, ...offline, UB_ROOT: root, PATH: path } });
+  };
+  const add = (name) => {
+    writeFileSync(join(root, name), "export const one = 1;\n");
+    command(root, ["add", name]);
+    command(root, ["commit", "-q", "-m", name]);
+  };
+  command(root, ["checkout", "-q", "-b", "claude/CC-2-two"]);
+  add("script.mjs");
+  const untouched = push("exit 1");
+  assert.equal(untouched.status, 0, untouched.stderr);
+  assert.equal(untouched.stderr, "");
+  add("module.ts");
+  const passes = push("exit 0");
+  assert.equal(passes.status, 0, passes.stderr);
+  assert.equal(passes.stderr, "npm run --silent typecheck\n");
+  const refused = push("exit 1");
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /^The typecheck fails here, so it would fail in CI\./m);
+});
+
 test("task check refuses a task id a merge of main leaves in two table rows, naming it and its lines, and passes a repeat that was already there (#660)", (t) => {
   const heading = (id) => `### ${id} · Task ${id} · \`todo\`\n**Release:** 1.2.0\n**Changelog:** Text\n`;
-  const cell = (id, status = "`todo`") => `| ${id} | Task | ${status} |\n`;
-  const table = "| Task | What | Status |\n|---|---|---|\n";
+  const cell = (id, when = "now") => `| ${id} | Task | ${when} |\n`;
+  const table = "| Task | What | When |\n|---|---|---|\n";
   const tasks = (rows) => `## 1.2.0\n\n${table}${rows}\n${heading("CC-1")}\n${heading("CC-2")}`;
   const { parent, root, path } = taskRepository(tasks(cell("CC-1") + cell("CC-2") + cell("U-1")));
   t.after(() => rmSync(parent, { recursive: true, force: true }));
@@ -286,10 +302,10 @@ test("task check refuses a task id a merge of main leaves in two table rows, nam
   command(root, ["checkout", "-q", "-b", "claude/CC-2-two"]);
   const check = () => run("task.mjs", ["check"], { root, env: { PATH: path } });
 
-  write(cell("CC-1") + cell("CC-2", "`done` (#2)") + cell("U-1") + cell("U-1"), settled);
+  write(cell("CC-1") + cell("CC-2", "later") + cell("U-1") + cell("U-1"), settled);
   assert.equal(check().stdout, "CC-2: task rows are valid\n");
 
-  write(cell("CC-1") + cell("CC-2") + cell("CC-2", "`done` (#2)") + cell("CC-1"), settled);
+  write(cell("CC-1") + cell("CC-2") + cell("CC-2", "later") + cell("CC-1"), settled);
   const twice = check();
   assert.equal(twice.status, 1);
   assert.equal(twice.stderr, "PR has more than one table row for CC-1 (build/TASKS.md:5, build/TASKS.md:8); CC-2 (build/TASKS.md:6, build/TASKS.md:7): keep one row per task\n");
@@ -300,7 +316,7 @@ test("task check refuses a task id a merge of main leaves in two table rows, nam
   write(cell("CC-1") + cell("CC-2"), `${settled}${cell("CC-9")}`);
   assert.match(check().stderr, /CC-9 \(build\/HISTORY\.md:3, build\/HISTORY\.md:7, build\/HISTORY\.md:8\): keep/);
 
-  write(cell("CC-2"), `${settled}${cell("CC-1", "`done` (#1)")}`);
+  write(cell("CC-2"), `${settled}${cell("CC-1", "later")}`);
   assert.equal(check().status, 0);
 });
 
@@ -338,22 +354,51 @@ test("task check and the pre-push hook refuse a branch, valid alone, whose decis
   assert.equal(check().status, 0);
 });
 
-test("task set takes a row from in progress, or an older row from review, to done with its PR, in the heading and the plan table (decision 0143)", (t) => {
-  const tasks = (heading, cell) => `## 1.2.0\n\n| Task | What | Status |\n|---|---|---|\n| CC-1 | One | ${cell} |\n| CC-2 | Two | \`in progress\` |\n\n### CC-1 · Run \`brain init\` · ${heading}\n**Release:** 1.2.0\n**Changelog:** One\n\n### CC-2 · Two · \`in progress\`\n**Release:** 1.2.0\n`;
+test("task set takes a row from in progress, or an older row from review, to done with its PR, in its heading only (decision 0143)", (t) => {
+  const tasks = (heading) => `## 1.2.0\n\n| Task | What |\n|---|---|\n| CC-1 | One |\n| CC-2 | Two |\n\n### CC-1 · Run \`brain init\` · ${heading}\n**Release:** 1.2.0\n**Changelog:** One\n\n### CC-2 · Two · \`in progress\`\n**Release:** 1.2.0\n`;
   const root = temporaryRoot();
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const file = join(root, "build/TASKS.md");
-  for (const [heading, cell] of [["`in progress`", "`todo`"], ["`in progress`", "`in progress`"], ["`review`", "`review`"]]) {
-    writeFileSync(file, tasks(heading, cell));
+  for (const heading of ["`in progress`", "`review`"]) {
+    writeFileSync(file, tasks(heading));
     assert.equal(run("task.mjs", ["set", "CC-1", "done", "--pr", "7"], { root }).stdout, "CC-1 is `done` (#7)\n");
-    assert.equal(readFileSync(file, "utf8"), tasks("`done` (#7)", "`done` (#7)"));
+    assert.equal(readFileSync(file, "utf8"), tasks("`done` (#7)"));
   }
   assert.match(run("task.mjs", ["set", "CC-1", "done", "--pr", "8"], { root }).stderr, /CC-1 is done, not in progress/);
   assert.match(run("task.mjs", ["set", "CC-9", "done", "--pr", "7"], { root }).stderr, /Unknown task CC-9/);
   for (const args of [["CC-1", "done"], ["CC-1", "done", "--pr", "x"], ["CC-1", "review"], ["CC-1", "todo"], ["CC-1"], ["CC-1", "done", "--pr", "7", "--new", "x", "--release", "1.2.0"]]) {
     assert.match(run("task.mjs", ["set", ...args], { root }).stderr, /Usage/);
   }
-  assert.equal(readFileSync(file, "utf8"), tasks("`done` (#7)", "`done` (#7)"));
+  assert.equal(readFileSync(file, "utf8"), tasks("`done` (#7)"));
+});
+
+test("task check refuses a Status column in TASKS.md, and passes the tables kept in HISTORY.md (CC-673)", (t) => {
+  const heading = "### CC-1 · One · `in progress`\n**Release:** 1.2.0\n**Changelog:** One\n";
+  const table = "| Task | What | Status |\n|---|---|---|\n| CC-8 | Old | `done` (#8) |\n\n";
+  const { parent, root, path } = taskRepository(heading);
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  command(root, ["checkout", "-q", "-b", "claude/CC-1-one"]);
+  const check = (tasks, history) => {
+    writeFileSync(join(root, "build/TASKS.md"), tasks);
+    writeFileSync(join(root, "build/HISTORY.md"), history);
+    command(root, ["add", "."]);
+    command(root, ["commit", "-q", "--allow-empty", "-m", "rows"]);
+    return run("task.mjs", ["check"], { root, env: { PATH: path } });
+  };
+  assert.equal(check(heading, table).status, 0);
+  assert.equal(check(`${table}${heading}`, "").stderr, "PR has a task table with a Status column (build/TASKS.md:1): a task's status is only in its heading\n");
+});
+
+test("task live-only lists a release's checks by task, from both files, and leaves out other releases and dropped tasks (CC-673)", (t) => {
+  const root = temporaryRoot();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const row = (id, status, release, ...checks) => `### ${id} · One · \`${status}\`\n**Release:** ${release}\n**Changelog:** One\n${checks.map((check) => `**Live-only:** ${check}\n`).join("")}**Output:** text\n\n`;
+  writeFileSync(join(root, "build/TASKS.md"), `## 1.2.0\n\n${row("CC-1", "done", "1.2.0", "`r-one` passes.", "`r-two` passes.")}${row("CC-2", "todo", "1.2.0")}${row("CC-3", "dropped", "1.2.0", "no")}## 1.3.0\n\n${row("CC-4", "todo", "1.3.0", "no")}`);
+  writeFileSync(join(root, "build/HISTORY.md"), row("CC-5", "done", "1.2.0", "`r-five` passes."));
+  const list = (...args) => run("task.mjs", ["live-only", ...args], { root });
+  assert.equal(list("1.2.0").stdout, "- CC-1: `r-one` passes.\n- CC-1: `r-two` passes.\n- CC-5: `r-five` passes.\n");
+  assert.equal(list("2.0.0").stdout, "No live-only checks in 2.0.0\n");
+  for (const args of [[], ["soon"], ["1.2.0", "1.3.0"]]) assert.match(list(...args).stderr, /Usage/);
 });
 
 test("release and task.mjs read the rows in build/HISTORY.md (CC-94)", (t) => {

@@ -10,6 +10,9 @@ while read local_ref local_sha remote_ref remote_sha; do
     refs/heads/claude/*|refs/heads/codex/*)
       if [ "$local_sha" != "0000000000000000000000000000000000000000" ]; then
         node "$(dirname "$0")/../scripts/task.mjs" check "$local_sha" "${remote_ref#refs/heads/}" </dev/null >/dev/null || exit 1
+        if git diff --name-only "origin/main...$local_sha" 2>/dev/null | grep -qE '\.(ts|mts|cts)$|^(package|package-lock|tsconfig[^/]*)\.json$'; then
+          (cd "${UB_ROOT:-$(dirname "$0")/..}" && npm run --silent typecheck) </dev/null >&2 || { echo "The typecheck fails here, so it would fail in CI. Fix it, commit, and push again." >&2; exit 1; }
+        fi
       fi ;;
   esac
 done

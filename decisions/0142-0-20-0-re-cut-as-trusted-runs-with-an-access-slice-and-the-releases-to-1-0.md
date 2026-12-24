@@ -8,6 +8,11 @@
 **Amended by:** [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) (2026-12-10; 0.20.0 to 1.0.0): §2: Codex's unattended scenarios gate 0.23.0, not 0.20.0; §4.2: `release.mjs` reads the verdict from 0.23.0; §9: the spike starts beside 0.20.0, and both its outcomes are planned; §10: the learning loop has its rows and the release an order; each release but 0.23.0 gets a short check; [0146](0146-staged-publication-your-changes-saved-first-an-unsure-task-asked-one-retry-after-an-hour-and-sessions-alike.md) (2026-12-10; 0.22.0): §3.10: the design's decision, with the author's four answers; §12: automatic commits and a retry of a failed slot are decided
 **Amended by:** [0150](0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md) (2026-12-15; 0.21.0): §8: the scheduled pull of CC-461 leaves 0.21.0 for 0.23.0
 **Amended by:** [0162](0162-the-rules-block-split-moves-to-0-23-0.md) (2026-12-16; 0.23.0): §8: CC-500, the rules block split, leaves 0.21.0 for 0.23.0
+**Amended by:** [0165](0165-what-a-finished-task-taught-you-is-offered-at-catch-up.md) (2026-12-16; 0.23.0): §10: what a finished task taught you, offered at catch-up, joins 0.23.0
+**Amended by:** [0167](0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md) (2026-12-16; 0.22.0): §9: 0.22.0 also repairs the databases you keep and tests a large Notion space, and the manifest holds views and page sections
+**Amended by:** [0169](0169-the-brain-s-program-reads-and-writes-notion-properties-with-your-own-token.md) (2026-12-17; 0.22.0): §12: the program holds a Notion token, yours, in the secure store, and reads Notion and writes its properties
+**Amended by:** [0168](0168-where-the-product-s-skills-live.md) (2026-12-17; 0.22.0): §9: the brain's skills move into this repository (CC-642, 0.23.0) and the fork gets the standalone copy at each product release
+**Amended by:** [0170](0170-narrow-0-23-0-and-move-four-features-to-1-next.md) (2026-12-18): §6 and §10: 0170 sets the smaller 0.23.0 scope and the post-beta 1.next backlog.
 
 ## Context
 

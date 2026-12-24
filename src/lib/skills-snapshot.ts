@@ -18,6 +18,7 @@ export interface Manifest {
   skills: SnapshotSkill[];
 }
 
+export const DEVELOPMENT_VERSION = "0.0.0-local";
 export const OPTIONAL_FILES = new Set(["README.md", "LICENSE", "NOTICE.md"]);
 export const TREES = [".agents/skills", ".claude/skills"] as const;
 
@@ -30,6 +31,11 @@ export function computeIntegrity(skills: readonly SnapshotSkill[]): string {
     .sort((a, b) => byteOrder(a.key, b.key))
     .map((entry) => entry.line);
   return `sha256-${sha256(Buffer.from(lines.join(""), "utf8"))}`;
+}
+
+function withIntegrity(manifest: Manifest): Manifest {
+  if (manifest.version !== DEVELOPMENT_VERSION || manifest.integrity !== undefined) return manifest;
+  return { ...manifest, integrity: computeIntegrity(manifest.skills) };
 }
 
 export function firstSchemaError(errors: ReadonlyArray<{ keyword: string; instancePath: string; message?: string }> | null | undefined): string {
@@ -71,7 +77,7 @@ export function validateSnapshot(folder: string): SnapshotCheck {
   let value: unknown;
   try { value = JSON.parse(text); } catch { return { manifest: null, reason: "manifest-unparseable" }; }
   if (!loadSchemas().skillsSnapshot(value)) return { manifest: null, reason: "manifest-schema" };
-  const manifest = value as Manifest;
+  const manifest = withIntegrity(value as Manifest);
   const early = manifestOrderAndIntegrity(manifest);
   if (early !== null) return { manifest, reason: early };
 
@@ -153,6 +159,12 @@ export function canonicalManifest(manifest: Manifest): Manifest {
 }
 
 export const serializeManifest = (manifest: Manifest): string => `${JSON.stringify(canonicalManifest(manifest), null, 2)}\n`;
+
+export function serializeCopy(manifest: Manifest): string {
+  if (manifest.version !== DEVELOPMENT_VERSION) return serializeManifest(manifest);
+  const { integrity: _, ...committed } = canonicalManifest(manifest);
+  return `${JSON.stringify(committed, null, 2)}\n`;
+}
 
 export interface ManifestMeta {
   name: Manifest["name"];

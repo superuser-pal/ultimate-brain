@@ -166,7 +166,7 @@ The 80 cases join CC-186's final acceptance: **one complete native run in Claude
 | `area`, `goal`, `project`, `person`, `org`, `meeting`, `decision`, `question`, `reference`, `concept` | exclusion (§2 item 3) | by default | yes |
 | `source` | exclusion, with older versions and full copies of a changed input left out | by default | yes |
 | `memory` | approval, reach and exclusion (§2) | only when `--types` names it | yes: the `general` ones |
-| `view` | what it rests on (§8) | only when `--types` names it | no |
+| `view` | what it rests on (§8) | only when `--types` names it | no; from 0.23.0 a report is read by its id in `read_note`, never searched (cli.md §5.54.3, CC-666) |
 | `proposal` | never evidence (§2 item 1) | never | no |
 | `domain` | exclusion | never, as before | no |
 

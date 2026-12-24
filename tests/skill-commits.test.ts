@@ -11,8 +11,8 @@ import { promisify } from "node:util";
 import { ownNames } from "../src/lib/own-skills.ts";
 import { SECRET_SCAN_HOOK } from "../src/lib/secret-scan.ts";
 import { recordRefusals, REFUSALS_PATH, refusalsSince } from "../src/lib/skill-refusals.ts";
-import { SUB_AGENTS } from "../src/lib/skills.ts";
-import { isReleasedSubAgent } from "../src/lib/sub-agents.ts";
+import { PRODUCT_FILES, SUB_AGENTS, WRITE_PATH } from "../src/lib/skills.ts";
+import { isReleasedProductFile } from "../src/lib/product-files.ts";
 import { comparePrecedence } from "../src/lib/skills-range.ts";
 import { git, initBrain, productRoot, run, SNAPSHOTS, temp } from "./skills-fixtures.ts";
 
@@ -114,6 +114,13 @@ test("an edit, an added file, a deletion and a sub-agent's edit are each refused
   await w.edit(SUB_AGENTS[0]);
   const agent = await refusedOn([{ path: SUB_AGENTS[0], skill: null }]);
   assert.equal(agent.json.error.message, "The brain stopped this commit: it changes a skill Ultimate Brain ships, and an upgrade would ask you about it.");
+  await w.edit(WRITE_PATH);
+  const rules = await refusedOn([{ path: WRITE_PATH, skill: null }]);
+  assert.equal(rules.json.error.message, "The brain stopped this commit: it changes the writing rules Ultimate Brain ships, and an upgrade would ask you about it.");
+  await w.edit(WRITE_PATH);
+  await w.edit(SUB_AGENTS[0]);
+  const both = await refusedOn([{ path: WRITE_PATH, skill: null }, { path: SUB_AGENTS[0], skill: null }]);
+  assert.match(both.json.error.message, /it changes a skill Ultimate Brain ships/);
 
   await writeFile(join(w.root, ".agents/skills/brain-query/.DS_Store"), "finder\n");
   await mkdir(join(w.root, "knowledge"), { recursive: true });
@@ -203,22 +210,22 @@ test("the hook reaches an existing brain through brain upgrade, and leaves a hoo
   assert.ok((await readFile(agents, "utf8")).endsWith("\nMy own rule.\n"));
 });
 
-test("every released sub-agent file is known by its hash, and so is the one this release ships (cli.md §5.15.1)", async (context) => {
+test("every released sub-agent file and writing-rules file is known by its hash, and so is the one this release ships (cli.md §5.15.1)", async (context) => {
   const sha = (text: string | Buffer) => createHash("sha256").update(text).digest("hex");
-  for (const path of SUB_AGENTS) {
+  for (const path of PRODUCT_FILES) {
     const shipped = await readFile(join(REPO, "templates/brain", path));
-    assert.ok(isReleasedSubAgent(path, shipped), `${path} ${sha(shipped)} isn't in RELEASED_SUB_AGENTS`);
-    assert.ok(isReleasedSubAgent(path, Buffer.from(shipped.toString("utf8").replaceAll("\r\n", "\n").replaceAll("\n", "\r\n"))), "line endings don't count");
-    assert.ok(!isReleasedSubAgent(path, Buffer.from(`${shipped}x`)));
+    assert.ok(isReleasedProductFile(path, shipped), `${path} ${sha(shipped)} isn't in RELEASED_PRODUCT_FILES`);
+    assert.ok(isReleasedProductFile(path, Buffer.from(shipped.toString("utf8").replaceAll("\r\n", "\n").replaceAll("\n", "\r\n"))), "line endings don't count");
+    assert.ok(!isReleasedProductFile(path, Buffer.from(`${shipped}x`)));
   }
   const tags = (await exec("git", ["tag", "--list", "v*"], { cwd: REPO })).stdout.split("\n").filter((tag) => /^v\d+\.\d+\.\d+$/.test(tag)).sort((a, b) => comparePrecedence(a.slice(1), b.slice(1)));
   if (tags.length === 0) { context.skip("no released tag is fetched here; CI fetches them"); return; }
   const unknown: string[] = [];
-  for (const path of SUB_AGENTS) {
+  for (const path of PRODUCT_FILES) {
     for (const tag of tags) {
       let bytes: Buffer;
       try { bytes = (await exec("git", ["show", `${tag}:templates/brain/${path}`], { cwd: REPO, encoding: "buffer" })).stdout; } catch { continue; }
-      if (!isReleasedSubAgent(path, bytes)) unknown.push(`${tag} ${path} ${sha(bytes)}`);
+      if (!isReleasedProductFile(path, bytes)) unknown.push(`${tag} ${path} ${sha(bytes)}`);
     }
   }
   assert.deepEqual(unknown, []);

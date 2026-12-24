@@ -5,7 +5,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { DEFAULT_CAPTURE_NAMES } from "../src/lib/note-new.ts";
+import { DEFAULT_TITLES } from "../src/lib/default-title.ts";
 import { fixtureCopy, type CliRun } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
 
@@ -51,8 +51,8 @@ async function files(dir: string): Promise<string[]> {
 test("a capture whose text is only a default name is refused, in any case and between any spaces", async (context) => {
   const dir = await fixtureCopy(context);
   const before = await files(dir);
-  assert.deepEqual(DEFAULT_CAPTURE_NAMES, ["Untitled", "Untitled capture", "New page"]);
-  const bodies = DEFAULT_CAPTURE_NAMES.flatMap((name) => [name, `${name}\n`, name.toUpperCase(), `\n  ${name}\t\n\n`, ` ${name}​\n`, `﻿${name.replace(" ", " ")}`, `${name}\u0085`]);
+  assert.deepEqual(DEFAULT_TITLES, ["Untitled", "Untitled capture", "New page"]);
+  const bodies = DEFAULT_TITLES.flatMap((name) => [name, `${name}\n`, name.toUpperCase(), `\n  ${name}\t\n\n`, ` ${name}​\n`, `﻿${name.replace(" ", " ")}`, `${name}\u0085`]);
   refusedAsEmpty(await noteNew(dir, ...bodies.map((body, index) => capture(index, body))), bodies.map((_, index) => index));
   assert.deepEqual(await files(dir), before);
 });
@@ -127,6 +127,27 @@ test("an unnamed capture read again is a version only when its text changed from
   assert.deepEqual((await read(2, "Untitled\n", first)).skipped, [{ input_index: 0, reason: "DUPLICATE_SOURCE", existing: first }]);
   const named = (await read(2, "The shed invoice\n", first)).created[0].id;
   assert.equal((await read(2, "Untitled\n", named)).created.length, 1, "a name taken off again is a version");
+});
+
+test("two rows with one name and different files are two sources, each with its file, in one batch or several", async (context) => {
+  const dir = await fixtureCopy(context);
+  const file = (parent: string, name: string) => ({ ...attachment(parent, name), body: `The text of ${name}.\n` });
+  const batch = await ok(noteNew(dir,
+    capture(1, "Invoice\n", {}, "src-4c8n2k7q"), file("src-4c8n2k7q", "january.pdf"),
+    capture(2, "Invoice\n", {}, "src-5d9p3m8r"), file("src-5d9p3m8r", "february.pdf")));
+  assert.deepEqual([batch.created.length, batch.skipped], [4, []]);
+  const third = (await ok(noteNew(dir, capture(3, "Invoice\n", { file_name: "march.pdf" })))).created[0].id;
+  assert.equal((await ok(noteNew(dir, file(third, "march.pdf")))).created.length, 1);
+  assert.deepEqual((await ok(noteNew(dir, capture(3, "Invoice\n", { file_name: "march.pdf" })))).skipped, [{ input_index: 0, reason: "DUPLICATE_SOURCE", existing: third }], "the same row read twice is taken once");
+});
+
+test("a named row with a file whose text was edited is the same row, and a version when it replaces the first", async (context) => {
+  const dir = await fixtureCopy(context);
+  const read = (body: string, replaces?: string) => ok(noteNew(dir, capture(1, body, { file_name: "january.pdf", ...(replaces === undefined ? {} : { replaces }) })));
+  const first = (await read("Invoice\n")).created[0].id;
+  assert.deepEqual((await read("Invoice for January\n")).skipped, [{ input_index: 0, reason: "DUPLICATE_SOURCE", existing: first }]);
+  assert.deepEqual((await read("Invoice\n", first)).skipped, [{ input_index: 0, reason: "DUPLICATE_SOURCE", existing: first }]);
+  assert.equal((await read("Invoice for January\n", first)).created.length, 1);
 });
 
 test("two captures with one text of their own are still one source, and so is one file on two unnamed rows", async (context) => {

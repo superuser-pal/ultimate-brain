@@ -8,7 +8,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 
 const SPEC = join(import.meta.dirname, "..", "spec");
 const EXAMPLES = join(SPEC, "examples", "skills");
-const SCHEMAS = { snapshot: "skills-snapshot.schema.json", lock: "skills-lock.schema.json", integration: "skills-integration.schema.json", baseline: "skill-baseline.schema.json", migration: "migration-record.schema.json" } as const;
+const SCHEMAS = { snapshot: "skills-snapshot.schema.json", lock: "skills-lock.schema.json", baseline: "skill-baseline.schema.json", migration: "migration-record.schema.json" } as const;
 
 const readJson = async (path: string) => JSON.parse(await readFile(path, "utf8"));
 
@@ -65,7 +65,8 @@ test("valid snapshot and lock examples carry the integrity §2.2 computes, with 
     if (kind !== "lock" && kind !== "snapshot") continue;
     const value = await readJson(join(EXAMPLES, "valid", file));
     const snapshot = kind === "lock" ? value.snapshot : value;
-    assert.equal(snapshot.integrity, integrity(snapshot.skills), file);
+    if (snapshot.version === "0.0.0-local") assert.equal(snapshot.integrity, undefined, file);
+    else assert.equal(snapshot.integrity, integrity(snapshot.skills), file);
     const names = snapshot.skills.map((skill: { name: string }) => skill.name);
     assert.deepEqual(names, [...new Set(names)].sort(), `${file}: skill names sorted and unique`);
     for (const skill of snapshot.skills) {

@@ -1,4 +1,4 @@
-import { contentAt, fail, optionalContentAt, repeatedTableRowProblem, sharedDecisionNumberProblem, taskEntries, taskRowProblem, tryCommand } from "./common.mjs";
+import { contentAt, fail, optionalContentAt, repeatedTableRowProblem, sharedDecisionNumberProblem, statusColumnProblem, taskEntries, taskRowProblem, tryCommand } from "./common.mjs";
 
 const pr = process.argv[2] ?? process.env.GITHUB_REF_NAME;
 if (!/^\d+$/.test(pr ?? "")) fail("PR number is required");
@@ -27,7 +27,7 @@ else {
         const headLines = changelogIds(headLog.stdout);
         const missingLines = [...changelogIds(baseLog.stdout)].filter((id) => !headLines.has(id));
         const files = (tasks, history) => [{ path: "build/TASKS.md", text: tasks.stdout }, { path: "build/HISTORY.md", text: history.stdout }];
-        const rows = taskRowProblem(match[2], baseTasks, headTasks) ?? repeatedTableRowProblem(files(base, baseHistory), files(head, headHistory));
+        const rows = taskRowProblem(match[2], baseTasks, headTasks) ?? repeatedTableRowProblem(files(base, baseHistory), files(head, headHistory)) ?? statusColumnProblem(head.stdout);
         const clash = rows === undefined ? plannedElsewhere(repo.stdout, pr, headTasks.filter((entry) => !baseTasks.some((baseTask) => baseTask.id === entry.id))) : undefined;
         const numbers = rows === undefined ? decisionNumbersOnceMerged(repo.stdout, details.headRefOid) : undefined;
         if (rows !== undefined) fail(rows);

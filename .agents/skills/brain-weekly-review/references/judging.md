@@ -54,7 +54,7 @@ For each such finding, in the plan's order, read the project and the inputs its 
 
 ## 4. The prose
 
-`record` checks Your week and refuses what doesn't fit (`INPUT_INVALID` with a pointer, `WEEKLY_TOO_LONG` when Your week is over 450 words, its to-dos and link targets not counted). Links are relative to the report, which lives in `reports/`: a note at `knowledge/decisions/x.md` is `../knowledge/decisions/x.md`. A task is linked by its `url` from the plan. You write three things; `record` renders the rest (Done this week, the Actions, Waiting for you, the Clean-up).
+`record` checks Your week and refuses what doesn't fit (`INPUT_INVALID` with a pointer, `WEEKLY_TOO_LONG` when Your week is over 450 words, its to-dos and link targets not counted). Links are relative to the report, which lives in `reports/`: a note at `knowledge/decisions/x.md` is `../knowledge/decisions/x.md`. A task is linked by its `url` from the plan. **A note with `reach: local`** stays on this computer: never write its title or what it says, even with no link, which `record` can't see. You write three things; `record` renders the rest (Done this week, the Actions, Waiting for you, the Clean-up).
 
 ### In short (`in_short`)
 

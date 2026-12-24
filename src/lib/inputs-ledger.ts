@@ -6,6 +6,7 @@ import { BrainError } from "./errors.ts";
 import { atomicWriteFile, ensureDirectory } from "./fs-safe.ts";
 import { ID_ALPHABET } from "./ids.ts";
 import { isRecord } from "./input.ts";
+import { withRecordsLock } from "./records-lock.ts";
 import { RUNS_DIR } from "./run-log.ts";
 import { normalizeTimestamp } from "./time.ts";
 
@@ -144,7 +145,16 @@ export async function readLedgers(root: string): Promise<LedgerFile> {
   }
 }
 
-const HELD_OPEN = new Set(["EPERM", "EACCES", "EBUSY"]);
+export function ledgerFileReadable(raw: string | null): boolean {
+  if (raw === null) return true;
+  try {
+    return isLedgerFile(JSON.parse(raw));
+  } catch {
+    return false;
+  }
+}
+
+const HELD_OPEN =new Set(["EPERM", "EACCES", "EBUSY"]);
 const WAITS_MS = [20, 60, 180];
 const conflict = () => new BrainError("WRITE_CONFLICT", "The run ledger changed while this command ran: run the command again");
 
@@ -164,10 +174,10 @@ export async function writeLedgers(root: string, read: LedgerFile, ledgers: read
   const value = { version: 1, ledgers: ledgers.slice(-MAX_LEDGERS) };
   if (!isLedgerFile(value)) throw new Error("Refusing to write a run ledger of another shape");
   await ensureDirectory(root, RUNS_DIR);
-  await writeWhenFree(async () => {
+  await withRecordsLock(root, LEDGER_PATH, () => writeWhenFree(async () => {
     if (await readRaw(root) !== read.raw) throw conflict();
     await atomicWriteFile(root, LEDGER_PATH, `${JSON.stringify(value, null, 2)}\n`);
-  });
+  }));
 }
 
 export async function updateLedger(root: string, read: LedgerFile, ledger: Ledger): Promise<void> {

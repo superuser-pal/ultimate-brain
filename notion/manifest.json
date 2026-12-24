@@ -1,0 +1,4380 @@
+{
+  "format": 1,
+  "template_version": "0034",
+  "languages": [
+    "en"
+  ],
+  "databases": [
+    {
+      "key": "domains",
+      "labels": {
+        "en": "Domains"
+      },
+      "module": "domains",
+      "mirrors": "domain",
+      "snapshot": true,
+      "pull": [
+        "name",
+        "summary",
+        "brain_id",
+        "org",
+        "archived"
+      ],
+      "properties": [
+        {
+          "key": "name",
+          "labels": {
+            "en": "Name"
+          },
+          "type": "title",
+          "owner": "brain",
+          "writers": [
+            "you",
+            "brain"
+          ],
+          "compare": "title"
+        },
+        {
+          "key": "summary",
+          "labels": {
+            "en": "Summary"
+          },
+          "type": "rich_text",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ],
+          "compare": "summary"
+        },
+        {
+          "key": "brain_id",
+          "labels": {
+            "en": "Brain ID"
+          },
+          "type": "rich_text",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "last_synced",
+          "labels": {
+            "en": "Last Synced"
+          },
+          "type": "date",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "areas",
+          "labels": {
+            "en": "Areas"
+          },
+          "type": "relation",
+          "owner": "brain",
+          "target": "areas",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "org",
+          "labels": {
+            "en": "Org"
+          },
+          "type": "relation",
+          "owner": "brain",
+          "target": "orgs",
+          "module": "orgs",
+          "writers": [
+            "brain"
+          ],
+          "compare": "org"
+        },
+        {
+          "key": "archived",
+          "labels": {
+            "en": "Archived"
+          },
+          "type": "checkbox",
+          "owner": "you",
+          "writers": [
+            "you"
+          ],
+          "keep": "archived"
+        },
+        {
+          "key": "archive",
+          "labels": {
+            "en": "Archive"
+          },
+          "type": "button",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "areas",
+      "labels": {
+        "en": "Areas"
+      },
+      "module": "core",
+      "mirrors": "area",
+      "snapshot": true,
+      "pull": [
+        "name",
+        "summary",
+        "brain_id",
+        "domain",
+        "archived"
+      ],
+      "properties": [
+        {
+          "key": "name",
+          "labels": {
+            "en": "Name"
+          },
+          "type": "title",
+          "owner": "brain",
+          "writers": [
+            "you",
+            "brain"
+          ],
+          "compare": "title"
+        },
+        {
+          "key": "summary",
+          "labels": {
+            "en": "Summary"
+          },
+          "type": "rich_text",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ],
+          "compare": "summary"
+        },
+        {
+          "key": "brain_id",
+          "labels": {
+            "en": "Brain ID"
+          },
+          "type": "rich_text",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "last_synced",
+          "labels": {
+            "en": "Last Synced"
+          },
+          "type": "date",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "domain",
+          "labels": {
+            "en": "Domain"
+          },
+          "type": "relation",
+          "target": "domains",
+          "owner": "brain",
+          "module": "domains",
+          "writers": [
+            "brain"
+          ],
+          "compare": "domain"
+        },
+        {
+          "key": "goals",
+          "labels": {
+            "en": "Goals"
+          },
+          "type": "relation",
+          "target": "goals",
+          "owner": "you",
+          "module": "planning",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "projects",
+          "labels": {
+            "en": "Projects"
+          },
+          "type": "relation",
+          "target": "projects",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "meetings",
+          "labels": {
+            "en": "Meetings"
+          },
+          "type": "relation",
+          "target": "meetings",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "documents",
+          "labels": {
+            "en": "Documents"
+          },
+          "type": "relation",
+          "target": "documents",
+          "owner": "brain",
+          "module": "documents",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "inbox",
+          "labels": {
+            "en": "Inbox"
+          },
+          "type": "relation",
+          "target": "inbox",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "tasks",
+          "labels": {
+            "en": "Tasks"
+          },
+          "type": "relation",
+          "target": "tasks",
+          "owner": "you",
+          "module": "tasks",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "due",
+          "labels": {
+            "en": "Due"
+          },
+          "type": "formula",
+          "owner": "you",
+          "module": "tasks",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "meetings_to_review",
+          "labels": {
+            "en": "Meetings to review"
+          },
+          "type": "formula",
+          "owner": "you",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "at_a_glance",
+          "labels": {
+            "en": "At a glance"
+          },
+          "type": "formula",
+          "owner": "you",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "archived",
+          "labels": {
+            "en": "Archived"
+          },
+          "type": "checkbox",
+          "owner": "you",
+          "writers": [
+            "you"
+          ],
+          "keep": "archived"
+        },
+        {
+          "key": "archive",
+          "labels": {
+            "en": "Archive"
+          },
+          "type": "button",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "people_via_projects",
+          "labels": {
+            "en": "People via projects"
+          },
+          "type": "rollup",
+          "owner": "you",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "clients_via_projects",
+          "labels": {
+            "en": "Clients via projects"
+          },
+          "type": "rollup",
+          "owner": "you",
+          "module": "orgs",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "workflow",
+          "labels": {
+            "en": "Workflow"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "standard",
+              "labels": {
+                "en": "Standard"
+              }
+            },
+            {
+              "key": "connected",
+              "labels": {
+                "en": "Connected"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "work_type",
+          "labels": {
+            "en": "Work type"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "software",
+              "labels": {
+                "en": "Software"
+              }
+            },
+            {
+              "key": "general",
+              "labels": {
+                "en": "General"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "logging_level",
+          "labels": {
+            "en": "Logging level"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "tasks_only",
+              "labels": {
+                "en": "Tasks only"
+              }
+            },
+            {
+              "key": "tasks_final_outputs",
+              "labels": {
+                "en": "Tasks + final outputs"
+              }
+            },
+            {
+              "key": "full_durable_record",
+              "labels": {
+                "en": "Full durable record"
+              }
+            },
+            {
+              "key": "custom",
+              "labels": {
+                "en": "Custom"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "log_artifacts",
+          "labels": {
+            "en": "Log artifacts"
+          },
+          "type": "multi_select",
+          "options": [
+            {
+              "key": "briefs",
+              "labels": {
+                "en": "Briefs"
+              }
+            },
+            {
+              "key": "plans",
+              "labels": {
+                "en": "Plans"
+              }
+            },
+            {
+              "key": "specifications",
+              "labels": {
+                "en": "Specifications"
+              }
+            },
+            {
+              "key": "decisions",
+              "labels": {
+                "en": "Decisions"
+              }
+            },
+            {
+              "key": "final_deliverables",
+              "labels": {
+                "en": "Final deliverables"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "goals",
+      "labels": {
+        "en": "Goals"
+      },
+      "module": "planning",
+      "mirrors": "goal",
+      "snapshot": true,
+      "pull": [
+        "name",
+        "summary",
+        "brain_id",
+        "why",
+        "deadline",
+        "area",
+        "status",
+        "progress",
+        "archived"
+      ],
+      "properties": [
+        {
+          "key": "name",
+          "labels": {
+            "en": "Name"
+          },
+          "type": "title",
+          "owner": "brain",
+          "writers": [
+            "you",
+            "brain"
+          ],
+          "compare": "title"
+        },
+        {
+          "key": "summary",
+          "labels": {
+            "en": "Summary"
+          },
+          "type": "rich_text",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ],
+          "compare": "summary"
+        },
+        {
+          "key": "brain_id",
+          "labels": {
+            "en": "Brain ID"
+          },
+          "type": "rich_text",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "last_synced",
+          "labels": {
+            "en": "Last Synced"
+          },
+          "type": "date",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "why",
+          "labels": {
+            "en": "Why"
+          },
+          "type": "rich_text",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ],
+          "compare": "why"
+        },
+        {
+          "key": "deadline",
+          "labels": {
+            "en": "Deadline"
+          },
+          "type": "date",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ],
+          "compare": "facts.deadline"
+        },
+        {
+          "key": "status",
+          "labels": {
+            "en": "Status"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "not_started",
+              "labels": {
+                "en": "Not Started"
+              }
+            },
+            {
+              "key": "active",
+              "labels": {
+                "en": "Active"
+              }
+            },
+            {
+              "key": "achieved",
+              "labels": {
+                "en": "Achieved"
+              }
+            },
+            {
+              "key": "dropped",
+              "labels": {
+                "en": "Dropped"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you",
+            "notion_ai"
+          ],
+          "keep": "status"
+        },
+        {
+          "key": "area",
+          "labels": {
+            "en": "Area"
+          },
+          "type": "relation",
+          "target": "areas",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ],
+          "compare": "area"
+        },
+        {
+          "key": "key_results",
+          "labels": {
+            "en": "Key Results"
+          },
+          "type": "relation",
+          "target": "key_results",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "projects",
+          "labels": {
+            "en": "Projects"
+          },
+          "type": "relation",
+          "target": "projects",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "progress",
+          "labels": {
+            "en": "Progress"
+          },
+          "type": "rollup",
+          "owner": "you",
+          "writers": [
+            "notion"
+          ],
+          "keep": "progress"
+        },
+        {
+          "key": "countdown",
+          "labels": {
+            "en": "Countdown"
+          },
+          "type": "formula",
+          "owner": "you",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "alert",
+          "labels": {
+            "en": "Alert"
+          },
+          "type": "formula",
+          "owner": "you",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "domain",
+          "labels": {
+            "en": "Domain"
+          },
+          "type": "rollup",
+          "owner": "notion",
+          "module": "domains",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "archived",
+          "labels": {
+            "en": "Archived"
+          },
+          "type": "checkbox",
+          "owner": "you",
+          "writers": [
+            "you"
+          ],
+          "keep": "archived"
+        },
+        {
+          "key": "archive",
+          "labels": {
+            "en": "Archive"
+          },
+          "type": "button",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "key_results",
+      "labels": {
+        "en": "Key Results"
+      },
+      "module": "planning",
+      "snapshot": true,
+      "pull": [
+        "name",
+        "kind",
+        "goal",
+        "start",
+        "current",
+        "target",
+        "unit",
+        "done",
+        "due"
+      ],
+      "properties": [
+        {
+          "key": "name",
+          "labels": {
+            "en": "Name"
+          },
+          "type": "title",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "goal",
+          "labels": {
+            "en": "Goal"
+          },
+          "type": "relation",
+          "target": "goals",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "kind",
+          "labels": {
+            "en": "Kind"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "number",
+              "labels": {
+                "en": "Number"
+              }
+            },
+            {
+              "key": "milestone",
+              "labels": {
+                "en": "Milestone"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "start",
+          "labels": {
+            "en": "Start"
+          },
+          "type": "number",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "current",
+          "labels": {
+            "en": "Current"
+          },
+          "type": "number",
+          "owner": "you",
+          "writers": [
+            "you",
+            "notion_ai"
+          ]
+        },
+        {
+          "key": "target",
+          "labels": {
+            "en": "Target"
+          },
+          "type": "number",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "unit",
+          "labels": {
+            "en": "Unit"
+          },
+          "type": "rich_text",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "done",
+          "labels": {
+            "en": "Done"
+          },
+          "type": "checkbox",
+          "owner": "you",
+          "writers": [
+            "you",
+            "notion_ai"
+          ]
+        },
+        {
+          "key": "progress",
+          "labels": {
+            "en": "Progress"
+          },
+          "type": "formula",
+          "owner": "you",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "due",
+          "labels": {
+            "en": "Due"
+          },
+          "type": "date",
+          "owner": "you",
+          "writers": [
+            "you",
+            "notion_ai"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "projects",
+      "labels": {
+        "en": "Projects"
+      },
+      "module": "core",
+      "mirrors": "project",
+      "snapshot": true,
+      "pull": [
+        "name",
+        "summary",
+        "brain_id",
+        "key_facts",
+        "area",
+        "goal",
+        "client",
+        "people",
+        "status",
+        "priority",
+        "dates",
+        "archived"
+      ],
+      "properties": [
+        {
+          "key": "name",
+          "labels": {
+            "en": "Name"
+          },
+          "type": "title",
+          "owner": "brain",
+          "writers": [
+            "you",
+            "brain"
+          ],
+          "compare": "title"
+        },
+        {
+          "key": "summary",
+          "labels": {
+            "en": "Summary"
+          },
+          "type": "rich_text",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ],
+          "compare": "summary"
+        },
+        {
+          "key": "brain_id",
+          "labels": {
+            "en": "Brain ID"
+          },
+          "type": "rich_text",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "last_synced",
+          "labels": {
+            "en": "Last Synced"
+          },
+          "type": "date",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "status",
+          "labels": {
+            "en": "Status"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "planned",
+              "labels": {
+                "en": "Planned"
+              }
+            },
+            {
+              "key": "active",
+              "labels": {
+                "en": "Active"
+              }
+            },
+            {
+              "key": "on_hold",
+              "labels": {
+                "en": "On Hold"
+              }
+            },
+            {
+              "key": "done",
+              "labels": {
+                "en": "Done"
+              }
+            },
+            {
+              "key": "cancelled",
+              "labels": {
+                "en": "Cancelled"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you",
+            "notion_ai"
+          ],
+          "keep": "status"
+        },
+        {
+          "key": "priority",
+          "labels": {
+            "en": "Priority"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "high",
+              "labels": {
+                "en": "High"
+              }
+            },
+            {
+              "key": "medium",
+              "labels": {
+                "en": "Medium"
+              }
+            },
+            {
+              "key": "low",
+              "labels": {
+                "en": "Low"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you",
+            "notion_ai"
+          ],
+          "keep": "priority"
+        },
+        {
+          "key": "dates",
+          "labels": {
+            "en": "Dates"
+          },
+          "type": "date",
+          "owner": "you",
+          "writers": [
+            "you",
+            "notion_ai"
+          ],
+          "keep": "dates"
+        },
+        {
+          "key": "area",
+          "labels": {
+            "en": "Area"
+          },
+          "type": "relation",
+          "target": "areas",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ],
+          "compare": "area"
+        },
+        {
+          "key": "goal",
+          "labels": {
+            "en": "Goal"
+          },
+          "type": "relation",
+          "target": "goals",
+          "owner": "you",
+          "module": "planning",
+          "writers": [
+            "you",
+            "brain"
+          ],
+          "compare": "goal"
+        },
+        {
+          "key": "client",
+          "labels": {
+            "en": "Client"
+          },
+          "type": "relation",
+          "target": "orgs",
+          "owner": "brain",
+          "module": "orgs",
+          "writers": [
+            "brain"
+          ],
+          "compare": "client"
+        },
+        {
+          "key": "people",
+          "labels": {
+            "en": "People"
+          },
+          "type": "relation",
+          "target": "people",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ],
+          "compare": "people"
+        },
+        {
+          "key": "meetings",
+          "labels": {
+            "en": "Meetings"
+          },
+          "type": "relation",
+          "target": "meetings",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "documents",
+          "labels": {
+            "en": "Documents"
+          },
+          "type": "relation",
+          "target": "documents",
+          "owner": "brain",
+          "module": "documents",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "inbox",
+          "labels": {
+            "en": "Inbox"
+          },
+          "type": "relation",
+          "target": "inbox",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "tasks",
+          "labels": {
+            "en": "Tasks"
+          },
+          "type": "relation",
+          "target": "tasks",
+          "owner": "you",
+          "module": "tasks",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "key_facts",
+          "labels": {
+            "en": "Key Facts"
+          },
+          "type": "rich_text",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ],
+          "compare": "facts"
+        },
+        {
+          "key": "archived",
+          "labels": {
+            "en": "Archived"
+          },
+          "type": "checkbox",
+          "owner": "you",
+          "writers": [
+            "you"
+          ],
+          "keep": "archived"
+        },
+        {
+          "key": "archive",
+          "labels": {
+            "en": "Archive"
+          },
+          "type": "button",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "countdown",
+          "labels": {
+            "en": "Countdown"
+          },
+          "type": "formula",
+          "owner": "you",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "alert",
+          "labels": {
+            "en": "Alert"
+          },
+          "type": "formula",
+          "owner": "you",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "task_progress",
+          "labels": {
+            "en": "Task Progress"
+          },
+          "type": "formula",
+          "owner": "you",
+          "module": "tasks",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "workflow",
+          "labels": {
+            "en": "Workflow"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "standard",
+              "labels": {
+                "en": "Standard"
+              }
+            },
+            {
+              "key": "connected",
+              "labels": {
+                "en": "Connected"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "work_type",
+          "labels": {
+            "en": "Work type"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "software",
+              "labels": {
+                "en": "Software"
+              }
+            },
+            {
+              "key": "general",
+              "labels": {
+                "en": "General"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "logging_level",
+          "labels": {
+            "en": "Logging level"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "tasks_only",
+              "labels": {
+                "en": "Tasks only"
+              }
+            },
+            {
+              "key": "tasks_final_outputs",
+              "labels": {
+                "en": "Tasks + final outputs"
+              }
+            },
+            {
+              "key": "full_durable_record",
+              "labels": {
+                "en": "Full durable record"
+              }
+            },
+            {
+              "key": "custom",
+              "labels": {
+                "en": "Custom"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "log_artifacts",
+          "labels": {
+            "en": "Log artifacts"
+          },
+          "type": "multi_select",
+          "options": [
+            {
+              "key": "briefs",
+              "labels": {
+                "en": "Briefs"
+              }
+            },
+            {
+              "key": "plans",
+              "labels": {
+                "en": "Plans"
+              }
+            },
+            {
+              "key": "specifications",
+              "labels": {
+                "en": "Specifications"
+              }
+            },
+            {
+              "key": "decisions",
+              "labels": {
+                "en": "Decisions"
+              }
+            },
+            {
+              "key": "final_deliverables",
+              "labels": {
+                "en": "Final deliverables"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "last_edited_time",
+          "labels": {
+            "en": "Last edited time"
+          },
+          "type": "last_edited_time",
+          "owner": "system",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "domain",
+          "labels": {
+            "en": "Domain"
+          },
+          "type": "rollup",
+          "owner": "notion",
+          "module": "domains",
+          "writers": [
+            "notion"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "people",
+      "labels": {
+        "en": "People"
+      },
+      "module": "core",
+      "mirrors": "person",
+      "snapshot": true,
+      "pull": [
+        "name",
+        "summary",
+        "lifecycle",
+        "brain_id",
+        "role",
+        "org",
+        "email"
+      ],
+      "properties": [
+        {
+          "key": "name",
+          "labels": {
+            "en": "Name"
+          },
+          "type": "title",
+          "owner": "brain",
+          "writers": [
+            "you",
+            "brain"
+          ],
+          "compare": "title"
+        },
+        {
+          "key": "summary",
+          "labels": {
+            "en": "Summary"
+          },
+          "type": "rich_text",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ],
+          "compare": "summary"
+        },
+        {
+          "key": "lifecycle",
+          "labels": {
+            "en": "Lifecycle"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "draft",
+              "labels": {
+                "en": "Draft"
+              }
+            },
+            {
+              "key": "reviewed",
+              "labels": {
+                "en": "Reviewed"
+              }
+            },
+            {
+              "key": "disputed",
+              "labels": {
+                "en": "Disputed"
+              }
+            },
+            {
+              "key": "archived",
+              "labels": {
+                "en": "Archived"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you"
+          ],
+          "compare": "lifecycle"
+        },
+        {
+          "key": "brain_id",
+          "labels": {
+            "en": "Brain ID"
+          },
+          "type": "rich_text",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "last_synced",
+          "labels": {
+            "en": "Last Synced"
+          },
+          "type": "date",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "role",
+          "labels": {
+            "en": "Role"
+          },
+          "type": "rich_text",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ],
+          "compare": "facts.role"
+        },
+        {
+          "key": "org",
+          "labels": {
+            "en": "Org"
+          },
+          "type": "relation",
+          "target": "orgs",
+          "owner": "brain",
+          "module": "orgs",
+          "writers": [
+            "brain"
+          ],
+          "compare": "org"
+        },
+        {
+          "key": "email",
+          "labels": {
+            "en": "Email"
+          },
+          "type": "email",
+          "owner": "you",
+          "writers": [
+            "you"
+          ],
+          "keep": "email"
+        },
+        {
+          "key": "projects",
+          "labels": {
+            "en": "Projects"
+          },
+          "type": "relation",
+          "target": "projects",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "meetings",
+          "labels": {
+            "en": "Meetings"
+          },
+          "type": "relation",
+          "target": "meetings",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "sources",
+          "labels": {
+            "en": "Sources"
+          },
+          "type": "relation",
+          "target": "inbox",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "tasks",
+          "labels": {
+            "en": "Tasks"
+          },
+          "type": "relation",
+          "target": "tasks",
+          "owner": "you",
+          "module": "tasks",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "alert",
+          "labels": {
+            "en": "Alert"
+          },
+          "type": "formula",
+          "owner": "you",
+          "writers": [
+            "notion"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "orgs",
+      "labels": {
+        "en": "Orgs"
+      },
+      "module": "orgs",
+      "mirrors": "org",
+      "snapshot": true,
+      "pull": [
+        "name",
+        "summary",
+        "brain_id",
+        "relationship",
+        "website",
+        "archived"
+      ],
+      "properties": [
+        {
+          "key": "name",
+          "labels": {
+            "en": "Name"
+          },
+          "type": "title",
+          "owner": "brain",
+          "writers": [
+            "you",
+            "brain"
+          ],
+          "compare": "title"
+        },
+        {
+          "key": "summary",
+          "labels": {
+            "en": "Summary"
+          },
+          "type": "rich_text",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ],
+          "compare": "summary"
+        },
+        {
+          "key": "brain_id",
+          "labels": {
+            "en": "Brain ID"
+          },
+          "type": "rich_text",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "last_synced",
+          "labels": {
+            "en": "Last Synced"
+          },
+          "type": "date",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "relationship",
+          "labels": {
+            "en": "Relationship"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "client",
+              "labels": {
+                "en": "Client"
+              }
+            },
+            {
+              "key": "prospect",
+              "labels": {
+                "en": "Prospect"
+              }
+            },
+            {
+              "key": "partner",
+              "labels": {
+                "en": "Partner"
+              }
+            },
+            {
+              "key": "supplier",
+              "labels": {
+                "en": "Supplier"
+              }
+            },
+            {
+              "key": "employer",
+              "labels": {
+                "en": "Employer"
+              }
+            },
+            {
+              "key": "other",
+              "labels": {
+                "en": "Other"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you"
+          ],
+          "keep": "relationship"
+        },
+        {
+          "key": "people",
+          "labels": {
+            "en": "People"
+          },
+          "type": "relation",
+          "target": "people",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "projects",
+          "labels": {
+            "en": "Projects"
+          },
+          "type": "relation",
+          "target": "projects",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "website",
+          "labels": {
+            "en": "Website"
+          },
+          "type": "url",
+          "owner": "you",
+          "writers": [
+            "you"
+          ],
+          "keep": "website"
+        },
+        {
+          "key": "archived",
+          "labels": {
+            "en": "Archived"
+          },
+          "type": "checkbox",
+          "owner": "you",
+          "writers": [
+            "you"
+          ],
+          "keep": "archived"
+        },
+        {
+          "key": "archive",
+          "labels": {
+            "en": "Archive"
+          },
+          "type": "button",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "meetings_via_projects",
+          "labels": {
+            "en": "Meetings via projects"
+          },
+          "type": "rollup",
+          "owner": "you",
+          "writers": [
+            "notion"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "decisions",
+      "labels": {
+        "en": "Decisions"
+      },
+      "module": "core",
+      "retired": "0.16.0",
+      "snapshot": true,
+      "properties": []
+    },
+    {
+      "key": "questions",
+      "labels": {
+        "en": "Questions"
+      },
+      "module": "core",
+      "retired": "0.16.0",
+      "snapshot": true,
+      "properties": []
+    },
+    {
+      "key": "documents",
+      "labels": {
+        "en": "Documents"
+      },
+      "module": "documents",
+      "mirrors": "reference",
+      "snapshot": true,
+      "pull": [
+        "name",
+        "summary",
+        "lifecycle",
+        "brain_id",
+        "project",
+        "area",
+        "accepted",
+        "refresh_asked",
+        "what_to_fix"
+      ],
+      "properties": [
+        {
+          "key": "name",
+          "labels": {
+            "en": "Name"
+          },
+          "type": "title",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ],
+          "compare": "title"
+        },
+        {
+          "key": "summary",
+          "labels": {
+            "en": "Summary"
+          },
+          "type": "rich_text",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ],
+          "compare": "summary"
+        },
+        {
+          "key": "lifecycle",
+          "labels": {
+            "en": "Lifecycle"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "draft",
+              "labels": {
+                "en": "Draft"
+              }
+            },
+            {
+              "key": "reviewed",
+              "labels": {
+                "en": "Reviewed"
+              }
+            },
+            {
+              "key": "disputed",
+              "labels": {
+                "en": "Disputed"
+              }
+            },
+            {
+              "key": "archived",
+              "labels": {
+                "en": "Archived"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you"
+          ],
+          "compare": "lifecycle"
+        },
+        {
+          "key": "brain_id",
+          "labels": {
+            "en": "Brain ID"
+          },
+          "type": "rich_text",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "last_synced",
+          "labels": {
+            "en": "Last Synced"
+          },
+          "type": "date",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "project",
+          "labels": {
+            "en": "Project"
+          },
+          "type": "relation",
+          "target": "projects",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ],
+          "compare": "reference_projects"
+        },
+        {
+          "key": "area",
+          "labels": {
+            "en": "Area"
+          },
+          "type": "relation",
+          "target": "areas",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ],
+          "compare": "reference_area"
+        },
+        {
+          "key": "sources",
+          "labels": {
+            "en": "Sources"
+          },
+          "type": "relation",
+          "target": "inbox",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "origin",
+          "labels": {
+            "en": "Origin"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "kept",
+              "labels": {
+                "en": "Kept"
+              }
+            },
+            {
+              "key": "learned",
+              "labels": {
+                "en": "Learned"
+              }
+            },
+            {
+              "key": "report",
+              "labels": {
+                "en": "Report"
+              }
+            },
+            {
+              "key": "promoted",
+              "labels": {
+                "en": "Promoted"
+              }
+            },
+            {
+              "key": "workflow",
+              "labels": {
+                "en": "Workflow"
+              }
+            },
+            {
+              "key": "session",
+              "labels": {
+                "en": "Session"
+              }
+            }
+          ],
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "task",
+          "labels": {
+            "en": "Task"
+          },
+          "type": "relation",
+          "target": "tasks",
+          "owner": "brain",
+          "module": "tasks",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "asked_in",
+          "labels": {
+            "en": "Asked in"
+          },
+          "type": "relation",
+          "target": "inbox",
+          "owner": "brain",
+          "module": "reports",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "update",
+          "labels": {
+            "en": "Update"
+          },
+          "type": "button",
+          "owner": "you",
+          "module": "reports",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "refresh_asked",
+          "labels": {
+            "en": "Refresh asked"
+          },
+          "type": "checkbox",
+          "owner": "you",
+          "module": "reports",
+          "former": {
+            "en": [
+              "Refresh"
+            ]
+          },
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "what_to_fix",
+          "labels": {
+            "en": "What to fix"
+          },
+          "type": "rich_text",
+          "owner": "you",
+          "module": "reports",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "created_time",
+          "labels": {
+            "en": "Created time"
+          },
+          "type": "created_time",
+          "owner": "system",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "last_edited_time",
+          "labels": {
+            "en": "Last edited time"
+          },
+          "type": "last_edited_time",
+          "owner": "system",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "domain",
+          "labels": {
+            "en": "Domain"
+          },
+          "type": "rollup",
+          "owner": "notion",
+          "module": "domains",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "alert",
+          "labels": {
+            "en": "Alert"
+          },
+          "type": "formula",
+          "owner": "you",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "favorite",
+          "labels": {
+            "en": "Favorite"
+          },
+          "type": "checkbox",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "accepted",
+          "labels": {
+            "en": "Accepted"
+          },
+          "type": "checkbox",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "accepted_at",
+          "labels": {
+            "en": "Accepted at"
+          },
+          "type": "date",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "accept",
+          "labels": {
+            "en": "Accept"
+          },
+          "type": "button",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "write",
+          "labels": {
+            "en": "Write"
+          },
+          "type": "button",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "review",
+      "labels": {
+        "en": "Review"
+      },
+      "module": "core",
+      "retired": "0.16.0",
+      "snapshot": true,
+      "properties": []
+    },
+    {
+      "key": "inbox",
+      "labels": {
+        "en": "Inbox"
+      },
+      "module": "core",
+      "mirrors": "source",
+      "snapshot": true,
+      "pull": [
+        "brain_id",
+        "document_asked",
+        "only_keep",
+        "refresh_asked",
+        "what_to_fix"
+      ],
+      "properties": [
+        {
+          "key": "name",
+          "labels": {
+            "en": "Name"
+          },
+          "type": "title",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "keep",
+          "labels": {
+            "en": "Keep"
+          },
+          "type": "button",
+          "owner": "you",
+          "module": "documents",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "kind",
+          "labels": {
+            "en": "Kind"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "capture",
+              "labels": {
+                "en": "Capture"
+              }
+            },
+            {
+              "key": "file",
+              "labels": {
+                "en": "File"
+              }
+            },
+            {
+              "key": "email",
+              "labels": {
+                "en": "Email"
+              }
+            },
+            {
+              "key": "chat",
+              "labels": {
+                "en": "Chat"
+              }
+            },
+            {
+              "key": "note",
+              "labels": {
+                "en": "Note"
+              }
+            },
+            {
+              "key": "ask",
+              "labels": {
+                "en": "Ask"
+              }
+            },
+            {
+              "key": "catch_up",
+              "labels": {
+                "en": "Catch-up"
+              }
+            },
+            {
+              "key": "weekly",
+              "labels": {
+                "en": "Weekly"
+              }
+            },
+            {
+              "key": "changed",
+              "labels": {
+                "en": "Changed"
+              }
+            }
+          ],
+          "owner": "system",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "summary",
+          "labels": {
+            "en": "Summary"
+          },
+          "type": "rich_text",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "documents",
+          "labels": {
+            "en": "Documents"
+          },
+          "type": "relation",
+          "target": "documents",
+          "owner": "brain",
+          "module": "documents",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "people",
+          "labels": {
+            "en": "People"
+          },
+          "type": "relation",
+          "target": "people",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "project",
+          "labels": {
+            "en": "Project"
+          },
+          "type": "relation",
+          "target": "projects",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "area",
+          "labels": {
+            "en": "Area"
+          },
+          "type": "relation",
+          "target": "areas",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "domain",
+          "labels": {
+            "en": "Domain"
+          },
+          "type": "rollup",
+          "owner": "notion",
+          "module": "domains",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "brain_status",
+          "labels": {
+            "en": "Brain Status"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "new",
+              "labels": {
+                "en": "New"
+              }
+            },
+            {
+              "key": "ready",
+              "labels": {
+                "en": "Ready"
+              }
+            },
+            {
+              "key": "done",
+              "labels": {
+                "en": "Done"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "document_asked",
+          "labels": {
+            "en": "Document asked"
+          },
+          "type": "checkbox",
+          "owner": "you",
+          "module": "documents",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "only_keep",
+          "labels": {
+            "en": "Only keep"
+          },
+          "type": "rich_text",
+          "owner": "you",
+          "module": "documents",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "changed_from",
+          "labels": {
+            "en": "Changed from"
+          },
+          "type": "relation",
+          "target": "inbox",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "what_changed",
+          "labels": {
+            "en": "What changed"
+          },
+          "type": "rich_text",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "report",
+          "labels": {
+            "en": "Report"
+          },
+          "type": "relation",
+          "target": "documents",
+          "owner": "brain",
+          "module": "reports",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "tasks",
+          "labels": {
+            "en": "Tasks"
+          },
+          "type": "relation",
+          "target": "tasks",
+          "owner": "you",
+          "module": "tasks",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "alert",
+          "labels": {
+            "en": "Alert"
+          },
+          "type": "formula",
+          "owner": "you",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "brain_id",
+          "labels": {
+            "en": "Brain ID"
+          },
+          "type": "rich_text",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "last_synced",
+          "labels": {
+            "en": "Last Synced"
+          },
+          "type": "date",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "created",
+          "labels": {
+            "en": "Created"
+          },
+          "type": "created_time",
+          "owner": "system",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "tidy",
+          "labels": {
+            "en": "Tidy"
+          },
+          "type": "button",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "refresh_asked",
+          "labels": {
+            "en": "Refresh asked"
+          },
+          "type": "checkbox",
+          "owner": "you",
+          "retired": "0.9.1",
+          "former": {
+            "en": [
+              "Refresh"
+            ]
+          },
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "what_to_fix",
+          "labels": {
+            "en": "What to fix"
+          },
+          "type": "rich_text",
+          "owner": "you",
+          "retired": "0.9.1",
+          "writers": [
+            "you"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "tasks",
+      "labels": {
+        "en": "Tasks"
+      },
+      "module": "tasks",
+      "snapshot": true,
+      "properties": [
+        {
+          "key": "name",
+          "labels": {
+            "en": "Name"
+          },
+          "type": "title",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "status",
+          "labels": {
+            "en": "Status"
+          },
+          "type": "status",
+          "options": [
+            {
+              "key": "to_do",
+              "labels": {
+                "en": "To Do"
+              }
+            },
+            {
+              "key": "doing",
+              "labels": {
+                "en": "Doing"
+              }
+            },
+            {
+              "key": "waiting_on",
+              "labels": {
+                "en": "Waiting On"
+              }
+            },
+            {
+              "key": "someday",
+              "labels": {
+                "en": "Someday"
+              }
+            },
+            {
+              "key": "done",
+              "labels": {
+                "en": "Done"
+              }
+            },
+            {
+              "key": "wont_do",
+              "labels": {
+                "en": "Won't Do"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain",
+            "notion_ai"
+          ]
+        },
+        {
+          "key": "due",
+          "labels": {
+            "en": "Due"
+          },
+          "type": "date",
+          "owner": "you",
+          "writers": [
+            "you",
+            "notion_ai"
+          ]
+        },
+        {
+          "key": "project",
+          "labels": {
+            "en": "Project"
+          },
+          "type": "relation",
+          "target": "projects",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "area",
+          "labels": {
+            "en": "Area"
+          },
+          "type": "relation",
+          "target": "areas",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "domain",
+          "labels": {
+            "en": "Domain"
+          },
+          "type": "rollup",
+          "owner": "notion",
+          "module": "domains",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "meeting",
+          "labels": {
+            "en": "Meeting"
+          },
+          "type": "relation",
+          "target": "meetings",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "source",
+          "labels": {
+            "en": "Source"
+          },
+          "type": "relation",
+          "target": "inbox",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "people",
+          "labels": {
+            "en": "People"
+          },
+          "type": "relation",
+          "target": "people",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "countdown",
+          "labels": {
+            "en": "Countdown"
+          },
+          "type": "formula",
+          "owner": "you",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "alert",
+          "labels": {
+            "en": "Alert"
+          },
+          "type": "formula",
+          "owner": "you",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "kind",
+          "labels": {
+            "en": "Kind"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "task",
+              "labels": {
+                "en": "Task"
+              }
+            },
+            {
+              "key": "question",
+              "labels": {
+                "en": "Question"
+              }
+            },
+            {
+              "key": "risk",
+              "labels": {
+                "en": "Risk"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "brain_id",
+          "labels": {
+            "en": "Brain ID"
+          },
+          "type": "rich_text",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "keep",
+          "labels": {
+            "en": "Keep"
+          },
+          "type": "button",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "document_asked",
+          "labels": {
+            "en": "Document asked"
+          },
+          "type": "checkbox",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "factory",
+          "labels": {
+            "en": "Factory"
+          },
+          "type": "relation",
+          "target": "factories",
+          "owner": "you",
+          "module": "factories",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "agent",
+          "labels": {
+            "en": "Agent"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "brain",
+              "labels": {
+                "en": "Brain"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "last_edited_time",
+          "labels": {
+            "en": "Last edited time"
+          },
+          "type": "last_edited_time",
+          "owner": "system",
+          "writers": [
+            "notion"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "meetings",
+      "labels": {
+        "en": "Meetings"
+      },
+      "module": "core",
+      "mirrors": "meeting",
+      "snapshot": false,
+      "properties": [
+        {
+          "key": "name",
+          "labels": {
+            "en": "Name"
+          },
+          "type": "title",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "date",
+          "labels": {
+            "en": "Date"
+          },
+          "type": "date",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "attendees",
+          "labels": {
+            "en": "Attendees"
+          },
+          "type": "relation",
+          "target": "people",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "project",
+          "labels": {
+            "en": "Project"
+          },
+          "type": "relation",
+          "target": "projects",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "area",
+          "labels": {
+            "en": "Area"
+          },
+          "type": "relation",
+          "target": "areas",
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "brain_status",
+          "labels": {
+            "en": "Brain Status"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "new",
+              "labels": {
+                "en": "New"
+              }
+            },
+            {
+              "key": "ready",
+              "labels": {
+                "en": "Ready"
+              }
+            },
+            {
+              "key": "done",
+              "labels": {
+                "en": "Done"
+              }
+            },
+            {
+              "key": "skipped",
+              "labels": {
+                "en": "Skipped"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "ingested_at",
+          "labels": {
+            "en": "Ingested At"
+          },
+          "type": "date",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "tasks",
+          "labels": {
+            "en": "Tasks"
+          },
+          "type": "relation",
+          "target": "tasks",
+          "owner": "you",
+          "module": "tasks",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "domain",
+          "labels": {
+            "en": "Domain"
+          },
+          "type": "rollup",
+          "owner": "notion",
+          "module": "domains",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "alert",
+          "labels": {
+            "en": "Alert"
+          },
+          "type": "formula",
+          "owner": "you",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "brain_id",
+          "labels": {
+            "en": "Brain ID"
+          },
+          "type": "rich_text",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "factories",
+      "labels": {
+        "en": "Factories"
+      },
+      "module": "factories",
+      "mirrors": "factory",
+      "snapshot": false,
+      "properties": [
+        {
+          "key": "name",
+          "labels": {
+            "en": "Name"
+          },
+          "type": "title",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "area",
+          "labels": {
+            "en": "Area"
+          },
+          "type": "relation",
+          "target": "areas",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "domain",
+          "labels": {
+            "en": "Domain"
+          },
+          "type": "rollup",
+          "owner": "notion",
+          "module": "domains",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
+          "key": "projects",
+          "labels": {
+            "en": "Projects"
+          },
+          "type": "relation",
+          "target": "projects",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "tasks",
+          "labels": {
+            "en": "Tasks"
+          },
+          "type": "relation",
+          "target": "tasks",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "workflow",
+          "labels": {
+            "en": "Workflow"
+          },
+          "type": "select",
+          "options": [
+            {
+              "key": "standard",
+              "labels": {
+                "en": "Standard"
+              }
+            },
+            {
+              "key": "connected",
+              "labels": {
+                "en": "Connected"
+              }
+            }
+          ],
+          "owner": "you",
+          "writers": [
+            "you",
+            "brain"
+          ]
+        },
+        {
+          "key": "overview_as_of",
+          "labels": {
+            "en": "Overview as of"
+          },
+          "type": "date",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "archived",
+          "labels": {
+            "en": "Archived"
+          },
+          "type": "checkbox",
+          "owner": "brain",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "brain_id",
+          "labels": {
+            "en": "Brain ID"
+          },
+          "type": "rich_text",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        },
+        {
+          "key": "last_synced",
+          "labels": {
+            "en": "Last Synced"
+          },
+          "type": "date",
+          "owner": "system",
+          "writers": [
+            "brain"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "skills",
+      "labels": {
+        "en": "Skills"
+      },
+      "module": "core",
+      "snapshot": false,
+      "properties": [
+        {
+          "key": "name",
+          "labels": {
+            "en": "Name"
+          },
+          "type": "title",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        },
+        {
+          "key": "description",
+          "labels": {
+            "en": "Description"
+          },
+          "type": "rich_text",
+          "owner": "you",
+          "writers": [
+            "you"
+          ]
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "key": "home",
+      "labels": {
+        "en": "Home"
+      },
+      "kind": "space",
+      "views": [
+        {
+          "key": "whats_in_my_inbox",
+          "labels": {
+            "en": "What's in my inbox?"
+          }
+        },
+        {
+          "key": "areas.areas",
+          "labels": {
+            "en": "Areas"
+          },
+          "block": {
+            "en": "Areas"
+          }
+        },
+        {
+          "key": "areas.due",
+          "labels": {
+            "en": "Due"
+          },
+          "block": {
+            "en": "Areas"
+          },
+          "module": "tasks"
+        },
+        {
+          "key": "projects.whats_active",
+          "labels": {
+            "en": "What's active?"
+          },
+          "block": {
+            "en": "Projects"
+          }
+        },
+        {
+          "key": "tasks.due_today",
+          "labels": {
+            "en": "Due today"
+          },
+          "block": {
+            "en": "Tasks"
+          },
+          "module": "tasks"
+        },
+        {
+          "key": "documents.recents",
+          "labels": {
+            "en": "Recents"
+          },
+          "block": {
+            "en": "Documents"
+          },
+          "module": "documents"
+        },
+        {
+          "key": "documents.favorites",
+          "labels": {
+            "en": "Favorites"
+          },
+          "block": {
+            "en": "Documents"
+          },
+          "module": "documents"
+        },
+        {
+          "key": "calendar.calendar",
+          "labels": {
+            "en": "Calendar"
+          },
+          "block": {
+            "en": "Calendar"
+          }
+        },
+        {
+          "key": "came_in.came_in",
+          "labels": {
+            "en": "Came in"
+          },
+          "block": {
+            "en": "Came in"
+          }
+        },
+        {
+          "key": "meetings.meetings",
+          "labels": {
+            "en": "Meetings"
+          },
+          "block": {
+            "en": "Meetings"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "what_did_the_brain_take_in",
+          "labels": {
+            "en": "What did the brain take in?"
+          },
+          "kind": "heading",
+          "owner": "you"
+        }
+      ]
+    },
+    {
+      "key": "tasks_space",
+      "labels": {
+        "en": "Tasks"
+      },
+      "kind": "space",
+      "module": "tasks",
+      "views": [
+        {
+          "key": "today.whats_due_today",
+          "labels": {
+            "en": "What's due today?"
+          },
+          "block": {
+            "en": "Today"
+          }
+        },
+        {
+          "key": "upcoming.whats_coming_up",
+          "labels": {
+            "en": "What's coming up?"
+          },
+          "block": {
+            "en": "Upcoming"
+          }
+        },
+        {
+          "key": "no_date.what_has_no_date",
+          "labels": {
+            "en": "What has no date?"
+          },
+          "block": {
+            "en": "No date"
+          }
+        },
+        {
+          "key": "waiting_on.what_am_i_waiting_on",
+          "labels": {
+            "en": "What am I waiting on?"
+          },
+          "block": {
+            "en": "Waiting On"
+          }
+        },
+        {
+          "key": "someday.what_could_i_do_someday",
+          "labels": {
+            "en": "What could I do someday?"
+          },
+          "block": {
+            "en": "Someday"
+          }
+        },
+        {
+          "key": "done.what_did_i_finish",
+          "labels": {
+            "en": "What did I finish?"
+          },
+          "block": {
+            "en": "Done"
+          }
+        },
+        {
+          "key": "for_the_brain.what_have_i_given_the_brain",
+          "labels": {
+            "en": "What have I given the brain?"
+          },
+          "block": {
+            "en": "For the brain"
+          }
+        }
+      ],
+      "sections": []
+    },
+    {
+      "key": "meetings_space",
+      "labels": {
+        "en": "Meetings"
+      },
+      "kind": "space",
+      "views": [
+        {
+          "key": "calendar.when_did_we_meet",
+          "labels": {
+            "en": "When did we meet?"
+          },
+          "block": {
+            "en": "Calendar"
+          }
+        },
+        {
+          "key": "review.which_minutes_need_review",
+          "labels": {
+            "en": "Which minutes need review?"
+          },
+          "block": {
+            "en": "Review"
+          }
+        },
+        {
+          "key": "upcoming.whats_coming_up",
+          "labels": {
+            "en": "What's coming up?"
+          },
+          "block": {
+            "en": "Upcoming"
+          }
+        },
+        {
+          "key": "ready.whats_waiting_for_the_brain",
+          "labels": {
+            "en": "What's waiting for the brain?"
+          },
+          "block": {
+            "en": "Ready"
+          }
+        },
+        {
+          "key": "ingested.what_did_the_brain_take_in_this_week",
+          "labels": {
+            "en": "What did the brain take in this week?"
+          },
+          "block": {
+            "en": "Ingested"
+          }
+        }
+      ],
+      "sections": []
+    },
+    {
+      "key": "projects_space",
+      "labels": {
+        "en": "Projects"
+      },
+      "kind": "space",
+      "views": [
+        {
+          "key": "active.whats_active",
+          "labels": {
+            "en": "What's active?"
+          },
+          "block": {
+            "en": "Active"
+          }
+        },
+        {
+          "key": "deadlines.whats_due_soon",
+          "labels": {
+            "en": "What's due soon?"
+          },
+          "block": {
+            "en": "Deadlines"
+          }
+        },
+        {
+          "key": "by_area.whats_in_each_area",
+          "labels": {
+            "en": "What's in each area?"
+          },
+          "block": {
+            "en": "By area"
+          }
+        },
+        {
+          "key": "gone_quiet.which_projects_have_gone_quiet",
+          "labels": {
+            "en": "Which projects have gone quiet?"
+          },
+          "block": {
+            "en": "Gone quiet"
+          }
+        },
+        {
+          "key": "done.whats_finished",
+          "labels": {
+            "en": "What's finished?"
+          },
+          "block": {
+            "en": "Done"
+          }
+        }
+      ],
+      "sections": []
+    },
+    {
+      "key": "plan_space",
+      "labels": {
+        "en": "Plan"
+      },
+      "kind": "space",
+      "module": "planning",
+      "views": [
+        {
+          "key": "goals.what_am_i_working_toward",
+          "labels": {
+            "en": "What am I working toward?"
+          },
+          "block": {
+            "en": "Goals"
+          }
+        },
+        {
+          "key": "key_results.how_are_my_key_results_moving",
+          "labels": {
+            "en": "How are my key results moving?"
+          },
+          "block": {
+            "en": "Key results"
+          }
+        },
+        {
+          "key": "areas.which_areas_do_i_own",
+          "labels": {
+            "en": "Which areas do I own?"
+          },
+          "block": {
+            "en": "Areas"
+          }
+        },
+        {
+          "key": "areas.which_areas_have_no_domain",
+          "labels": {
+            "en": "Which areas have no domain?"
+          },
+          "block": {
+            "en": "Areas"
+          },
+          "module": "domains"
+        },
+        {
+          "key": "projects_by_goal.which_projects_serve_each_goal",
+          "labels": {
+            "en": "Which projects serve each goal?"
+          },
+          "block": {
+            "en": "Projects by goal"
+          }
+        }
+      ],
+      "sections": []
+    },
+    {
+      "key": "knowledge_space",
+      "labels": {
+        "en": "Knowledge"
+      },
+      "kind": "space",
+      "views": [
+        {
+          "key": "documents.what_did_we_keep",
+          "labels": {
+            "en": "What did we keep?"
+          },
+          "block": {
+            "en": "Documents"
+          },
+          "module": "documents"
+        },
+        {
+          "key": "documents.what_did_we_learn",
+          "labels": {
+            "en": "What did we learn?"
+          },
+          "block": {
+            "en": "Documents"
+          },
+          "module": "documents"
+        },
+        {
+          "key": "documents.which_reports_do_i_have",
+          "labels": {
+            "en": "Which reports do I have?"
+          },
+          "block": {
+            "en": "Documents"
+          },
+          "module": "reports"
+        },
+        {
+          "key": "people.whos_who",
+          "labels": {
+            "en": "Who's who?"
+          },
+          "block": {
+            "en": "People"
+          }
+        },
+        {
+          "key": "people.whos_disputed",
+          "labels": {
+            "en": "Who's disputed?"
+          },
+          "block": {
+            "en": "People"
+          }
+        },
+        {
+          "key": "orgs.which_clients_do_i_have",
+          "labels": {
+            "en": "Which clients do I have?"
+          },
+          "block": {
+            "en": "Orgs"
+          },
+          "module": "orgs"
+        },
+        {
+          "key": "orgs.who_else_do_we_work_with",
+          "labels": {
+            "en": "Who else do we work with?"
+          },
+          "block": {
+            "en": "Orgs"
+          },
+          "module": "orgs"
+        }
+      ],
+      "sections": []
+    },
+    {
+      "key": "sort_space",
+      "labels": {
+        "en": "Sort"
+      },
+      "kind": "space",
+      "views": [
+        {
+          "key": "meetings.meetings_with_no_place",
+          "labels": {
+            "en": "Meetings with no place"
+          },
+          "block": {
+            "en": "Meetings"
+          }
+        },
+        {
+          "key": "inbox.captures_with_no_place",
+          "labels": {
+            "en": "Captures with no place"
+          },
+          "block": {
+            "en": "Inbox"
+          }
+        },
+        {
+          "key": "documents.documents_with_no_place",
+          "labels": {
+            "en": "Documents with no place"
+          },
+          "block": {
+            "en": "Documents"
+          },
+          "module": "documents"
+        },
+        {
+          "key": "projects.projects_with_no_place",
+          "labels": {
+            "en": "Projects with no place"
+          },
+          "block": {
+            "en": "Projects"
+          }
+        },
+        {
+          "key": "goals.goals_with_no_place",
+          "labels": {
+            "en": "Goals with no place"
+          },
+          "block": {
+            "en": "Goals"
+          },
+          "module": "planning"
+        },
+        {
+          "key": "tasks.tasks_with_no_place",
+          "labels": {
+            "en": "Tasks with no place"
+          },
+          "block": {
+            "en": "Tasks"
+          },
+          "module": "tasks"
+        }
+      ],
+      "sections": []
+    },
+    {
+      "key": "archive",
+      "labels": {
+        "en": "Archive"
+      },
+      "kind": "space",
+      "views": [
+        {
+          "key": "projects.whats_finished",
+          "labels": {
+            "en": "What's finished?"
+          },
+          "block": {
+            "en": "Projects"
+          }
+        },
+        {
+          "key": "documents.which_documents_are_archived",
+          "labels": {
+            "en": "Which documents are archived?"
+          },
+          "block": {
+            "en": "Documents"
+          },
+          "module": "documents"
+        },
+        {
+          "key": "goals.which_goals_are_closed",
+          "labels": {
+            "en": "Which goals are closed?"
+          },
+          "block": {
+            "en": "Goals"
+          },
+          "module": "planning"
+        },
+        {
+          "key": "areas.which_areas_did_i_close",
+          "labels": {
+            "en": "Which areas did I close?"
+          },
+          "block": {
+            "en": "Areas"
+          }
+        },
+        {
+          "key": "people.who_is_archived",
+          "labels": {
+            "en": "Who is archived?"
+          },
+          "block": {
+            "en": "People"
+          }
+        },
+        {
+          "key": "orgs.which_orgs_are_archived",
+          "labels": {
+            "en": "Which orgs are archived?"
+          },
+          "block": {
+            "en": "Orgs"
+          },
+          "module": "orgs"
+        }
+      ],
+      "sections": []
+    },
+    {
+      "key": "areas_template",
+      "labels": {
+        "en": "Areas"
+      },
+      "kind": "template",
+      "database": "areas",
+      "views": [
+        {
+          "key": "projects.active",
+          "labels": {
+            "en": "Active"
+          },
+          "block": {
+            "en": "Projects"
+          }
+        },
+        {
+          "key": "projects.planned",
+          "labels": {
+            "en": "Planned"
+          },
+          "block": {
+            "en": "Projects"
+          }
+        },
+        {
+          "key": "projects.done",
+          "labels": {
+            "en": "Done"
+          },
+          "block": {
+            "en": "Projects"
+          }
+        },
+        {
+          "key": "goals.goals",
+          "labels": {
+            "en": "Goals"
+          },
+          "block": {
+            "en": "Goals"
+          },
+          "module": "planning"
+        },
+        {
+          "key": "tasks.open",
+          "labels": {
+            "en": "Open"
+          },
+          "block": {
+            "en": "Tasks"
+          },
+          "module": "tasks"
+        },
+        {
+          "key": "tasks.waiting_on",
+          "labels": {
+            "en": "Waiting On"
+          },
+          "block": {
+            "en": "Tasks"
+          },
+          "module": "tasks"
+        },
+        {
+          "key": "tasks.done",
+          "labels": {
+            "en": "Done"
+          },
+          "block": {
+            "en": "Tasks"
+          },
+          "module": "tasks"
+        },
+        {
+          "key": "meetings.upcoming",
+          "labels": {
+            "en": "Upcoming"
+          },
+          "block": {
+            "en": "Meetings"
+          }
+        },
+        {
+          "key": "meetings.past",
+          "labels": {
+            "en": "Past"
+          },
+          "block": {
+            "en": "Meetings"
+          }
+        },
+        {
+          "key": "documents.documents",
+          "labels": {
+            "en": "Documents"
+          },
+          "block": {
+            "en": "Documents"
+          },
+          "module": "documents"
+        },
+        {
+          "key": "factories.factories",
+          "labels": {
+            "en": "Factories"
+          },
+          "block": {
+            "en": "Factories"
+          },
+          "module": "factories"
+        }
+      ],
+      "sections": [
+        {
+          "key": "area_brain_brief",
+          "labels": {
+            "en": "Area brain brief"
+          },
+          "kind": "toggle",
+          "owner": "brain",
+          "former": {
+            "en": [
+              "Brief"
+            ]
+          }
+        },
+        {
+          "key": "workflow",
+          "labels": {
+            "en": "Workflow"
+          },
+          "kind": "toggle",
+          "owner": "brain",
+          "added_by": "skill"
+        },
+        {
+          "key": "repo_tasks",
+          "labels": {
+            "en": "Repo tasks · <repo>"
+          },
+          "kind": "toggle",
+          "owner": "brain",
+          "added_by": "skill",
+          "pattern": true
+        }
+      ]
+    },
+    {
+      "key": "projects_template",
+      "labels": {
+        "en": "Projects"
+      },
+      "kind": "template",
+      "database": "projects",
+      "views": [
+        {
+          "key": "inbox.inbox",
+          "labels": {
+            "en": "Inbox"
+          },
+          "block": {
+            "en": "Inbox"
+          }
+        },
+        {
+          "key": "tasks.open",
+          "labels": {
+            "en": "Open"
+          },
+          "block": {
+            "en": "Tasks"
+          },
+          "module": "tasks"
+        },
+        {
+          "key": "tasks.waiting_on",
+          "labels": {
+            "en": "Waiting On"
+          },
+          "block": {
+            "en": "Tasks"
+          },
+          "module": "tasks"
+        },
+        {
+          "key": "tasks.done",
+          "labels": {
+            "en": "Done"
+          },
+          "block": {
+            "en": "Tasks"
+          },
+          "module": "tasks"
+        },
+        {
+          "key": "meetings.upcoming",
+          "labels": {
+            "en": "Upcoming"
+          },
+          "block": {
+            "en": "Meetings"
+          }
+        },
+        {
+          "key": "meetings.past",
+          "labels": {
+            "en": "Past"
+          },
+          "block": {
+            "en": "Meetings"
+          }
+        },
+        {
+          "key": "people.people",
+          "labels": {
+            "en": "People"
+          },
+          "block": {
+            "en": "People"
+          }
+        },
+        {
+          "key": "documents.documents",
+          "labels": {
+            "en": "Documents"
+          },
+          "block": {
+            "en": "Documents"
+          },
+          "module": "documents"
+        }
+      ],
+      "sections": [
+        {
+          "key": "project_brief",
+          "labels": {
+            "en": "Project brief"
+          },
+          "kind": "toggle",
+          "owner": "brain",
+          "former": {
+            "en": [
+              "Brief"
+            ]
+          }
+        },
+        {
+          "key": "decision_log",
+          "labels": {
+            "en": "Decision log"
+          },
+          "kind": "toggle",
+          "owner": "brain"
+        },
+        {
+          "key": "workflow",
+          "labels": {
+            "en": "Workflow"
+          },
+          "kind": "toggle",
+          "owner": "brain",
+          "added_by": "skill"
+        },
+        {
+          "key": "repo_tasks",
+          "labels": {
+            "en": "Repo tasks · <repo>"
+          },
+          "kind": "toggle",
+          "owner": "brain",
+          "added_by": "skill",
+          "pattern": true
+        }
+      ]
+    },
+    {
+      "key": "domains_template",
+      "labels": {
+        "en": "Domains"
+      },
+      "kind": "template",
+      "module": "domains",
+      "database": "domains",
+      "views": [
+        {
+          "key": "areas.areas",
+          "labels": {
+            "en": "Areas"
+          },
+          "block": {
+            "en": "Areas"
+          }
+        },
+        {
+          "key": "projects.projects",
+          "labels": {
+            "en": "Projects"
+          },
+          "block": {
+            "en": "Projects"
+          }
+        },
+        {
+          "key": "goals.goals",
+          "labels": {
+            "en": "Goals"
+          },
+          "block": {
+            "en": "Goals"
+          },
+          "module": "planning"
+        },
+        {
+          "key": "tasks.tasks",
+          "labels": {
+            "en": "Tasks"
+          },
+          "block": {
+            "en": "Tasks"
+          },
+          "module": "tasks"
+        },
+        {
+          "key": "meetings.meetings",
+          "labels": {
+            "en": "Meetings"
+          },
+          "block": {
+            "en": "Meetings"
+          }
+        },
+        {
+          "key": "factories.factories",
+          "labels": {
+            "en": "Factories"
+          },
+          "block": {
+            "en": "Factories"
+          },
+          "module": "factories"
+        },
+        {
+          "key": "documents.documents",
+          "labels": {
+            "en": "Documents"
+          },
+          "block": {
+            "en": "Documents"
+          },
+          "module": "documents"
+        },
+        {
+          "key": "archive.closed_projects",
+          "labels": {
+            "en": "Closed projects"
+          },
+          "block": {
+            "en": "Archive"
+          }
+        },
+        {
+          "key": "archive.closed_goals",
+          "labels": {
+            "en": "Closed goals"
+          },
+          "block": {
+            "en": "Archive"
+          },
+          "module": "planning"
+        },
+        {
+          "key": "archive.archived_factories",
+          "labels": {
+            "en": "Archived factories"
+          },
+          "block": {
+            "en": "Archive"
+          },
+          "module": "factories"
+        }
+      ],
+      "sections": [
+        {
+          "key": "my_notes",
+          "labels": {
+            "en": "My notes"
+          },
+          "kind": "toggle",
+          "owner": "you"
+        }
+      ]
+    },
+    {
+      "key": "goals_template",
+      "labels": {
+        "en": "Goals"
+      },
+      "kind": "template",
+      "module": "planning",
+      "database": "goals",
+      "views": [
+        {
+          "key": "how_are_the_key_results_moving.open",
+          "labels": {
+            "en": "Open"
+          },
+          "block": {
+            "en": "How are the key results moving?"
+          }
+        },
+        {
+          "key": "how_are_the_key_results_moving.done",
+          "labels": {
+            "en": "Done"
+          },
+          "block": {
+            "en": "How are the key results moving?"
+          }
+        },
+        {
+          "key": "which_projects_serve_it.projects",
+          "labels": {
+            "en": "Projects"
+          },
+          "block": {
+            "en": "Which projects serve it?"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "my_notes",
+          "labels": {
+            "en": "My notes"
+          },
+          "kind": "toggle",
+          "owner": "you"
+        }
+      ]
+    },
+    {
+      "key": "people_template",
+      "labels": {
+        "en": "People"
+      },
+      "kind": "template",
+      "database": "people",
+      "views": [
+        {
+          "key": "which_meetings_were_they_in.upcoming",
+          "labels": {
+            "en": "Upcoming"
+          },
+          "block": {
+            "en": "Which meetings were they in?"
+          }
+        },
+        {
+          "key": "which_meetings_were_they_in.past",
+          "labels": {
+            "en": "Past"
+          },
+          "block": {
+            "en": "Which meetings were they in?"
+          }
+        },
+        {
+          "key": "what_are_they_working_on.projects",
+          "labels": {
+            "en": "Projects"
+          },
+          "block": {
+            "en": "What are they working on?"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "my_notes",
+          "labels": {
+            "en": "My notes"
+          },
+          "kind": "toggle",
+          "owner": "you"
+        }
+      ]
+    },
+    {
+      "key": "orgs_template",
+      "labels": {
+        "en": "Orgs"
+      },
+      "kind": "template",
+      "module": "orgs",
+      "database": "orgs",
+      "views": [
+        {
+          "key": "who_works_there.people",
+          "labels": {
+            "en": "People"
+          },
+          "block": {
+            "en": "Who works there?"
+          }
+        },
+        {
+          "key": "which_projects.projects",
+          "labels": {
+            "en": "Projects"
+          },
+          "block": {
+            "en": "Which projects?"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "key": "my_notes",
+          "labels": {
+            "en": "My notes"
+          },
+          "kind": "toggle",
+          "owner": "you"
+        }
+      ]
+    },
+    {
+      "key": "meetings_template",
+      "labels": {
+        "en": "Meetings"
+      },
+      "kind": "template",
+      "database": "meetings",
+      "views": [],
+      "sections": [
+        {
+          "key": "transcript",
+          "labels": {
+            "en": "Transcript"
+          },
+          "kind": "toggle",
+          "owner": "you"
+        },
+        {
+          "key": "my_notes",
+          "labels": {
+            "en": "My notes"
+          },
+          "kind": "toggle",
+          "owner": "you"
+        },
+        {
+          "key": "tasks",
+          "labels": {
+            "en": "Tasks"
+          },
+          "kind": "toggle",
+          "owner": "you"
+        }
+      ]
+    },
+    {
+      "key": "factories_template",
+      "labels": {
+        "en": "Factories"
+      },
+      "kind": "template",
+      "module": "factories",
+      "database": "factories",
+      "views": [
+        {
+          "key": "what_should_happen_next_here.tasks",
+          "labels": {
+            "en": "Tasks"
+          },
+          "block": {
+            "en": "What should happen next here?"
+          },
+          "module": "tasks"
+        }
+      ],
+      "sections": [
+        {
+          "key": "overview",
+          "labels": {
+            "en": "Overview"
+          },
+          "kind": "toggle",
+          "owner": "brain"
+        },
+        {
+          "key": "my_notes",
+          "labels": {
+            "en": "My notes"
+          },
+          "kind": "toggle",
+          "owner": "you"
+        }
+      ]
+    },
+    {
+      "key": "factories_database",
+      "labels": {
+        "en": "Factories"
+      },
+      "kind": "database",
+      "module": "factories",
+      "database": "factories",
+      "views": [
+        {
+          "key": "open",
+          "labels": {
+            "en": "Open"
+          }
+        },
+        {
+          "key": "archived",
+          "labels": {
+            "en": "Archived"
+          }
+        }
+      ],
+      "sections": []
+    },
+    {
+      "key": "task_page",
+      "labels": {
+        "en": "Tasks"
+      },
+      "kind": "page",
+      "module": "tasks",
+      "database": "tasks",
+      "views": [],
+      "sections": [
+        {
+          "key": "work_record",
+          "labels": {
+            "en": "Work record"
+          },
+          "kind": "toggle",
+          "owner": "brain",
+          "added_by": "skill"
+        }
+      ]
+    }
+  ]
+}

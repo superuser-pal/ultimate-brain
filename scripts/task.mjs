@@ -1,23 +1,22 @@
-import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { command, fail, repeatedTableRowProblem, ROOT, sharedDecisionNumberProblem, slug, taskEntries, taskRowProblem, tryCommand } from "./common.mjs";
+import { command, fail, liveOnlyChecks, repeatedTableRowProblem, ROOT, sharedDecisionNumberProblem, slug, statusColumnProblem, taskEntries, taskRowProblem, tryCommand } from "./common.mjs";
 
-const usage = "Usage: node scripts/task.mjs start <CC-N|CX-N> [--from <branch>] [--new <title> --release <x.y.z> | --resume] | set <CC-N|CX-N> done --pr <N> | check [<commit> <branch>] | done <CC-N|CX-N> | clean | next-id";
+const usage = "Usage: node scripts/task.mjs start <CC-N|CX-N> [--codex] [--from <branch>] [--new <title> --release <x.y.z> | --resume] | set <CC-N|CX-N> done --pr <N> | check [<commit> <branch>] | live-only <x.y.z> | done <CC-N|CX-N> | clean | next-id";
 const [action, ...args] = process.argv.slice(2);
-const bare = ["clean", "next-id", "check"].includes(action);
+const bare = ["clean", "next-id", "check", "live-only"].includes(action);
 const id = bare ? undefined : args.shift();
 const status = action === "set" ? args.shift() : undefined;
-const positional = action === "check" ? args.splice(0) : [];
+const positional = ["check", "live-only"].includes(action) ? args.splice(0) : [];
 const flags = parseFlags(args);
 const semver = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-const allowed = { start: ["--from", "--new", "--release", "--resume"], set: ["--pr"] }[action] ?? [];
-if (flags === undefined || !/^(start|set|check|done|clean|next-id)$/.test(action ?? "")
+const allowed = { start: ["--codex", "--from", "--new", "--release", "--resume"], set: ["--pr"] }[action] ?? [];
+if (flags === undefined || !/^(start|set|check|live-only|done|clean|next-id)$/.test(action ?? "")
   || (!bare && !/^(CC|CX)-\d+$/.test(id ?? ""))
   || Object.keys(flags).some((name) => !allowed.includes(name))
   || (action === "check" && positional.length !== 0 && positional.length !== 2)
+  || (action === "live-only" && !(positional.length === 1 && semver.test(positional[0])))
   || (action === "set" && !(status === "done" && /^\d+$/.test(flags["--pr"] ?? "")))
   || ((flags["--new"] === undefined) !== (flags["--release"] === undefined))
   || (flags["--resume"] !== undefined && flags["--new"] !== undefined)
@@ -33,8 +32,7 @@ if (flags === undefined || !/^(start|set|check|done|clean|next-id)$/.test(action
     const to = `\`done\` (#${flags["--pr"]})`;
     const end = tasks.indexOf("\n", entry.offset);
     const heading = tasks.slice(entry.offset, end);
-    const withHeading = `${tasks.slice(0, entry.offset)}${heading.slice(0, heading.length - `\`${entry.status}\`${entry.suffix}`.length)}${to}${tasks.slice(end)}`;
-    writeFileSync(path, withHeading.replace(new RegExp(`^(\\| ${id} \\|.*\\| )\`(?:todo|in progress|review)\`( \\|)$`, "m"), (_, before, after) => `${before}${to}${after}`));
+    writeFileSync(path, `${tasks.slice(0, entry.offset)}${heading.slice(0, heading.length - `\`${entry.status}\`${entry.suffix}`.length)}${to}${tasks.slice(end)}`);
     process.stdout.write(`${id} is ${to}\n`);
   }
 } else if (action === "check") {
@@ -54,10 +52,13 @@ if (flags === undefined || !/^(start|set|check|done|clean|next-id)$/.test(action
   else {
     const [start, main, head] = listed.map(({ stdout }) => stdout.split("\0"));
     const [before, after] = [filesAt(base.stdout), filesAt(commit)];
-    const problem = taskRowProblem(match[2], entriesOf(before), entriesOf(after)) ?? repeatedTableRowProblem(before, after) ?? sharedDecisionNumberProblem({ start, main, head });
+    const problem = taskRowProblem(match[2], entriesOf(before), entriesOf(after)) ?? repeatedTableRowProblem(before, after) ?? statusColumnProblem(after[0].text) ?? sharedDecisionNumberProblem({ start, main, head });
     if (problem !== undefined) fail(problem);
     else process.stdout.write(`${match[2]}: task rows are valid\n`);
   }
+} else if (action === "live-only") {
+  const checks = liveOnlyChecks(positional[0]);
+  process.stdout.write(checks.length === 0 ? `No live-only checks in ${positional[0]}\n` : `${checks.map(({ id: task, check }) => `- ${task}: ${check}`).join("\n")}\n`);
 } else if (action === "next-id") {
   const refs = ["origin/main", ...openTaskBranches()];
   const texts = refs.map((ref) => ["build/TASKS.md", "build/HISTORY.md"].map((file) => tryCommand("git", ["show", `${ref}:${file}`])).map((shown) => (shown.ok ? shown.stdout : "")).join("\n"));
@@ -98,7 +99,7 @@ if (flags === undefined || !/^(start|set|check|done|clean|next-id)$/.test(action
   else if (resume && unmergedBranches(id, base).length > 0) fail(`${id} is still open on ${unmergedBranches(id, base).join(", ")}: work there instead of resuming`);
   else if (action === "start" && title === undefined && !resume && task.status !== "todo") fail(`${id} is ${task.status}, not todo${task.status === "in progress" ? " (if its branch merged and its row carries the rest, use --resume)" : ""}`);
   else if (action === "start") {
-    const branch = `${id.startsWith("CC-") ? "claude" : "codex"}/${id}-${slug(task.title)}`;
+    const branch = `${id.startsWith("CC-") && flags["--codex"] === undefined ? "claude" : "codex"}/${id}-${slug(task.title)}`;
     const path = resolve(ROOT, "..", `ub-${id}`);
     if (existsSync(path)) fail(`${path} already exists`);
     else {
@@ -114,12 +115,11 @@ if (flags === undefined || !/^(start|set|check|done|clean|next-id)$/.test(action
       const denylist = resolve(homedir(), ".config/ultimate-brain/denylist");
       if (!existsSync(denylist)) process.stderr.write(`Warning: denylist missing at ${denylist}\n`);
       if (title !== undefined) process.stderr.write(`Fill in the **Changelog:**, **Output:** and **Acceptance:** lines of ${id}\n`);
-      process.stderr.write(`${skillsIntegrationLine(path)}\n`);
       process.stdout.write(`${path}\n`);
     }
   } else {
-    const branch = `${id.startsWith("CC-") ? "claude" : "codex"}/${id}-${slug(task.title)}`;
-    const target = taskWorktrees().find((block) => block.branch === branch);
+    const target = taskWorktrees().find((block) => ["claude", "codex"].some((agent) => block.branch === `${agent}/${id}-${slug(task.title)}`));
+    const branch = target?.branch;
     if (target === undefined) fail(`No worktree for ${id}`);
     else {
       const merged = tryCommand("git", ["merge-base", "--is-ancestor", branch, "origin/main"]);
@@ -132,18 +132,12 @@ if (flags === undefined || !/^(start|set|check|done|clean|next-id)$/.test(action
   }
 }
 
-function skillsIntegrationLine(worktree) {
-  const script = fileURLToPath(new URL("./skills-integration.mjs", import.meta.url));
-  const result = spawnSync(process.execPath, ["--no-warnings", "--experimental-strip-types", script, "--dry-run", "--json", "--root", worktree], { cwd: worktree, encoding: "utf8" });
-  try { return JSON.parse(result.stdout).summary; } catch { return "skills integration: status unknown (the check did not run)"; }
-}
-
 function parseFlags(list) {
   const result = {};
   for (let index = 0; index < list.length; index += 1) {
     const name = list[index];
     if (name in result) return undefined;
-    if (name === "--resume") { result[name] = true; continue; }
+    if (name === "--resume" || name === "--codex") { result[name] = true; continue; }
     const value = list[index + 1];
     if (!["--from", "--new", "--release", "--pr"].includes(name) || value === undefined) return undefined;
     result[name] = value;

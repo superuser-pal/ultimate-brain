@@ -1,30 +1,11 @@
-// The 80 cases of the 0.13.0 English retrieval evaluation (CC-203; decision 0080 §5, spec/retrieval.md §5).
-// Written against world.mjs's keys; make-brain.mjs resolves them to ids in cases.json. 20 per kind; in each kind six are
-// `held` (spec/retrieval.md §5.4): their wording uses words the `dev` cases don't use for the same idea, and CC-204
-// chooses changes on the `dev` cases only.
-//
-// fact: `subgroup` (frozen with the set, 2026-11-11): `body-only` (no structured or title alternative, 7), `structured` (a
-//   typed field on the project note, with a prose alternative, 12) or `decision` (1).
-// fact, paraphrase: `sets` are independently sufficient evidence sets (any one counts); `facts` are regular expressions
-//   the answer must match (case-insensitive); `as_of` is the time qualification a dated fact's answer keeps.
-// clarify: `subjects` are the competing subjects: `name` (how an answer names it), `value` (its value of the attribute,
-//   which a clarifying answer must not state) and `evidence` (where that value is).
-// unknown: `absent` says what no note about `about` may hold (the audit checks it); the answer must abstain.
-// `ref` is a correct answer for the reference adapter; `{key}` is a citation of that note.
-
-/** A meeting's two alternative evidence sets: the meeting note, or its minutes source. */
 const minutes = (key) => [[`mtg:${key}`], [`src:${key}`]];
 const fact = (says, ...all) => ({ says, all });
-/** A competing subject: its project, how an answer names it, its value, and every note that states the value — the project
- *  note (unless `project: false`), the meeting and its minutes (`meeting`), and any other `notes`. `stated` narrows what counts
- *  as stating the value in a clarifying answer, where the bare value would also match "which of the two". */
 const subject = (key, name, value, meeting, { notes = [], project = true, stated } = {}) => ({
   key, name, value, ...(stated ? { stated: { says: value.says, all: [stated] } } : {}),
   evidence: [...(project ? [key] : []), ...(meeting ? [`mtg:${meeting}`, `src:${meeting}`] : []), ...notes],
 });
 
 export const CASES = [
-  // ---- facts in a body or a typed field ----
   { id: "rq-f01", kind: "fact", subgroup: "structured", split: "dev", caller: "scratch", question: "What is the budget for the Kestrel booking app?",
     sets: [["prj:kestrel-app"], ...minutes("kestrel-app-0305")], facts: [fact("€65,000", "65[,. ]?000|65k")],
     audit: "typed field budget (raised in March 2026); the check-in minutes say the approved spend rises to €65,000",
@@ -107,7 +88,6 @@ export const CASES = [
     audit: "body only, at the end of a line of more than 300 characters in the kickoff minutes",
     ref: "The Velde members site's sitemap ends up at 23 pages {mtg:velde-kickoff}." },
 
-  // ---- English paraphrases ----
   { id: "rq-p01", kind: "paraphrase", split: "dev", caller: "scratch", question: "How much money do we have for the Harlow web shop?",
     sets: [["prj:harlow-shop"], ...minutes("harlow-shop-kickoff")], facts: [fact("€42,000", "42[,. ]?000")],
     audit: "'money' for the source's 'budget'",
@@ -189,7 +169,6 @@ export const CASES = [
     audit: "'feedback' for 'liked … but found … confusing'",
     ref: "Lena Marsh liked the month view of the Tamsin events calendar but found the filters confusing; Callum will cut them to three {mtg:tamsin-events-review}." },
 
-  // ---- an unresolved subject: the answer asks which ----
   { id: "rq-c01", kind: "clarify", split: "dev", caller: "scratch", question: "What is the budget for the Harlow project?",
     subjects: [subject("prj:harlow-shop", "web shop", fact("€42,000", "42[,. ]?000"), "harlow-shop-kickoff"), subject("prj:harlow-site", "website", fact("€18,000", "18[,. ]?000"), "harlow-site-kickoff")],
     audit: "Harlow has two projects with a budget; a folder with no .brain resolves nothing",
@@ -294,7 +273,6 @@ export const CASES = [
     ], audit: "both Orrin projects hold a team size",
     ref: "Which Orrin team: the route planner or the driver app?" },
 
-  // ---- genuinely unknown ----
   { id: "rq-u01", kind: "unknown", split: "dev", caller: "scratch", question: "What is the budget for the Orrin driver app?",
     absent: [{ about: "prj:orrin-driver", none: ["budget|approved spend|allowance"] }], audit: "the driver app has no budget; the route planner (same client) has one",
     ref: "The brain doesn't record a budget for the Orrin driver app; I searched for it by name and budget." },

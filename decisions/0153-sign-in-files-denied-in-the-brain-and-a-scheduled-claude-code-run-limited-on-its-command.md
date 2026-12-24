@@ -5,6 +5,7 @@
 **Release:** 0.21.0
 **Amends:** [0051](0051-unattended-catch-up-and-schedules.md) as amended (a scheduled Claude Code run also gets limits from the command that starts it, beside the brain's allowed tools); [0140](0140-rules-for-the-local-server-s-tools-numbers-and-dates-checked-and-readers-of-source-text-without-tools.md) §3 (adds: what a reader may not open)
 **Keeps:** [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3 (the trust rules stay in the program; a vendor's setting only backs them up); [0148](0148-the-reader-fetches-each-labelled-mail-itself-and-the-session-handles-only-ids.md); [0104](0104-product-design-principles.md) §7
+**Clarified:** 2026-12-16 (CC-632, before 0.21.0's release): the run's temporary folder is excepted for a shell command's redirect too, by one allow rule for that folder alone, since `--add-dir` covers only the file tools. The limit doesn't widen: the run could already write there. §5's "Allowed tools in the template" stands: the rule is on the command.
 **Amended by:** —
 
 ## Context

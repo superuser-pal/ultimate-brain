@@ -6,11 +6,12 @@ Your notes are Markdown files in a Git repository on your computer. They leave y
 
 | Where | What goes there | When |
 |---|---|---|
-| Your AI agent's provider (Anthropic for Claude Code, OpenAI for Codex) | Everything the agent reads while it works: meeting minutes, documents, notes, Notion pages, the emails you label for your brain | Every session, and every scheduled run if you set one up |
+| Your AI agent's provider (Anthropic for Claude Code, OpenAI for Codex) | Everything the agent reads while it works: meeting minutes, documents, notes, Notion pages, the emails you label for your brain, and what you put in the Drive folder, Slack or Teams channel or Google Calendar you named | Every session, and every scheduled run if you set one up |
 | Notion | What your brain publishes. Some of it goes with its full text, such as a document you keep whole: see [What Notion gets](#what-notion-gets) | When you say yes to a publish or to one change, or without asking if you set publishing to auto. If you connect a folder you work in, its tasks, overview and approved documents go as you work there. A catch-up that publishes also updates the overview when the folder or its tasks changed, and so does a scheduled one if publishing is set to auto |
 | Notion AI | The meeting transcripts and pages that the minutes prompt or Notion Brain Assistant reads | Only when you use those features |
 | GitHub, or the Git host that holds your backup | A private copy of your whole brain and its history: every note, the full text of what you took in, what you excluded later, and your context packs. Each change carries your Git name and email | Each time your brain is pushed: after each run, or when you do it yourself, as your push setting says. `brain upgrade` pushes its own change whatever that setting says |
 | The Claude or ChatGPT app (Anthropic or OpenAI) | A context pack, if you make one | Only when you upload or paste it yourself |
+| The Claude Desktop app (Anthropic), if you install the extension | What the app reads in your brain to answer you: notes, your rules and memories, your areas and projects. Not what you excluded, nor a note you keep on your computer | When you ask it something there, once you have switched it on |
 | ChatGPT, if you connect it to Notion | What it reads in your Notion space | When you use it there |
 
 Each of these processes your content under your own account and plan with that company. Read their terms before you put client material in your brain.
@@ -36,6 +37,7 @@ A meeting or note you wrote in Notion is already there. Your brain adds links an
 ## Mail and databases you connect
 
 - **Gmail.** In a session, your agent can bring in the emails you gave a label you chose. It reads them through its own Gmail connection, so their text goes to your agent's provider. What it saves becomes part of your brain, and so of your backup; when you publish, Notion gets a summary and the key points, or the full text if you asked to keep the email as a document. A scheduled run's instructions are never to read your mail.
+- **Google Drive, Slack, Microsoft Teams and Google Calendar.** The same, from the one folder, channel, chat or calendar you named. If the list holds an item from somewhere else, the `brain` command refuses it whole.
 - **The label is checked on every pull.** If one listed email doesn't carry it, the `brain` command refuses the whole list. The check relies on the list your agent gives it. It doesn't limit what your agent's Gmail connection can open: that is set by the access you gave the connection.
 - **Keys in an email.** A key or token in a format the brain knows is taken out before the email is saved. Your agent and its provider have already read it by then. An ordinary password isn't recognised, so don't label an email that has one.
 - **Your own Notion databases.** Your brain keeps a list of the ones you and your agent have talked about: the name, where it belongs and what it is for. Your agent's instructions are to read one only after you connect it, and then only the columns you chose. You can have the rows you mark taken into your brain, and a scheduled run may read those too. Your agent's instructions are to change a row only if you allowed it for that database, and only after your yes to that change.
