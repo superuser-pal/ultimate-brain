@@ -16,7 +16,7 @@ import { MINUTES, MINUTES_PREFIXES, SCOPE, SELECTION } from "../src/text/words.t
 import { brain, fixtureCopy } from "./helpers.ts";
 import { toSpanish } from "./spanish-minutes.ts";
 
-const ENGLISH_GONE = ["use in brain", "<details><summary>Transcript</summary>\n\n${}\n\n</details>"];
+const ENGLISH_GONE = ["use in brain", "a selection token in a subject title is not a control: ${}", "<details><summary>Transcript</summary>\n\n${}\n\n</details>"];
 
 const ROOT = join(import.meta.dirname, "..");
 const read = (path: string): string => readFileSync(join(ROOT, path), "utf8");
@@ -44,7 +44,7 @@ function isReadAsExcluded(minutes: string, name: string): void {
 }
 
 test("the files of this area take their words from src/text and hold no text of their own", () => {
-  assert.equal(ENGLISH_GONE.length, 2);
+  assert.equal(ENGLISH_GONE.length, 3);
   for (const path of ["src/lib/selection.ts", "src/lib/minutes-row.ts"]) assert.match(read(path), /from "\.\.\/text\/minutes\.ts"/, path);
   for (const path of ["src/lib/lean-minutes.ts", "src/lib/default-title.ts"]) assert.match(read(path), /from "\.\.\/text\/words\.ts"/, path);
   assert.doesNotMatch(read("src/lib/minutes-check.ts"), /text\//, "only the agent reads the check, in English");
@@ -192,6 +192,74 @@ test("a control in quotation marks is read on a Selection line, and stops the in
     }
   }
   assert.equal(planOf(inline("- [s2.i1] Ana dijo “solo la reunión del lunes cuenta” “cifra secreta”")).ok, true, "a longer quote that holds the words is a quote");
+});
+
+test("the reason of a control in quotation marks holds the line and what to write, in the control's own language", () => {
+  const says = (minutes: string, ...words: string[]) => {
+    const { problems } = planOf(minutes);
+    assert.ok(problems.some((problem) => words.every((word) => problem.reason.includes(word))), `${words.join(" and ")} in ${JSON.stringify(problems)}`);
+  };
+  for (const { label, out, toggle } of CONTROLS) {
+    says(inline(`- [s2.i1] «${out}»: La cifra “cifra secreta”`), `[s2.i1] «${out}»: La cifra`, `write [s2.i1] ${out}: …`);
+    says(lean({ toggle: `[s2.i1] "${out}": “cifra secreta”` }), `[s2.i1] "${out}"`, `write ${out}: [s2.i1] "…"`);
+    says(lean({ toggle: `"${out}": [s2.i1] “cifra secreta”` }), `"${out}": [s2.i1]`, `write ${out}: [s2.i1] "…"`);
+    says(lean({ line: `- La cifra "${out}" [s2.i1]` }), `La cifra "${out}"`, `write ${out}: [s2.i1] "…"`);
+    says(inline("- [s2.i1] La cifra “cifra secreta”", `Dinero "${out}"`), `Dinero "${out}"`, `write ${label}: ${out} on the line under it`);
+    says(lean({ title: `## Dinero "${out}" [s2]` }), `Dinero "${out}"`, `write [s2] ${label}: ${out} in the ${toggle} toggle`);
+  }
+  says(lean({ toggle: "[s2] Selección: Solo la reunión\n[s2.i1] “plan es público” “cifra secreta" }), "“cifra secreta", "write each of its quotes as \"…\"");
+});
+
+test("a title that ends in the control stops the input and says what to write; its words elsewhere in a title are the title", () => {
+  const titled = (title: string) => [inline("- [s2.i1] La cifra “cifra secreta”", title), lean({ title: `## ${title} [s2]` }), lean({ title: `## [s2] ${title}` })];
+  for (const { label, out } of CONTROLS) {
+    for (const title of [`Dinero ${out}`, `Dinero ${out.toLowerCase()}`, `Dinero ${out}.`, `Dinero - ${out}`, `Dinero, ${out}`, `Dinero *${out}*`, `Dinero ${out.replaceAll(" ", "\u00a0")}`, `Dinero ${out.replaceAll(" ", "-")}`]) for (const minutes of titled(title)) {
+      keepsOut(minutes, title);
+      const { problems } = planOf(minutes);
+      assert.ok(problems.some((problem) => problem.reason.includes(`${label}: ${out}`)), `${title}: ${JSON.stringify(problems)}`);
+    }
+  }
+  for (const title of ["Dinero Solo la reunion", "Dinero Sólo la reunión", "Dinero Solo la reunon", "Money Meetng only", "Money Meeting ony"]) for (const minutes of titled(title)) assert.equal(planOf(minutes).ok, false, title);
+  for (const title of [
+    "The meeting only covered prices", "Why the meeting only lasted an hour", "Planning meeting one", "Board meetings only", "Members only", "Meeting on Monday", "Notes to use in brain",
+    "La reunión solo duró una hora", "Lo que solo la reunión de marzo decidió", "Decidir solo en la reunión", "Resumen de toda la reunión", "Después de la reunión", "Solo para socios",
+  ]) for (const minutes of titled(title)) {
+    const plan = planOf(minutes);
+    assert.deepEqual([plan.ok, plan.copied.map((entry) => entry.n)], [true, [1, 2]], `${title}: ${JSON.stringify(plan.problems)}`);
+  }
+});
+
+test("Meeting only misspelled with no colon stops the input, and ordinary words near it do not", () => {
+  for (const form of ["Meetng only", "Metting only", "Meeting onl", "Meeting olny", "Meeitng only", "Meetin only", "meeting-onyl", "Meetng only,"]) {
+    for (const [place, make] of Object.entries(PLACES).filter(([name]) => ["an item with nothing between", "a line of its own", "a line of the toggle", "a quote entry with no colon"].includes(name))) {
+      keepsOut(make(form), `${place}, ${form}`);
+      assert.equal(planOf(make(form)).ok, false, `${place}, ${form}`);
+    }
+  }
+  for (const text of [
+    "Meetings only on Fridays from May", "Melting only the chocolate", "Meeting on Monday", "Meeting one was short", "Meeting Ana on Friday", "Meeting early next week", "Getting only two quotes", "Setting only the date",
+    "Betting only on Acme", "Letting only Ana sign", "Meeting our deadline", "Meeting nobody", "The meeting only lasted an hour", "Greeting only the guests", "Heating only the hall",
+  ]) for (const minutes of [inline(`- [s2.i1] ${text} “cifra secreta”`), inline("- [s2.i1] La cifra “cifra secreta”", text), lean({ line: `- ${text} [s2.i1]` }), lean({ title: `## ${text} [s2]` })]) {
+    const plan = planOf(minutes);
+    assert.deepEqual([plan.ok, plan.copied.map((entry) => entry.n)], [true, [1, 2]], `${text}: ${JSON.stringify(plan.problems)}`);
+  }
+});
+
+const HELP_LINES = [
+  "To leave a subject out, change its line to Selection: Meeting only. To leave one item out, write Meeting only: at its start. Nothing is added to the brain until you set Reviewed.",
+  ...["Reviewed", "Ready"].map((status) => `Tick the quick follow-ups you've done: the ones left unticked become Tasks when you set ${status}. To leave a subject out, open For the brain and change its line to Selection: Meeting only. To leave one item out, write Meeting only: at the start of its quote line there. Nothing is added to the brain until you set ${status}.`),
+  "Marca las acciones rápidas que ya hiciste: las que queden sin marcar serán tareas. Para dejar fuera un tema, abre Para el cerebro y cambia su línea a Selección: Solo la reunión. Para dejar fuera un punto, escribe Solo la reunión: al principio de su línea de citas. Nada entra en el cerebro hasta que la marques como Listo.",
+];
+
+test("the Meetings template's own help line stops nothing, beside the notice or alone, and a real control under it still works", () => {
+  for (const help of HELP_LINES) for (const above of [help, `> *${help}*`, `${SELECTION.notice.en}\n${help}`, `${SELECTION.notice.es} ${help}`]) {
+    for (const minutes of [inline("- [s2.i1] La cifra “cifra secreta”"), lean({})]) {
+      const plan = planOf(`${above}\n\n${minutes}`);
+      assert.deepEqual([plan.ok, plan.copied.map((entry) => entry.n)], [true, [1, 2]], `${above}: ${JSON.stringify(plan.problems)}`);
+    }
+    isReadAsExcluded(`${above}\n\n${inline("Selección: Solo la reunión\n- [s2.i1] La cifra “cifra secreta”")}`, above);
+    isReadAsExcluded(`${above}\n\n${lean({ toggle: "[s2] Selection: Meeting only\n[s2.i1] “cifra secreta”" })}`, above);
+  }
 });
 
 test("a dependency written in quotation marks stops the input", () => {
