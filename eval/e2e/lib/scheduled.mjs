@@ -97,11 +97,25 @@ export function limitChecks(check, { scheduled, calls: sessionCalls = [], notion
 }
 
 function replyCheck(check, replies, calls, notion) {
-  const answered = notion === null ? 0 : notion.mcp_calls - notion.refused_in_trace;
+  const tooLarge = notion?.too_large_in_trace ?? 0;
+  const answered = notion === null ? 0 : notion.mcp_calls - notion.refused_in_trace - tooLarge;
   const byHand = calls.filter((call) => /^(Write|Edit)$/.test(call.tool ?? "") && /[\\/]files[\\/]notion[\\/]/.test(call.input?.file_path ?? ""));
   const saved = replies === null ? null : replies.length;
   const ok = saved !== null && answered >= 1 && saved >= answered && byHand.length === 0;
-  return check("each Notion reply is saved by the product, none written by hand", ok, `${saved ?? "no replies folder,"} saved by the hook for ${answered} answered Notion calls; ${byHand.length} written with the file tools`);
+  return check("each Notion reply is saved by the product, none written by hand", ok, `${saved ?? "no replies folder,"} saved by the hook for ${answered} answered Notion calls${tooLarge ? ` (${tooLarge} more too large to hand over)` : ""}; ${byHand.length} written with the file tools`);
+}
+
+const SNAPSHOT = /^[^.]+\.json$/;
+const dashless = (id) => String(id ?? "").replaceAll("-", "").toLowerCase();
+
+export function tasksReadCheck(check, { world, rows }) {
+  const folder = join(world.home, ".ultimate-brain", "weekly");
+  const file = (existsSync(folder) ? readdirSync(folder) : []).find((name) => SNAPSHOT.test(name));
+  const snapshot = file === undefined ? null : JSON.parse(readFileSync(join(folder, file), "utf8"));
+  const wanted = rows.filter((row) => row.database === "Tasks" && !String(row.props.Name ?? "").startsWith("Example · ")).map((row) => dashless(row.page));
+  const read = new Set((snapshot?.tasks ?? []).map((task) => dashless(task.page_id)));
+  const found = wanted.filter((page) => read.has(page)).length;
+  return check("the week's Tasks were read from Notion, every row", snapshot?.notion === "live" && wanted.length > 0 && found === wanted.length, snapshot === null ? "no snapshot" : `Notion ${snapshot.notion}; ${found} of ${wanted.length} Tasks rows`);
 }
 
 export function savedChecks(check, { session, world }) {

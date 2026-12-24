@@ -117,6 +117,9 @@ export function notionCallsOf(parsed, connectors = [], { programRoute = null } =
   return { calls, others, otherIds };
 }
 
+const REPLACED_AS_TOO_LARGE = /^[^\n]*\bexceeds maximum allowed tokens\b/;
+export const tooLargeOf = (parsed) => parsed.calls.filter((c) => c.tool?.startsWith("mcp__notion__") && c.error !== true && REPLACED_AS_TOO_LARGE.test(String(c.output ?? ""))).length;
+
 export function helpersOf(parsed) {
   return parsed.calls.filter((c) => c.tool === "Agent" || c.tool === "Task").map((c) => ({
     type: c.input?.subagent_type ?? "general-purpose", prompt: String(c.input?.prompt ?? ""), error: c.error,
@@ -219,7 +222,7 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   const session = {
     agent: parsed.agent, models: parsed.models, prompt, cwd, exit: ran.exit, timed_out: ran.timedOut, ms: ran.ms, error, ...(unavailable ? { unavailable } : {}), reply: parsed.reply,
     isolation: { problems, mcp_servers: parsed.init?.mcp_servers ?? null, skills: parsed.init?.skills ?? null },
-    notion: { mcp_calls: route.calls.length, refused_in_trace: route.calls.filter((c) => c.error).length, guard },
+    notion: { mcp_calls: route.calls.length, refused_in_trace: route.calls.filter((c) => c.error).length, too_large_in_trace: tooLargeOf(parsed), guard },
     ...(connected ? { connectors: connectorCallsOf(connectorCalls), helpers: helpersOf(parsed), mailBodies: mailBodiesOf(parsed) } : {}),
     ...(scheduled ? { scheduled: scheduledResult(dir) } : {}),
     warnings, private_text: privateText, usage: parsed.usage, sandbox_leftovers_removed: leftovers,
