@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 import { BrainError } from "./errors.ts";
+import { openTexts } from "../text/upgrade.ts";
 
 export interface ResolveBrainDirectoryOptions {
   brainFlag?: string;
@@ -27,7 +28,7 @@ export async function resolveBrainDirectory(
   if (candidate === undefined) {
     throw new BrainError(
       "BRAIN_NOT_CONFIGURED",
-      "Brain directory is not configured. Pass --brain, set BRAIN_DIR, or set brain in ~/.config/ultimate-brain/config.json.",
+      openTexts().not_configured,
     );
   }
 
@@ -38,18 +39,18 @@ export async function resolveBrainDirectory(
   try {
     const metadata = await stat(absolute);
     if (!metadata.isDirectory()) {
-      throw new BrainError("BRAIN_NOT_FOUND", `Brain path is not a directory: ${absolute}`);
+      throw new BrainError("BRAIN_NOT_FOUND", openTexts().not_a_folder(absolute));
     }
     directory = await realpath(absolute);
   } catch (error) {
     if (error instanceof BrainError) throw error;
-    throw new BrainError("BRAIN_NOT_FOUND", `Brain directory does not exist or cannot be read: ${absolute}`);
+    throw new BrainError("BRAIN_NOT_FOUND", openTexts().not_there(absolute));
   }
 
   if (await isProductRepository(directory)) {
     throw new BrainError(
       "BRAIN_IS_PRODUCT_REPO",
-      `Refusing to use the Ultimate Brain product repository as a brain: ${directory}`,
+      openTexts().product_repo(directory),
     );
   }
 

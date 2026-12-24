@@ -6,6 +6,7 @@ import { BrainError } from "./errors.ts";
 import { atomicCreateFile, atomicWriteFile, ensureDirectory } from "./fs-safe.ts";
 import { removeFile, sha, type Kept, type Written } from "./restoration.ts";
 import { isMissing } from "./unreadable.ts";
+import { recoveryTexts } from "../text/upgrade.ts";
 
 export type Action = "created" | "updated" | "removed" | "skipped";
 export interface Change { path: string; action: Action; content?: string | Buffer; planned?: string | Buffer }
@@ -40,7 +41,7 @@ export async function writeChanges(root: string, changes: readonly Change[], { k
       continue;
     }
     const before = await bytesIfAny(join(root, path));
-    if (planned !== undefined && !holds(before, planned)) throw new BrainError("WRITE_CONFLICT", `${path} changed after this run read it`);
+    if (planned !== undefined && !holds(before, planned)) throw new BrainError("WRITE_CONFLICT", recoveryTexts().changed_since_read(path));
     if (hash === null) await removeFile(root, path);
     else await atomicWriteFile(root, path, content!);
     kept.push({ path, hash, before });

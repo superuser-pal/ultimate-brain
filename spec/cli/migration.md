@@ -7,6 +7,8 @@ brain migration record <NNNN> --input <file|->
 brain migration show [<NNNN>]
 ```
 
+**Language** ([language.md](../language.md)): the lines for a person are in the brain's language. The record, its steps and an `INPUT_INVALID` stay as they were written, or English.
+
 The agent applies a Notion migration through its own connection (§1: the CLI calls nothing), and Git's recovery point doesn't reach Notion. So each write in Notion has a record in the brain: what was to change, what was there before, whether it was done, and how to undo it. CC-456 built the two commands and `brain status`'s reading of the record (§5.2); the skill's words are brain-notion-change's (CC-527).
 
 **The file** is `_migrations/<NNNN>.json`, committed, one per migration, written only by `record`:

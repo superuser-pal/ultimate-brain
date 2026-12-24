@@ -8,7 +8,6 @@ import { AGREED_PATH, agreedUnreadable, baselineNotes, entryAfterWrite, isKnowle
 import { AGENT_SETTINGS, givenSignInRules, planAgentSettings, settingsProblem, shippedSignInRules, withGivenSignInRules } from "../lib/agent-settings.ts";
 import type { Command, Warning } from "../lib/command.ts";
 import { planConceptConversion } from "../lib/concept-upgrade.ts";
-import { IDENTITY_COMMANDS } from "./init.ts";
 import { BrainError, type ErrorCode } from "../lib/errors.ts";
 import { ownNames } from "../lib/own-skills.ts";
 import { comparableLock } from "../lib/own-skills-write.ts";
@@ -39,19 +38,21 @@ import { waitForIndex } from "../lib/workflow-store.ts";
 import { RUNS_IGNORE } from "../lib/run-log.ts";
 import { clearFailedPush, recordFailedPush } from "../lib/backup.ts";
 import { hookLine, hookWarnings, installSecretScanHook, scanStoppedMessage } from "../lib/secret-scan.ts";
+import { staysEnglish } from "../text/language.ts";
+import { IDENTITY_COMMANDS } from "./init.ts";
+import { identityTexts, recoveryTexts, upgradeTexts } from "../text/upgrade.ts";
 
 const exec = promisify(execFile);
 const START = /^<!-- ultimate-brain:rules:start\b[^\n]*-->$/gm;
 const END = /^<!-- ultimate-brain:rules:end -->$/gm;
 
 const WEEKLY_IGNORE = "_weekly/attempt.json";
-const LF_ATTRIBUTE = "* text=auto eol=lf";
+const LF_ATTRIBUTE = staysEnglish("* text=auto eol=lf");
 
-const IDENTITY_MESSAGE = [
-  "Git doesn't know your name and email yet, and the upgrade commits its changes with them. Run these two lines, with your own name and email:",
-  ...IDENTITY_COMMANDS,
-  "Then run brain upgrade again. Nothing was written.",
-].join("\n");
+function identityMessage(): string {
+  const say = identityTexts();
+  return [say.upgrade, ...IDENTITY_COMMANDS, say.upgrade_again].join("\n");
+}
 
 const hooks: { afterPlanning?: () => Promise<void>; beforeCommit?: () => Promise<void> } = {};
 export function setUpgradeHooksForTests(next: typeof hooks): void {
@@ -69,9 +70,10 @@ export const upgradeCommand: Command = {
   allowInvalidBrainConfig: true,
   async run({ args, brain, now, environment }) {
     const root = brain!.root;
+    const say = upgradeTexts();
     requireMigration0027(brain!.config);
     const product = installedProduct();
-    if (product.source) throw new BrainError("UNRELEASED_BUILD", "brain upgrade requires a published ultimate-brain package");
+    if (product.source) throw new BrainError("UNRELEASED_BUILD", say.unreleased);
     const warnings: Warning[] = [];
     const changes: Change[] = [];
     let unchanged = 0;
@@ -98,13 +100,13 @@ export const upgradeCommand: Command = {
     const readable = await parses(join(root, "brain.json"));
     const scanned = await scanNotes(root);
     const { rules, styled, structure, text: agentsText } = planAgents(current, template, brain!.config, readable, scanned.notes, loadSuppressions(root));
-    if (structure?.warn) warnings.push({ code: "AGENTS_BLOCK_NOT_FOUND", message: "AGENTS.md's structure markers are missing, out of order or duplicated; the structure block was left as it is." });
+    if (structure?.warn) warnings.push({ code: "AGENTS_BLOCK_NOT_FOUND", message: say.structure_markers });
     if (rules === undefined) {
       changes.push({ path: "AGENTS.md", action: "skipped" });
-      warnings.push({ code: "AGENTS_BLOCK_NOT_FOUND", message: "AGENTS.md has no single ultimate-brain rules block; left unchanged." });
+      warnings.push({ code: "AGENTS_BLOCK_NOT_FOUND", message: say.no_rules_block });
     } else if (styled === undefined) {
       changes.push({ path: "AGENTS.md", action: "skipped" });
-      warnings.push({ code: "AGENTS_BLOCK_NOT_FOUND", message: "AGENTS.md's style markers are missing, out of order or duplicated; left unchanged." });
+      warnings.push({ code: "AGENTS_BLOCK_NOT_FOUND", message: say.style_markers });
     } else if (current === null) changes.push({ path: "AGENTS.md", action: "created", content: agentsText! });
     else if (agentsText === current) unchanged += 1;
     else changes.push({ path: "AGENTS.md", action: "updated", content: agentsText! });
@@ -171,7 +173,7 @@ export const upgradeCommand: Command = {
         if (stored.reports && !stored.documents) {
           config = withModules(config, { ...storedBlock(config), documents: true });
           changed = true;
-          warnings.push({ code: "DOCUMENTS_TURNED_ON", message: `Reports now live in Documents, so the Documents module is on. Apply Notion migration 0019 before the next publish: ${join(installedProduct().root, "notion", "migrations", "0019-reports-move-to-documents.md")}` });
+          warnings.push({ code: "DOCUMENTS_TURNED_ON", message: say.documents_on(join(installedProduct().root, "notion", "migrations", "0019-reports-move-to-documents.md")) });
         }
         given = givenSignInRules(config);
         const fresh = planAgentSettings(settingsBefore, signInRules, given).given;
@@ -182,7 +184,7 @@ export const upgradeCommand: Command = {
         if (changed) changes.push({ path: brainJson, action: "updated", content: `${JSON.stringify(config, null, 2)}\n` });
       } catch {
         changes.push({ path: brainJson, action: "skipped" });
-        warnings.push({ code: "BRAIN_JSON_UNPARSEABLE", message: "brain.json is not valid JSON; left unchanged." });
+        warnings.push({ code: "BRAIN_JSON_UNPARSEABLE", message: say.config_unparseable });
       }
     }
 
@@ -198,7 +200,7 @@ export const upgradeCommand: Command = {
       changes.push(change);
     }
     for (const { path, links } of concepts.unresolved) {
-      warnings.push({ code: "CONCEPT_LINK_UNRESOLVED", message: `${path}: ${links.join(", ")} ${links.length === 1 ? "points" : "point"} at a concept note that no longer exists, and no learned Document has its file name. Fix ${links.length === 1 ? "it" : "them"} by hand.` });
+      warnings.push({ code: "CONCEPT_LINK_UNRESOLVED", message: say.concept_links(path, links) });
     }
 
     await assertPlainPath(root, AGREED_PATH);
@@ -209,7 +211,7 @@ export const upgradeCommand: Command = {
       const refusal = agreedUnreadable(agreed.reason);
       if (!convertsKnowledge) {
         changes.push({ path: AGREED_PATH, action: "skipped" });
-        warnings.push({ code: "AGREED_UNREADABLE", message: refusal.message.replace("Nothing was written", "It was left as it is") });
+        warnings.push({ code: "AGREED_UNREADABLE", message: refusal.message.replace(staysEnglish("Nothing was written"), staysEnglish("It was left as it is")) });
       } else if (!dryRun) throw refusal;
       else agreedRefusal = refusal;
     } else if (agreed.kind === "missing") {
@@ -243,15 +245,15 @@ export const upgradeCommand: Command = {
     else {
       manifest = pkg.manifest!;
       const old = previous.kind === "valid" ? previous.lock : undefined;
-      if (previous.kind === "invalid") warnings.push({ code: "SKILLS_LOCK_REPLACED", message: `${LOCK} was invalid (${previous.reason}) and was replaced.` });
+      if (previous.kind === "invalid") warnings.push({ code: "SKILLS_LOCK_REPLACED", message: say.lock_replaced(LOCK, previous.reason) });
       if (old !== undefined) {
         from = { name: old.snapshot.name, version: old.snapshot.version };
         if (old.snapshot.name === manifest.name) {
           const order = comparePrecedence(old.snapshot.version, manifest.version);
           if (order > 0) {
-            refusal = new BrainError("SKILLS_DOWNGRADE", `This brain pins ${manifest.name} ${old.snapshot.version}; this CLI ships the older ${manifest.version}. Install ultimate-brain@${old.installed_by}, or roll back as docs/releasing.md says.`, { name: manifest.name, pinned: old.snapshot.version, shipped: manifest.version, installed_by: old.installed_by });
+            refusal = new BrainError("SKILLS_DOWNGRADE", say.downgrade(manifest.name, old.snapshot.version, manifest.version, old.installed_by), { name: manifest.name, pinned: old.snapshot.version, shipped: manifest.version, installed_by: old.installed_by });
           } else if (order === 0 && serializeManifest(old.snapshot) !== serializeManifest(manifest)) {
-            refusal = snapshotInvalid("same version, different content", product.version);
+            refusal = snapshotInvalid(staysEnglish("same version, different content"), product.version);
           }
         }
       }
@@ -320,7 +322,7 @@ export const upgradeCommand: Command = {
     const version = product.version;
     if (refusal !== undefined) throw refusal;
 
-    const logPath = `log/${now.toISOString().slice(0, 7)}.md`;
+    const logPath = staysEnglish(`log/${now.toISOString().slice(0, 7)}.md`);
     const footprint = footprintOf(root, written, written.length > 0 ? logPath : null, concepts.converted);
     let uncommitted: UncommittedReport | null = null;
     if (context !== null && status !== null && operation === null) {
@@ -354,14 +356,14 @@ export const upgradeCommand: Command = {
       if (uncommitted.conflicts.length > 0) {
         const lines = conflictLines(uncommitted);
         if (!dryRun) {
-          const message = `Upgrade stopped before writing anything: ${lines[0]}`;
+          const message = say.stopped(lines[0]!);
           throw new BrainError("BRAIN_DIRTY", message, uncommitted, [message, ...lines.slice(1)].join("\n"));
         }
         wouldRefuse ??= "BRAIN_DIRTY";
       }
     }
     if (context !== null && written.length > 0 && !(await hasIdentity(root))) {
-      if (!dryRun) throw new BrainError("GIT_IDENTITY_MISSING", IDENTITY_MESSAGE);
+      if (!dryRun) throw new BrainError("GIT_IDENTITY_MISSING", identityMessage());
       wouldRefuse ??= "GIT_IDENTITY_MISSING";
     }
     if (agreedRefusal !== null) wouldRefuse ??= "AGREED_UNREADABLE";
@@ -376,7 +378,7 @@ export const upgradeCommand: Command = {
         const moved = (await headCommit(root)) !== context.head ? "HEAD" : null;
         const again = moved === null ? await readStatus(root, context) : null;
         const changed = moved ?? (again === null ? null : firstStatusChange(status!, again)) ?? firstChange(plannedFrom!, await fingerprint(root, [...footprint.files.keys()]));
-        if (changed !== null) throw new BrainError("BRAIN_CHANGED", `The brain changed while the upgrade was planning (${changed}). Nothing was written; run brain upgrade again.`);
+        if (changed !== null) throw new BrainError("BRAIN_CHANGED", say.changed_meanwhile(changed));
         entriesBefore = await indexEntries(root, context, files);
       }
       try {
@@ -385,18 +387,18 @@ export const upgradeCommand: Command = {
         if (concepts.converted.length > 0) await pruneEmpty(join(root, "knowledge/concepts"), true);
         await writeLog(root, now, [{ op: "upgrade", id: "-", title: version, pairs: [["files", written.length]] }], undo);
       } catch (error) {
-        throw await failedWrite(root, "The upgrade", error, undo, now);
+        throw await failedWrite(root, recoveryTexts().what.upgrade, error, undo, now);
       }
     }
     let commit: string | null = null;
     let pushed = false;
     if (!dryRun && written.length > 0 && context !== null) {
       const paths = files.filter((path) => entriesBefore.has(path) || existsSync(join(root, path)));
-      const subject = `upgrade: ultimate brain ${version}, skills ${manifest!.name} ${manifest!.version}`;
+      const subject = staysEnglish(`upgrade: ultimate brain ${version}, skills ${manifest!.name} ${manifest!.version}`);
       let staged = entriesBefore;
       try {
         await hooks.beforeCommit?.();
-        if ((await headCommit(root)) !== context.head) throw new Error("HEAD moved since the upgrade planned");
+        if ((await headCommit(root)) !== context.head) throw new Error(say.head_moved);
         await waitForIndex(root);
         staged = await stageOnly(root, context, paths);
         await commitOnly(root, paths, subject);
@@ -406,8 +408,8 @@ export const upgradeCommand: Command = {
           const reason = (error instanceof GitFailure ? scanStoppedMessage(error.stderr) : null) ?? (error instanceof Error ? error.message : String(error));
           const unread = (path: string): GitLeft => ({ outcome: "unknown", paths: [{ path, reason: "unreadable" }] });
           const left = await restoreIndex(root, context, paths, entriesBefore, staged)
-            .then((entries): GitLeft => ({ outcome: entries.length === 0 ? "restored" : "not-restored", paths: entries }), () => unread("the staging area"));
-          throw await notCommitted({ root, now, undo, reason, git: stands === null ? unread("the brain's history") : left, noHead: context.head === null });
+            .then((entries): GitLeft => ({ outcome: entries.length === 0 ? "restored" : "not-restored", paths: entries }), () => unread(recoveryTexts().place.staging));
+          throw await notCommitted({ root, now, undo, reason, git: stands === null ? unread(recoveryTexts().place.history) : left, noHead: context.head === null });
         }
       }
       commit = (await exec("git", ["rev-parse", "--short", "HEAD"], { cwd: root })).stdout.trim();
@@ -415,7 +417,7 @@ export const upgradeCommand: Command = {
         try {
           await exec("git", ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], { cwd: root });
         } catch {
-          warnings.push({ code: "PUSH_SKIPPED", message: "Git branch has no upstream; commit was not pushed." });
+          warnings.push({ code: "PUSH_SKIPPED", message: say.no_upstream });
         }
         if (!warnings.some((warning) => warning.code === "PUSH_SKIPPED")) {
           try {
@@ -436,7 +438,7 @@ export const upgradeCommand: Command = {
     const lint = lintBrain({ root, notes, problems, brainConfig: brain!.config, indexMarkdown: dryRun && concepts.index !== null ? concepts.index : await readOptional(join(root, "index.md")), agentsMarkdown,
       pendingPaths: dryRun ? new Set(concepts.changes.filter((change) => change.action === "created").map((change) => change.path)) : undefined, plannedProductFiles, skillsLock: lock, home, checkAgreed: !dryRun });
     const competing = competingCopies({ treeRoot: root, names: manifest!.skills.map((skill) => skill.name), home, brainRoot: root, brainSettings: plannedProductFiles.get(".claude/settings.json") });
-    if (competing.length > 0) warnings.push({ code: "SKILLS_COMPETING", message: `${competing.length} competing skill copies; see data.skills.competing and remove them.` });
+    if (competing.length > 0) warnings.push({ code: "SKILLS_COMPETING", message: say.competing(competing.length) });
     const hook = await installSecretScanHook(root, dryRun);
     const secretScan = hook.result;
     warnings.push(...hookWarnings(hook));
@@ -447,7 +449,7 @@ export const upgradeCommand: Command = {
       const differs = await skillsDiffer(root, manifest!.skills.filter((skill) => !own.has(skill.name)));
       if (differs !== null) {
         definitionsDiffer = true;
-        warnings.push({ code: "DEFINITIONS_DIFFER", message: `${differs}; run brain upgrade again.` });
+        warnings.push({ code: "DEFINITIONS_DIFFER", message: say.run_again(differs) });
       }
     }
     const reports = projects.map((project) => project.report);
@@ -463,8 +465,8 @@ export const upgradeCommand: Command = {
         uncommitted, would_refuse: dryRun ? wouldRefuse : undefined,
         projects: reports, next: nextLines(reports) },
       human: [
-        `${written.length} files ${dryRun ? "would change" : "changed"}, ${unchanged} unchanged`,
-        ...(wouldRefuse !== null ? [`The upgrade would stop before writing: ${wouldAsk ? needsError(needs).human : refusalText(wouldRefuse, operation, uncommitted, agreedRefusal)}`] : []),
+        say.files(written.length, dryRun, unchanged),
+        ...(wouldRefuse !== null ? [say.would_stop(wouldAsk ? needsError(needs).human! : refusalText(wouldRefuse, operation, uncommitted, agreedRefusal))] : []),
         ...(wouldAsk || needs.items.length === 0 ? [] : needsLines(needs)),
         ...yourVersionLines(yours),
         ...(wouldRefuse === null && uncommitted !== null && uncommitted.unrelated.length > 0 ? [leftAsTheyWere(uncommitted.unrelated.length)] : []),
@@ -498,18 +500,19 @@ interface GitLeft { outcome: Restoration["outcome"]; paths: Unresolved[] }
 interface Refused { root: string; now: Date; undo: Written; reason: string; git: GitLeft; noHead: boolean }
 
 async function notCommitted({ root, now, undo, reason, git, noHead }: Refused): Promise<BrainError> {
-  const refused = `Git didn't commit the upgrade (${reason})`;
+  const say = upgradeTexts().refused;
+  const refused = say.head(reason);
   const files = await putBack(root, undo);
-  if (files.outcome === "restored" && git.outcome === "restored") return new BrainError("UPGRADE_NOT_COMMITTED", `${refused}. Nothing of the upgrade was kept, and your own changes are untouched. Fix the cause, then run brain upgrade again.`);
+  if (files.outcome === "restored" && git.outcome === "restored") return new BrainError("UPGRADE_NOT_COMMITTED", say.nothing_kept(refused));
   const error = new BrainError("UPGRADE_NOT_COMMITTED", refused);
   const unstage = unstageCommand(git.paths, noHead);
   if (files.outcome === "restored") {
-    const state = git.outcome === "unknown" ? "what Git holds isn't known" : "what Git has staged isn't";
-    return new BrainError("UPGRADE_NOT_COMMITTED", `${refused}. Every file is back as it was, but ${state}. ${namedPaths(git.paths)}. ${unstage === "" ? "Look at `git status`" : unstage}, fix the cause, then run brain upgrade again.`, { outcome: git.outcome, paths: git.paths, cause: causeOf(error) });
+    const state = git.outcome === "unknown" ? say.git_unknown : say.git_staged;
+    return new BrainError("UPGRADE_NOT_COMMITTED", say.files_back(refused, state, namedPaths(git.paths), unstage), { outcome: git.outcome, paths: git.paths, cause: causeOf(error) });
   }
   const op = await keepEvidence(root, now, undo.kept);
   const outcome = git.outcome === "unknown" ? "unknown" : files.outcome;
-  return writeFailed("The upgrade", error, { outcome, paths: [...files.paths, ...git.paths] }, op, [nextAfter(op), unstage].filter(Boolean).join(". "));
+  return writeFailed(recoveryTexts().what.upgrade, error, { outcome, paths: [...files.paths, ...git.paths] }, op, [nextAfter(op), unstage].filter(Boolean).join(". "));
 }
 
 function planAgents(current: string | null, template: string, config: Record<string, unknown>, readable: boolean, notes: readonly Note[], suppressions: Loaded) {
@@ -585,7 +588,7 @@ function firstStatusChange(before: StatusRead, after: StatusRead): string | null
 function refusalText(code: ErrorCode, operation: string | null, uncommitted: UncommittedReport | null, agreed: BrainError | null): string {
   if (code === "AGREED_UNREADABLE" && agreed !== null) return agreed.message;
   if (code === "BRAIN_DIRTY" && uncommitted !== null) return conflictLines(uncommitted).join("\n");
-  if (code === "GIT_IDENTITY_MISSING") return IDENTITY_MESSAGE;
+  if (code === "GIT_IDENTITY_MISSING") return identityMessage();
   return gitOperationMessage(operation ?? "conflicts");
 }
 

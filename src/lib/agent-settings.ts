@@ -1,4 +1,5 @@
 import { isRecord } from "./input.ts";
+import { settingsTexts } from "../text/upgrade.ts";
 
 export const AGENT_SETTINGS = ".claude/settings.json";
 
@@ -30,21 +31,22 @@ export function withGivenSignInRules(config: Json, rules: readonly string[]): Js
 }
 
 export function planAgentSettings(before: string | null, shipped: readonly string[], given: readonly string[] | null): SettingsPlan {
+  const say = settingsTexts().problem;
   const fresh = given === null ? [] : shipped.filter((rule) => !given.includes(rule));
   let value: unknown = {};
   if (before !== null) {
     try {
       value = JSON.parse(before);
     } catch {
-      return { action: "skipped", given: [], problem: "is not valid JSON" };
+      return { action: "skipped", given: [], problem: say.not_json };
     }
   }
-  if (!isRecord(value)) return fresh.length === 0 ? { action: "unchanged", given: [] } : { action: "skipped", given: [], problem: "is not a JSON object" };
+  if (!isRecord(value)) return fresh.length === 0 ? { action: "unchanged", given: [] } : { action: "skipped", given: [], problem: say.not_an_object };
   const cleared = withoutRetiredPlugin(value);
   const permissions = cleared.permissions ?? {};
-  if (fresh.length > 0 && !isRecord(permissions)) return { action: "skipped", given: [], problem: "has a permissions that is not an object" };
+  if (fresh.length > 0 && !isRecord(permissions)) return { action: "skipped", given: [], problem: say.permissions };
   const deny = isRecord(permissions) ? permissions.deny ?? [] : [];
-  if (fresh.length > 0 && !Array.isArray(deny)) return { action: "skipped", given: [], problem: "has a permissions.deny that is not a list" };
+  if (fresh.length > 0 && !Array.isArray(deny)) return { action: "skipped", given: [], problem: say.deny };
   const added = Array.isArray(deny) ? fresh.filter((rule) => !deny.includes(rule)) : [];
   const next = added.length === 0 ? cleared : { ...cleared, permissions: { ...permissions, deny: [...deny as unknown[], ...added] } };
   if (next === value) return { action: "unchanged", given: fresh };
@@ -54,7 +56,7 @@ export function planAgentSettings(before: string | null, shipped: readonly strin
 
 export function settingsProblem(problem: string, given: readonly string[] | null, shipped: readonly string[]): string {
   const waiting = given !== null && shipped.some((rule) => !given.includes(rule));
-  return `${AGENT_SETTINGS} ${problem}; left unchanged.${waiting ? " The rules that stop Claude Code reading your sign-in files are not in it: fix the file, then run brain upgrade again." : ""}`;
+  return settingsTexts().unchanged(AGENT_SETTINGS, problem, waiting);
 }
 
 function withoutRetiredPlugin(value: Json): Json {
