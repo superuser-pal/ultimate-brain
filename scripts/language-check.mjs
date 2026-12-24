@@ -12,7 +12,7 @@ const NOT_CATALOGS = new Set(["language.ts", "words.ts", "dates.ts"]);
 const HELP = new Set(["usage", "summary"]);
 
 const USAGE = `Usage: node --experimental-strip-types scripts/language-check.mjs <command>
-  moved [<commit>]   fail when an English text that left a converted file since the commit (absent: where the branch left main) is in no catalog
+  moved [<commit>]   fail when an English text that left a converted file since the commit (absent: where the branch left main; "": nothing to compare) is in no catalog
   hardcoded          fail when a file that uses a catalog holds a text of its own`;
 
 export function wordsIn(value, found = []) {
@@ -209,8 +209,13 @@ async function main([mode, base, ...rest]) {
     else process.stdout.write("language OK: no text outside a catalog in the converted files\n");
     return;
   }
+  if (base === "") {
+    process.stdout.write("language OK: no commit to compare with, as on a push to main\n");
+    return;
+  }
   const from = base === undefined ? tryCommand("git", ["merge-base", "HEAD", "origin/main"]) : { ok: true, stdout: base };
   if (!from.ok) { fail(`Cannot find where this branch left origin/main: ${from.message}`); return; }
+  if (!tryCommand("git", ["cat-file", "-e", `${from.stdout}^{commit}`]).ok) command("git", ["fetch", "--quiet", "--depth=1", "origin", from.stdout]);
   const found = await moved(from.stdout);
   if (found.length > 0) fail(`English texts that left a converted file and are in no catalog as they were (${CONTRACT} §8; line numbers are of ${from.stdout.slice(0, 9)}):\n${listed(found)}\nPut each back byte for byte, or list it in ENGLISH_GONE of the area's test.`);
   else process.stdout.write(`language OK: every English text that left a converted file since ${from.stdout.slice(0, 9)} is kept\n`);

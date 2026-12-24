@@ -4,10 +4,12 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 
 import { hardcoded, moved, personCodes } from "../scripts/language-check.mjs";
-import { WORDS_LIST, wordsList } from "../scripts/words-list.mjs";
+import { READ_BACK, SAID_ANYWAY, WORDS_LIST, wordsList } from "../scripts/words-list.mjs";
 import { EXIT_CODES } from "../src/lib/errors.ts";
+import * as words from "../src/text/words.ts";
 
 const REPO = join(import.meta.dirname, "..");
 const LANGUAGE = readFileSync(join(REPO, "src/text/language.ts"), "utf8");
@@ -116,6 +118,34 @@ test("the errors a person meets are error codes of the program", () => {
 test("the word list for the agent is what words.ts gives, and brain-query links it", () => {
   assert.equal(readFileSync(join(REPO, WORDS_LIST), "utf8").replaceAll("\r\n", "\n"), wordsList());
   assert.match(readFileSync(join(REPO, "brain/brain-query/SKILL.md"), "utf8"), /\]\(references\/words-es\.md\)/);
+});
+
+test("the word list keeps every word that is read back and every phrase, and leaves out only words the glossary has", () => {
+  const list = wordsList();
+  const groups = Object.entries(words).filter(([name, group]) => typeof group === "object" && !Array.isArray(group) && !["ADDRESSES", "PHRASES", "MONTHS", "WEEKDAYS"].includes(name));
+  assert.ok(groups.length >= 13);
+  const read = groups.flatMap(([, group]) => Object.values(group));
+  for (const { en, es } of [...read, ...Object.values(words.PHRASES).map((phrase) => (typeof phrase === "function" ? phrase("…") : phrase))]) assert.ok(list.includes(`${en.trim()} → ${es.trim()}`), en);
+  assert.equal(new Set(READ_BACK.flatMap(([, group]) => Object.values(group))).size, new Set(read).size);
+  for (const en of SAID_ANYWAY) assert.ok(words.GLOSSARY.some((term) => term.en === en), en);
+});
+
+test("on a push to main there is nothing to compare, and a commit that isn't here is fetched", (context) => {
+  const script = join(REPO, "scripts/language-check.mjs");
+  const check = (cwd, base) => execFileSync(process.execPath, ["--no-warnings", "--experimental-strip-types", script, "moved", base], { cwd, encoding: "utf8", env: { ...process.env, UB_ROOT: cwd } });
+  const { root, put } = world(context);
+  assert.match(check(root, ""), /nothing|no commit to compare/);
+  put("src/lib/backup.ts", CONVERTED);
+  put("src/text/backup.ts", catalog(LINE, SAY));
+  const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const base = git(root, "rev-parse", "HEAD");
+  git(root, "add", "-A");
+  git(root, "commit", "-qm", "after");
+  git(root, "config", "uploadpack.allowAnySHA1InWant", "true");
+  const shallow = join(root, "shallow");
+  git(root, "clone", "-q", "--depth=1", pathToFileURL(root).href, shallow);
+  assert.throws(() => git(shallow, "cat-file", "-e", `${base}^{commit}`));
+  assert.match(check(shallow, base), /every English text that left a converted file since .* is kept/);
 });
 
 test("no file that uses a catalog holds a text of its own", async () => {

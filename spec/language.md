@@ -95,6 +95,7 @@ Every word that the program or a skill reads back is in `src/text/words.ts` and 
 - **A set is in one language.** Where a file must hold a whole set of headings (a report), either language's full set is accepted and a mix is refused.
 - **A mistake in `SELECTION` shares private text.** Its reader stops on a line that is near one of the words in either language, as it does for English.
 - **Within a group, no spelling belongs to two words.**
+- **`Listo` is a status only in the row's own property.** The minutes' notice says it in a sentence («Márcala como Listo para confirmar»), so no word here is `Listo` alone, and no reader takes a status from a page's text.
 
 ## 5. Dates
 
@@ -121,7 +122,7 @@ The skills hold one text, in English (0181 §6). In a Spanish brain `styleLines(
 - The block and the paragraph that hold the line name `settings.language` beside `settings.style`.
 - `brain config set` and `unset` rewrite the brain's block for `settings.language` as for `settings.style` (cli.md §5.3). A linked repository takes the change the next time its block is written.
 - It is outside the rules block, which has no room.
-- **The word list** `brain/brain-query/references/words-es.md` is generated from `words.ts` by `npm run words`, never edited. It is in brain-query because that skill is also installed in linked repositories.
+- **The word list** `brain/brain-query/references/words-es.md` is generated from `words.ts` by `npm run words`, never edited. It is in brain-query because that skill is also installed in linked repositories. It holds every word that is read back, every phrase, and the glossary's words that an agent would not choose by itself; the rest of the glossary, and what each word is chosen over, stay in `words.ts` for whoever translates.
 
 ## 7. What stays English
 
@@ -145,7 +146,7 @@ The skills hold one text, in English (0181 §6). In a Spanish brain `styleLines(
 | Nothing hardcoded | `node scripts/language-check.mjs hardcoded` | a file that uses a catalog holds no other text of two words or more |
 | The word list | `node scripts/words-list.mjs check` | `words-es.md` is what `words.ts` gives |
 
-`npm run language` runs the last three. CI runs all four on each PR: `moved` in `pr-format`, against the PR's base, and the others in the test jobs.
+`npm run language` runs the last three. CI runs all four in the jobs that `merge-ready` reads (`test`, and `test-macos` when it runs), `moved` against the PR's base; on a push to `main` it has nothing to compare.
 
 - **A converted file** is one in `src/` that imports a catalog. `language.ts`, `words.ts` and `dates.ts` are not catalogs, so importing them converts nothing.
 - **`hardcoded` lets through** what §7 keeps in English and can be told from the code: `usage` and `summary`, an error for the agent, a `{ pointer, message }` problem, a plain `Error`, a command's name, a name of the Notion space from the manifest, and what `staysEnglish()` holds. Everything else moves to the catalog.
