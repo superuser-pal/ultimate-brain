@@ -19,6 +19,7 @@ import type { SecureStore } from "../src/lib/secure-store.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { inLanguage, LANGUAGES, type Language } from "../src/text/language.ts";
 import * as said from "../src/text/schedule.ts";
+import { PHRASES } from "../src/text/words.ts";
 import { brain, fixtureCopy, testPackageRoot } from "./helpers.ts";
 
 const exec = promisify(execFile);
@@ -288,6 +289,21 @@ test("scheduling answers in Spanish: install, list, show, pause, resume, skip, r
   assert.equal(await say(["token", "remove"]), "No había ningún token guardado en tu equipo.\n");
   assert.equal(await say(["remove", "catch-up"]), "Ponte al día ya no tiene horario; se quitó la entrada del horario.\n");
   assert.equal(await say(["remove", "--here"]), "no hay nada programado en tu equipo\n");
+});
+
+test("what schedule show says to stop a job is in the skill that hears it, in both languages, as a stop and never a start", async () => {
+  const read = (path: string) => readFile(join(ROOT, "brain", path), "utf8");
+  const both = await read("brain-catch-up/references/schedule.md");
+  const stops = both.split("\n").find((line) => line.startsWith('- **"Stop the scheduled catch-up"**'))!;
+  for (const [job, phrase] of [["catch-up", PHRASES.stop_the_catch_up], ["weekly-review", PHRASES.stop_the_weekly_review]] as const) {
+    for (const language of LANGUAGES) {
+      assert.ok(said.jobTexts.all[language][job].off.includes(phrase[language]), `${job} ${language}`);
+      assert.ok(stops.toLowerCase().includes(phrase[language].toLowerCase()), `${job} ${language}`);
+      const skill = (await read(`brain-${job}/SKILL.md`)).split("\n").find((line) => line.includes(phrase[language]));
+      assert.match(skill ?? "", /never start .*references\/schedule\.md/, `${job} ${language}`);
+    }
+  }
+  assert.ok(stops.includes("never starts it") && stops.toLowerCase().includes("stop the scheduled catch-up"));
 });
 
 const NOTE = { type: "decision", before: null, path: null } as const;

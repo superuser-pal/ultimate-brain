@@ -63,8 +63,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "f363cb07972712cfef92f37029626e21440c0fe7a7e68e4944ad688c5982b8d0",
-          "bytes": 26659
+          "sha256": "185d8d7b072152e7d6309542d25a2680ffec7d70ea73bf815da80b85ccaced45",
+          "bytes": 26775
         },
         {
           "path": "references/closed-tasks.md",
@@ -93,8 +93,8 @@
         },
         {
           "path": "references/schedule.md",
-          "sha256": "47236c24d800a3b3b0df060a1dd669b5667e6f4be9cd74b6fff0285efbc95d0c",
-          "bytes": 16834
+          "sha256": "ad35e0aa69f79b19a78517cc4d0fd63df6ec3e5af36a7827064b5b96b5e073a9",
+          "bytes": 17067
         },
         {
           "path": "references/unattended.md",
@@ -484,8 +484,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "e0b728d6fc8b1a116551a63b11affe3e35006bc1b2d0c669a2bc20f249cf2140",
-          "bytes": 24491
+          "sha256": "7f70033ad5b81bb64e140dfe7d7c292d545d3b67a5cf6250e93218421319e256",
+          "bytes": 24594
         },
         {
           "path": "references/additions.md",
@@ -524,8 +524,8 @@
         },
         {
           "path": "references/schedule.md",
-          "sha256": "e5c13e22a2832277ac4210c00d7a7220cdca38174ade5b298c613cd834aea5fe",
-          "bytes": 2488
+          "sha256": "63c92c1798c4a6a6e29bc5970c5ca2f2178b1a158ae6a51805eec91ef020dc87",
+          "bytes": 2632
         }
       ]
     },

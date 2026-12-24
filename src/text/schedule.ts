@@ -198,7 +198,7 @@ export const jobTexts = texts({
     writes_elsewhere: "Notion, solo con settings.publish: auto (ahora {publish}); un archivo de la carpeta de entrada que pasa a processed/",
     never: "aplica un cambio que no hayas decidido; escribe una memoria, My rules o un ajuste; cambia una habilidad; toca los archivos de un repositorio enlazado; crea una rama; escribe en una base de datos tuya ni te ofrece conectar una",
     ceiling: "{catch_up_ceiling}; como máximo, {max_inputs} entradas por ejecución",
-    off: "«deja de programar Ponte al día» (brain schedule remove catch-up)",
+    off: `«${PHRASES.stop_the_catch_up.es}» (brain schedule remove catch-up)`,
   },
   "weekly-review": {
     when: "{slot}",
@@ -207,7 +207,7 @@ export const jobTexts = texts({
     writes_elsewhere: "su instantánea en ~/.ultimate-brain/weekly/; Notion (la fila de la semana y las lecturas de las áreas), solo con settings.publish: auto (ahora {publish})",
     never: "aplica una propuesta que no sea un punto mecánico de la limpieza; lee ni aplica una casilla marcada; procesa entradas; te pregunta nada",
     ceiling: "{weekly_ceiling}",
-    off: "«deja de programar la revisión semanal» (brain schedule remove weekly-review)",
+    off: `«${PHRASES.stop_the_weekly_review.es}» (brain schedule remove weekly-review)`,
   },
 });
 

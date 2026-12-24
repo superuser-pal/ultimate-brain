@@ -26,7 +26,7 @@ Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means 
 | "weekly review more" | the queued findings: [references/more.md](references/more.md) |
 | "weekly review corrections" | the correction checks at once: [references/more.md](references/more.md) |
 | "what else is in this week's review?", or a word on one of its extra lines (Loose ends, a goal, a database, Knowledge upkeep, Not shown) | [references/additions.md](references/additions.md), "In a session" |
-| "review my week every Monday", "run the weekly review on a schedule", "stop the weekly review" | [references/schedule.md](references/schedule.md) |
+| "review my week every Monday", "run the weekly review on a schedule", "stop the weekly review", «quita la revisión semanal del horario» (the last two stop the job: never start a review for them) | [references/schedule.md](references/schedule.md) |
 | "refresh this area's brief", "refresh the brief of Clients" | [references/area-read.md](references/area-read.md), "Refresh this area's brief" |
 | "undo clean-up U2", "put back the draft you archived" | brain-catch-up, "Undo a clean-up" |
 | "don't clean up on your own", "clean up on your own again" | `brain config set settings.cleanup.auto '"off"'` (or `'"on"'`), commit `brain.json` (`cleanup: auto off`), and say in one line what changes: off, the clean-up's items come as items to tick in the row and nothing is applied alone; on, they are applied alone again, each with an undo |
