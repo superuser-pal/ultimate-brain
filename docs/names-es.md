@@ -1,53 +1,51 @@
-# Spanish names for Notion: draft for the author's approval
+# Spanish names for Notion
 
-**Draft of 2026-12-24. Nothing here is in the product.** The author approves it before CC-688 uses a word of it ([0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §7), and their yes is quoted in that task's row. It covers all 513 labels of `notion/manifest.json` at template 0034. CC-694 puts the approved names in the manifest, CC-688 the glossary's words in `src/text/words.ts`, and CC-703 part 4 in the template's list. CC-702 then deletes this file.
-
-**To approve:** read part 1 and say which rows change. The other names follow from those choices.
+**Approved by the author on 2026-12-24, with one row pending (row 36).** They answered part 1 by striking out, in each row, the option they didn't want. The other names in this file follow from those choices. It covers all 513 labels of `notion/manifest.json` at template 0034. CC-694 puts the names in the manifest, CC-688 the glossary's words in `src/text/words.ts`, and CC-703 part 4 in the template's list. CC-702 then deletes this file.
 
 ## 1. The 36 choices that matter most
 
-| # | English | Proposed | Alternative | Why |
+| # | English | Approved | Not taken | Notes |
 |---|---|---|---|---|
-| 1 | Ready | **Listo para leer** | Listo | In parts of Latin America "listo" also means "finished", so a row marked Listo could look already taken in. "Listo para leer" says what it is ready for: Nuevo → Listo para leer → Completado. |
+| 1 | Ready | **Listo** | Listo para leer | Shorter. In parts of Latin America "listo" also means "finished"; the order Nuevo → Listo → Completado is what tells them apart. |
 | 2 | Done (status) | **Completado** | Terminado | Notion's own Spanish uses Completado. "Hecho" is shorter, but its plural, "Hechos", means "facts". |
 | 3 | Goals | **Objetivos** | Metas | The usual pair is "objetivos y resultados clave". Meta is then free for Target. |
 | 4 | Target (a key result) | **Meta** | Valor objetivo | Sits beside Valor inicial and Valor actual, and doesn't repeat Objetivo, which is in the same database. |
 | 5 | Inbox | **Bandeja de entrada** | Entrada | Notion's own word, for its own inbox; English has the same overlap. It is the longest database name (18 letters). |
-| 6 | Sort (the Space) | **Por ubicar** | Ordenar | Says what is in it: rows waiting for a place, as in "un lugar para cada cosa". |
+| 6 | Sort (the Space) | **Por organizar** | Por ubicar, Ordenar | Rows waiting for a place, as in "un lugar para cada cosa". |
 | 7 | … with no place | **… sin área** | … sin ubicar | "Reuniones sin lugar" would read as meetings with no venue. The views show rows whose Área is empty, so this says exactly that. |
-| 8 | Brain Status | **Estado en el cerebro** | Estado del cerebro | The status is the row's, not the brain's. |
-| 9 | take in, ingest | **incorporar** | procesar | One verb for ¿Qué incorporó el cerebro?, Incorporadas and Incorporado el. |
-| 10 | Project brief | **Ficha del proyecto** | Resumen del proyecto | Resumen is already Summary, and Informe is Report. |
-| 11 | Area brain brief | **Ficha del área** | Ficha del área según el cerebro | Matches the project's. It drops "brain": the gray line on the page says who writes it. |
-| 12 | Lifecycle | **Estado de revisión** | Ciclo de vida | Its values are Borrador, Revisado, En duda and Archivado. "Ciclo de vida" sounds odd on a person. |
+| 8 | Brain Status | **Estado del cerebro** | Estado en el cerebro | It is the status of the row, not of the brain, so a text about the brain's own health (`brain status`) uses other words. |
+| 9 | take in, ingest | **procesar** | incorporar | One verb everywhere: Procesadas, Procesado el, ¿Qué le falta procesar al cerebro? |
+| 10 | Project brief | **Resumen del proyecto** | Ficha del proyecto | The page also has the property Resumen (Summary): always write the brief's name in full. |
+| 11 | Area brain brief | **Resumen del área** | Ficha del área | Matches the project's, and is also written in full. |
+| 12 | Lifecycle | **Ciclo de vida** | Estado de revisión | Its values are Borrador, Revisado, En duda and Archivado. |
 | 13 | Disputed | **En duda** | En disputa | It is the information that is in doubt; "en disputa" sounds legal. |
 | 14 | Countdown | **Tiempo restante** | Cuenta regresiva | Spain says "cuenta atrás" and Latin America "cuenta regresiva". This one belongs to neither. |
 | 15 | Due (date), Deadline | **Fecha límite** | Vencimiento | Notion uses Fecha límite. One term covers both; they are never in the same database. |
 | 16 | Due (on Áreas and Inicio) | **Tareas para hoy** | Vencen hoy | Here it is a count or a list of tasks due today or overdue, not a date. |
-| 17 | Archive (page) | **Archivo** | Archivados | The natural word for the place. It is also the word for a file (Tipo: Archivo); choose Archivados if that bothers you. |
-| 18 | Report | **Informe** | Reporte | Understood everywhere; "reporte" is mostly Latin American. |
+| 17 | Archive (page) | **Archivo** | Archivados | The natural word for the place. It is also the word for a file (Tipo: Archivo). |
+| 18 | Report | **Reporte** | Informe | One word everywhere: ¿Qué reportes tengo?, Actualizar reporte. |
 | 19 | Ask (kind of row) | **Consulta** | Pregunta | Keeps it apart from Pregunta, the kind of task that tracks an open question. |
-| 20 | Catch-up | **Puesta al día** | Actualización | Actualizar is already the button that refreshes a report. |
+| 20 | Catch-up | **Ponte al día** | Puesta al día, Actualización | Used as a name, as it is written: "ejecuta Ponte al día". Actualizar is the button that refreshes a report. |
 | 21 | Changed from | **Original** | Cambiado desde | The field links to the original row. Read as "Original: …". |
 | 22 | Only keep | **Guardar solo** | Qué guardar | Reads on into what you type: "Guardar solo: la tabla de requisitos". |
-| 23 | Tidy | **Pulir** | Ordenar | The button rewrites a capture clearly. Ordenar would suggest filing it. |
+| 23 | Tidy | **Refinar** | Pulir, Ordenar | The button rewrites a capture clearly. |
 | 24 | Promoted (origin) | **Decisión** | Convertido | Origen: Decisión says where the document came from. "Promovido" means little here. |
 | 25 | Waiting On / On Hold | **En espera / En pausa** | Esperando a / Detenido | Two states that are easy to mix up: a task waits on someone, a project is paused by you. |
-| 26 | Won't Do | **No se hará** | Descartada | Descartado is already Dropped, on Objetivos. |
+| 26 | Won't Do | **Descartada** | No se hará | A task's status. On Objetivos, Dropped is Descartado. |
 | 27 | Log artifacts | **Qué registrar** | Documentos a registrar | The literal "artefactos" means nothing to most users. |
-| 28 | Final outputs, Final deliverables | **Entregables finales** | Resultados finales | The design treats both as the same thing, and Resultados is taken by Resultados clave. |
+| 28 | Final outputs, Final deliverables | **Resultados finales** | Entregables finales | The design treats both as the same thing. Not to be confused with Resultados clave (Key Results): write both in full. |
 | 29 | Orgs | **Organizaciones** | Empresas | Not every one is a company. Long, but clear. |
-| 30 | Prospect | **Cliente potencial** | Prospecto | "Prospecto" is Latin American; in Spain it is a medicine leaflet. |
-| 31 | … via projects | **… de sus proyectos** | … por proyectos | Says whose people, clients or meetings they are. 25 or 26 letters, among the longest names. |
-| 32 | Overview (a factory) | **Panorama** | Vista general | Short, and different from Resumen and Ficha. The date beside it is Fecha del panorama. |
+| 30 | Prospect | **Prospecto** | Cliente potencial | A possible client. |
+| 31 | … via projects | **… por proyectos** | … de sus proyectos | The people, clients or meetings reached through the projects. |
+| 32 | Overview (a factory) | **Vista general** | Panorama | The date beside it is Fecha de la vista general. |
 | 33 | Gone quiet | **Sin movimiento** | Estancados | Neutral: the project may be fine. |
 | 34 | Which minutes need review? | **¿Qué reuniones faltan por revisar?** | ¿Qué minutas faltan por revisar? | "Minuta" is Latin American and "acta" is formal. Naming the meeting avoids both. |
 | 35 | What am I working toward? | **¿Hacia dónde voy?** | ¿Qué objetivos persigo? | Short and natural. |
-| 36 | What did the brain take in? | **¿Qué incorporó el cerebro?** | ¿Qué ha incorporado el cerebro? | Spain often prefers "ha incorporado"; the simple past is understood everywhere. |
+| 36 | What did the brain take in? | **PENDING:** ¿Qué ha procesado el cerebro? | ¿Qué incorporó el cerebro? | The author chose "¿Qué ha incorporado el cerebro?" here and "procesar" in row 9. Until they say which verb wins, this uses row 9's verb with this row's tense. The answer also decides ¿Qué ha procesado el cerebro esta semana? |
 
 ## 2. Glossary for every translator
 
-The voice is "tú", with present or simple past, sentence case, and no word that belongs to one country.
+The voice is "tú", with present or past, sentence case, and no word that belongs to one country, except where the author chose one in part 1 (Reporte, Prospecto).
 
 | English | Use | Avoid |
 |---|---|---|
@@ -59,10 +57,10 @@ The voice is "tú", with present or simple past, sentence case, and no word that
 | agent; Claude Code, Codex | agente; the names unchanged | "bot", "asistente" for the agent |
 | Notion Brain Assistant | Notion Brain Assistant (a name, unchanged) | a translated name |
 | ask your agent or leave it scheduled | pídeselo a tu agente o déjalo programado | "agendado" |
-| take in, ingest | incorporar | "ingerir", "ingestar" |
-| catch-up | puesta al día | "catch-up" |
+| take in, ingest | procesar | "incorporar", "ingerir", "ingestar" |
+| catch-up | Ponte al día (a name: "ejecuta Ponte al día") | "puesta al día", "catch-up" |
 | capture; quick capture | captura; captura rápida | "apunte" |
-| set it Ready | márcalo como Listo para leer | "ponlo en Ready" |
+| set it Ready | márcalo como Listo | "Listo para leer", "ponlo en Ready" |
 | Done | Completado | "Hecho", "Listo" |
 | proposal | propuesta | "sugerencia" |
 | decision; decision log | decisión; registro de decisiones | "log" |
@@ -71,10 +69,17 @@ The voice is "tú", with present or simple past, sentence case, and no word that
 | transcript | transcripción | "transcript" |
 | weekly review | revisión semanal | "review" |
 | clean-up | limpieza | "cleanup" |
-| report | informe | "reporte" |
-| summary | resumen | "sumario" |
-| brief (on a page) | ficha | "brief", "resumen" |
-| brief (a work document) | brief | "ficha" |
+| report | reporte | "informe" |
+| summary | resumen, with nothing after it | "sumario" |
+| brief (on a page) | resumen del proyecto, resumen del área, always in full | "ficha", "brief", "resumen" alone |
+| brief (a work document) | brief | "resumen", "ficha" |
+| final outputs, final deliverables | resultados finales, always in full | "entregables", "resultados" alone |
+| overview (a factory) | vista general | "panorama" |
+| lifecycle | ciclo de vida | "estado de revisión" |
+| Brain Status (a row) | Estado del cerebro | "estado del cerebro" for the brain's own health |
+| tidy (a capture) | refinar | "pulir", "ordenar" |
+| dropped / won't do | descartado, descartada | "no se hará" |
+| prospect | prospecto | "cliente potencial" |
 | Factory | fábrica | "factoría" |
 | goal / key result / target | objetivo / resultado clave / meta | meta for goal |
 | due date | fecha límite | "vencimiento" |
@@ -86,7 +91,7 @@ The voice is "tú", with present or simple past, sentence case, and no word that
 | sync | sincronizar, sincronización | "sincronía" |
 | publish | publicar | "subir" |
 | upgrade | actualizar a la versión … | "upgrade" |
-| refresh (a report) | actualizar el informe | "refrescar" |
+| refresh (a report) | actualizar el reporte | "refrescar" |
 | folder | carpeta | "directorio" |
 | computer | computadora is Latin American, ordenador is Spanish: write "tu equipo" | "ordenador", "computadora" |
 | mobile phone | teléfono | "móvil", "celular" |
@@ -122,13 +127,13 @@ They need a key, or another home, before they can be translated. The Spanish is 
 | What | English | Proposed | Where, and what to watch |
 |---|---|---|---|
 | Missing properties (the prompts create them, the manifest has no entry) | Areas · Factories; Projects · Factories; Orgs · Domains | Fábricas; Fábricas; Dominios | prompts/03-relations.md |
-| Property button text | Keep as document; Refresh report; Archive this; Tidy capture; Write up; Accept | Guardar como documento; Actualizar informe; Archivar esto; Pulir captura; Redactar; Aceptar | design §3.15, §3.17 |
+| Property button text | Keep as document; Refresh report; Archive this; Tidy capture; Write up; Accept | Guardar como documento; Actualizar reporte; Archivar esto; Refinar captura; Redactar; Aceptar | design §3.15, §3.17 |
 | Archive's confirmation | Archive this? It leaves your views. Untick Archived to bring it back. / Archive / Cancel | ¿Quieres archivar esto? Dejará de aparecer en tus vistas. Desmarca Archivado para recuperarlo. / Archivar / Cancelar | design §3.15 |
 | Buttons on Home, area pages and Spaces | Quick capture; Ask the brain; New meeting; New project; New task; New goal; Home | Captura rápida; Consultar al cerebro; Nueva reunión; Nuevo proyecto; Nueva tarea; Nuevo objetivo; Inicio | design §3.15, §5 |
 | Pages and callouts | Ultimate Brain; First things first; Brain Data; System; How it works; Everyday guide; Start here; Template version | Ultimate Brain (unchanged); Primeros pasos; Datos del cerebro; Sistema; Cómo funciona; Guía diaria; Empieza aquí; Template version (unchanged) | design §5, §10. Setup and migrations read the Template version line, so by 0181 §8 that line stays English in both languages |
 | Navigation blocks | Tier 1 nav; Tier 2 nav – <Space> | Navegación 1; Navegación 2 – <espacio> | prompts/08-navigation.md |
 | Extra templates | For the brain; Voice note | Para el cerebro; Nota de voz | prompts/06-templates.md |
-| Headings in templates | What I want; Done when; Before setting Ready; Highlights; Commitments; Ideas to explore | Qué quiero; Está completa cuando; Antes de marcar Listo para leer; Lo más importante; Compromisos; Ideas por explorar | prompts/06-templates.md |
+| Headings in templates | What I want; Done when; Before setting Ready; Highlights; Commitments; Ideas to explore | Qué quiero; Está completa cuando; Antes de marcar Listo; Lo más importante; Compromisos; Ideas por explorar | prompts/06-templates.md |
 | Meetings checklist | Attendees linked; Project linked; Minutes follow the format; Minutes checked and corrected | Asistentes enlazados; Proyecto enlazado; Las notas siguen el formato; Notas revisadas y corregidas | prompts/06-templates.md |
 | Formula text: Alert | ⚠️ Missing: …; Org or Email | ⚠️ Falta: …; Organización o Correo | prompts/04-formula-rollup.md |
 | Formula text: Countdown | 🔴 Overdue; 🟠 Due today; 1 day left; N days left | 🔴 Atrasado; 🟠 Vence hoy; Queda 1 día; Quedan N días | prompts/04. The verb changes with the number, so the formula changes shape, not only its words. Notion Brain Assistant's Today skill reads the word Overdue |
@@ -138,7 +143,7 @@ They need a key, or another home, before they can be translated. The Spanish is 
 | Report headings | Where it stands; Timeline; Decisions in force; Open questions and risks; People involved; Gaps | En qué punto está; Cronología; Decisiones vigentes; Preguntas y riesgos abiertos; Personas implicadas; Lo que falta saber | spec/schema.md §16.4 |
 | Accept flow headings | Proposed revision; Proposed refresh · based on Notion; From the brain | Revisión propuesta; Actualización propuesta · según Notion; Del cerebro | design §3.14, §3.17. Matched exactly, so they need a contract |
 | Words you type that the brain reads | Meeting only; Use in brain; Selection: ; Track: Waiting On — ; Dropped: / Altered: | Solo la reunión; Usar en el cerebro; the other three are drafted by CC-688 for your read. The English is always accepted too | minutes-format.md; design §3.11 |
-| Skill names | Today; Check minutes; Prep; Weekly review; Plan check; Tidy capture; Voice summary; Clean email; Write up; Refresh report; Write minutes | Hoy; Revisar notas; Preparar reunión; Revisión semanal; Revisar plan; Pulir captura; Resumen de voz; Limpiar correo; Redactar; Actualizar informe; Escribir notas | brain-assistant.md. Button messages name the skill, so both change together |
+| Skill names | Today; Check minutes; Prep; Weekly review; Plan check; Tidy capture; Voice summary; Clean email; Write up; Refresh report; Write minutes | Hoy; Revisar notas; Preparar reunión; Revisión semanal; Revisar plan; Refinar captura; Resumen de voz; Limpiar correo; Redactar; Actualizar reporte; Escribir notas | brain-assistant.md. Button messages name the skill, so both change together |
 | Property descriptions | Owner: you / brain / system … | Dueño: tú / cerebro / sistema … (every description still needs translating) | prompts/05-ownership.md |
 | Longer texts | Start here's sentences, First things first, the gray lines and notices, the Domains callout | to be translated with the glossary | design §10, §10.1; prompts/06, 07a |
 
@@ -179,12 +184,12 @@ They need a key, or another home, before they can be translated. The Spanish is 
 | At a glance | De un vistazo |  |
 | Archived | Archivado |  |
 | Archive | Archivar |  |
-| People via projects | Personas de sus proyectos |  |
-| Clients via projects | Clientes de sus proyectos |  |
+| People via projects | Personas por proyectos |  |
+| Clients via projects | Clientes por proyectos |  |
 | Workflow | Flujo de trabajo | Standard → Estándar; Connected → Conectado |
 | Work type | Tipo de trabajo | Software → Software; General → General |
-| Logging level | Nivel de registro | Tasks only → Solo tareas; Tasks + final outputs → Tareas + entregables finales; Full durable record → Registro completo; Custom → Personalizado |
-| Log artifacts | Qué registrar | Briefs → Briefs; Plans → Planes; Specifications → Especificaciones; Decisions → Decisiones; Final deliverables → Entregables finales |
+| Logging level | Nivel de registro | Tasks only → Solo tareas; Tasks + final outputs → Tareas + resultados finales; Full durable record → Registro completo; Custom → Personalizado |
+| Log artifacts | Qué registrar | Briefs → Briefs; Plans → Planes; Specifications → Especificaciones; Decisions → Decisiones; Final deliverables → Resultados finales |
 
 #### Goals → Objetivos
 
@@ -249,8 +254,8 @@ They need a key, or another home, before they can be translated. The Spanish is 
 | Task Progress | Progreso de tareas |  |
 | Workflow | Flujo de trabajo | Standard → Estándar; Connected → Conectado |
 | Work type | Tipo de trabajo | Software → Software; General → General |
-| Logging level | Nivel de registro | Tasks only → Solo tareas; Tasks + final outputs → Tareas + entregables finales; Full durable record → Registro completo; Custom → Personalizado |
-| Log artifacts | Qué registrar | Briefs → Briefs; Plans → Planes; Specifications → Especificaciones; Decisions → Decisiones; Final deliverables → Entregables finales |
+| Logging level | Nivel de registro | Tasks only → Solo tareas; Tasks + final outputs → Tareas + resultados finales; Full durable record → Registro completo; Custom → Personalizado |
+| Log artifacts | Qué registrar | Briefs → Briefs; Plans → Planes; Specifications → Especificaciones; Decisions → Decisiones; Final deliverables → Resultados finales |
 | Last edited time | Última edición |  |
 | Domain | Dominio |  |
 
@@ -260,7 +265,7 @@ They need a key, or another home, before they can be translated. The Spanish is 
 |---|---|---|
 | Name | Nombre |  |
 | Summary | Resumen |  |
-| Lifecycle | Estado de revisión | Draft → Borrador; Reviewed → Revisado; Disputed → En duda; Archived → Archivado |
+| Lifecycle | Ciclo de vida | Draft → Borrador; Reviewed → Revisado; Disputed → En duda; Archived → Archivado |
 | Brain ID | ID del cerebro |  |
 | Last Synced | Última sincronización |  |
 | Role | Rol |  |
@@ -280,13 +285,13 @@ They need a key, or another home, before they can be translated. The Spanish is 
 | Summary | Resumen |  |
 | Brain ID | ID del cerebro |  |
 | Last Synced | Última sincronización |  |
-| Relationship | Relación | Client → Cliente; Prospect → Cliente potencial; Partner → Socio; Supplier → Proveedor; Employer → Empleador; Other → Otro |
+| Relationship | Relación | Client → Cliente; Prospect → Prospecto; Partner → Socio; Supplier → Proveedor; Employer → Empleador; Other → Otro |
 | People | Personas |  |
 | Projects | Proyectos |  |
 | Website | Sitio web |  |
 | Archived | Archivado |  |
 | Archive | Archivar |  |
-| Meetings via projects | Reuniones de sus proyectos |  |
+| Meetings via projects | Reuniones por proyectos |  |
 
 #### Decisions → Decisiones
 
@@ -302,13 +307,13 @@ Retired: only the name is kept.
 |---|---|---|
 | Name | Nombre |  |
 | Summary | Resumen |  |
-| Lifecycle | Estado de revisión | Draft → Borrador; Reviewed → Revisado; Disputed → En duda; Archived → Archivado |
+| Lifecycle | Ciclo de vida | Draft → Borrador; Reviewed → Revisado; Disputed → En duda; Archived → Archivado |
 | Brain ID | ID del cerebro |  |
 | Last Synced | Última sincronización |  |
 | Project | Proyecto |  |
 | Area | Área |  |
 | Sources | Fuentes |  |
-| Origin | Origen | Kept → Guardado; Learned → Aprendido; Report → Informe; Promoted → Decisión; Workflow → Flujo de trabajo; Session → Sesión |
+| Origin | Origen | Kept → Guardado; Learned → Aprendido; Report → Reporte; Promoted → Decisión; Workflow → Flujo de trabajo; Session → Sesión |
 | Task | Tarea |  |
 | Asked in | Pedido en |  |
 | Update | Actualizar |  |
@@ -334,25 +339,25 @@ Retired: only the name is kept.
 |---|---|---|
 | Name | Nombre |  |
 | Keep | Guardar |  |
-| Kind | Tipo | Capture → Captura; File → Archivo; Email → Correo; Chat → Chat; Note → Nota; Ask → Consulta; Catch-up → Puesta al día; Weekly → Semanal; Changed → Con cambios |
+| Kind | Tipo | Capture → Captura; File → Archivo; Email → Correo; Chat → Chat; Note → Nota; Ask → Consulta; Catch-up → Ponte al día; Weekly → Semanal; Changed → Con cambios |
 | Summary | Resumen |  |
 | Documents | Documentos |  |
 | People | Personas |  |
 | Project | Proyecto |  |
 | Area | Área |  |
 | Domain | Dominio |  |
-| Brain Status | Estado en el cerebro | New → Nuevo; Ready → Listo para leer; Done → Completado |
+| Brain Status | Estado del cerebro | New → Nuevo; Ready → Listo; Done → Completado |
 | Document asked | Documento pedido |  |
 | Only keep | Guardar solo |  |
 | Changed from | Original |  |
 | What changed | Qué cambió |  |
-| Report | Informe |  |
+| Report | Reporte |  |
 | Tasks | Tareas |  |
 | Alert | Alerta |  |
 | Brain ID | ID del cerebro |  |
 | Last Synced | Última sincronización |  |
 | Created | Fecha de creación |  |
-| Tidy | Pulir |  |
+| Tidy | Refinar |  |
 | Refresh asked | Actualización pedida |  |
 | What to fix | Qué corregir |  |
 
@@ -361,7 +366,7 @@ Retired: only the name is kept.
 | English | Spanish | Options |
 |---|---|---|
 | Name | Nombre |  |
-| Status | Estado | To Do → Por hacer; Doing → En curso; Waiting On → En espera; Someday → Algún día; Done → Completado; Won't Do → No se hará |
+| Status | Estado | To Do → Por hacer; Doing → En curso; Waiting On → En espera; Someday → Algún día; Done → Completado; Won't Do → Descartada |
 | Due | Fecha límite |  |
 | Project | Proyecto |  |
 | Area | Área |  |
@@ -388,8 +393,8 @@ Retired: only the name is kept.
 | Attendees | Asistentes |  |
 | Project | Proyecto |  |
 | Area | Área |  |
-| Brain Status | Estado en el cerebro | New → Nuevo; Ready → Listo para leer; Done → Completado; Skipped → Omitido |
-| Ingested At | Incorporado el |  |
+| Brain Status | Estado del cerebro | New → Nuevo; Ready → Listo; Done → Completado; Skipped → Omitido |
+| Ingested At | Procesado el |  |
 | Tasks | Tareas |  |
 | Domain | Dominio |  |
 | Alert | Alerta |  |
@@ -405,7 +410,7 @@ Retired: only the name is kept.
 | Projects | Proyectos |  |
 | Tasks | Tareas |  |
 | Workflow | Flujo de trabajo | Standard → Estándar; Connected → Conectado |
-| Overview as of | Fecha del panorama |  |
+| Overview as of | Fecha de la vista general |  |
 | Archived | Archivado |  |
 | Brain ID | ID del cerebro |  |
 | Last Synced | Última sincronización |  |
@@ -433,7 +438,7 @@ Retired: only the name is kept.
 | View | Calendar → Calendario | Calendar | Calendario |
 | View | Came in → Recibido | Came in | Recibido |
 | View | Meetings → Reuniones | Meetings | Reuniones |
-| Section |  | What did the brain take in? | ¿Qué incorporó el cerebro? |
+| Section |  | What did the brain take in? | ¿Qué ha procesado el cerebro? |
 
 #### Tasks → Tareas
 
@@ -454,8 +459,8 @@ Retired: only the name is kept.
 | View | Calendar → Calendario | When did we meet? | ¿Cuándo nos reunimos? |
 | View | Review → Por revisar | Which minutes need review? | ¿Qué reuniones faltan por revisar? |
 | View | Upcoming → Próximas | What's coming up? | ¿Qué viene después? |
-| View | Ready → Listo para leer | What's waiting for the brain? | ¿Qué le falta incorporar al cerebro? |
-| View | Ingested → Incorporadas | What did the brain take in this week? | ¿Qué incorporó el cerebro esta semana? |
+| View | Ready → Listo | What's waiting for the brain? | ¿Qué le falta procesar al cerebro? |
+| View | Ingested → Procesadas | What did the brain take in this week? | ¿Qué ha procesado el cerebro esta semana? |
 
 #### Projects → Proyectos
 
@@ -483,13 +488,13 @@ Retired: only the name is kept.
 |---|---|---|---|
 | View | Documents → Documentos | What did we keep? | ¿Qué guardamos? |
 | View | Documents → Documentos | What did we learn? | ¿Qué aprendimos? |
-| View | Documents → Documentos | Which reports do I have? | ¿Qué informes tengo? |
+| View | Documents → Documentos | Which reports do I have? | ¿Qué reportes tengo? |
 | View | People → Personas | Who's who? | ¿Quién es quién? |
 | View | People → Personas | Who's disputed? | ¿Qué personas tienen datos en duda? |
 | View | Orgs → Organizaciones | Which clients do I have? | ¿Qué clientes tengo? |
 | View | Orgs → Organizaciones | Who else do we work with? | ¿Con quién más trabajamos? |
 
-#### Sort → Por ubicar
+#### Sort → Por organizar
 
 | Kind | Tab or heading | English | Spanish |
 |---|---|---|---|
@@ -526,7 +531,7 @@ Retired: only the name is kept.
 | View | Meetings → Reuniones | Past | Anteriores |
 | View | Documents → Documentos | Documents | Documentos |
 | View | Factories → Fábricas | Factories | Fábricas |
-| Section |  | Area brain brief | Ficha del área |
+| Section |  | Area brain brief | Resumen del área |
 | Section |  | Workflow | Flujo de trabajo |
 | Section |  | Repo tasks · <repo> | Tareas del repo · <repo> |
 
@@ -542,7 +547,7 @@ Retired: only the name is kept.
 | View | Meetings → Reuniones | Past | Anteriores |
 | View | People → Personas | People | Personas |
 | View | Documents → Documentos | Documents | Documentos |
-| Section |  | Project brief | Ficha del proyecto |
+| Section |  | Project brief | Resumen del proyecto |
 | Section |  | Decision log | Registro de decisiones |
 | Section |  | Workflow | Flujo de trabajo |
 | Section |  | Repo tasks · <repo> | Tareas del repo · <repo> |
@@ -602,7 +607,7 @@ Retired: only the name is kept.
 | Kind | Tab or heading | English | Spanish |
 |---|---|---|---|
 | View | What should happen next here? → ¿Qué es lo siguiente aquí? | Tasks | Tareas |
-| Section |  | Overview | Panorama |
+| Section |  | Overview | Vista general |
 | Section |  | My notes | Mis notas |
 
 #### Factories → Fábricas (database views)

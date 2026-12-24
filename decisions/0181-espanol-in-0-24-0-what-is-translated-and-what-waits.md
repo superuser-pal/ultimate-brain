@@ -46,7 +46,7 @@ The skills keep one text, in English. A Spanish brain's `AGENTS.md` tells the ag
 The author chose it knowing its cost: "B. say them in Spanish itself, where the wording may vary a little from day to day? this". It is untested. **It is checked on the release candidate (CC-702), and a skill whose wording varies too much gets a fixed Spanish copy of its own.**
 
 ### 7. Defaults, settled by the merge
-From the language study's list. The author has not answered these one by one, so change any of them here before merging.
+From the language study's list. The author has not answered these one by one, the Spanish names aside, so change any of them here before merging.
 
 | Question | Default |
 |---|---|
@@ -57,7 +57,7 @@ From the language study's list. The author has not answered these one by one, so
 | After you change the setting | Generated briefs change at their next rebuild. Saved reports, decided rows and notes are not rewritten |
 | What stays English | `--help`, errors meant for the agent, the problem report, commit messages, the log, a factory's own files |
 | What you write to keep something out of the brain | «Solo la reunión», and «Usar en el cerebro» to put it in; the English words always work too. **A mistake here shares private text, so read this row yourself** |
-| The Spanish names | [docs/names-es.md](../docs/names-es.md), with Ready as «Listo para leer». **They need the author's yes before CC-688 uses them**; merging this plan is not that yes |
+| The Spanish names | [docs/names-es.md](../docs/names-es.md), with Ready as «Listo». **Approved by the author on 2026-12-24**, choice by choice in its part 1; its row 36 is pending |
 
 ### 8. How it is built
 - **Two settings in `brain.json`.** `settings.language` (`en` or `es`) is what you are spoken to in, and you can change it any time. `notion.language` is what the space was made in, and is never changed while the space is connected. Absent means English, and an English brain gets neither key. The `Language:` line stays what it is: the language of your notes.
