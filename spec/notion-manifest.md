@@ -132,7 +132,7 @@ A property added to the manifest reaches all three with one `npm run manifest`. 
 
 **Inside the brain every name is the English label:** notes, `notion_published`, proposals, the snapshot, the record of writes and all the code. `src/lib/space-names.ts` translates where the brain meets Notion, by the manifest, and nowhere else. A space in English goes through none of it: the same objects, the same bytes.
 
-**The map is per database and per property:** `Tipo` is Kind in two databases, and one Spanish word may stand for two English ones. **Tasks is outside it:** you map its properties and three of its statuses in `notion.tasks`, in whatever language they are, so its names and values pass as they are.
+**The map is per database and per property:** `Tipo` is Kind in two databases, and one Spanish word may stand for two English ones. **Tasks is outside it:** you map its properties and three of its statuses in `notion.tasks`, in whatever language they are, so those pass as they are. **Two of its properties have fixed options, Kind and Agent,** and the brain writes them: in a Spanish space `Question`, `Risk` and `Brain` go out as `Pregunta`, `Riesgo` and `Cerebro`, unless the database has only the English option. A status that is a `select` has no groups to tell a finished task, so there the space's own `Done` counts as finished too, and its `Won't Do` is the one meant when `wont_do_status` is absent.
 
 **Coming in** (a schema, a page of a reply):
 - A name in the space is a property's when it is its label in the space's language. When none is it exactly, one equal once case, spaces and Unicode form are set aside counts (the rule of `brain notion check`, spec/cli/notion-check.md).
@@ -142,6 +142,13 @@ A property added to the manifest reaches all three with one `npm run manifest`. 
 
 **Going out** (a filter, a write, a render, a plan, a message's property name): the English label becomes the name the space's schema has or, where no schema is at hand, the label. `Key Facts/<key>` changes only before the slash. A template's section that the brain writes takes its label too.
 
+**A stored value shown to you** outside a note (a context pack, a page of the space) is said with `optionShown`, in the language of the **space**, not of the replies: an English space keeps `Active` in a Spanish sentence (0181 §7). What is stored doesn't change.
+
 **What stops when a name is missing or matches twice:** only what needs it. A property is `ABSENT` in `sync publish` and the rest of the page is written; a missing option holds its property (`NO_OPTION`, spec/cli/sync-publish.md), where Notion would otherwise add an English option; a property the pull asks for is absent from the snapshot and isn't compared.
+
+**Rows an agent hands to another command** (an Assistant or weekly snapshot, a list of tasks) don't pass through the reads above, so the command that takes them calls `rowsInEnglish(config, database, rows)`, or `rowInEnglish` for one, **once, where it reads its input** and before it compares anything. Each row may name a property by its label in either language or by its manifest key (`status`, `brain_status`); a key stays a key. It gives the English labels and options, leaves a name or a value it doesn't know as it is, may be called again on its own result, and returns an English space's rows untouched. For Tasks, names stay as you mapped them, and so does a status that `notion.tasks` names, since the code compares it with that setting; every other product status, Kind and Agent become English. Three things are not turned at the input:
+- **a status that is offered to be written back to a task** (`task_statuses`): keep the name the database gave and compare through `englishTaskOption`, or a wrong name would be written;
+- **a query or a row that the command gives out:** `propertyName`, `propertyValue` and `taskOption` turn it on its way out;
+- **a default for a status that `notion.tasks` doesn't name,** when the row beside it was not turned: `taskOption`.
 
 **Files an agent hands back** (a rows file, a render, a plan, `sync record`'s input) are read with the names of either language.

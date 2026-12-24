@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { notionMigrations, notionMigrationsLine } from "../src/lib/notion-migrations.ts";
+import { buildSnapshot } from "../src/lib/sync-snapshot.ts";
 
 const root = join(import.meta.dirname, "..");
 const read = (path: string) => readFile(join(root, path), "utf8");
@@ -184,7 +185,15 @@ test("the template has no Example rows; setup's search and the guard stay, for d
   assert.match(setup, /\*\*From 0\.20\.0 the published template carries no Example rows\*\*[^\n]*step 4 below finds none and goes on/);
   assert.match(setup, /2\. \*\*None found:\*\* log `step=connect result=done examples=0` and go on\./);
   assert.match(setup, /\*\*The guard,\*\*/);
-  assert.match(await read("src/lib/sync-snapshot.ts"), /const EXAMPLE = "Example · ";/);
+  const areas = "a1000000-0000-4000-8000-000000000001";
+  const at = "2026-12-10T08:00:00Z";
+  const titles = ["Example · An area", "Ejemplo · Un área", "Example area", "Ejemplo de área", "Work · Example · one"];
+  for (const [language, name] of [["en", "Name"], ["es", "Nombre"]] as const) {
+    const results = titles.map((title, index) => ({ object: "page", id: `b2000000-0000-4000-8000-00000000000${index}`, last_edited_time: at, parent: { database_id: areas }, properties: { [name]: { type: "title", title: [{ plain_text: title }] } } }));
+    const built = buildSnapshot([{ path: "areas.1.json", modified: at, value: { object: "list", results, has_more: false } }], { databases: { areas }, taskProperties: {}, factories: false, brain: "x", language, expected: ["areas"] }, at);
+    assert.equal(built.examples_left_out, 2, language);
+    assert.deepEqual(built.snapshot.rows.map((row) => row.properties.Name), titles.slice(2), language);
+  }
   const design = between(await read("docs/notion-space-design.md"), "## 10. The published Notion template", "### 10.1");
   assert.match(design, /\*\*From 0\.20\.0 it carries no Example rows\*\*/);
 });

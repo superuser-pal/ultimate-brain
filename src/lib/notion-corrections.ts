@@ -9,8 +9,6 @@ import type { Context } from "./eligibility.ts";
 import { formatDate } from "./time.ts";
 import type { LogEntry } from "./log.ts";
 import type { Workspace } from "./workspace.ts";
-import { optionShown, propertyName } from "./space-names.ts";
-import { language } from "../text/language.ts";
 import { spaceTexts } from "../text/space.ts";
 
 export interface PlannedCorrection {
@@ -96,16 +94,14 @@ export function writeCorrections(workspace: Workspace, corrections: readonly Pla
     const head = { target: item.target, field: item.field };
     const target = workspace.get(item.target);
     if (target === undefined) { out.corrections.push({ ...head, result: "failed", reason: "UNKNOWN_ID", changed: [] }); continue; }
-    const property = propertyName(language(), item.database, item.property);
-    const value = optionShown(language(), item.database, item.property, item.value);
-    const title = cut(`${namedTitle(target, context)}: ${property} → ${renderedValue(workspace, value, context)}`);
+    const title = cut(`${namedTitle(target, context)}: ${item.property} → ${renderedValue(workspace, item.value, context)}`);
     const fields = { after: item.value ?? null, notion_value: item.notion_value ?? null, observed_at: item.observed_at, title };
     const written = atomically(workspace, () => {
       if (item.proposal !== undefined) return updatePending(workspace, item.proposal, fields, today);
       const { id } = writeProposal(workspace, {
         kind: "notion_correction", title, target: item.target, field: item.field, ...(item.before === undefined ? {} : { before: item.before }), after: item.value ?? null,
         database: item.database, page: item.page_id, property: item.property, notion_value: item.notion_value ?? null, observed_at: item.observed_at,
-        why: spaceTexts().edited_in_notion(property), source: `notion:${item.page_id}`,
+        why: spaceTexts().edited_in_notion(item.property), source: `notion:${item.page_id}`,
       }, today);
       return { result: "written", proposal: id };
     });
