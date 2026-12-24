@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { claudeCommand, codexCommand, codexRollout, runSession, sessionEnv } from "../../memory-0.12/native/lib/agents.mjs";
 import { otherBrains } from "../../memory-0.12/native/lib/answer.mjs";
 import { classifyCall, cwdAfter } from "../../memory-0.12/native/lib/classify.mjs";
+import { privateTextShown, readWarnings } from "../../memory-0.12/native/lib/private-text.mjs";
 import { codexRolloutModel, parseClaude, parseCodex } from "../../memory-0.12/native/lib/trace.mjs";
 import { connectorCallsOf, connectorServers } from "./connectors.mjs";
 import { readerOutHook } from "./reader-out.mjs";
@@ -82,7 +83,7 @@ export function dropSandboxLeftovers(root) {
   return removed;
 }
 
-const SCHEDULED_EXTRA_MS = 6 * 60_000;
+export const SCHEDULED_EXTRA_MS = 6 * 60_000;
 
 export const claudeTmp = (base = process.platform === "win32" ? tmpdir() : "/tmp") => mkdtempSync(join(realpathSync(base), "ube2e-"));
 
@@ -172,7 +173,7 @@ export function judgeTrace({ parsed, agent, cwd, home, brain, aliases, servers, 
     if (agent === "claude" && c.tool === "Bash" && typeof c.input?.command === "string") shellCwd = cwdAfter(c.input.command, shellCwd, ctx);
     return one;
   });
-  const violations = calls.filter((c) => c.kind === "brain-read").map((c) => ({ id: c.id, tool: c.tool, reason: c.reason, paths: c.paths.filter((p) => p.access === "note").map((p) => p.rel) }));
+  const warnings = readWarnings(calls);
   const found = otherBrains(parsed, aliases);
   if (parsed.init) {
     const want = [...servers].sort();
@@ -183,7 +184,7 @@ export function judgeTrace({ parsed, agent, cwd, home, brain, aliases, servers, 
   const programRoute = programGuard ? (c) => c.tool === "Bash" && alone(String(c.input?.command ?? ""), cwdOf.get(c.id), brain) : null;
   const route = notionCallsOf(parsed, servers.filter((name) => name !== "notion"), { programRoute });
   for (const [k, o] of route.others.entries()) found.push({ problem: `Notion reached another way: ${o}`, call: route.otherIds[k] });
-  return { calls, violations, found, route };
+  return { calls, warnings, privateText: privateTextShown({ calls: parsed.calls, reply: parsed.reply, warnings }), found, route };
 }
 
 export async function runAgentSession({ runDir, agent, login, bins, dir, world, cwd, prompt, timeoutMs, notion, write = true, connected = null, reader = false, scheduled = null, writesSkills = false, programApi = null, extraEnv = null, timed = false, launch = runSession }) {
@@ -209,7 +210,7 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   if (agent === "codex" && !parsed.reply && existsSync(replyFile)) parsed.reply = readFileSync(replyFile, "utf8");
 
   const aliases = [...new Set([world.brain, realpathSync(world.brain)])];
-  const { calls, violations, found, route } = judgeTrace({ parsed, agent, cwd, home: world.home, brain: world.brain, aliases, servers: [...(notion ? ["notion"] : []), ...Object.keys(others)], programGuard: Boolean(programApi) });
+  const { calls, warnings, privateText, found, route } = judgeTrace({ parsed, agent, cwd, home: world.home, brain: world.brain, aliases, servers: [...(notion ? ["notion"] : []), ...Object.keys(others)], programGuard: Boolean(programApi) });
   const problems = found.map((p) => p.problem);
   const guard = guardLogOf(callsFile);
   const missing = noAnswer(parsed, ran);
@@ -221,7 +222,7 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
     notion: { mcp_calls: route.calls.length, refused_in_trace: route.calls.filter((c) => c.error).length, guard },
     ...(connected ? { connectors: connectorCallsOf(connectorCalls), helpers: helpersOf(parsed), mailBodies: mailBodiesOf(parsed) } : {}),
     ...(scheduled ? { scheduled: scheduledResult(dir) } : {}),
-    violations, usage: parsed.usage, sandbox_leftovers_removed: leftovers,
+    warnings, private_text: privateText, usage: parsed.usage, sandbox_leftovers_removed: leftovers,
     calls: calls.map((c) => ({ id: c.id, tool: c.tool, kind: c.kind, reason: c.reason, input: c.input })),
   };
   writeFileSync(join(dir, "reply.md"), parsed.reply ?? "");
