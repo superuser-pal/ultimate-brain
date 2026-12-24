@@ -53,7 +53,7 @@ From the language study's list. The author has not answered these one by one, th
 | How does the product speak Spanish? | With "tú" and words that belong to no one country |
 | A brain whose notes are already in Spanish | Offered Spanish replies once after the upgrade, never switched on alone |
 | An English space with Spanish replies | What the brain writes to you is in Spanish; the space's names and options stay English |
-| Notion Brain Assistant's prompts in that mix | The space's language, with one line to answer in the language you write in |
+| Notion Brain Assistant's prompts in that mix | The space's language, with one line to answer in the language you write in. An English space that exists gets no migration for that line in 0.24.0: the guide gives it to paste (CC-700), and 0.25.0's migration carries it (CC-622) |
 | After you change the setting | Generated briefs change at their next rebuild. Saved reports, decided rows and notes are not rewritten |
 | What stays English | `--help`, errors meant for the agent, the problem report, commit messages, the log, a factory's own files |
 | `brain lint`'s findings, and a reason that comes with a code (why minutes can't be read, why a decision was closed) | English: the agent says them in Spanish itself, under §6. A phrase to say inside a finding («that change is mine») works in both languages |

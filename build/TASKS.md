@@ -1046,8 +1046,8 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 ### CC-700 · How it works and the Everyday Guide in Spanish · `todo`
 **Release:** 0.24.0
 **Changelog:** How it works and the Everyday Guide are in Spanish too.
-**Output:** both guides in Spanish (26,500 words), the file chosen by `settings.language`. They say how to change the language, that a space keeps its own, how to go back to an earlier version, and that a tick in Notion is trusted, not proven. `docs/guide.md` is corrected: the guides are written in `brain/`, no longer in the fork.
-**Acceptance:** the same headings in the same order in both languages, by a test; each property, view and button named in Spanish is the manifest's; the README's and the setup page's links say that those pages are in English until 0.25.0.
+**Output:** both guides in Spanish (26,500 words), the file chosen by `settings.language`. They say how to change the language, that a space keeps its own, how to go back to an earlier version, and that a tick in Notion is trusted, not proven. `docs/guide.md` is corrected: the guides are written in `brain/`, no longer in the fork. Where the guide explains switching the replies to Spanish, it gives the one line of Notion Brain Assistant's Instructions that CC-699 added, to paste in an English space that exists: no migration of 0.24.0 carries it (0181 §7).
+**Acceptance:** the same headings in the same order in both languages, by a test; each property, view and button named in Spanish is the manifest's; the README's and the setup page's links say that those pages are in English until 0.25.0. The line in both guides' text is the one in `notion/brain-assistant.md`, by a test.
 
 ### CC-701 · The Claude Desktop extension in Spanish · `todo`
 **Release:** 0.24.0
@@ -1402,8 +1402,8 @@ A release for a person who pays for Claude or ChatGPT and has never opened a ter
 ### CC-622 · Sentina in Notion: the template, and a migration for a space that exists · `todo`
 **Release:** 0.25.0
 **Changelog:** Your Notion space uses the name Sentina in the product's own pages, after your yes.
-**Output:** the name in the space design, the template's pages, prompts, views guide and checklist; one migration for a space that exists, joined with CC-609's if both are in the same release; the published template's title and text, which the author puts in place.
-**Acceptance:** CC-619's check passes for these files, released migrations apart; the migration shows each text before and after, waits for the yes, changes only text the product wrote, keeps a page the user renamed or edited and names it, and changes no database, property or id; run twice, it changes nothing; the program still finds the space afterwards; a scenario with `since` 0.25.0 in the test space. `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
+**Output:** the name in the space design, the template's pages, prompts, views guide and checklist; one migration for a space that exists, joined with CC-609's if both are in the same release; the published template's title and text, which the author puts in place. The Instructions of Notion Brain Assistant name the product and only the user can change them, by hand, so the migration gives their text to paste. That paste also carries the line CC-699 added in 0.24.0 ("Answer in the language I write in. …"), which a space made before 0.24.0 doesn't have.
+**Acceptance:** CC-619's check passes for these files, released migrations apart; the migration shows each text before and after, waits for the yes, changes only text the product wrote, keeps a page the user renamed or edited and names it, and changes no database, property or id; run twice, it changes nothing; the program still finds the space afterwards; a scenario with `since` 0.25.0 in the test space. `npm test`, `npm run test:scripts`, the leak and PR format checks pass. The Instructions to paste are `notion/brain-assistant.md`'s, CC-699's line included, by a test.
 
 ## 1.0.0 — Productisation, translation, funnel, the beta and launch (decisions 0061, 0144)
 
