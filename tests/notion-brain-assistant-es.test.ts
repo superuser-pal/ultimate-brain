@@ -106,6 +106,7 @@ test("each skill, page and phrase to say that the English names has its Spanish 
 });
 
 const EARLIER_MINUTES = /^- Earlier \(0\.9\.x\)|^2b\. Earlier/;
+const QUOTED_FROM_0_14 = "In one line: ...";
 const READ_BACK: Readonly<Record<string, readonly Word[]>> = {
   Instructions: [WEEKLY.your_note],
   "Check minutes": [
@@ -129,7 +130,11 @@ test("each word the brain reads back is written exactly as words.ts has it, on t
     for (const word of words) {
       const own = lines.filter((line) => line.name === name && !EARLIER_MINUTES.test(line.en) && holds(line.en, word.en) && (!Object.values<Word>(SCOPE).includes(word) || line.en.includes("\"Scope\"")));
       assert.ok(own.length > 0, `${name} names ${word.en} in English`);
-      for (const { at, en, es } of own) assert.ok(count(es, word.es) >= count(en, word.en), `${at}: ${word.en} → ${word.es}, ${count(es, word.es)} of ${count(en, word.en)}`);
+      for (const { at, en, es } of own) {
+        const spanish = es.replace(QUOTED_FROM_0_14, "·");
+        const wanted = count(en.replace(QUOTED_FROM_0_14, "·"), word.en);
+        assert.ok(count(spanish, word.es) >= wanted, `${at}: ${word.en} → ${word.es}, ${count(spanish, word.es)} of ${wanted}`);
+      }
     }
   }
   assert.ok(SPANISH.find((skill) => skill.name === "Resumen de voz")!.text.includes(`«${SELECTION.notice.es}»`), "the notice, whole");
