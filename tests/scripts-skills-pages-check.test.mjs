@@ -151,10 +151,10 @@ function check(t, content) {
   return spawnSync(process.execPath, [SCRIPT, path], { encoding: "utf8" });
 }
 
-function productPages() {
-  const read = (file) => readFileSync(join(ROOT, "notion", file), "utf8");
+function productPages(folder = "") {
+  const read = (file) => readFileSync(join(ROOT, "notion", folder, file), "utf8");
   return parseSkills(read("brain-assistant.md"), read).map(({ name, line, text, inBody: body }) => ({
-    name, description: body ? line : text.replaceAll("[@Brain Data]", "Brain Data"), body: body ? text : "",
+    name, description: body ? line : text.replaceAll("[@Brain Data]", "Brain Data").replaceAll("[@Datos del cerebro]", "@Datos del cerebro"), body: body ? text : "",
   }));
 }
 
@@ -173,6 +173,32 @@ test("run on the product's eleven skills: all the same, exit 0; one changed and 
   assert.equal(bad.status, 1);
   assert.match(bad.stdout, /differs {2}Today \(the text in Description\): Description, line 4 of the product's text\n {11}product: .*Overdue first.*\n {11}page: {4}.*Overdue last/);
   assert.match(bad.stdout, /extra {4}Grill review: no skill of notion\/brain-assistant\.md\n10 same · 1 differs · 0 missing · 1 extra\n$/);
+});
+
+test("the Spanish skills are compared with the Spanish set: eleven the same, however their accents are written", (t) => {
+  const pages = productPages("es");
+  assert.equal(pages.length, 11);
+  for (const form of ["NFC", "NFD"]) {
+    const good = check(t, JSON.stringify(pages).normalize(form));
+    assert.equal(good.status, 0, good.stdout + good.stderr);
+    assert.match(good.stdout, /^Compared with the Spanish skills, notion\/es\/brain-assistant\.md\nsame {5}Hoy \(/);
+    assert.match(good.stdout, /\n11 same · 0 differs · 0 missing · 0 extra\n$/);
+  }
+  pages[0].description = pages[0].description.replace("Primero las atrasadas", "Al final las atrasadas");
+  pages[9] = productPages()[9];
+  const bad = check(t, JSON.stringify(pages));
+  assert.equal(bad.status, 1);
+  assert.match(bad.stdout, /differs {2}Hoy /);
+  assert.match(bad.stdout, /missing {2}Actualizar reporte\n/);
+  assert.match(bad.stdout, /extra {4}Refresh report: no skill of notion\/es\/brain-assistant\.md\n9 same · 1 differs · 1 missing · 1 extra\n$/);
+});
+
+test("the set is the one that holds most of the names, and English when none does", (t) => {
+  const pages = productPages();
+  const mixed = check(t, JSON.stringify([...pages.slice(1), productPages("es")[0]]));
+  assert.match(mixed.stdout, /^missing {2}Today\n/);
+  assert.match(mixed.stdout, /extra {4}Hoy: no skill of notion\/brain-assistant\.md\n10 same · 0 differs · 1 missing · 1 extra\n$/);
+  assert.match(check(t, "[]").stdout, /^missing {2}Today\n[\s\S]*\n0 same · 0 differs · 11 missing · 0 extra\n$/);
 });
 
 test("a file it can't read is refused with the usage line", (t) => {

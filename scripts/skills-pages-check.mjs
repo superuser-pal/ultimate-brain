@@ -8,9 +8,14 @@ const USAGE = `Usage: node scripts/skills-pages-check.mjs <pages.json>
 name is the page's title, whatever its property is called (Skill name in the template, Name in a space built by
 Prompt 9); description is the Description property; body is the page's text. description and body are the plain_text
 of their rich text, joined: an empty one is "". In a body, each block is a line with its Markdown marker, and a code
-block is its text.`;
+block is its text.
+The pages are compared with the product's English skills or with its Spanish ones: the set that holds most of their names.`;
 
 const NOTION = join(import.meta.dirname, "..", "notion");
+const ENGLISH = { folder: "", file: "notion/brain-assistant.md" };
+const SPANISH = { folder: "es", file: "notion/es/brain-assistant.md" };
+const SKILLS_HEADING = /^## (?:Skills|Habilidades)\s*$/;
+const DESCRIPTION = /^\*\*(?:Description|Descripción):\*\* /;
 
 function textBlocks(lines) {
   const blocks = [];
@@ -31,17 +36,17 @@ export function parseSkills(assistant, readSource) {
   let fenced = false;
   for (const line of assistant.split(/\r?\n/)) {
     if (line.startsWith("```")) fenced = !fenced;
-    if (!fenced && line.startsWith("## ")) inSkills = line.trim() === "## Skills";
+    if (!fenced && line.startsWith("## ")) inSkills = SKILLS_HEADING.test(line);
     else if (inSkills && !fenced && line.startsWith("### ")) sections.push({ name: line.slice(4).trim(), lines: [] });
     else if (inSkills) sections.at(-1)?.lines.push(line);
   }
   if (sections.length === 0) throw new Error('no skill found under "## Skills"');
   return sections.map(({ name, lines }) => {
-    const line = lines.find((text) => text.startsWith("**Description:** "))?.slice("**Description:** ".length);
+    const line = lines.find((text) => DESCRIPTION.test(text))?.replace(DESCRIPTION, "");
     let text = textBlocks(lines)[0];
     const inBody = text === undefined;
     if (inBody) {
-      const link = /^\*\*Text:\*\* .*?\]\(([^)]+\.md)\)/m.exec(lines.join("\n"))?.[1];
+      const link = /^\*\*(?:Text|Texto):\*\* .*?\]\(([^)]+\.md)\)/m.exec(lines.join("\n"))?.[1];
       text = link && textBlocks(readSource(link).split(/\r?\n/))[0];
     }
     if (!line || !text) throw new Error(`${name} has no Description line or no text block`);
@@ -52,7 +57,7 @@ export function parseSkills(assistant, readSource) {
 function comparable(text) {
   const lines = text.split(/\r?\n/).map((raw, index) => ({
     number: index + 1,
-    text: raw.replace(/\[@([^\]]+)\]/g, "$1").replace(/@(?=Brain Data|How it works)/g, "").replace(/\s+/g, " ").trim(),
+    text: raw.normalize("NFC").replace(/\[@([^\]]+)\]/g, "$1").replace(/@(?=Brain Data|How it works|Datos del cerebro|Cómo funciona)/g, "").replace(/\s+/g, " ").trim(),
   })).filter((line) => line.text !== "");
   return lines.length > 1 && lines[0].text.startsWith("```") && lines.at(-1).text === "```" ? lines.slice(1, -1) : lines;
 }
@@ -68,8 +73,15 @@ function firstDifference(product, page) {
   return null;
 }
 
-export function comparePages(skills, pages) {
-  const normal = (name) => name.replace(/\s+/g, " ").trim();
+const normal = (name) => name.normalize("NFC").replace(/\s+/g, " ").trim();
+
+export function setOf(sets, pages) {
+  const names = new Set(pages.map((page) => normal(page.name)));
+  const held = (set) => set.skills.filter((skill) => names.has(skill.name)).length;
+  return sets.reduce((best, set) => held(set) > held(best) ? set : best);
+}
+
+export function comparePages(skills, pages, file = ENGLISH.file) {
   const left = new Set(pages);
   const results = skills.map((skill) => {
     const page = pages.find((candidate) => normal(candidate.name) === skill.name);
@@ -92,7 +104,7 @@ export function comparePages(skills, pages) {
   });
   for (const page of left) {
     const again = skills.some((skill) => skill.name === normal(page.name));
-    results.push({ name: normal(page.name) || "(no name)", status: "extra", why: again ? "a second page of this name" : "no skill of notion/brain-assistant.md" });
+    results.push({ name: normal(page.name) || "(no name)", status: "extra", why: again ? "a second page of this name" : `no skill of ${file}` });
   }
   return results;
 }
@@ -127,8 +139,13 @@ function main(args) {
   let pages;
   try { pages = readPages(args[0]); }
   catch (error) { throw new Error(`can't read ${args[0]}: ${error.message}`); }
-  const read = (file) => readFileSync(join(NOTION, file), "utf8");
-  const results = comparePages(parseSkills(read("brain-assistant.md"), read), pages);
+  const sets = [ENGLISH, SPANISH].map((set) => {
+    const read = (file) => readFileSync(join(NOTION, set.folder, file), "utf8");
+    return { ...set, skills: parseSkills(read("brain-assistant.md"), read) };
+  });
+  const { file, skills } = setOf(sets, pages);
+  if (file === SPANISH.file) process.stdout.write(`Compared with the Spanish skills, ${file}\n`);
+  const results = comparePages(skills, pages, file);
   for (const result of results) process.stdout.write(`${report(result)}\n`);
   const counts = ["same", "differs", "missing", "extra"].map((status) => `${results.filter((result) => result.status === status).length} ${status}`);
   process.stdout.write(`${counts.join(" · ")}\n`);
