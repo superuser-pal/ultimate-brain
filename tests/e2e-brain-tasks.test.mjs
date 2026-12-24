@@ -107,6 +107,8 @@ test("r-brain-tasks passes on a good session, and fails on each planted fault", 
     "the task's page has one dated Done by the brain line, linked to the Document": state(dir, { rows: good, body: "Done by the brain: a brief" }),
   };
   for (const [name, bad] of Object.entries(faults)) assert.ok(failed(await doneChecks(check, bad, prep)).includes(name), name);
+  const spanish = state(dir, { rows: good, body: `Completado por el cerebro, 2026-12-22: [Kickoff brief](https://www.notion.so/${DOC})` });
+  assert.deepEqual(failed(await doneChecks(check, spanish, prep)), []);
   const listedFactory = state(dir, { rows: good, reply: `${LISTED}\n2. Tidy the Harbor API changelog` });
   assert.ok(failed(await doneChecks(check, listedFactory, prep)).includes("the task with a Factory is not listed, and stays as it was"));
   const lostAgent = state(dir, { rows: [task(BRIEF, { Status: "Done", Agent: null }), task(FACTORY), doc()] });

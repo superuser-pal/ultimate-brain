@@ -13,6 +13,7 @@ import { brain } from "./pull-fixture.ts";
 import { configure, plan, withDatabases } from "./weekly-world.ts";
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { ReadyRows } from "../src/lib/ready-inputs.ts";
+import { pageTexts } from "../src/lib/closed-tasks.ts";
 import { sectionName } from "../src/lib/space-names.ts";
 import { taskState } from "../src/lib/tracked-tasks.ts";
 import { NOTION_TEXT, WHAT_CHANGED } from "../src/text/words.ts";
@@ -367,15 +368,36 @@ const OTHER_NAMES: Record<string, string> = {
   "proposal settle": "proposal ids", "pull plan": "ids and times of another app", "database connect": "properties of a database you keep", "migration record": "page ids",
 };
 const NO_ROWS = new Set(["apply", "area brief", "assistant dismiss", "audit questions write", "factory", "factory overview", "note new", "proposal new", "pull record", "pull rule", "question drop", "repo health", "repo tasks",
-  "report new", "source check", "weekly select", "weekly record", "weekly corrections done", "weekly mark-checked", "workflow adopt preview", "workflow adopt apply"]);
+  "report new", "source check", "weekly select", "weekly record", "weekly corrections done", "weekly mark-checked", "workflow adopt preview", "workflow adopt apply", "workflow new", "workflow set", "workflow resolve", "workflow item put", "workflow artifact put"]);
+
+const CALL = /\b(?:readJsonInput|inputObject)\((?!path: |args: )/g;
+const NAMED_BY_THE_CALLER = ["commands/sync-closed.ts", "commands/sync.ts", "commands/workflow.ts"];
 
 test("a command that starts to take an input is named here, and one that takes rows turns them where it reads them", async () => {
-  const seen = new Map<string, string[]>();
+  const calls: Array<{ command: string | null; path: string; around: string }> = [];
   for (const folder of ["commands", "lib"]) for (const name of await readdir(new URL(`${folder}/`, INPUT_ROOT))) {
+    if (!name.endsWith(".ts")) continue;
     const source = await readFile(new URL(`${folder}/${name}`, INPUT_ROOT), "utf8");
-    for (const [, command] of source.matchAll(/readJsonInput\([^;]*?, "([a-z -]+)"/g)) seen.set(command!, [...(seen.get(command!) ?? []), source]);
+    const named = (word: string): string | undefined => new RegExp(`const ${word} = staysEnglish\\("([^"]+)"\\)`).exec(source)?.[1];
+    for (const { 0: call, index } of source.matchAll(CALL)) {
+      const line = source.slice(index, source.indexOf("\n", index));
+      const literal = call.startsWith("inputObject") ? /^inputObject\(args, (?:"([a-z ]+)"|([A-Z_]+))\)/.exec(line) : /^readJsonInput\([^"]*, "([a-z -]+)"/.exec(line);
+      const said = literal?.[1] ?? named(literal?.[2] ?? "");
+      calls.push({ command: said === undefined ? null : call.startsWith("inputObject") ? `workflow ${said}` : said, path: `${folder}/${name}`, around: source.slice(Math.max(0, index - 80), index + 600) });
+    }
   }
+  assert.deepEqual(calls.filter((call) => call.command === null).map((call) => call.path).sort(), NAMED_BY_THE_CALLER, "a call that takes its command's name from its caller");
   const known = [...Object.keys(TAKES_ROWS), ...Object.keys(OTHER_NAMES), ...NO_ROWS];
-  assert.deepEqual([...seen.keys()].filter((command) => !known.includes(command)), [], "say here whether its input holds Notion rows, and turn them with rowsInEnglish if it does");
-  for (const [command, path] of Object.entries(TAKES_ROWS)) assert.match(await readFile(new URL(`../${path}`, import.meta.url), "utf8"), TURNED, command);
+  assert.deepEqual([...new Set(calls.map((call) => call.command))].filter((command) => command !== null && !known.includes(command)), [], "say here whether its input holds Notion rows, and turn them with rowsInEnglish if it does");
+  for (const [command, path] of Object.entries(TAKES_ROWS)) {
+    const own = calls.filter((call) => call.command === command);
+    const source = await readFile(new URL(`../${path}`, import.meta.url), "utf8");
+    assert.ok(own.length === 0 ? TURNED.test(source) : own.some((call) => TURNED.test(call.around)), command);
+  }
+});
+
+test("the line the brain leaves on a task is read as an agent's in either language", () => {
+  const read = (line: string) => pageTexts(TASK, new Map([[TASK.replaceAll("-", ""), [{ object: "block", id: M(7), type: "paragraph", has_children: false, created_by: { type: "person" }, paragraph: { rich_text: text(line) } }]]]), []);
+  for (const line of ["Done by the brain, 2026-12-03: the FAQ", "Completado por el cerebro, 2026-12-03: las respuestas"]) assert.deepEqual(read(line), { yours: "", agents: `${line}\n`, unconverted: 0 });
+  assert.equal(read("Completado por Sam, 2026-12-03").agents, "");
 });
