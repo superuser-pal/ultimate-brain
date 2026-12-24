@@ -134,6 +134,7 @@ Ongoing responsibilities (clients, health, learning…).
 | Documents | Relation → Documents (two-way with Area) | Brain (0045, 0049) |
 | Inbox | Relation → Inbox (two-way with Area) | You (brain fills if empty) |
 | Tasks | Relation → Tasks (two-way with Area) | You |
+| Factories | Relation → Factories (two-way with Factories · Area; Factories module, §3.20) | Brain (Notion fills it from the Factory's Area) |
 | Due | Formula: the Tasks neither Done nor Won't Do with Due today or earlier, counted (Tasks module) | You (derived, Notion-only, 0050) |
 | Meetings to review | Formula: the Meetings with Brain Status New and Date today or earlier, counted | You (derived, Notion-only, 0050) |
 | At a glance | Formula: the two counts as one line, "1 meeting · 2 due", leaving out each count that is 0 and each module that is off, or "all clear" (#145) | You (derived, Notion-only; what Home shows next to the area's name) |
@@ -199,6 +200,7 @@ Notion-owned entirely (0020). Not mirrored as brain notes; the brain snapshots t
 | Documents | Relation → Documents (two-way with Project) | Brain (0045, 0049) |
 | Inbox | Relation → Inbox (two-way with Project) | You (brain fills if empty) |
 | Tasks | Relation → Tasks (two-way with Project) | You |
+| Factories | Relation → Factories (two-way with Factories · Projects; Factories module, §3.20) | Brain (Notion fills it from the Factory's Projects) |
 | Key Facts | Text | Brain: current key facts, e.g. "Budget: 80000 EUR · Launch date: 2027-02" (format in spec/cli.md §5.14.4) |
 | Archived | Checkbox | You |
 | Archive | Button labelled **Archive this**: asks first, then ticks Archived (0.19.0, [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §2; §3.15) | You |
@@ -255,6 +257,7 @@ Clients, partners, suppliers, your employer. One canonical entity database (your
 | Relationship | Select: Client, Prospect, Partner, Supplier, Employer, Other (Employer: 0071) | You |
 | People | Relation → People (two-way with Org) | Brain |
 | Projects | Relation → Projects (two-way with Client) | Brain |
+| Domains | Relation → Domains (two-way with Domains · Org; Domains module) | Brain (Notion fills it from the Domain's Org) |
 | Website | URL | You |
 | Archived | Checkbox (0070: Orgs have no Lifecycle; this closes one) | You |
 | Archive | Button labelled **Archive this**: asks first, then ticks Archived (0.19.0, [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §2; §3.15) | You |
