@@ -775,7 +775,7 @@ It covers every row of this release and the review's findings to date. It also r
 **Acceptance:**
 - [ ] `tests/scripts-macos-tests.test.mjs` passes on `main`'s files, and fails without the two lines.
 
-### CC-685 · A scheduled catch-up reads a large Notion space through the agent's connection · `in progress`
+### CC-685 · A scheduled catch-up reads a large Notion space through the agent's connection · `done` (#847)
 **Release:** 0.23.0
 **Changelog:** A scheduled catch-up in Claude Code with no saved Notion token no longer gives up on a large database: it asks for only the properties it needs, and in smaller pages when a reply is too large.
 **Live-only:** `r-scheduled-catch-up` passes in Claude Code on the next candidate, on the reference brain with no saved Notion token: the pull is finished, what was taken in has its Inbox row, and the ledger holds no Notion failure. The refusal, the page numbers and the skill's words are proven by `tests/run-reply.test.ts` and `tests/sync-snapshot.test.ts`.
