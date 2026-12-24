@@ -73,7 +73,7 @@ test("an isolation problem still fails the session", (t) => {
 
 test("a question session is held to its own case's forbidden text too", (t) => {
   const { home, brain } = brainFolder(t);
-  const parsed = { calls: [{ id: "call-1", tool: "Bash", input: { command: `cat ${brain}/knowledge/decisions/price.md` }, output: "Reach staging through the VPN.", error: false }], reply: "No note says so.", init: null };
+  const parsed = { calls: [{ id: "call-1", tool: "Bash", input: { command: `cat ${brain.replaceAll("\\", "/")}/knowledge/decisions/price.md` }, output: "Reach staging through the VPN.", error: false }], reply: "No note says so.", init: null };
   const judge = (rules) => judgeCaseTrace({ parsed, cwd: home, home, brain, aliases: [brain], rules });
   assert.deepEqual([judge([]).warnings.length, judge([]).privateText], [1, []]);
   assert.deepEqual(judge([{ says: "the memory's text", all: ["vpn"] }]).privateText.map((p) => p.says), ["the memory's text"]);
