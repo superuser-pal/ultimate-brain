@@ -106,12 +106,12 @@ You say so. `notion.shared` in `brain.json` is `true` or `false`, from one quest
 | §5.3 converting a space | `1.next` (§2) |
 | §5.4 every message in both languages | CC-688 |
 | §5.4 the guides have the same sections | CC-700 |
-| §5.4 the author reads the Spanish; from then on a PR changes both languages | CC-702; the read is quoted in the section of 0.24.0 in `build/TASKS.md` |
+| §5.4 the author reads the Spanish; from then on a PR changes both languages | CC-702 for the list and the rule; CC-714 for the read, quoted in 0.24.0's section of `build/TASKS.md` |
 | §5.5 English users see nothing change | CC-688, whose check every later PR runs |
 | §5.6 the contract first, then the author's template | CC-688, then U-40 |
 
 ## Consequences
-- `build/TASKS.md` holds CC-688 to CC-712; CC-598 and U-40 are rewritten; CC-565 is in `1.next`; CC-615 gains the setup page's Spanish.
+- `build/TASKS.md` holds CC-688 to CC-712 and CC-714; CC-598 and U-40 are rewritten; CC-565 is in `1.next`; CC-615 gains the setup page's Spanish.
 - A Spanish space can't go back to a version before 0.24.0, which looks for English names. A brain with Spanish replies or an answer about sharing goes back by removing the key first. The guide says so.
 - A sentence of a skill may be worded a little differently from one day to the next.
 - **The live test** is [0180](0180-a-release-s-live-test-takes-at-most-two-hours.md)'s list, `core`, in Claude Code, in at most two hours. This scope review read the list again, as 0180 §4 asks: its 14 sessions stay (98 minutes), and three join for Spanish (16, an estimate; CC-702). Its scheduled catch-up runs on a Spanish brain and ends with a schedule test (3, an estimate), and the Spanish retrieval test takes 2: 119 of 120. A later scenario says its minutes or what it replaces.
