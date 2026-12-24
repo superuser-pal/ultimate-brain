@@ -341,6 +341,19 @@ test("--search ranks eligible memories as query --candidates does, with the boos
   assert.deepEqual((await recall(dir, "--search", "nothing-matches-this", "--repo", join(repo, ".."))).results, []);
 });
 
+test("a memory in two of the caller's areas gets the area boost once, and the project boost in its place when it has the caller's project (memory.md §6.1)", async (context) => {
+  const { dir, repo } = await world(context);
+  await marker(repo, { repo: "acme-api", project: PROJECT, area: OTHER_AREA });
+  await memory(dir, "mem-kkkk0001", "Invoices in EUR.", { scope: "area", areas: [AREA, OTHER_AREA] });
+  await memory(dir, "mem-kkkk0002", "Invoices in EUR.", { scope: "area", areas: [AREA, OTHER_AREA] }, { projects: [PROJECT] });
+  await memory(dir, "mem-kkkk0003", "Invoices in EUR.", { scope: "area", areas: [OTHER_AREA] });
+  await memory(dir, "mem-kkkk0004", "Invoices in EUR.", { scope: "general" });
+  const search = await recall(dir, "--search", "unmatched", "--repo", repo);
+  assert.deepEqual(search.results.map((result: { id: string; score: number }) => [result.id, result.score]), [
+    ["mem-kkkk0002", 3], ["mem-kkkk0001", 2], ["mem-kkkk0003", 2],
+  ]);
+});
+
 test("--include-superseded adds superseded memories after the eligible ones, marked; drafts and out-of-reach ones never (memory.md §6.1)", async (context) => {
   const { dir, repo } = await world(context);
   await eligibilityBrain(dir);

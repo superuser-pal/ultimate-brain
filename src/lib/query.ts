@@ -102,13 +102,14 @@ export function rankCandidates(
   types: ReadonlySet<string>,
   context: QueryContext,
   eligible: (note: Note) => Note | null,
+  boostOf: (note: Note) => number = (note) => boost(note, context),
 ): QueryCandidate[] {
   const searched = notes
     .filter((note) => types.has(note.type))
     .flatMap((note) => { const kept = eligible(note); return kept === null ? [] : [kept]; });
   const scores = bm25Scores(searched.map(documentTerms), tokens, isCjkTerm);
   const ranked = searched
-    .map((note, index) => ({ note, score: round4(scores[index]! + boost(note, context)) }))
+    .map((note, index) => ({ note, score: round4(scores[index]! + boostOf(note)) }))
     .filter((entry) => entry.score !== 0)
     .map(({ note, score }) => ({ candidate: candidateFor(note, tokens, score), updated: stringValue(note.attributes.updated) ?? "" }))
     .sort((left, right) => right.candidate.score - left.candidate.score
