@@ -957,7 +957,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Output:** the 148 texts (1,466 words) of these files. The log stays English, and `run-retry.ts` reads it.
 **Acceptance:** with no language set, every existing test passes and no expected text changes; the English-unchanged check finds each moved text byte for byte; the files are listed in the task's hardcoded-text test, which passes; a text with a length limit fits it in Spanish; no Spanish outside `src/text/`; a run that failed with "Notion unreachable" is retried in Spanish as in English; the schedule entries on macOS and Windows are the same in both languages.
 
-### CC-698 · Setup and connecting Notion in Spanish · `todo`
+### CC-698 · Setup and connecting Notion in Spanish · `in progress`
 **Release:** 0.24.0
 **Changelog:** Setup asks your language once and goes on in Spanish.
 **Output:** setup's screens and first questions get one reviewed Spanish copy in `references/es.md`, opened only in Spanish (99 texts, 2,643 words). The language item of the settings screen asks once: "Español" writes `settings.language` and the `Language:` line; another language changes the notes only, as today. The setting chooses the template link, from `notion/TEMPLATE.md`. `notion.language` is written before the ids, from the space itself, in Spanish only. A brain whose notes are in Spanish is offered Spanish replies once after the upgrade ([0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §7). Every other sentence of these skills follows CC-688's line.
