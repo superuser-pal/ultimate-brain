@@ -19,6 +19,7 @@ import { generateId } from "../lib/ids.ts";
 import { newTaskArea } from "../lib/task-areas.ts";
 import { Workspace } from "../lib/workspace.ts";
 import { compare, isOpen, listWorkflows, recordIds, Records, serialize, taskHolder, type Json } from "../lib/workflow-store.ts";
+import { rowInEnglish, sectionName } from "../lib/space-names.ts";
 import { findingsTexts } from "../text/findings.ts";
 import { staysEnglish } from "../text/language.ts";
 
@@ -516,9 +517,10 @@ export const workflowRenderCommand: Command = {
       relate("area", area, pageOf(area));
     }
     put("brain_id", "rich_text", item.id, taken ? "if_empty" : undefined);
+    const heading = sectionName(brain!.config, "tasks", "Work record");
     return {
-      data: { payload: { database_id: tasks?.database ?? "", page_id: item.notion?.page ?? null, properties, pending_relations: pending }, toggle: { heading: "Work record", markdown: workRecord(records, item, notes) } },
-      human: staysEnglish(`Work record\n${workRecord(records, item, notes)}`),
+      data: { payload: { database_id: tasks?.database ?? "", page_id: item.notion?.page ?? null, properties, pending_relations: pending }, toggle: { heading, markdown: workRecord(records, item, notes) } },
+      human: staysEnglish(`${heading}\n${workRecord(records, item, notes)}`),
     };
   },
 };
@@ -563,6 +565,10 @@ async function reconciledFactory(brain: Brain, id: string, home: string | undefi
   return { archived: entry.archived === true };
 }
 
+const destinationDatabase = (records: Records): "factories" | "projects" | "areas" => isFactory(records) ? "factories" : records.workflow.destination.project === undefined ? "areas" : "projects";
+
+const summaryHeading = (brain: Brain, records: Records): string => sectionName(brain.config, destinationDatabase(records), "Workflow");
+
 export const workflowReconcileCommand: Command = {
   ...commandBase,
   name: "workflow reconcile",
@@ -572,7 +578,8 @@ export const workflowReconcileCommand: Command = {
   maxPositionals: 1,
   async run({ args, brain, now, environment }) {
     const records = open(brain!, args.positionals[0], "reconcile");
-    const snapshot = await inputObject(args, "reconcile");
+    const given = await inputObject(args, "reconcile");
+    const snapshot = isRecord(given.destination) ? { ...given, destination: rowInEnglish(brain!.config, destinationDatabase(records), given.destination) } : given;
     const validate = loadSchemas().workflow("snapshot");
     if (!validate(snapshot)) assertNoProblems((validate.errors ?? []).filter((error) => !["if", "anyOf", "allOf", "oneOf"].includes(error.keyword)).map((error) => ({ pointer: error.instancePath || "/", message: error.keyword === "additionalProperties" ? `unknown key ${String(error.params.additionalProperty)}` : error.message ?? error.keyword })));
     const toFactory = isFactory(records);
@@ -597,11 +604,11 @@ export const workflowSummaryCommand: Command = {
     if (isFactory(records)) throw new BrainError("USAGE", "A Factory's page has its overview, not a workflow summary: brain factory overview");
     const { markdown, sha256 } = summaryOf(records, now);
     const written = args.options.written as string | undefined;
-    if (written === undefined) return { data: { heading: "Workflow", markdown, sha256, changed: sha256 !== records.workflow.summary.sha256 }, human: markdown };
+    if (written === undefined) return { data: { heading: summaryHeading(brain!, records), markdown, sha256, changed: sha256 !== records.workflow.summary.sha256 }, human: markdown };
     if (written !== sha256) throw new BrainError("STALE_RECORD", `--written ${written} isn't the current summary (${sha256}): render it again`);
     records.workflow.summary = { written_at: ts(now), sha256 };
     await records.commit(now, "summary");
-    return { data: { heading: "Workflow", markdown, sha256, changed: false }, human: findingsTexts().workflow.summary_recorded(records.id) };
+    return { data: { heading: summaryHeading(brain!, records), markdown, sha256, changed: false }, human: findingsTexts().workflow.summary_recorded(records.id) };
   },
 };
 

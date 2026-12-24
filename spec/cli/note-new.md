@@ -122,3 +122,5 @@ Skipped item: `{ "input_index": 0, "reason": "DUPLICATE_SOURCE", "existing": "sr
 Errors: `INPUT_UNREADABLE`, `INPUT_INVALID` (incl. refused type, forbidden key, missing reference, lint error in a new file, a bad `distinct_from`, an empty capture), `ID_IN_USE`, `SUPPRESSIONS_UNREADABLE` (exit 5; a batch with a `person` or `org` item), `SWITCH_OFF` (a source with `pulled_by`, 0.20.0).
 
 **In a Spanish brain** (0.24.0, [language.md](../language.md)) `MODULE_OFF` is Spanish, and nothing else changes: a problem with its pointer is for the agent and stays English, and the headings of a note's `body` are written as given.
+
+**A checked row's `changes`** (0.24.0) are taken with the starts of either language, `Dropped: ` or `Descartado: `, `Altered: ` or `Modificado: `, and are always saved with the English ones: the schema of the note holds those alone, so 0.23.0 can still read the note after a rollback.

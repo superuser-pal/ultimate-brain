@@ -17,6 +17,7 @@ import { formatDate, formatTimestamp } from "./time.ts";
 import type { Workspace } from "./workspace.ts";
 import { findingsTexts } from "../text/findings.ts";
 import { staysEnglish } from "../text/language.ts";
+import { readPattern, said, WHAT_CHANGED, wordRead, type Word } from "../text/words.ts";
 
 export interface NoteInput {
   type: string;
@@ -188,6 +189,7 @@ export function stageNotes(
     const lf = item.body.replace(/\r\n?/g, "\n");
     const body = lf === "" || lf.endsWith("\n") ? lf : `${lf}\n`;
     const attributes: Record<string, unknown> = { type: item.type, title: item.title, ...item.frontmatter };
+    if (item.type === "source" && Array.isArray(attributes.changes)) attributes.changes = changesInEnglish(attributes.changes);
     if (KNOWLEDGE_TYPES.has(item.type)) attributes.lifecycle = options.lifecycle ?? (NO_LIFECYCLE_PROPERTY.has(item.type) ? "reviewed" : "draft");
     if (item.type === "reference" && attributes.origin === "whole") {
       const source = String((attributes.sources as unknown[])[0]);
@@ -397,7 +399,16 @@ function documentProblems(workspace: Workspace, items: readonly NoteInput[], poi
 }
 
 export const CHECKABLE_KINDS = new Set(["document", "email", "chat", "note"]);
-export const CHANGE_LINE = /^(Dropped|Altered): [^\n]*\S[^\n]*$/;
+const CHANGES = { dropped: WHAT_CHANGED.dropped, altered: WHAT_CHANGED.altered };
+export const CHANGE_LINE = new RegExp(`^(${readPattern(CHANGES.dropped, CHANGES.altered)}): ([^\\n]*\\S[^\\n]*)$`);
+
+const changeLines = (lines: readonly string[], mark: (word: Word) => string): string[] => lines.map((line) => {
+  const [, given, text] = CHANGE_LINE.exec(line) ?? [];
+  const change = wordRead(CHANGES, given ?? "");
+  return change === undefined ? line : `${mark(CHANGES[change])}: ${text}`;
+});
+export const changesInEnglish = (lines: readonly string[]): string[] => changeLines(lines, (word) => word.en);
+export const changesSaid = (lines: readonly string[]): string[] => changeLines(lines, said);
 
 function checkedSourceProblems(workspace: Workspace, items: readonly NoteInput[], pointerOf: (index: number) => string): InputProblem[] {
   const problems: InputProblem[] = [];

@@ -75,7 +75,7 @@ export const weeklyPlanCommand: Command = {
   async run({ args, brain, environment, now }) {
     if (args.options.snapshot === undefined) throw new BrainError("USAGE", "--snapshot names the Notion snapshot file (brain status's weekly_snapshot)");
     const config = brain!.config;
-    const snapshot = readSnapshot(await readJsonInput(args.options.snapshot as string, "weekly plan"), modulesOf(config).tasks);
+    const snapshot = readSnapshot(await readJsonInput(args.options.snapshot as string, "weekly plan"), config);
     const state = readState(brain!.root);
     const agreed = requireAgreed(brain!.root);
     const store = readDismissals(brain!.root);
