@@ -114,9 +114,10 @@ You say so. `notion.shared` in `brain.json` is `true` or `false`, from one quest
 - `build/TASKS.md` holds CC-688 to CC-712; CC-598 and U-40 are rewritten; CC-565 is in `1.next`; CC-615 gains the setup page's Spanish.
 - A Spanish space can't go back to a version before 0.24.0, which looks for English names. A brain with Spanish replies or an answer about sharing goes back by removing the key first. The guide says so.
 - A sentence of a skill may be worded a little differently from one day to the next.
-- **The live test** keeps the two hours of decision 0180 (CC-686). A new scenario says its minutes or what it replaces.
+- **The live test** is [0180](0180-a-release-s-live-test-takes-at-most-two-hours.md)'s list, `core`, in Claude Code, in at most two hours. This scope review read the list again, as 0180 §4 asks: its 14 sessions stay (98 minutes), and three join for Spanish (16, an estimate; CC-702). The Spanish retrieval test has the last 6. A later scenario says its minutes or what it replaces.
+- **Going back:** the three new keys of `brain.json` join the one table of skills-delivery §8.1 and the two guides that repeat it.
 - CC-411 stays open.
-- **CC-680 stays in 0.24.0.** Claude Code recommended that it wait until Codex is in use again; the author answered "include it in the scope" (2026-12-24). Its rule doesn't change: no text leaves the block until `r-write-path` has passed in Claude Code and in Codex and the author has said yes after that. Claude Code's run comes first. The one Codex run is made only when the author allows it, since they have paused Codex; without it the block stays whole.
+- **CC-680 stays in 0.24.0,** which answers what 0180 left to this scope review: its scenario is run by hand, outside `core`. Claude Code recommended that it wait until Codex is in use again; the author answered "include it in the scope" (2026-12-24). Its rule doesn't change: no text leaves the block until `r-write-path` has passed in Claude Code and in Codex and the author has said yes after that. Claude Code's run comes first. The one Codex run is made only when the author allows it, since they have paused Codex; without it the block stays whole.
 
 ## Not taken
 - **A Spanish copy of every skill sentence:** about 8,700 words more, loaded by English users too, and two texts to keep equal for ever.

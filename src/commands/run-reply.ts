@@ -14,8 +14,12 @@ const RUN_NAMES = [/^ultimate-brain-run-[0-9a-z]{8}$/, /^files$/, /^notion$/, /^
 const SAVED_NAME = /^\d{4,}\.[A-Za-z0-9_-]+\.json$/;
 const REPLY_NAME = /^[a-z_]+(?:\.[a-z0-9-]+)?\.[1-9]\d*\.json$/;
 
-function notSaved(reason: string): BrainError {
-  return new BrainError("REPLY_NOT_SAVED", `This Notion reply was not saved: ${reason}. Save it as brain-sync step 3 says, or stop the pull and say so in the run's report.`);
+const REPLACED_AS_TOO_LARGE = /^[^\n]*\bexceeds maximum allowed tokens\b/;
+const SAVE_OR_STOP = "Save it as brain-sync step 3 says, or stop the pull and say so in the run's report.";
+const ASK_FOR_LESS = "Send the same query again with the same start_cursor and a smaller page_size (15, then fewer), and with filter_properties when the tool takes it (none on a Ready query), then follow next_cursor. If one row alone is too large, stop the pull and say so in the run's report.";
+
+function notSaved(reason: string, next = SAVE_OR_STOP): BrainError {
+  return new BrainError("REPLY_NOT_SAVED", `This Notion reply was not saved: ${reason}. ${next}`);
 }
 
 async function runRepliesFolder(into: string | undefined): Promise<string> {
@@ -46,6 +50,7 @@ function replyText(raw: string): { tool: string; text: string } {
   const tool = input.tool_name;
   if (typeof tool !== "string" || !tool.startsWith(TOOL_PREFIX)) throw notSaved("the tool is not the notion server's");
   const response = input.tool_response;
+  if (typeof response === "string" && REPLACED_AS_TOO_LARGE.test(response)) throw notSaved("it was too large for your agent", tool.includes("query") ? ASK_FOR_LESS : SAVE_OR_STOP);
   const block = Array.isArray(response) && response.length === 1 ? response[0] : undefined;
   if (!isRecord(block) || block.type !== "text" || typeof block.text !== "string") throw notSaved("the reply is not one text block");
   return { tool: tool.slice(TOOL_PREFIX.length), text: block.text };

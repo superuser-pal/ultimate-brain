@@ -38,7 +38,7 @@ test("the restore guide names what stays on the old computer, keeps the schedule
   const guide = section(setup, "## Your brain on another computer");
   for (const words of ["`_runs/`", "password store", "**Before you leave the old computer,**", "brain schedule remove --here", "gh repo clone", "brain upgrade", "brain notion token set", "**If the old computer is gone,**", "a Mac's Terminal and in Windows PowerShell"]) assert.ok(guide.includes(words), words);
   inOrder(guide, ["**Leave the schedule off for now.**", "**Catch up once in a session.**", "Brain ID", "**Then schedule it here:**", "brain schedule install"]);
-  assert.ok(guide.includes("[Going back before 0.22.0 after saving Notion settings](#going-back-before-0220-after-saving-notion-settings)"), "the rollback steps are linked, not repeated");
+  assert.ok(guide.includes("[Settings to remove before going back](#settings-to-remove-before-going-back)"), "the rollback steps are linked, not repeated");
   assert.ok(guide.includes("[Going back to an earlier version](#going-back-to-an-earlier-version)"));
 });
 
