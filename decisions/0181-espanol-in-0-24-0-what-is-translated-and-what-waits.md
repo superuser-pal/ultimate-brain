@@ -106,7 +106,7 @@ You say so. `notion.shared` in `brain.json` is `true` or `false`, from one quest
 | §5.3 converting a space | `1.next` (§2) |
 | §5.4 every message in both languages | CC-688 |
 | §5.4 the guides have the same sections | CC-700 |
-| §5.4 the author reads the Spanish; from then on a PR changes both languages | CC-702 |
+| §5.4 the author reads the Spanish; from then on a PR changes both languages | CC-702; the read is quoted in the section of 0.24.0 in `build/TASKS.md` |
 | §5.5 English users see nothing change | CC-688, whose check every later PR runs |
 | §5.6 the contract first, then the author's template | CC-688, then U-40 |
 
