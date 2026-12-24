@@ -10,7 +10,6 @@ const COMMANDS = {
   "query --candidates": ["query", "--candidates", "What is the budget for the website migration?", "--json"],
   "recall --search": ["recall", "--search", "budget for the website migration", "--json"],
   "recall --pack": ["recall", "--pack", "--json"],
-  "status-line": ["status-line"],
   status: ["status", "--json"],
 };
 
