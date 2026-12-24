@@ -1038,7 +1038,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Output:** setup's screens and first questions get one reviewed Spanish copy in `references/es.md`, opened only in Spanish (99 texts, 2,643 words). The language item of the settings screen asks once: "Español" writes `settings.language` and the `Language:` line; another language changes the notes only, as today. The setting chooses the template link, from `notion/TEMPLATE.md`. `notion.language` is written before the ids, from the space itself, in Spanish only. A brain whose notes are in Spanish is offered Spanish replies once after the upgrade ([0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §7). Every other sentence of these skills follows CC-688's line.
 **Acceptance:** each screen of the English text has its Spanish one, by a test that compares their headings and codes; no `SKILL.md` passes its word budget without a named reason; the offer is made once, and a no is kept; a Spanish answer gives the Spanish template's link and an English one today's; an English setup reads the same files as before.
 
-### CC-699 · Notion Brain Assistant in Spanish · `todo`
+### CC-699 · Notion Brain Assistant in Spanish · `in progress`
 **Release:** 0.24.0
 **Changelog:** Notion Brain Assistant and its skills come in Spanish for a Spanish space.
 **Output:** a Spanish copy of its instructions, its ten skills and the three button messages (5,100 words), with the space's own names, and one line in both: answer in the language I write in. A button message names its skill, so both change together. `skills-pages-check.mjs` compares a space with the set of its language.
