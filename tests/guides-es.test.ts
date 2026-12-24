@@ -39,7 +39,9 @@ const TEMPLATE_NAMES: Record<string, string> = {
   "Voice summary": "Resumen de voz",
   "Clean email": "Limpiar correo",
   "Write minutes": "Escribir notas",
+  "Send message to": "Enviar mensaje a",
 };
+const SETTING_IN_ENGLISH = " (**Send message to** si tu Notion está en inglés";
 
 const EXAMPLES: Record<string, string> = {
   "Areas set on tasks: 2": "Áreas puestas en tareas: 2",
@@ -106,7 +108,7 @@ for (const file of FILES) {
     const { en, es } = await lines(file);
     const known = await names();
     located(file, en.flatMap((line, i) => {
-      const there = bold(es[i] ?? "").map(bare);
+      const there = bold((es[i] ?? "").replace(SETTING_IN_ENGLISH, " (")).map(bare);
       const problems = bold(line).length === there.length ? [] : [`${i + 1}: ${bold(line).length} bold texts → ${there.length}`];
       for (const name of bold(line).map(bare)) {
         const labels = known.get(name);
@@ -134,6 +136,14 @@ for (const file of FILES) {
     assert.ok(checked > 30, `${checked} phrases`);
   });
 }
+
+test("each Spanish guide gives the button setting's English name once, where it first names the setting", async () => {
+  for (const file of FILES) {
+    const text = await read(`${GUIDES}/es/${file}`);
+    assert.equal(text.split("Send message to").length, 2, file);
+    assert.equal(text.indexOf(SETTING_IN_ENGLISH), text.indexOf("**Enviar mensaje a**") + "**Enviar mensaje a**".length, file);
+  }
+});
 
 test("the table of names in both languages is the manifest's", async () => {
   const known = await names();

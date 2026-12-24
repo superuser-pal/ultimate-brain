@@ -76,7 +76,7 @@ Listo significa que una entrada ya se puede procesar. Se procesa cuando se ejecu
 
 Un botón en la página de un área también rellena esa área. Una página de área creada antes de la versión 0.20.0 solo tiene estos botones si los añades tú.
 
-Los botones de Notion AI le envían un mensaje a Notion Brain Assistant, así que en cada uno hay que elegir tu propio Notion Brain Assistant en **Send message to** (a quién se envía el mensaje; lo explica Primeros pasos), y hace falta el plan Business (o Enterprise) con créditos de Notion. Sin créditos no hacen nada: pídeselo a tu agente (**«Refina esa captura»,** **«Redacta este documento»,** **«Actualiza este reporte»**). Los botones de documentos y reportes necesitan además que sus módulos estén activados. **Guardar solo** limita el documento que conservas; no impide que el cerebro lea el resto de la entrada. Para dejar algo fuera, usa las líneas de selección que se explican más abajo.
+Los botones de Notion AI le envían un mensaje a Notion Brain Assistant, así que en cada uno hay que elegir tu propio Notion Brain Assistant en **Enviar mensaje a** (**Send message to** si tu Notion está en inglés; lo explica Primeros pasos), y hace falta el plan Business (o Enterprise) con créditos de Notion. Sin créditos no hacen nada: pídeselo a tu agente (**«Refina esa captura»,** **«Redacta este documento»,** **«Actualiza este reporte»**). Los botones de documentos y reportes necesitan además que sus módulos estén activados. **Guardar solo** limita el documento que conservas; no impide que el cerebro lea el resto de la entrada. Para dejar algo fuera, usa las líneas de selección que se explican más abajo.
 
 ## Prompts de Notion AI
 
@@ -182,7 +182,7 @@ Tu equipo ejecuta el horario mientras tienes la sesión iniciada; lo que faltó 
 | Falló el propio Ultimate Brain | Di **«Reporta este problema».** Primero ves el reporte; solo se envía si dices que sí. |
 | Algo espera tu decisión | Di **«¿Qué necesita mi decisión?»** |
 | Lo que pediste con un botón sigue esperando | Di **«Ponte al día»**; comprueba si su módulo está activado. |
-| Refinar captura, Redactar o Actualizar reporte no hacen nada | En la configuración del botón, elige tu propio Notion Brain Assistant en **Send message to** (a quién se envía el mensaje; lo explica Primeros pasos) y di **«Comprueba otra vez Notion Brain Assistant».** |
+| Refinar captura, Redactar o Actualizar reporte no hacen nada | En la configuración del botón, elige tu propio Notion Brain Assistant en **Enviar mensaje a** (lo explica Primeros pasos) y di **«Comprueba otra vez Notion Brain Assistant».** |
 | Una versión con cambios sigue en **Nuevo** | Espera a que la revises: di **«Adelante»,** o márcala como **Listo**. |
 | «No se escribió el resumen del cerebro en …» | Ponle a un desplegable de esa página el nombre **Resumen del proyecto** (o **Resumen del área**) y di **«Escribe el resumen otra vez».** |
 | «Notion ya no acepta el token del cerebro» | En Notion, crea un secreto nuevo para tu integración y ejecuta `brain notion token set` en una terminal tuya. Hasta entonces, lo hace tu agente. |
