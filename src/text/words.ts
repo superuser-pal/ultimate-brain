@@ -5,16 +5,18 @@ export type Words = Readonly<Record<string, Word>>;
 
 const word = (en: string, es: string, also?: readonly string[]): Word => ({ en, es, ...(also === undefined ? {} : { also }) });
 
-const READY = "Listo para leer";
+const READY = "Listo";
 const DONE = "Completado";
 const MEETING_ONLY = "Solo la reunión";
 const USE_IN_BRAIN = "Usar en el cerebro";
 const WAITING_ON = "En espera";
-const REPORT_NAME = "informe";
-const BRIEF = "ficha";
+const REPORT_NAME = "reporte";
+const BRIEF = "resumen";
 const MEMORIES = "memorias";
 const CLEAN_UP = "limpieza";
-const CATCH_UP = "puesta al día";
+const CATCH_UP = "ponte al día";
+const TAKE_IN = "procesar";
+const TO_SORT = "Por organizar";
 const DROP_FOLDER = "carpeta de entrada";
 const WEEKLY_REVIEW = "revisión semanal";
 
@@ -74,7 +76,7 @@ export const WEEKLY = {
   clean_up: word("Clean-up", "Limpieza"),
   already_cleaned: word("Already cleaned", "Ya limpio"),
   for_you_to_tick: word("For you to tick", "Para que marques"),
-  needs_a_place: word("Needs a place", "Por ubicar"),
+  needs_a_place: word("Needs a place", TO_SORT),
   show_the_change: word("Show the change", "Ver el cambio"),
   your_note: word("Your note", "Tu nota"),
   loose_ends: word("Loose ends", "Cabos sueltos"),
@@ -169,14 +171,14 @@ export const PHRASES = {
   talk_more_simply: word("talk to me more simply", "háblame más sencillo"),
   shorter_answers: word("shorter answers", "respuestas más cortas"),
   back_to_normal: word("go back to normal", "vuelve a lo normal"),
-  catch_up: word("catch up", "ponte al día"),
+  catch_up: word("catch up", CATCH_UP),
   wrap_up: word("wrap up", "cerremos la sesión"),
   save_my_changes: word("save my changes", "guarda mis cambios"),
   fix_my_backup: word("fix my backup", "arregla mi copia de seguridad"),
   upgrade_my_brain: word("upgrade my brain", "actualiza mi cerebro"),
   recover: word("recover", "recupera mi cerebro"),
   show_warnings: word("show my brain's warnings", "muestra los avisos de mi cerebro"),
-  report_this_problem: word("report this problem", "informa de este problema"),
+  report_this_problem: word("report this problem", "reporta este problema"),
   skip_it: word("skip it", "sáltalo"),
   drop_it: word("drop it", "descártalo"),
   more: word("more", "más"),
@@ -194,7 +196,7 @@ export const PHRASES = {
   show_my_key_layer: word("show my key layer", "muestra mi capa clave"),
   show_my_captures: word("show my captures", "muestra mis capturas"),
   make_my_context_pack: (app: string) => word(`make my context pack for ${app}`, `haz mi paquete de contexto para ${app}`),
-  write_the_brief_again: word("write the brief again", `escribe la ${BRIEF} otra vez`),
+  write_the_brief_again: word("write the brief again", `escribe el ${BRIEF} otra vez`),
   check_my_skills: word("check my skills", "revisa mis habilidades"),
   make_skill_my_own: (skill: string) => word(`make ${skill} my own`, `haz mía la habilidad ${skill}`),
   show_what_changed_in: (name: string) => word(`show what changed in ${name}`, `muestra qué cambió en ${name}`),
@@ -216,11 +218,12 @@ export const GLOSSARY: readonly Term[] = [
   term("you", "tú: abre, marca, revisa", "usted, vos, vosotros"),
   term("agent", "agente", "bot, asistente"),
   term("ask your agent or leave it scheduled", "pídeselo a tu agente o déjalo programado", "agendado"),
-  term("take in, ingest", "incorporar", "ingerir, ingestar"),
-  term("catch-up", CATCH_UP, "catch-up"),
+  term("take in, ingest", TAKE_IN, "incorporar, ingerir, ingestar"),
+  term("catch-up", CATCH_UP, "puesta al día"),
   term("capture, quick capture", "captura, captura rápida", "apunte"),
-  term("Ready", READY, "Ready, Listo"),
+  term("Ready", READY, "Listo para leer"),
   term("set it Ready", `márcalo como ${READY}`, "ponlo en Ready"),
+  term("Sort (the page)", TO_SORT, "Por ubicar"),
   term("Done", DONE, "Hecho, Listo"),
   term("proposal", "propuesta", "sugerencia"),
   term("decision, decision log", "decisión, registro de decisiones", "log"),
@@ -229,11 +232,11 @@ export const GLOSSARY: readonly Term[] = [
   term("transcript", "transcripción"),
   term("weekly review", WEEKLY_REVIEW, "review"),
   term("clean-up", CLEAN_UP, "cleanup"),
-  term("report", REPORT_NAME, "reporte"),
+  term("report", REPORT_NAME, "informe"),
   term("refresh a report", `actualizar el ${REPORT_NAME}`, "refrescar"),
   term("summary", "resumen", "sumario"),
-  term("brief (on a page)", BRIEF, "brief, resumen"),
-  term("brief (a work document)", "brief", BRIEF),
+  term("brief (on a page)", BRIEF, "brief, ficha"),
+  term("brief (a work document)", "brief", `${BRIEF}, ficha`),
   term("Factory", "fábrica", "factoría"),
   term("goal / key result / target", "objetivo / resultado clave / meta"),
   term("due date", "fecha límite", "vencimiento"),

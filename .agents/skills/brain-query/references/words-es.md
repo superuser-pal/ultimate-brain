@@ -8,11 +8,11 @@ Never translate a command, a key, a file name, what you write to a file for `bra
 
 Write them exactly so. It reads the English ones too.
 
-- **Selection:** "Meeting only" → «Solo la reunión»; "Use in brain" → «Usar en el cerebro»; "Selection" → «Selección»; "depends on" → «depende de»; "All subjects included unless marked Meeting only. Set Ready to confirm." → «Se incluyen todos los temas salvo los marcados como Solo la reunión. Márcala como Listo para leer para confirmar.»
+- **Selection:** "Meeting only" → «Solo la reunión»; "Use in brain" → «Usar en el cerebro»; "Selection" → «Selección»; "depends on" → «depende de»; "All subjects included unless marked Meeting only. Set Ready to confirm." → «Se incluyen todos los temas salvo los marcados como Solo la reunión. Márcala como Listo para confirmar.»
 - **Minutes:** "In one line" → «En una línea»; "Quick follow-ups" → «Acciones rápidas»; "Tasks for the brain" → «Tareas para el cerebro»; "For the brain" → «Para el cerebro»; "Attendees" → «Asistentes»; "Projects" → «Proyectos»; "Transcript" → «Transcripción»
 - **Prefixes in the minutes:** "Decided" → «Decidido»; "Open" → «Abierto»; "Concern" → «Preocupación»; "Idea" → «Idea»; "Waiting on" → «En espera de»; "Track: Waiting On" → «Seguimiento: En espera»
 - **A task's Scope:** "Scope" → «Alcance»; "Done when" → «Está completa cuando»; "Due" → «Fecha límite»; "Project" → «Proyecto»; "Notes" → «Notas»
-- **Weekly row:** "Week of" → «Semana del»; "Weekly review" → «Revisión semanal»; "Your week" → «Tu semana»; "In short" → «En pocas palabras»; "Highlights" → «Lo más importante»; "Done this week" → «Completado esta semana»; "Actions" → «Acciones»; "Focus first" → «Empieza por esto»; "Waiting for you" → «Te espera a ti»; "Not shown" → «Sin mostrar»; "Clean-up" → «Limpieza»; "Already cleaned" → «Ya limpio»; "For you to tick" → «Para que marques»; "Needs a place" → «Por ubicar»; "Show the change" → «Ver el cambio»; "Your note" → «Tu nota»; "Loose ends" → «Cabos sueltos»; "Goal with no movement" → «Objetivo sin movimiento»; "Goals with no open work" → «Objetivos sin trabajo abierto»; "Databases in your space" → «Bases de datos en tu espacio»; "Knowledge upkeep" → «Cuidado del conocimiento»; "Memories to review" → «Memorias por revisar»; "Changed without your yes" → «Cambiado sin tu aprobación»; "Skills you tried to change" → «Habilidades que intentaste cambiar»
+- **Weekly row:** "Week of" → «Semana del»; "Weekly review" → «Revisión semanal»; "Your week" → «Tu semana»; "In short" → «En pocas palabras»; "Highlights" → «Lo más importante»; "Done this week" → «Completado esta semana»; "Actions" → «Acciones»; "Focus first" → «Empieza por esto»; "Waiting for you" → «Te espera a ti»; "Not shown" → «Sin mostrar»; "Clean-up" → «Limpieza»; "Already cleaned" → «Ya limpio»; "For you to tick" → «Para que marques»; "Needs a place" → «Por organizar»; "Show the change" → «Ver el cambio»; "Your note" → «Tu nota»; "Loose ends" → «Cabos sueltos»; "Goal with no movement" → «Objetivo sin movimiento»; "Goals with no open work" → «Objetivos sin trabajo abierto»; "Databases in your space" → «Bases de datos en tu espacio»; "Knowledge upkeep" → «Cuidado del conocimiento»; "Memories to review" → «Memorias por revisar»; "Changed without your yes" → «Cambiado sin tu aprobación»; "Skills you tried to change" → «Habilidades que intentaste cambiar»
 - **Labels of its highlights:** "Decided" → «Decidido»; "Changed" → «Cambiado»; "Open" → «Abierto»; "Answered" → «Respondido»; "Next" → «Siguiente»
 - **Report:** "Where it stands" → «En qué punto está»; "Timeline" → «Cronología»; "Decisions in force" → «Decisiones vigentes»; "Open questions and risks" → «Preguntas y riesgos abiertos»; "People involved" → «Personas implicadas»; "Gaps" → «Lo que falta saber»
 - **Report on a person or an organisation:** "Who" → «Quién es»; "People involved" → «Personas implicadas»; "Agreed" → «Acordado»; "Open" → «Abierto»; "What they said and when" → «Qué dijo y cuándo»; "Last contact" → «Último contacto»; "Gaps" → «Lo que falta saber»
@@ -38,7 +38,7 @@ The user may say either.
 - "upgrade my brain" → «actualiza mi cerebro»
 - "recover" → «recupera mi cerebro»
 - "show my brain's warnings" → «muestra los avisos de mi cerebro»
-- "report this problem" → «informa de este problema»
+- "report this problem" → «reporta este problema»
 - "skip it" → «sáltalo»
 - "drop it" → «descártalo»
 - "more" → «más»
@@ -56,7 +56,7 @@ The user may say either.
 - "show my key layer" → «muestra mi capa clave»
 - "show my captures" → «muestra mis capturas»
 - "make my context pack for …" → «haz mi paquete de contexto para …»
-- "write the brief again" → «escribe la ficha otra vez»
+- "write the brief again" → «escribe el resumen otra vez»
 - "check my skills" → «revisa mis habilidades»
 - "make … my own" → «haz mía la habilidad …»
 - "show what changed in …" → «muestra qué cambió en …»
@@ -77,11 +77,12 @@ The user may say either.
 | you | tú: abre, marca, revisa | usted, vos, vosotros |
 | agent | agente | bot, asistente |
 | ask your agent or leave it scheduled | pídeselo a tu agente o déjalo programado | agendado |
-| take in, ingest | incorporar | ingerir, ingestar |
-| catch-up | puesta al día | catch-up |
+| take in, ingest | procesar | incorporar, ingerir, ingestar |
+| catch-up | ponte al día | puesta al día |
 | capture, quick capture | captura, captura rápida | apunte |
-| Ready | Listo para leer | Ready, Listo |
-| set it Ready | márcalo como Listo para leer | ponlo en Ready |
+| Ready | Listo | Listo para leer |
+| set it Ready | márcalo como Listo | ponlo en Ready |
+| Sort (the page) | Por organizar | Por ubicar |
 | Done | Completado | Hecho, Listo |
 | proposal | propuesta | sugerencia |
 | decision, decision log | decisión, registro de decisiones | log |
@@ -90,11 +91,11 @@ The user may say either.
 | transcript | transcripción |  |
 | weekly review | revisión semanal | review |
 | clean-up | limpieza | cleanup |
-| report | informe | reporte |
-| refresh a report | actualizar el informe | refrescar |
+| report | reporte | informe |
+| refresh a report | actualizar el reporte | refrescar |
 | summary | resumen | sumario |
-| brief (on a page) | ficha | brief, resumen |
-| brief (a work document) | brief | ficha |
+| brief (on a page) | resumen | brief, ficha |
+| brief (a work document) | brief | resumen, ficha |
 | Factory | fábrica | factoría |
 | goal / key result / target | objetivo / resultado clave / meta |  |
 | due date | fecha límite | vencimiento |
