@@ -421,6 +421,7 @@ For you to tick
 - **To change an item first,** write on its **Your note:** line ("call the task 'Outline the talk'", "only if the client signs"). That item then waits for a catch-up in Claude Code or Codex, which shows you how it reads your note and asks before applying it. A scheduled run never acts on what you wrote.
 - **Don't tick in a hurry?** A row you never set Ready carries its open items into next week's row, once; the old row says where they went.
 - The row turns **Done** once nothing in it waits.
+- **A tick is trusted, not proven.** Notion can tell the brain which account changed a row, not who was behind it: anyone who can edit your space, Notion's own AI or an app you connected could tick a box or set the row Ready. If other people can edit your space, look at what is ticked before you set the row Ready, and settle what matters most in your agent's chat.
 
 **The extra lines** under Your week are information; none needs a tick. **Loose ends** counts captures still New and meetings with no Area that have waited a week. **Goal with no movement** names one goal where nothing moved for three weeks. **Databases in your space** names one the brain doesn't know, or one outside an Area. **Knowledge upkeep** names facts about to expire, notes that cite an older version of a document, and long notes. **Memories to review** is a count: say "review my memories". **Not shown** counts the lines that didn't fit. Ask your agent about any of them ("what else is in this week's review?").
 
@@ -562,6 +563,44 @@ Your agent follows a **response style** you choose: how much it explains, how lo
 Say "talk to me more simply", "shorter answers", "more detail", "skip the jargon", "get to the point", or "go back to normal" for Standard. The agent saves it in your brain's settings, says in one line what changed, and answers that way from its next reply. Folders you linked follow the next time you run `brain link` there; a linked project registered in the brain also follows at the next `brain upgrade`. Ask in a session in your brain folder: a linked folder reads the brain but doesn't change it.
 
 The style covers what the agent says to you in its own words. Reports and summaries a command produces are shown as they are. Some rules hold whatever the style: no "Great question!" or "Let me know if…", an error comes with its cause and its fix, and a reply that leaves something open ends with the one next action.
+
+---
+
+## Your language
+
+The brain speaks English or Spanish: what your agent says to you, the program's messages, the reports and the briefs. Three languages are set apart from each other:
+
+| Language | Where it comes from | Can you change it? |
+|---|---|---|
+| **The one you are spoken to in** | English, unless you choose Spanish | Any time: "talk to me in Spanish", "talk to me in English" |
+| **The names in your Notion space** (databases, properties, options, views) | The language the space was made in | No: a space keeps its own |
+| **The one your notes are written in** | The `Language:` line of your brain's `AGENTS.md`, from setup | Any time: tell your agent. The notes you have stay as they are |
+
+**After you change the first one,** each brief changes the next time it is written. Saved reports, weekly rows you decided and your notes stay as they were. The setting is one command, `brain config set settings.language es` (or `en`), which you can also run yourself in your brain's folder. A linked folder follows the next time you run `brain link` there.
+
+**You can write in either language.** Your agent understands a request in both, and the words that keep something out of the brain work in both, whatever you chose: **Meeting only** and **Solo la reunión**.
+
+**An English space with Spanish replies works,** and so does the opposite: you are spoken to in one language, and the names in Notion stay in the other. This guide uses the names of a space made in English. If yours was made in Spanish, these are the ones you meet most:
+
+| In an English space | In a Spanish space |
+|---|---|
+| Brain Status: New, Ready, Done, Skipped | Estado del cerebro: Nuevo, Listo, Completado, Omitido |
+| Home, Inbox, Sort | Inicio, Bandeja de entrada, Por organizar |
+| Meetings, Projects, Areas, Domains | Reuniones, Proyectos, Áreas, Dominios |
+| Goals, Key Results, Tasks | Objetivos, Resultados clave, Tareas |
+| Documents, People, Orgs, Factories | Documentos, Personas, Organizaciones, Fábricas |
+| Task status: To Do, Doing, Waiting On, Someday, Done, Won't Do | Por hacer, En curso, En espera, Algún día, Completado, Descartada |
+| Lifecycle: Draft, Reviewed, Disputed, Archived | Ciclo de vida: Borrador, Revisado, En duda, Archivado |
+| Project brief, Area brain brief, Decision log | Resumen del proyecto, Resumen del área, Registro de decisiones |
+
+**What is only in English:** the project's [README](https://github.com/superuser-pal/ultimate-brain#readme) and its [setup guide](https://github.com/superuser-pal/ultimate-brain/blob/main/docs/setup.md), until 0.25.0; and the commands, their help and their technical errors, which your agent explains to you.
+
+**Going back to a version before 0.24.0.** Older versions can't read these settings, so take them out first, with the version you have now, in your brain's folder:
+1. Run `brain config unset settings.language`.
+2. Run `brain config get notion`. If it shows `"language": "en"`, run `brain config unset notion.language`.
+3. Say "save my changes", and only then install the earlier version.
+
+**A space made in Spanish can't go back before 0.24.0:** an older version looks for the English names and wouldn't find them. Stay on 0.24.0 or later, or connect a space made in English.
 
 ---
 
@@ -886,6 +925,7 @@ Run these in Claude Code or Codex, from your brain's folder.
 | Get one short review of your week, with Actions and a clean-up to tick | "weekly review"; "weekly review more" for the rest; "weekly review corrections"; "undo clean-up U1"; "review my week every Monday", "stop the weekly review"; "don't clean up on your own" |
 | Ask how the system works | "how do I …?", "why didn't … ?" (or ask Notion Brain Assistant) |
 | Change how the agent talks to you | "talk to me more simply", "shorter answers", "more detail", "get to the point", "go back to normal" |
+| Change the language the brain speaks to you in | "talk to me in Spanish", "talk to me in English" |
 | Make the brain always do something your way | "from now on, keep minutes under one page"; "forget that rule" |
 | See what the brain uses about you | "what do you use about me here?" |
 | Drop memories you no longer need | "review my memories"; "review this memory on 1 March" |
