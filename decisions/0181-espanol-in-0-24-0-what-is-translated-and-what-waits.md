@@ -96,7 +96,8 @@ You say so. `notion.shared` in `brain.json` is `true` or `false`, from one quest
 - A Spanish space can't go back to a version before 0.24.0, which looks for English names. A brain with Spanish replies or an answer about sharing goes back by removing the key first. The guide says so.
 - A sentence of a skill may be worded a little differently from one day to the next.
 - **The live test** keeps the two hours of decision 0180 (CC-686). A new scenario says its minutes or what it replaces.
-- CC-411 and CC-680 stay open.
+- CC-411 stays open.
+- **CC-680 stays in 0.24.0.** Claude Code recommended that it wait until Codex is in use again; the author answered "include it in the scope" (2026-12-24). Its rule doesn't change: no text leaves the block until `r-write-path` has passed in Claude Code and in Codex and the author has said yes after that. Claude Code's run comes first. The one Codex run is made only when the author allows it, since they have paused Codex; without it the block stays whole.
 
 ## Not taken
 - **A Spanish copy of every skill sentence:** about 8,700 words more, loaded by English users too, and two texts to keep equal for ever.
