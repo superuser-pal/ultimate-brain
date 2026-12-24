@@ -1,14 +1,16 @@
-Time and output tokens, before (da6d5969) against after (the search of 2803d70f), 2026-12-24 20:35, other work on the machine.
+Time and output tokens, before (da6d5969) against after (fa9fec0c, whose search is 2803d70f's), 2026-12-24 21:38, on a quiet machine.
 node eval/retrieval-0.24-es/costs.mjs <out> --before <da6d5969>
 
 Apple M4 Pro, 12 cores, 24 GB, Darwin 25.6.0, node v26.5.0
-load 10.2 8.2 7.3 before, 6.7 8.7 7.9 after; passes: 1; gpt-tokenizer 4.1.0, o200k_base
+load 1.9 2.4 4.0 before, 3.0 2.7 3.7 after; passes: 1; gpt-tokenizer 4.1.0, o200k_base
 
 | questions | measure | pairs | median, before and after | median ratio (95% interval) | ratio of the 95th percentiles | at most 1.25 |
 |---|---|---|---|---|---|---|
-| Spanish | cold command | 60 | 873.2, 871.2 | 1.005 (0.996 to 1.019) | 0.977 | met |
-| Spanish | ranking in process | 60 | 81.7, 82.3 | 1.004 (0.993 to 1.020) | 1.020 | met |
+| Spanish | cold command | 60 | 796.9, 797.0 | 1.001 (0.994 to 1.014) | 1.028 | met |
+| Spanish | ranking in process | 60 | 77.2, 78.4 | 1.005 (0.992 to 1.022) | 0.990 | met |
 | Spanish | output tokens | 60 | 1339.0, 1381.5 | 1.009 (0.998 to 1.037) | 1.048 | met |
-| English | cold command | 65 | 841.8, 839.5 | 1.007 (0.998 to 1.021) | 1.022 | met |
-| English | ranking in process | 65 | 71.5, 72.5 | 0.990 (0.976 to 1.014) | 0.969 | met |
+| English | cold command | 65 | 768.4, 770.3 | 1.001 (0.995 to 1.008) | 0.988 | met |
+| English | ranking in process | 65 | 66.4, 65.7 | 0.982 (0.978 to 0.996) | 0.965 | met |
 | English | output tokens | 65 | 1160.0, 1160.0 | 1.000 (1.000 to 1.000) | 1.000 | met |
+
+An earlier run the same day at a load of 10.2 to 6.7, one pass: every measure met, median time ratios 0.990 to 1.007, 95th percentiles of the times 0.969 to 1.022, the same tokens.
