@@ -165,7 +165,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 | CC-595 | Each supported connector from first pull to recovery in both agents (AR-18) | `eval/e2e/`, `tests/` | after CC-587 and CC-534 |
 | CC-596 | Withdrawal and restore on another computer, documented and rehearsed (AR-19) | `docs/`, `eval/e2e/`, `tests/`, the fork | after CC-592 and CC-534 |
 | CC-600 | Scheduling the brain without the terminal steps, with a proof that it works (#720) | `spec/cli/schedule.md`, `spec/setup.md`, `src/`, `tests/`, `docs/`, `eval/e2e/`, the fork | after CC-534, before the first candidate |
-| CC-597 | Delivered and verified recorded apart (AR-17) | this plan, the PR body | last, with the candidate's results |
+| CC-597 | Delivered and verified recorded apart (AR-17) | this plan, the PR body | before rc.2, with rc.1's results |
 | CC-657 | Close 0.22.0: its section to HISTORY.md, U-61 added, the record of its runs | this plan, HISTORY.md, `eval/e2e/history/` | after 0.22.0 is released |
 | CC-659 | Lower the comment baseline in the runner | `eval/e2e/`, comments baseline | after the runner work settles, before Claude’s release review |
 | CC-660 | Use the CLI for proof in unattended and resumed runs | skills and their contracts, CLI if a supported read is missing, scenario traces | after CC-642, before Claude’s release review |
@@ -446,7 +446,7 @@ Beta use decides whether more of this is automated.
 - A second person, or a fresh agent session, completes each drill from the guide alone on macOS and Windows, or the missing system is named.
 - `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-597 · Delivered and verified are recorded apart (AR-17) · `todo`
+### CC-597 · Delivered and verified are recorded apart (AR-17) · `done` (#843)
 **Release:** 0.23.0
 **Changelog:** development only: the release handoff says what is delivered and, separately, what evidence shows it works.
 **Output:** The handoff for 0.23.0, in the PR body, for the release owner to apply to the journey documentation kept outside this repository.
@@ -456,7 +456,7 @@ Beta use decides whether more of this is automated.
 - **To verify from the candidate's run:** each task's `**Live-only:**` lines, which `node scripts/task.mjs live-only 0.23.0` lists.
 
 It covers every row of this release and the review's findings to date. It also records whether the functional test validated unattended Codex, which decides whether the scheduling warning CC-588 keeps can be reworded (AR-09). Only this row changes in the repository.
-**When.** Prepared before the first candidate, completed from the candidate's results.
+**When.** Prepared before the first candidate and filled in from 0.23.0-rc.1's results. It merges before rc.2, because `release.mjs` releases 0.23.0 from the last candidate's own commit and needs every row of the release `done` there. rc.2's results are then added to the same PR, in its text and a comment.
 **Acceptance:**
 - Three negative cases are walked and none reads as verified. They are a planned trial, a skill change in the fork that isn't vendored, and a scenario with no passing evidence.
 - Each verified line links its result and names the package and snapshot it ran on.
