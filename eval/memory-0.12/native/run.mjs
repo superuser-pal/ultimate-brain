@@ -72,6 +72,10 @@ export async function runCase(ctx, agent, testCase) {
     setup.upgrade = r.json?.ok ? { ok: true } : { ok: false, code: r.json?.error?.code ?? `exit ${r.status}`, message: r.json?.error?.message ?? r.stderr.slice(0, 300) };
   }
   const cwd = join(w.repos, testCase.caller.repo);
+  if (testCase.link) {
+    const linked = brainCli(runDir, w.home, ["link", cwd]);
+    setup.link = linked.json?.ok ? { ok: true } : { ok: false, code: linked.json?.error?.code ?? `exit ${linked.status}` };
+  }
   const prompt = promptOf(testCase);
   const replyFile = join(dir, "reply.codex.md");
   const command = agent === "claude" ? claudeCommand({ bin: bins.claude, sessionRoot: dir }) : codexCommand({ bin: bins.codex, sessionRoot: dir, cwd, replyFile });

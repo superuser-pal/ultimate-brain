@@ -4,6 +4,7 @@
 **Date:** 2026-12-15
 **Release:** 0.21.0 (CC-526)
 **Amends:** [0124](0124-merge-ready-waits-for-test-and-test-windows.md) ("Only those two jobs")
+**Amended by:** [0179](0179-the-tests-run-in-parts-and-macos-runs-on-main.md) (2026-12-23; 0.23.0): `test-macos` runs on every push to `main`, and is run and required on a PR only when its changed files need it
 **Keeps:** 0124 otherwise (every run of a required job on the head ends `success`; a skipped one is no pass); [0143](0143-one-test-run-per-push-done-before-the-review-and-only-serious-findings-block.md) §1 (one CI run per push to a PR); [0073](0073-main-requires-merge-ready.md)'s ruleset, which requires only `merge-ready`
 
 ## Context

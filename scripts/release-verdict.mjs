@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
+import { answersIn, itemsOf, renderItems } from "../eval/e2e/lib/reader.mjs";
 import { agentsFor, atLeast, blocks, MAIN_PATH, releaseOf } from "../eval/e2e/lib/verdict.mjs";
 
 export const CHECKS = { "0.23.0": "whole", "0.24.0": "short" };
@@ -11,7 +12,7 @@ const KIND = {
   whole: { name: /^results-([0-9a-f]{16})\.json$/, label: "the whole run's results-<hash>.json" },
   short: { name: /^short-check-([0-9a-f]{16})\.json$/, label: "the short check's short-check-<hash>.json" },
 };
-const conditional = (s) => Boolean(s.setupCopy || s.trial || s.needs);
+const conditional = (s) => Boolean(s.setupCopy || s.trial || s.gateway || s.needs);
 const candidateNumber = (version) => Number(/-rc\.(\d+)$/.exec(version ?? "")?.[1] ?? NaN);
 
 export function checkOf(version) {
@@ -47,7 +48,7 @@ export function readRecord(path, kind) {
     const other = kind === "whole" ? "short" : "whole";
     return { problem: KIND[other].name.test(name) ? `${name} is ${KIND[other].label}, and this release's check is ${KIND[kind].label}: one is never read as the other` : `${name} is not ${KIND[kind].label}` };
   }
-  try { return { file: name, results: JSON.parse(readFileSync(file, "utf8")) }; }
+  try { return { file: name, results: JSON.parse(readFileSync(file, "utf8")), answers: answersIn(dirname(file)) }; }
   catch (error) { return { problem: `${name} is not JSON: ${error.message.split("\n")[0]}` }; }
 }
 
@@ -165,6 +166,12 @@ export function judgeShort({ records, version, candidate, hash, all, readings = 
   return { problems, lines };
 }
 
+export function readerReport(records) {
+  const newest = [...records].reverse();
+  const items = newest.flatMap((record, at) => itemsOf(record).filter((item) => !newest.slice(0, at).some((later) => later.results.scenarios?.some((s) => s.id === item.scenario && s.agents?.[item.agent]))));
+  return items.length ? renderItems(items, { full: false }) : [];
+}
+
 function unused(readings, used) {
   return readings.filter((_, i) => !used.has(i)).map((r) => `--reading ${r.scenario}${r.agent ? `/${r.agent}` : ""} names no verdict that stops the release`);
 }
@@ -189,5 +196,6 @@ export function verdictGate({ version, paths, readingTexts, tags, hashOf, all })
   const judged = check.kind === "whole"
     ? judgeWhole({ record: records[0], version, candidate, hash: hash.hash, all, readings: good })
     : judgeShort({ records, version, candidate, hash: hash.hash, all, readings: good });
-  return { problems: [...problems, ...judged.problems], lines: judged.lines, warnings: [] };
+  const ordered = records.map((r, i) => ({ ...r, i })).sort((a, b) => candidateNumber(a.results.identity?.package?.version) - candidateNumber(b.results.identity?.package?.version) || a.i - b.i);
+  return { problems: [...problems, ...judged.problems], lines: judged.lines, warnings: [], reader: readerReport(ordered) };
 }

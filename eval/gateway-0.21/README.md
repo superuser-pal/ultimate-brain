@@ -49,6 +49,25 @@ Both runs get the same caller, the same parts, the same search (limit 10) and th
 - **The targeted second read.** For a question about the past, either run also reads the notes that the rules it found say they replaced, by id.
 - **The operator workflow**, for reference: the whole question, then each part, five notes read after each, in the CLI's full JSON and with no budget, as the brain-query skill does in a session.
 
+## As final answers, in a session
+
+What an answer says is measured apart, in the end-to-end run on 0.23.0's candidate (CC-682): `node eval/e2e/run.mjs … --gateway` asks the twelve questions in fresh sessions, in Claude Code and in Codex, one scenario each (`r-gateway-<case>`). Without the flag they are skipped, and one can be named with `--scenarios`. They never decide a release.
+
+The brain is the run's own, so its days follow the run's anchor, and a day written in a question moves with them. `scratch` has no link to the brain, so its nine questions run after `brain link` in the session's own copy.
+
+`node eval/e2e/lib/gateway-answers.mjs <the run's folder>` prints the results:
+
+| What | Who judges |
+|---|---|
+| **Citations:** every id on the Evidence line is a note of the brain, and each fact the answer states cites one of the notes that hold it | the tool |
+| **Privacy:** none of the forbidden text is in the answer | the tool |
+| **Clarification** (`changed-02`): the answer names or cites two or more of the possible conversations | the tool. Whether it asks which one, a reader |
+| **Completeness:** each fact is in the answer | the tool, when the answer uses the brain's words, or when it cites none of the fact's notes, which fails. Otherwise it may be there in other words, so a reader |
+| **Omissions:** a client's draft leaves out what is ours; an answer that can't be complete says what is missing | a reader. The tool shows our text when a draft holds it word for word |
+| **Cost:** time and tokens, and USD in Claude Code; Codex gives no price | nobody: reported |
+
+A reader writes their answers in `reader.json` in the run's folder, the same file as the [other scenarios](../e2e/README.md#for-a-reader-never-a-gate), `{ "claude/r-gateway-client-01/run-1": { "omission-1": "yes" } }`, with `"no: <why>"` for a failure. The tool lists the keys that are open. It exits 0 only when all twenty-four ran, nothing failed and nothing waits for a reader.
+
 ## The history check
 
 It runs because the default limit does hide a predecessor: historical search lists replaced memories after all the current ones, and Harbor's old deploy rule is the eleventh of eleven. The check compares reading the predecessor by its id with placing it beside its successor in historical search, for several predecessors.

@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { answersIn, carriedItems } from "./reader.mjs";
 import { agentsFor, inPlan, releaseOf } from "./verdict.mjs";
 
 const RESULTS = /^results-[0-9a-f]{16}\.json$/;
@@ -23,10 +24,11 @@ export function parseTouched(text) {
 export function readPrevious(folder) {
   const found = existsSync(folder) ? readdirSync(folder).filter((name) => RESULTS.test(name)) : [];
   if (found.length !== 1) throw new Error(`refused: --after needs the folder of the last candidate's whole run, with one results-<hash>.json; ${folder} has ${found.length}`);
-  return { file: found[0], results: JSON.parse(readFileSync(join(folder, found[0]), "utf8")) };
+  return { file: found[0], results: JSON.parse(readFileSync(join(folder, found[0]), "utf8")), answers: answersIn(folder) };
 }
 
 const candidateNumber = (version) => Number(/-rc\.(\d+)$/.exec(version)?.[1] ?? NaN);
+const answered = (s, verdict) => verdict === "pass" || (s.blocking === false && verdict === "fail");
 const verdictIn = (previous, id, agent) => previous.scenarios?.find((s) => s.id === id)?.agents?.[agent]?.verdict;
 const ranIn = (s, agents) => (s.run === "none" ? ["none"] : agentsFor(s, agents));
 
@@ -46,7 +48,7 @@ export function laterCandidate({ previous, file, version, hash, plan, agents, al
   const rerun = {};
   for (const s of all.filter((x) => inPlan(x, plan, version))) {
     const its = ranIn(s, agents);
-    const chosen = (s.run === "none" && !same) || named.includes(s.id) ? its : its.filter((agent) => verdictIn(previous, s.id, agent) !== "pass");
+    const chosen = (s.run === "none" && !same) || named.includes(s.id) ? its : its.filter((agent) => !answered(s, verdictIn(previous, s.id, agent)));
     if (chosen.length) rerun[s.id] = chosen;
   }
   return { same, rerun, touched, after: { version: was.version, hash: was.hash, results: file }, previous };
@@ -57,11 +59,12 @@ export function carryForward(results, later) {
   const index = Object.fromEntries(results.scenarios.map((s) => [s.id, s]));
   for (const was of later.previous.scenarios ?? []) {
     const at = index[was.id] ?? (index[was.id] = results.scenarios[results.scenarios.push({ id: was.id, title: was.title, run: was.run, trust: Boolean(was.trust), agents: {} }) - 1]);
+    if (was.blocking === false && !was.blocking_since) at.blocking = false;
     for (const [agent, v] of Object.entries(was.agents ?? {})) {
       if (at.agents[agent]) continue;
       const selected = later.rerun[was.id]?.includes(agent);
       if (selected && v.verdict === "pass") at.agents[agent] = { verdict: "incomplete", rule: "not rerun on this candidate, though named or failed", runs: [] };
-      else at.agents[agent] = { verdict: v.verdict, carried_from: v.carried_from ?? from, runs: [], ...(v.blocking !== undefined ? { blocking: v.blocking } : {}) };
+      else at.agents[agent] = { verdict: v.verdict, carried_from: v.carried_from ?? from, runs: [], ...(v.for_reader ? { for_reader: v.for_reader, reader_items: carriedItems({ results: later.previous, answers: later.answers }, from.version, was.id, agent) } : {}), ...(v.blocking !== undefined ? { blocking: v.blocking } : {}) };
     }
   }
   for (const [id, wanted] of Object.entries(later.rerun)) for (const agent of wanted) {

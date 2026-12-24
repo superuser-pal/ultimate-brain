@@ -208,7 +208,7 @@ export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, 
       const note = get(question);
       const text = expectationQuestion(`[${clip(event, 120)}](${taskUrl(task)})`, shortDate(due), clip(check, 120));
       row.A.push({ label, proposal: "", text: `${label} · ${text}` });
-      row.expectations[label] = { question, task, due, version: hashOf(note?.raw ?? ""), ...(kept !== undefined && previousExpectations[kept]!.handled !== undefined ? { handled: previousExpectations[kept]!.handled } : {}) };
+      row.expectations[label] = { question, task, due, version: hashOf(note?.raw ?? ""), ...(kept !== undefined && previousExpectations[kept]!.handled !== undefined ? { handled: previousExpectations[kept]!.handled } : {}), ...(kept !== undefined && previousExpectations[kept]!.note !== undefined ? { note: previousExpectations[kept]!.note } : {}) };
       continue;
     }
     const proposal = proposalOf(item);
@@ -278,7 +278,7 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
   const problems: InputProblem[] = [];
   const monday = mondayOf(plan.local_date);
   const since = plan.window.first ? "first review, last 7 days" : `changes since ${localStamp(plan.window.from)}`;
-  const line1 = `Week of ${dayMonthYear(monday)} · ${since} · ${plan.notion === "live" ? "Notion read live" : "Notion unreachable: brain only"}`;
+  const line1 = `Week of ${dayMonthYear(monday)} · ${since} · ${plan.notion === "live" ? "Notion read live" : "Notion not read: brain only"}`;
   const total = plan.changes.length;
   const notShown = plan.changes.filter((change) => !change.bullet);
   const byLabel = LABELS.map((label) => [label, notShown.filter((change) => change.kind === label.toLowerCase()).length] as const).filter(([, n]) => n > 0);

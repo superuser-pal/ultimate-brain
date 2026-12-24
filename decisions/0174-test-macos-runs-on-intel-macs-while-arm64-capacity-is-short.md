@@ -4,6 +4,7 @@
 **Date:** 2026-12-22
 **Release:** 0.23.0 (CC-670)
 **Amends:** [0149](0149-merge-ready-waits-for-test-macos-too.md) ("a `test-macos` job on `macos-latest`")
+**Amended by:** [0179](0179-the-tests-run-in-parts-and-macos-runs-on-main.md) (2026-12-23; 0.23.0): the job stays on the Intel runner; it is required on a PR only when its changed files need it, and `test` is split into parts
 **Keeps:** 0149 otherwise: the job's name, its steps (the same as `test`'s), the real-launchd test on a GitHub macOS runner, and `merge-ready` requiring `test`, `test-windows` and `test-macos`
 
 ## Context

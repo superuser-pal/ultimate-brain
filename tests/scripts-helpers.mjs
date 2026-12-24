@@ -236,7 +236,7 @@ export function guardPath(root, after, review) {
   });
 }
 
-export function mergeReadyPath(root, { task = "### CX-1 · One · `done` (#12)\n**Release:** 0.4.0\n**Changelog:** One\n", body = "- [x] checked", review = '[[{"user":{"login":"owner"},"body":"Review (Claude Code): pass at abcdef0"}]]', base = "main", history = "", checks = "test\\tcompleted\\tsuccess\\ntest-windows\\tcompleted\\tsuccess\\ntest-macos\\tcompleted\\tsuccess\\n", branch = "codex/CX-1-one" } = {}) {
+export function mergeReadyPath(root, { task = "### CX-1 · One · `done` (#12)\n**Release:** 0.4.0\n**Changelog:** One\n", body = "- [x] checked", review = '[[{"user":{"login":"owner"},"body":"Review (Claude Code): pass at abcdef0"}]]', base = "main", history = "", checks = "test\\tcompleted\\tsuccess\\ntest-windows\\tcompleted\\tsuccess\\ntest-macos\\tcompleted\\tsuccess\\n", branch = "codex/CX-1-one", pull = `printf '%s' '{"changed_files":1,"head":{"sha":"abcdef0"}}'`, files = `printf '%s' '[[{"filename":"src/lib/schedule.ts"}]]'` } = {}) {
   const id = /^\w+\/(\w+-\d+)-/.exec(branch)[1];
   return fakeCommands(root, {
     gh: `case "$1 $2" in
@@ -247,6 +247,8 @@ export function mergeReadyPath(root, { task = "### CX-1 · One · `done` (#12)\n
       "api repos/owner/repo/pulls/12/reviews") printf '%s' '${review}' ;;
       "api repos/owner/repo/issues/12/comments") printf '%s' '[]' ;;
       "api repos/owner/repo/commits/abcdef0/check-runs") printf '${checks}' ;;
+      "api repos/owner/repo/pulls/12") ${pull} ;;
+      "api repos/owner/repo/pulls/12/files?per_page=100") ${files} ;;
       "api repos/owner/repo/statuses/abcdef0") printf '%s\n' "$@" > '${join(root, "status")}' ;;
     esac`,
   });

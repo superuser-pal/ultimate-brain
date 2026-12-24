@@ -174,6 +174,7 @@ function endToEndVerdict(version, paths, readingTexts) {
   const tags = tryCommand("git", ["tag", "--points-at", "HEAD"]);
   const gate = verdictGate({ version, paths: paths.map((p) => resolve(p)), readingTexts, tags: tags.ok ? tags.stdout : "", hashOf, all: scenarios() });
   for (const warning of gate.warnings) process.stderr.write(`Warning: ${warning}\n`);
+  if (gate.reader?.length) process.stderr.write(`${gate.reader.join("\n")}\n`);
   return gate;
 }
 

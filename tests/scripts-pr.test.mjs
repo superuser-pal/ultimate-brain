@@ -4,9 +4,11 @@ import { join } from "node:path";
 
 import { parse } from "yaml";
 
-import { REQUIRED_CI_JOBS, sharedDecisionNumberProblem } from "../scripts/common.mjs";
+import { MACOS_CI_JOB, REQUIRED_CI_JOBS, sharedDecisionNumberProblem } from "../scripts/common.mjs";
 import { PLANNING_FILES } from "../scripts/passed-suite.mjs";
 import { test, temporaryRoot, run, fakeCommands, taskRows, mergeReviewPath, claudeTask, prFormatPath, historyFormatPath, mergeabilityPath, guardRepo, guardPath, mergeReadyPath, ownRowPath } from "./scripts-helpers.mjs";
+
+const SUITE_JOBS = ["test-part", "test-package", "test-windows-part", "test-windows-package", MACOS_CI_JOB];
 
 test("merge dry-run requires a green, mergeable PR and does not merge it", (t) => {
   const root = temporaryRoot();
@@ -418,42 +420,45 @@ test("the merge-ready workflow recomputes when CI completes and may read check r
   assert.match(workflow, /github\.event\.workflow_run\.pull_requests\[0\]\.number/);
   const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
   assert.match(ci, /^name: CI$/m);
-  for (const job of REQUIRED_CI_JOBS) assert.match(ci, new RegExp(`^  ${job}:$`, "m"));
+  for (const job of [...REQUIRED_CI_JOBS, MACOS_CI_JOB]) assert.match(ci, new RegExp(`^  ${job}:$`, "m"));
 });
 
 test("CI tests a PR's push once, whatever the PR's base, and every push to main (decision 0143)", () => {
   const ci = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
   assert.deepEqual(ci.on, { push: { branches: ["main"] }, pull_request: null });
-  for (const job of REQUIRED_CI_JOBS) assert.equal(ci.jobs[job].if, undefined, job);
+  for (const job of SUITE_JOBS.filter((name) => name !== MACOS_CI_JOB)) assert.equal(ci.jobs[job].if, undefined, job);
   assert.deepEqual(ci.concurrency, {
     group: "ci-${{ github.event.pull_request.number || github.run_id }}",
     "cancel-in-progress": "${{ github.event.action == 'synchronize' }}",
   });
 });
 
-test("test-macos runs on a Mac exactly what test runs on Ubuntu (decisions 0149, 0174)", () => {
+test("test-macos runs on a Mac, in one job, every check that Ubuntu's jobs run (decisions 0149, 0174, 0179)", () => {
   const { jobs } = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
+  const runs = (job) => jobs[job].steps.map((step) => step.run).filter(Boolean);
   assert.equal(jobs["test-macos"]["runs-on"], "macos-15-intel");
-  assert.deepEqual(jobs["test-macos"].steps, jobs.test.steps);
+  const macos = runs("test-macos").map((run) => run.replace("passed-suite.mjs test-macos ", "passed-suite.mjs test "));
+  const parts = runs("test-part").map((run) => (run.includes("--test-shard") ? "npm test" : run));
+  assert.deepEqual([...parts, ...runs("test-package")].filter((run) => !macos.includes(run)), ["npm run pretest"], "npm test runs pretest itself");
 });
 
-test("each CI test job typechecks before it runs the suite, so a type error shows in a minute (CC-672)", () => {
+test("each system typechecks before it runs the long checks, so a type error shows in a minute (CC-672)", () => {
   const { jobs } = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
-  for (const job of REQUIRED_CI_JOBS) {
+  for (const [job, long] of [["test-package", "npm run test:package"], ["test-windows-package", "npm run test:package"], [MACOS_CI_JOB, "npm test"]]) {
     const runs = jobs[job].steps.map((step) => step.run);
-    assert.ok(runs.includes("npm run typecheck") && runs.includes("npm test"), job);
-    assert.ok(runs.indexOf("npm run typecheck") < runs.indexOf("npm test"), job);
+    assert.ok(runs.includes("npm run typecheck") && runs.includes(long), job);
+    assert.ok(runs.indexOf("npm run typecheck") < runs.indexOf(long), job);
   }
 });
 
 test("a CI test job leaves out only the suite's steps, only on a PR and only after an earlier pass; the leak check always runs (decision 0177)", () => {
   const { jobs } = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
   const always = /^(actions\/|git config |"TEMP=|node --no-warnings --experimental-strip-types scripts\/leak-check\.mjs$)/;
-  for (const job of REQUIRED_CI_JOBS) {
+  for (const job of SUITE_JOBS) {
     const at = jobs[job].steps.findIndex((step) => step.id === "suite");
     const suite = jobs[job].steps[at];
     assert.deepEqual([suite.if, suite["continue-on-error"]], ["github.event_name == 'pull_request'", true], job);
-    assert.match(suite.run, /^node scripts\/passed-suite\.mjs "\$\{\{ github\.event\.pull_request\.number \}\}" "\$\{\{ github\.event\.pull_request\.head\.sha \}\}"$/);
+    assert.match(suite.run, new RegExp(`^node scripts/passed-suite\\.mjs ${job.replace(/-(part|package)$/, "")} "\\$\\{\\{ github\\.event\\.pull_request\\.number \\}\\}" "\\$\\{\\{ github\\.event\\.pull_request\\.head\\.sha \\}\\}"$`));
     for (const [index, step] of jobs[job].steps.entries()) {
       if (index === at) continue;
       const text = step.uses ?? step.run;
@@ -461,7 +466,9 @@ test("a CI test job leaves out only the suite's steps, only on a PR and only aft
       if (step.if !== undefined) assert.ok(index > at, `${job}: ${text}`);
     }
     const runs = jobs[job].steps.map((step) => step.run);
-    assert.equal(runs.indexOf(`git rm --quiet ${PLANNING_FILES.join(" ")}`), runs.indexOf("npm test") - 1, job);
+    const removed = runs.indexOf(`git rm --quiet ${PLANNING_FILES.join(" ")}`);
+    const tests = runs.flatMap((run, index) => (/^npm test$|--test-shard|^npm run (pretest|test:package)$/.test(run ?? "") ? [index] : []));
+    assert.ok(removed > 0 && tests.length > 0 && tests[0] === removed + 1, job);
   }
   assert.equal(jobs["pr-format"].if, "github.event_name == 'pull_request'");
 });

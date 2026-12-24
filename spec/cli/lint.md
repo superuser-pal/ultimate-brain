@@ -78,7 +78,7 @@ The skill rules (`product-file` for skills, `skills-*`, `skill-*`) have `line` 1
 | `unknown-key` | warning | frontmatter key that the type's schema does not declare: the core fields, plus the knowledge fields (knowledge types), plus the type's own fields. `why` on a person is unknown |
 | `freshness` | warning | schema §10 |
 | `summary-length` | warning | summary longer than 200 characters |
-| `no-sources` | warning | knowledge note without `sources`, except area, goal and project (often created in Notion) and decisions (an error, above) |
+| `no-sources` | warning | knowledge note without `sources`, except area, goal and project (often created in Notion), decisions (an error, above) and a Session Document (`origin: session`), which names no source by design (0133 §3) |
 | `view-stale` | warning | a view's generated block is out of date |
 | `report-stale` | warning | one per readable report with changed evidence, with the label from [report §5.18.1](report.md#5181-evidence-freshness-0112-7-cc-376-q15) |
 | `report-freshness-unknown` | warning | one per readable report whose evidence freshness is unknown, with that section's refresh message |

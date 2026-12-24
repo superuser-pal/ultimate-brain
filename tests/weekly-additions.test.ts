@@ -163,6 +163,26 @@ test("a due expectation is one of the five Actions, first; its tick never answer
   assert.equal(later.done, true);
   await configure(root, (config) => { config.notion.databases = { ...config.notion.databases, inbox: "a1000000-0000-4000-8000-00000000000c" }; config.settings = { ...config.settings, publish: "auto" }; });
   assert.equal(await rowStatus(), "Done");
+  const noted = await ticks(true, "They signed yesterday.");
+  assert.deepEqual([noted.json.data.results[0].result, noted.json.data.results[0].note, noted.json.data.done], ["ask", "They signed yesterday.", false], "a note written after the answer is shown");
+  assert.notEqual(await rowStatus(), "Done", "and the row waits for it");
+  const again = async (noteText: string, extra: string[]) => {
+    await writeFile(input, JSON.stringify({ week: "2026-W46", page, read_at: NOW, items: [{ label: "A1", ticked: true, note: noteText }] }));
+    return (await brain(["cleanup", "ticks", "--input", input, "--brain", root, "--now", NOW, "--json", "--attended", ...extra])).json.data;
+  };
+  assert.equal((await again("They signed yesterday.", ["--not-yet", "A1"])).done, true);
+  assert.equal((await again("They signed yesterday.", [])).results[0].reason, "NOT_YET", "the note already answered is not shown twice");
+  assert.equal((await again("", [])).results[0].reason, "NOT_YET", "nor is a note taken out");
+  assert.equal((await readText(root, STATE)).includes("They signed"), false, "the state keeps no words of the note");
+  assert.equal(await rowStatus(), "Done");
+  await writeFile(questionPath, tracked.replace(`task: ${TASK}`, "task: c0000000-0000-4000-8000-000000000099"));
+  const unmarked = JSON.parse(await readText(root, STATE));
+  delete unmarked.weeks["2026-W46"].expectations.A1.handled;
+  await writeFile(join(root, STATE), JSON.stringify(unmarked));
+  const moved = (await again("", []));
+  assert.deepEqual([moved.results[0].reason, moved.done], ["EXPECTATION_CHANGED", true]);
+  assert.equal(await rowStatus(), "Done", "a question that no longer follows the row's task holds nothing open, as ticks says");
+  await writeFile(questionPath, tracked);
   const marked = JSON.parse(await readText(root, STATE));
   delete marked.weeks["2026-W46"].expectations.A1.handled;
   await writeFile(join(root, STATE), JSON.stringify(marked));

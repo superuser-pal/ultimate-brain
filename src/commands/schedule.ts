@@ -416,6 +416,7 @@ export const scheduleTokenRemoveCommand: Command = {
 
 const SIGN_IN_INTRO = (store: string) => `This signs your scheduled runs in to Claude Code for a year. Your browser opens: approve access there. There is nothing to copy: the brain keeps the token in the ${store} on this computer.\n`;
 const NOT_READ = "The token couldn't be read from what claude setup-token printed. Copy the token it printed above, then paste it here.\n";
+const NOT_WHOLE = "The token claude setup-token printed couldn't be read whole, so nothing was saved and it is hidden above. In another terminal, run claude setup-token, copy all of the token it prints, then paste it here.\n";
 const NOT_FINISHED = "claude setup-token didn't finish, so nothing was saved. A sign-in you saved before is still the one in use. Run brain schedule sign-in again when you are ready.";
 const FLUSH_MS = 300;
 
@@ -442,27 +443,29 @@ export const scheduleSignInCommand: Command = {
     screen.write(SIGN_IN_INTRO(platform === "win32" ? "Credential Manager" : "Keychain"));
 
     const output = new SetupTokenOutput();
+    const errors = new SetupTokenOutput();
+    const flush = () => { show(output.flush()); show(errors.flush()); };
     let timer: NodeJS.Timeout | null = null;
     const show = (text: string) => { if (text !== "") screen.write(text); };
     let code: number | null;
     try {
-      code = await (context.environment.setupToken ?? systemSetupToken(platform)).run(claude, env, (chunk) => {
-        show(output.push(chunk));
+      code = await (context.environment.setupToken ?? systemSetupToken(platform)).run(claude, env, (chunk, from) => {
+        show((from === "errors" ? errors : output).push(chunk));
         if (timer !== null) clearTimeout(timer);
-        timer = setTimeout(() => show(output.flush()), FLUSH_MS);
+        timer = setTimeout(flush, FLUSH_MS);
       });
     } catch {
       code = null;
     } finally {
       if (timer !== null) clearTimeout(timer);
-      show(output.flush());
+      flush();
     }
     if (code !== 0) throw new BrainError("SIGN_IN_NOT_FINISHED", NOT_FINISHED);
 
     const item = tokenItem(root);
-    let token = output.token();
+    let token = output.token() ?? errors.token();
     if (token === null || store.save === undefined) {
-      screen.write(NOT_READ);
+      screen.write(output.hid() || errors.hid() ? NOT_WHOLE : NOT_READ);
       return savedFromPaste(context, object, store, "pasted");
     }
     try {
@@ -507,12 +510,14 @@ function systemSetupToken(platform: "darwin" | "win32" | "other"): SetupTokenPro
     run(claude, env, output) {
       return new Promise((resolvePromise, reject) => {
         const child = platform === "darwin"
-          ? spawn("/usr/bin/script", ["-q", "/dev/null", "/bin/sh", "-c", 'stty cols 1000 2>/dev/null; exec "$0" setup-token', claude], { env, stdio: ["inherit", "pipe", "inherit"] })
+          ? spawn("/usr/bin/script", ["-q", "/dev/null", "/bin/sh", "-c", 'stty cols 1000 2>/dev/null; exec "$0" setup-token', claude], { env, stdio: ["inherit", "pipe", "pipe"] })
           : platform === "win32" && /\.(cmd|bat)$/i.test(claude)
-            ? spawn(env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", `""${claude}" setup-token"`], { env, stdio: ["inherit", "pipe", "inherit"], windowsVerbatimArguments: true })
-            : spawn(claude, ["setup-token"], { env, stdio: ["inherit", "pipe", "inherit"] });
+            ? spawn(env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", `""${claude}" setup-token"`], { env, stdio: ["inherit", "pipe", "pipe"], windowsVerbatimArguments: true })
+            : spawn(claude, ["setup-token"], { env, stdio: ["inherit", "pipe", "pipe"] });
         child.stdout!.setEncoding("utf8");
-        child.stdout!.on("data", (chunk: string) => output(chunk));
+        child.stdout!.on("data", (chunk: string) => output(chunk, "output"));
+        child.stderr!.setEncoding("utf8");
+        child.stderr!.on("data", (chunk: string) => output(chunk, "errors"));
         child.on("error", reject);
         child.on("close", (code) => resolvePromise(code));
       });
@@ -718,7 +723,7 @@ function launchd(context: CommandContext, root: string): Scheduler {
   const env = envOf(context);
   const agents = launchAgentsDir(env, home(context));
   const logs = join(home(context), "Library", "Logs", "ultimate-brain");
-  const testing = env.UB_LAUNCH_AGENTS_DIR !== undefined;
+  const unloaded = env.UB_LAUNCH_AGENTS_DIR !== undefined && env.UB_LAUNCHCTL === undefined;
   const runner = processOf(context.environment);
   const uid = `gui/${process.getuid?.() ?? 0}`;
   const fileOf = (label: string) => join(agents, `${label}.plist`);
@@ -736,10 +741,10 @@ function launchd(context: CommandContext, root: string): Scheduler {
       let loaded = false;
       if (!dryRun) {
         await mkdir(agents, { recursive: true });
-        if (!testing) await mkdir(logs, { recursive: true });
+        if (!unloaded) await mkdir(logs, { recursive: true });
         const path = unique([...item.path, ...SYSTEM_PATH.split(":")]).join(":");
         await writeFile(file, plist(item, path, join(logs, `${item.label}.log`)));
-        if (!testing) {
+        if (!unloaded) {
           await runner.launchctl(["bootout", `${uid}/${item.label}`]).catch(() => undefined);
           try {
             await runner.launchctl(["bootstrap", uid, file]);
@@ -757,7 +762,7 @@ function launchd(context: CommandContext, root: string): Scheduler {
     async remove(label) {
       const file = fileOf(label);
       if (!(await exists(file))) return { path: file, removed: false };
-      if (!testing) await runner.launchctl(["bootout", `${uid}/${label}`]).catch(() => undefined);
+      if (!unloaded) await runner.launchctl(["bootout", `${uid}/${label}`]).catch(() => undefined);
       await rm(file);
       return { path: file, removed: true };
     },
@@ -1042,7 +1047,7 @@ function processOf(environment: RunEnvironment): SchedulerProcess {
   const run = promisify(execFile);
   return {
     async launchctl(args) {
-      await run((await which(["launchctl"], env.PATH)) ?? "/bin/launchctl", [...args]);
+      await run(env.UB_LAUNCHCTL ?? (await which(["launchctl"], env.PATH)) ?? "/bin/launchctl", [...args]);
     },
     async powershell(script) {
       const encoded = Buffer.from(script, "utf16le").toString("base64");

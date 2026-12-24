@@ -139,6 +139,10 @@ export function openQuestion(note: Note | undefined): boolean {
   return note !== undefined && note.type === "question" && note.attributes.answer === undefined && note.attributes.dropped === undefined && note.attributes.lifecycle !== "archived";
 }
 
+export function followsTask(note: Note | undefined, task: string): note is Note {
+  return note?.type === "question" && pageKey(note.attributes.task) === pageKey(task);
+}
+
 function expectations(input: AdditionsInput): Expectation[] {
   if (input.snapshot.notion !== "live" || !modulesOf(input.config).tasks || input.snapshot.tasks === undefined) return [];
   const byTask = new Map<string, Note>();
