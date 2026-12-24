@@ -11,6 +11,7 @@ import { isNotePath } from "./notes.ts";
 import { RUNS_DIR } from "./run-log.ts";
 import { formatTimestamp, normalizeTimestamp } from "./time.ts";
 import { readStatus } from "./upgrade-git.ts";
+import { backupTexts } from "../text/status.ts";
 
 const exec = promisify(execFile);
 
@@ -18,15 +19,19 @@ export const PUSH_RECORD_PATH = `${RUNS_DIR}/push.json`;
 export const BACKUP_KEYS = ["backup-push-failed", "backup-unreadable", "backup-none", "backup-ahead", "backup-uncommitted"] as const;
 export type BackupKey = (typeof BACKUP_KEYS)[number];
 
-const NO_BACKUP = "no backup is set up";
-const OFF_BRANCH = "the brain is not on its working branch";
-const UNKNOWN_REASON = "the push failed";
-const REASONS: ReadonlyArray<[RegExp, string]> = [
-  [/\[rejected\]|non-fast-forward|fetch first/i, "your backup has changes this copy doesn't have"],
-  [/Authentication failed|Permission denied|could not read (Username|Password)|\b(HTTP|error:?) 40[13]\b/i, "GitHub sign-in needed"],
-  [/Could not resolve host|unable to access|timed out|timeout/i, "GitHub can't be reached; check your connection"],
+const RECORDED = backupTexts.all.en.reasons;
+type Reason = keyof typeof RECORDED;
+const REASONS: ReadonlyArray<[RegExp, Reason]> = [
+  [/\[rejected\]|non-fast-forward|fetch first/i, "behind"],
+  [/Authentication failed|Permission denied|could not read (Username|Password)|\b(HTTP|error:?) 40[13]\b/i, "sign_in"],
+  [/Could not resolve host|unable to access|timed out|timeout/i, "unreachable"],
 ];
-const KNOWN_REASONS = new Set([NO_BACKUP, OFF_BRANCH, UNKNOWN_REASON, ...REASONS.map(([, reason]) => reason)]);
+const reasonRecorded = (text: string): Reason | undefined => (Object.keys(RECORDED) as Reason[]).find((reason) => RECORDED[reason] === text);
+
+export function saidPushReason(recorded: string): string {
+  const reason = reasonRecorded(recorded);
+  return reason === undefined ? recorded : backupTexts().reasons[reason];
+}
 
 export type BackupRead = "branch" | "uncommitted" | "upstream" | "ahead";
 
@@ -76,7 +81,7 @@ export function worstBackup(warnings: ReadonlyArray<{ key: string }>): BackupKey
 }
 
 export function pushFailureReason(gitText: string): string {
-  return REASONS.find(([pattern]) => pattern.test(gitText))?.[1] ?? UNKNOWN_REASON;
+  return RECORDED[REASONS.find(([pattern]) => pattern.test(gitText))?.[1] ?? "unknown"];
 }
 
 export async function recordFailedPush(root: string, now: Date, error: unknown): Promise<string> {
@@ -84,7 +89,7 @@ export async function recordFailedPush(root: string, now: Date, error: unknown):
   const origin = await gitOut(root, ["remote", "get-url", "origin"]);
   const { branch } = await branchCheck(root);
   const gitText = isRecord(error) && typeof error.stderr === "string" ? error.stderr : String(error);
-  const reason = origin === null ? NO_BACKUP : branch !== null && !branch.on_working ? OFF_BRANCH : pushFailureReason(gitText);
+  const reason = origin === null ? RECORDED.no_backup : branch !== null && !branch.on_working ? RECORDED.off_branch : pushFailureReason(gitText);
   await ensureDirectory(root, RUNS_DIR);
   await atomicWriteFile(root, PUSH_RECORD_PATH, `${JSON.stringify({ version: 1, at: formatTimestamp(now), commit, reason }, null, 2)}\n`);
   return reason;
@@ -94,11 +99,11 @@ export interface BackupResult { state: "done" | "remind" | "failed"; reason: str
 
 export async function backUp(root: string, push: "auto" | "remind", now: Date): Promise<BackupResult> {
   if (push === "remind") return { state: "remind", reason: null };
-  const failed = (reason: string): BackupResult => ({ state: "failed", reason });
+  const failed = (reason: string): BackupResult => ({ state: "failed", reason: saidPushReason(reason) });
   const { branch } = await branchCheck(root);
-  if (branch !== null && !branch.on_working) return failed(OFF_BRANCH);
+  if (branch !== null && !branch.on_working) return failed(RECORDED.off_branch);
   if (await gitOut(root, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]) === null) {
-    return failed(await gitOut(root, ["remote", "get-url", "origin"]) === null ? NO_BACKUP : UNKNOWN_REASON);
+    return failed(await gitOut(root, ["remote", "get-url", "origin"]) === null ? RECORDED.no_backup : RECORDED.unknown);
   }
   try {
     await exec("git", ["push"], { cwd: root });
@@ -115,11 +120,11 @@ export async function clearFailedPush(root: string): Promise<void> {
 }
 
 async function readPushRecord(root: string): Promise<PushRecord | null> {
-  const unreadable: PushRecord = { at: null, reason: UNKNOWN_REASON, commit: null };
+  const unreadable: PushRecord = { at: null, reason: RECORDED.unknown, commit: null };
   try {
     const value: unknown = JSON.parse(await readFile(join(root, PUSH_RECORD_PATH), "utf8"));
     if (!isRecord(value) || value.version !== 1 || typeof value.at !== "string" || normalizeTimestamp(value.at) === undefined) return unreadable;
-    if (typeof value.commit !== "string" || !/^[0-9a-f]{40,64}$/.test(value.commit) || typeof value.reason !== "string" || !KNOWN_REASONS.has(value.reason)) return unreadable;
+    if (typeof value.commit !== "string" || !/^[0-9a-f]{40,64}$/.test(value.commit) || typeof value.reason !== "string" || reasonRecorded(value.reason) === undefined) return unreadable;
     return { at: value.at, reason: value.reason, commit: value.commit };
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === "ENOENT" ? null : unreadable;

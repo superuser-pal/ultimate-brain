@@ -911,7 +911,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - **Going back:** skills-delivery §8.3, as §8.1 does it: remove `settings.language` with the newer version first. A Spanish space can't go back below 0.24.0.
 **Acceptance:** the spec commit comes first; each rule of 0181 §6 to §8 is in one contract place (a table in the PR); a missing key, an extra key and a wrong placeholder each fail `tsc`; a brain with no key keeps `AGENTS.md` byte for byte after set and unset; changing the setting changes the next command's texts and the agent's line with no other step; `notion.language` is refused once databases are connected; 0.23.0's published schema accepts a brain after §8.3's step; every word of `words.ts` is read with the setting in the other language, all four pairs; `brain-query`'s `SKILL.md` grows by one link; macOS and Windows behave alike.
 
-### CC-689 · Status and warnings in Spanish · `todo`
+### CC-689 · Status and warnings in Spanish · `in progress`
 **Release:** 0.24.0
 **Changelog:** What the brain warns you about, and its status line, are in Spanish when you choose it.
 **Output:** the 244 texts (1,875 words) of these files move into their catalog, with their Spanish. A silenced warning's fingerprint is made from the English message whatever the setting. "Notion unreachable" and "Notion login" stay English where they are written to the log, which CC-697 reads.
