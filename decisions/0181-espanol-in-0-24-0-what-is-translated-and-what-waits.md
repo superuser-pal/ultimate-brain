@@ -53,7 +53,7 @@ From the language study's list. The author has not answered these one by one, th
 | How does the product speak Spanish? | With "tú" and words that belong to no one country |
 | A brain whose notes are already in Spanish | Offered Spanish replies once after the upgrade, never switched on alone |
 | An English space with Spanish replies | What the brain writes to you is in Spanish; the space's names and options stay English |
-| Notion Brain Assistant's prompts in that mix | The space's language, with one line to answer in the language you write in |
+| Notion Brain Assistant's prompts in that mix | The space's language, with one line to answer in the language you write in. An English space that exists gets no migration for that line in 0.24.0: the guide gives it to paste (CC-700), and 0.25.0's migration carries it (CC-622) |
 | After you change the setting | Generated briefs change at their next rebuild. Saved reports, decided rows and notes are not rewritten |
 | What stays English | `--help`, errors meant for the agent, the problem report, commit messages, the log, a factory's own files |
 | `brain lint`'s findings, and a reason that comes with a code (why minutes can't be read, why a decision was closed) | English: the agent says them in Spanish itself, under §6. A phrase to say inside a finding («that change is mine») works in both languages |
@@ -114,7 +114,7 @@ You say so. `notion.shared` in `brain.json` is `true` or `false`, from one quest
 - `build/TASKS.md` holds CC-688 to CC-712; CC-598 and U-40 are rewritten; CC-565 is in `1.next`; CC-615 gains the setup page's Spanish.
 - A Spanish space can't go back to a version before 0.24.0, which looks for English names. A brain with Spanish replies or an answer about sharing goes back by removing the key first. The guide says so.
 - A sentence of a skill may be worded a little differently from one day to the next.
-- **The live test** is [0180](0180-a-release-s-live-test-takes-at-most-two-hours.md)'s list, `core`, in Claude Code, in at most two hours. This scope review read the list again, as 0180 §4 asks: its 14 sessions stay (98 minutes), and three join for Spanish (16, an estimate; CC-702). The Spanish retrieval test has the last 6. A later scenario says its minutes or what it replaces.
+- **The live test** is [0180](0180-a-release-s-live-test-takes-at-most-two-hours.md)'s list, `core`, in Claude Code, in at most two hours. This scope review read the list again, as 0180 §4 asks: its 14 sessions stay (98 minutes), and three join for Spanish (16, an estimate; CC-702). Its scheduled catch-up runs on a Spanish brain and ends with a schedule test (3, an estimate), and the Spanish retrieval test takes 2: 119 of 120. A later scenario says its minutes or what it replaces.
 - **Going back:** the three new keys of `brain.json` join the one table of skills-delivery §8.1 and the two guides that repeat it.
 - CC-411 stays open.
 - **CC-680 stays in 0.24.0,** which answers what 0180 left to this scope review: its scenario is run by hand, outside `core`. Claude Code recommended that it wait until Codex is in use again; the author answered "include it in the scope" (2026-12-24). Its rule doesn't change: no text leaves the block until `r-write-path` has passed in Claude Code and in Codex and the author has said yes after that. Claude Code's run comes first. The one Codex run is made only when the author allows it, since they have paused Codex; without it the block stays whole.
