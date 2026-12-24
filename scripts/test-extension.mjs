@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { buildExtension } from "./build-extension.mjs";
 
@@ -64,7 +64,21 @@ try {
   assert.equal(manifest.user_config.brain.type, "directory");
   assert.equal(manifest.user_config.brain.required, true);
   assert.equal(manifest.user_config.brain.title, "Your brain folder");
-  assert.deepEqual(readdirSync(extension).sort(), ["LICENSE", "dist", "manifest.json", "node_modules", "package.json", "spec"]);
+  assert.deepEqual(readdirSync(extension).sort(), ["LICENSE", "dist", "manifest.json", "mcpb-resources", "node_modules", "package.json", "spec"]);
+
+  const { desktopTexts, TOOLS_FOR_A_SPANISH_READER } = await import(pathToFileURL(join(extension, "dist", "text", "desktop.js")).href);
+  assert.equal(manifest.description, desktopTexts.all.en.extension);
+  assert.deepEqual(manifest.localization, { resources: "mcpb-resources/${locale}.json", default_locale: "en-US" });
+  assert.deepEqual(readdirSync(join(extension, "mcpb-resources")).sort(), ["es-419.json", "es-ES.json"]);
+  for (const locale of ["es-419", "es-ES"]) {
+    const spanish = JSON.parse(readFileSync(join(extension, manifest.localization.resources.replace("${locale}", locale)), "utf8"));
+    assert.deepEqual(spanish, {
+      display_name: "Ultimate Brain",
+      description: desktopTexts.all.es.extension,
+      tools: manifest.tools.map(({ name }) => ({ name, description: TOOLS_FOR_A_SPANISH_READER[name] })),
+    });
+    assert.ok(spanish.tools.every(({ description }) => description.length > 0), locale);
+  }
 
   mkdirSync(home);
   const drop = join(home, "drop");
@@ -77,17 +91,21 @@ try {
   assert.equal(await handshake(off), product.version);
   const { tools } = await off.request("tools/list", {});
   assert.deepEqual(tools.map(({ name, description }) => ({ name, description })), manifest.tools);
+  assert.deepEqual(tools.map(({ title }) => title), Object.values(desktopTexts.all.en.titles));
   const refused = await off.call("list_current_work", {});
   assert.equal(refused.isError, true);
   assert.equal(errorIn(refused).code, "SWITCH_OFF");
   assert.equal(await off.stop(), 0);
 
   const config = JSON.parse(readFileSync(join(brain, "brain.json"), "utf8"));
-  config.settings = { ...config.settings, switches: { "claude-desktop": "on" } };
+  config.settings = { ...config.settings, switches: { "claude-desktop": "on" }, language: "es" };
   writeFileSync(join(brain, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
 
   const on = startedByTheApp(extension, brain);
   await handshake(on);
+  const inSpanish = (await on.request("tools/list", {})).tools;
+  assert.deepEqual(inSpanish.map(({ title }) => title), Object.values(desktopTexts.all.es.titles));
+  assert.deepEqual(inSpanish.map(({ description }) => description), manifest.tools.map(({ description }) => description));
   const work = await on.call("list_current_work", {});
   assert.notEqual(work.isError, true, JSON.stringify(work));
   const saved = await on.call("capture", { capture_key: "extension-check-1", title: "A thought", text: "The bakery could open on Mondays." });
@@ -110,7 +128,7 @@ try {
     assert.equal(errorIn(answer).message, says);
     assert.equal(await server.stop(), 0);
   }
-  process.stdout.write("The Claude Desktop extension installs, starts with no brain on PATH, answers, captures and refuses a version outside the range.\n");
+  process.stdout.write("The Claude Desktop extension holds English and Spanish, installs, starts with no brain on PATH, answers, captures and refuses a version outside the range.\n");
 } finally {
   rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }

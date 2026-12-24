@@ -1054,6 +1054,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Changelog:** The Claude Desktop extension shows its name, description and tools in Spanish.
 **Output:** the five tool titles, and the extension's name and description through its manifest's `localization` field ([MCPB manifest](https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md), read 2026-12-24). Claude Desktop picks the language of that part, not your setting, and the folder setting's title isn't in the field's list, so it stays English unless the page now says otherwise. What the tools say to the agent stays English.
 **Acceptance:** the built package holds both languages and its text files, by `test-extension.mjs` on macOS and Windows; an English brain's tool list is unchanged.
+**What came out (2026-12-24):** the manifest page is unchanged since 2026-03-12, and the folder setting's title is still not in its list. It lists the tools' descriptions, so those are in the Spanish files too, in words for a person. **Claude Desktop 19.56994.1 on macOS accepts `localization`, but no code that reads the files was found in its own program:** until it does, the extension's own page can stay English there. The five titles don't depend on it: the server gives them in the brain's language.
 
 ### CC-702 · Español closed: the whole product read in Spanish, and the check on the candidate · `todo`
 **Release:** 0.24.0
