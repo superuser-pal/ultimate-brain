@@ -723,7 +723,7 @@ function launchd(context: CommandContext, root: string): Scheduler {
   const env = envOf(context);
   const agents = launchAgentsDir(env, home(context));
   const logs = join(home(context), "Library", "Logs", "ultimate-brain");
-  const testing = env.UB_LAUNCH_AGENTS_DIR !== undefined;
+  const unloaded = env.UB_LAUNCH_AGENTS_DIR !== undefined && env.UB_LAUNCHCTL === undefined;
   const runner = processOf(context.environment);
   const uid = `gui/${process.getuid?.() ?? 0}`;
   const fileOf = (label: string) => join(agents, `${label}.plist`);
@@ -741,10 +741,10 @@ function launchd(context: CommandContext, root: string): Scheduler {
       let loaded = false;
       if (!dryRun) {
         await mkdir(agents, { recursive: true });
-        if (!testing) await mkdir(logs, { recursive: true });
+        if (!unloaded) await mkdir(logs, { recursive: true });
         const path = unique([...item.path, ...SYSTEM_PATH.split(":")]).join(":");
         await writeFile(file, plist(item, path, join(logs, `${item.label}.log`)));
-        if (!testing) {
+        if (!unloaded) {
           await runner.launchctl(["bootout", `${uid}/${item.label}`]).catch(() => undefined);
           try {
             await runner.launchctl(["bootstrap", uid, file]);
@@ -762,7 +762,7 @@ function launchd(context: CommandContext, root: string): Scheduler {
     async remove(label) {
       const file = fileOf(label);
       if (!(await exists(file))) return { path: file, removed: false };
-      if (!testing) await runner.launchctl(["bootout", `${uid}/${label}`]).catch(() => undefined);
+      if (!unloaded) await runner.launchctl(["bootout", `${uid}/${label}`]).catch(() => undefined);
       await rm(file);
       return { path: file, removed: true };
     },
@@ -1047,7 +1047,7 @@ function processOf(environment: RunEnvironment): SchedulerProcess {
   const run = promisify(execFile);
   return {
     async launchctl(args) {
-      await run((await which(["launchctl"], env.PATH)) ?? "/bin/launchctl", [...args]);
+      await run(env.UB_LAUNCHCTL ?? (await which(["launchctl"], env.PATH)) ?? "/bin/launchctl", [...args]);
     },
     async powershell(script) {
       const encoded = Buffer.from(script, "utf16le").toString("base64");

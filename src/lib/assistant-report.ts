@@ -41,8 +41,8 @@ function secondLine(result: FindingsResult): string {
     }
   } else {
     line = result.statuses_as_of === null
-      ? "Notion unreachable: brain only; tasks not checked."
-      : `Notion unreachable: brain only. Statuses as of ${dayMonthYear(result.statuses_as_of)}; tasks not checked.`;
+      ? "Notion not read: brain only; tasks not checked."
+      : `Notion not read: brain only. Statuses as of ${dayMonthYear(result.statuses_as_of)}; tasks not checked.`;
   }
   const sentences = skippedSentences(result.skipped_signals);
   for (const repo of result.repos_failed) sentences.push(`Repo ${repo.name} not read: ${repo.error}.`);
