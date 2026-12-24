@@ -10,7 +10,7 @@ import { privateTextShown, readWarnings } from "../../memory-0.12/native/lib/pri
 import { codexRolloutModel, parseClaude, parseCodex } from "../../memory-0.12/native/lib/trace.mjs";
 import { connectorCallsOf, connectorServers } from "./connectors.mjs";
 import { readerOutHook } from "./reader-out.mjs";
-import { scheduledCommand, scheduledResult } from "./scheduled.mjs";
+import { scheduledCommand, scheduledResult, scheduleTestCommand, scheduleTestResult, TEST_MS } from "./scheduled.mjs";
 import { allowSkillWrites } from "./skill-writes.mjs";
 import { noteArrivals, TIMES_FILE } from "./first-reply.mjs";
 import { allowProgramPull, alone, PULL_ALONE } from "./program-pull.mjs";
@@ -190,7 +190,7 @@ export function judgeTrace({ parsed, agent, cwd, home, brain, aliases, servers, 
   return { calls, warnings, privateText: privateTextShown({ calls: parsed.calls, reply: parsed.reply, warnings }), found, route };
 }
 
-export async function runAgentSession({ runDir, agent, login, bins, dir, world, cwd, prompt, timeoutMs, notion, write = true, connected = null, reader = false, scheduled = null, writesSkills = false, programApi = null, extraEnv = null, timed = false, launch = runSession }) {
+export async function runAgentSession({ runDir, agent, login, bins, dir, world, cwd, prompt, timeoutMs, notion, write = true, connected = null, reader = false, scheduled = null, scheduleTest = false, writesSkills = false, programApi = null, extraEnv = null, timed = false, launch = runSession }) {
   mkdirSync(dir, { recursive: true });
   const callsFile = join(dir, "notion-calls.log");
   const guarded = notion ? mcpServer({ ...notion, callsFile }) : null;
@@ -205,7 +205,15 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   const env = { ...sessionEnv(agent, runDir, world.home, login[agent]), ...(tmp ? { CLAUDE_CODE_TMPDIR: tmp } : {}), ...(programApi ? { UB_TEST_NOTION_API: programApi } : {}), ...(extraEnv ?? {}) };
   const started = scheduled ? { ...scheduledCommand({ dir, runDir, claude: bins.claude, server, brain: world.brain, env, traceFile, timeoutMs }), timeoutMs: timeoutMs + SCHEDULED_EXTRA_MS } : { command, env, traceFile, timeoutMs };
   const arrivals = timed ? await noteArrivals(traceFile) : null;
-  const ran = await launch({ cwd, prompt, errFile, ...started }).finally(() => { if (tmp) rmSync(tmp, { recursive: true, force: true }); });
+  let ran, testing = null;
+  try {
+    ran = await launch({ cwd, prompt, errFile, ...started });
+    if (scheduleTest && !ran.timedOut) {
+      const left = Math.min(TEST_MS, started.timeoutMs - ran.ms);
+      const tested = await launch({ cwd, prompt: "", errFile: join(dir, "schedule-test.err.txt"), ...scheduleTestCommand({ started, home: world.home, dir }), timeoutMs: Math.max(1_000, left) });
+      testing = { ...scheduleTestResult(dir), cut: tested.timedOut && left < TEST_MS, ms: tested.ms };
+    }
+  } finally { if (tmp) rmSync(tmp, { recursive: true, force: true }); }
   if (arrivals) writeFileSync(join(dir, TIMES_FILE), `${JSON.stringify(await arrivals.stop())}\n`);
   const leftovers = agent === "claude" ? dropSandboxLeftovers(world.brain) : [];
   const raw = readFileSync(traceFile, "utf8");
@@ -213,20 +221,28 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   if (agent === "codex" && !parsed.reply && existsSync(replyFile)) parsed.reply = readFileSync(replyFile, "utf8");
 
   const aliases = [...new Set([world.brain, realpathSync(world.brain)])];
-  const { calls, warnings, privateText, found, route } = judgeTrace({ parsed, agent, cwd, home: world.home, brain: world.brain, aliases, servers: [...(notion ? ["notion"] : []), ...Object.keys(others)], programGuard: Boolean(programApi) });
+  const judged = (trace) => judgeTrace({ parsed: trace, agent, cwd, home: world.home, brain: world.brain, aliases, servers: [...(notion ? ["notion"] : []), ...Object.keys(others)], programGuard: Boolean(programApi) });
+  const { calls, warnings, privateText, found, route } = judged(parsed);
+  if (testing?.parsed) {
+    const second = judged(testing.parsed);
+    found.push(...second.found);
+    warnings.push(...second.warnings);
+    privateText.push(...second.privateText);
+  }
   const problems = found.map((p) => p.problem);
   const guard = guardLogOf(callsFile);
   const scheduledRun = scheduled ? scheduledResult(dir) : null;
-  const timedOut = ran.timedOut || scheduledRun?.timed_out === true;
+  const timedOut = ran.timedOut || scheduledRun?.timed_out === true || testing?.cut === true;
   const missing = noAnswer(parsed, ran);
   const unavailable = agentUnavailable({ reply: parsed.reply, error: parsed.error, answered: !missing || (timedOut && Boolean(parsed.reply?.trim())), stderr: existsSync(errFile) ? readFileSync(errFile, "utf8").slice(-2000) : "" });
   const error = unavailable ? `agent unavailable: ${unavailable}` : timedOut ? `timed out after ${Math.round(timeoutMs / 1000)} s` : missing;
   const session = {
-    agent: parsed.agent, models: parsed.models, prompt, cwd, exit: ran.exit, timed_out: timedOut, ms: ran.ms, error, ...(unavailable ? { unavailable } : {}), reply: parsed.reply,
+    agent: parsed.agent, models: parsed.models, prompt, cwd, exit: ran.exit, timed_out: timedOut, ms: ran.ms + (testing?.ms ?? 0), error, ...(unavailable ? { unavailable } : {}), reply: parsed.reply,
     isolation: { problems, mcp_servers: parsed.init?.mcp_servers ?? null, skills: parsed.init?.skills ?? null },
     notion: { mcp_calls: route.calls.length, refused_in_trace: route.calls.filter((c) => c.error).length, too_large_in_trace: tooLargeOf(parsed), guard },
     ...(connected ? { connectors: connectorCallsOf(connectorCalls), helpers: helpersOf(parsed), mailBodies: mailBodiesOf(parsed) } : {}),
     ...(scheduledRun ? { scheduled: scheduledRun } : {}),
+    ...(testing ? { schedule_test: { result: testing.result, refused: testing.refused, reply: testing.parsed?.reply ?? null } } : {}),
     warnings, private_text: privateText, usage: parsed.usage, sandbox_leftovers_removed: leftovers,
     calls: calls.map((c) => ({ id: c.id, tool: c.tool, kind: c.kind, reason: c.reason, input: c.input })),
   };

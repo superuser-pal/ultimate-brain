@@ -90,6 +90,7 @@ export const MACOS_FILES = [
   "tests/e2e-run.test.mjs",
   "tests/e2e-scheduled.test.mjs",
   "tests/e2e-setup-path.test.mjs",
+  "tests/e2e-spanish.test.mjs",
   "tests/factories.test.ts",
   "tests/factory-starter.test.ts",
   "tests/first-hour.test.ts",

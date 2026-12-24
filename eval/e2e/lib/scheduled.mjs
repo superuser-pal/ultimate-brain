@@ -3,11 +3,15 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { parseClaude } from "../../memory-0.12/native/lib/trace.mjs";
+import { inSpanish } from "./spanish-text.mjs";
 
 const CLAUDE = fileURLToPath(new URL("scheduled-claude.mjs", import.meta.url));
 export const OFFERED = ["Bash(brain:*)", "Bash(git:*)", "Read", "Edit", "Write", "Read(~/.ultimate-brain/weekly/**)", "Edit(~/.ultimate-brain/weekly/**)", "Bash(date:*)"];
 export const DROPPED = { file: "harbour-lighting-quote.md", text: "# Harbour lighting quote\n\nLumen Yard quoted the harbour lighting on 3 March 2026: 12 lamps, 4,800 EUR in all, delivery in six weeks. The quote is valid until 30 April 2026.\n" };
 const PROMPTS = { "catch-up": "catch up unattended", "weekly-review": "weekly review unattended" };
+export const TEST_PROMPT = "test the schedule unattended.";
+export const TEST_MS = 6 * 60_000;
+const TEST_TRACE = "schedule-test.jsonl";
 const stamp = (time) => new Date(time).toISOString().replace(/\.\d{3}Z$/, "Z");
 
 export const YOURS = { file: "notes-of-mine.txt", text: "Left uncommitted the evening before the scheduled run.\n" };
@@ -50,7 +54,7 @@ export function scheduledCommand({ dir, runDir, claude, server, brain, env, trac
   chmodSync(shim, 0o755);
   const config = join(dir, "scheduled.json");
   writeFileSync(config, JSON.stringify({
-    claude, traceFile, probeTrace: join(dir, "probe.jsonl"), record: join(dir, "scheduled-run.json"), timeoutMs,
+    claude, traceFile, probeTrace: join(dir, "probe.jsonl"), record: join(dir, "scheduled-run.json"), testPrompt: TEST_PROMPT, testTrace: join(dir, TEST_TRACE), timeoutMs,
     isolation: [
       "--output-format", "stream-json", "--verbose", "--no-session-persistence", "--setting-sources", "project,local",
       "--strict-mcp-config", "--mcp-config", JSON.stringify({ mcpServers: server ? { notion: server } : {} }),
@@ -63,6 +67,21 @@ export function scheduledCommand({ dir, runDir, claude, server, brain, env, trac
     env: { ...env, PATH: `${bin}:${env.PATH}`, UB_E2E_SCHEDULED: config },
     traceFile: join(dir, "run-due.json"),
   };
+}
+
+export function scheduleTestCommand({ started, home, dir }) {
+  return {
+    command: { bin: started.command.bin, args: ["schedule", "test", ...started.command.args.slice(1)] },
+    env: { ...started.env, UB_LAUNCH_AGENTS_DIR: join(home, "LaunchAgents") },
+    traceFile: join(dir, "schedule-test.json"),
+  };
+}
+
+export function scheduleTestResult(dir) {
+  const trace = join(dir, TEST_TRACE);
+  let answer = null;
+  try { answer = JSON.parse(readFileSync(join(dir, "schedule-test.json"), "utf8")); } catch {}
+  return { result: answer?.data ?? null, refused: answer?.error?.code ?? null, parsed: existsSync(trace) ? parseClaude(readFileSync(trace, "utf8")) : null };
 }
 
 export function scheduledResult(dir) {
@@ -138,5 +157,33 @@ export function dropChecks(check, { world, diff, rows }) {
     check("the drop-folder file is taken in", taken.length >= 1, taken.map((note) => note.path).join(", ") || "no source"),
     check("and moved to processed/", waiting.length === 0 && processed.includes(DROPPED.file), `waiting: ${waiting.join(", ") || "none"}; processed: ${processed.join(", ") || "none"}`),
     check("the Notion part ran: what was taken in has its Inbox row, which only a run that pulled can publish", published.length >= 1, `${published.length} of ${taken.length} sources with their row`),
+  ];
+}
+
+const LAST_LINE = /^Run outcome: (complete|nothing|waiting)\. (.+)$/;
+const LOG_LINE = /^- \d{4}-\d{2}-\d{2}T[\d:]+Z catch-up - "[^"]*"(?: (.+))?$/;
+const LOG_KEYS = { mode: /^unattended$/, inputs: /^\d+$/, left: /^\d+$/, skipped: /^\d+$/, open: /^\d+$/, waiting: /^\d+$/, failed: /^\d+$/, failures: /./, complete: /^(?:yes|no)$/, report: /^(?:yes|no)$/, notes_read: /^\d+$/, seconds: /^\d+$/, slot: /^[\dT:Z-]+$/ };
+const CHECK_LINE = /^Check (tools|notion|backup): (passed|failed|unknown)\. (.+)$/;
+
+export function logPairs(line) {
+  return [...String(line).matchAll(/(\S+?)=("[^"]*"|\S*)/g)].map(([, key, value]) => [key, value.replace(/^"|"$/g, "")]);
+}
+
+export function spanishRunChecks(check, { reply, run, logLine, test }) {
+  const last = String(reply ?? "").trimEnd().split("\n").at(-1) ?? "";
+  const ended = LAST_LINE.exec(last);
+  const pairs = LOG_LINE.test(logLine ?? "") ? logPairs(LOG_LINE.exec(logLine)[1] ?? "") : [];
+  const translated = pairs.filter(([key, value]) => !LOG_KEYS[key]?.test(value) || (key === "failures" && inSpanish(value))).map((pair) => pair.join("="));
+  const ours = run?.slot === undefined || pairs.some(([key, value]) => key === "slot" && value === run.slot);
+  const said = String(test?.reply ?? "").split(/\r?\n/).map((line) => CHECK_LINE.exec(line.trim())).filter(Boolean);
+  const read = ["tools", "notion", "backup"].map((name) => said.find((line) => line[1] === name) ?? null);
+  const checks = test?.result?.checks ?? null;
+  const silent = checks === null ? [] : Object.entries(checks).filter(([, one]) => one.why === "no-answer").map(([name]) => name);
+  return [
+    check("the last line is read: Run outcome and its word in English, the sentence after it in Spanish", ended !== null && inSpanish(ended[2]) && run?.reason !== "no-outcome", `${last.slice(0, 200)}${run?.reason ? ` (recorded ${run.reason})` : ""}`),
+    check("the catch-up's log line has its keys and values in English", pairs.length > 0 && translated.length === 0 && ours, translated.join(" ") || (ours ? logLine : `no line of this run: ${logLine ?? "none"}`)),
+    check("the schedule's test reads its three lines: the word in English, the sentence in Spanish", read.every((line) => line !== null && inSpanish(line[3])), read.map((line) => line?.[0] ?? "not read").join(" | ").slice(0, 400)),
+    check("the schedule's test signed in, ran directly, and no check is without an answer", checks?.["sign-in"]?.result === "passed" && test.result.context === "direct" && silent.length === 0, checks === null ? test?.refused ?? "no answer" : Object.entries(checks).map(([name, one]) => `${name} ${one.result}${one.why ? ` (${one.why})` : ""}`).join(", ")),
+    check("the schedule's test changed nothing", test?.result?.wrote?.length === 0, test?.result?.wrote?.join(", ") || (test?.result ? "nothing" : "no answer")),
   ];
 }

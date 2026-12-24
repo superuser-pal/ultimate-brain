@@ -10,7 +10,7 @@ import { madeUpNotion } from "../notion-trial/lib/made-up.mjs";
 import { build } from "../reference-brain/build.mjs";
 import { placeholderPage } from "../reference-brain/ids.mjs";
 import { placeholderDatabases } from "../reference-brain/link.mjs";
-import { CORE, expectedText, expectedTime, nameOf, sessionsIn } from "./lib/core.mjs";
+import { CORE, expectedText, expectedTime, nameOf, sessionsIn, wholeTime } from "./lib/core.mjs";
 import { scenarios } from "./lib/scenarios.mjs";
 import { latestMigration } from "./lib/space.mjs";
 import { buildReferenceWorld, contextOf, prepareSession } from "./run.mjs";
@@ -56,7 +56,7 @@ async function main() {
   const out = mkdtempSync(join(tmpdir(), "ub-rehearse-"));
   try {
     const failed = (await rehearse({ out, pkg: installPackage(out, a.package), sessions: a.sessions, say: console.log })).filter((r) => r.error);
-    console.log(`${a.sessions.length - failed.length} of ${a.sessions.length} preparations work. The live test takes ${expectedText(expectedTime(a.sessions))}, and it stops by itself at ${CORE.limit_minutes}.`);
+    console.log(`${a.sessions.length - failed.length} of ${a.sessions.length} preparations work. The live test takes ${expectedText(expectedTime(a.sessions))}, and it stops by itself at ${CORE.limit_minutes}.${a.sessions === CORE.sessions ? ` With ${wholeTime().what}, ${wholeTime().beside} minutes run by hand, the whole is ${wholeTime().minutes}.` : ""}`);
     return failed.length ? 1 : 0;
   } finally { rmSync(out, { recursive: true, force: true }); }
 }

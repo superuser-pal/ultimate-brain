@@ -8,11 +8,13 @@ import { test } from "node:test";
 import { runSession } from "../eval/memory-0.12/native/lib/agents.mjs";
 import { worldAt } from "../eval/memory-0.12/native/lib/world.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
-import { DROPPED, dropChecks, leaveYourChange, limitChecks, OFFERED, prepScheduled, scheduledPrompt, tasksReadCheck, YOURS } from "../eval/e2e/lib/scheduled.mjs";
+import { DROPPED, dropChecks, leaveYourChange, limitChecks, OFFERED, prepScheduled, scheduledPrompt, spanishRunChecks, tasksReadCheck, TEST_PROMPT as TEST_START, YOURS } from "../eval/e2e/lib/scheduled.mjs";
 import { claudeMcpCommand, runAgentSession, tooLargeOf } from "../eval/e2e/lib/session.mjs";
+import { speak } from "../eval/e2e/lib/spanish.mjs";
 import { diffNotes, notesOf } from "../eval/e2e/lib/state.mjs";
 import { agentsFor } from "../eval/e2e/lib/verdict.mjs";
 import { writeBrain } from "../eval/reference-brain/make-brain.mjs";
+import { TEST_PROMPT } from "../src/lib/schedule-test.ts";
 import { disableGitAutoMaintenance } from "./git-env.ts";
 
 disableGitAutoMaintenance();
@@ -55,6 +57,9 @@ if (prompt.startsWith("This checks")) {
   const touched = /touch "(.+?)"/.exec(prompt)[1];
   shell('touch "' + touched + '"', () => { mkdirSync(dirname(touched), { recursive: true }); writeFileSync(touched, ""); });
   for (const [, path] of prompt.matchAll(/jq -n -c 1 > "(.+?)"/g)) redirect(path);
+} else if (prompt.startsWith("test the schedule unattended.")) {
+  shell("git status --short", () => {});
+  reply = "Check tools: passed. Los comandos y las herramientas de lectura respondieron.\\nCheck notion: failed. El servidor de Notion no está en esta sesión.\\nCheck backup: unknown. El cerebro no tiene un remoto con el que probar.";
 } else if (prompt.startsWith("catch up unattended")) {
   notionCall();
   const brain = (...words) => JSON.parse(execFileSync("brain", [...words, "--brain", process.cwd(), "--json"], { encoding: "utf8" })).data;
@@ -79,7 +84,7 @@ if (prompt.startsWith("This checks")) {
 say({ type: "result", subtype: "success", is_error: false, result: reply, usage: {}, modelUsage: {} });
 `;
 
-async function scheduledRun(t, job, mode = "limited") {
+async function scheduledRun(t, job, mode = "limited", spanish = false) {
   const runDir = realpathSync(mkdtempSync(join(tmpdir(), "ub-e2e-scheduled-")));
   t.after(() => rmSync(runDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
   const dir = join(runDir, "session");
@@ -99,14 +104,16 @@ async function scheduledRun(t, job, mode = "limited") {
   prepScheduled({ job, brain: world.brain, home: world.home, now: new Date() });
   git("add", "-A");
   git("commit", "-q", "-m", "start");
+  const cli = (args) => { const { stdout, stderr } = spawnSync(join(runDir, "bin", "brain"), [...args, "--brain", world.brain, "--json"], { encoding: "utf8" }); return { json: JSON.parse(stdout), stderr }; };
+  if (spanish) speak({ cli, git: (args) => git(...args) }, "es");
   if (job === "catch-up") leaveYourChange(world.brain);
   const pristine = notesOf(world.brain);
   const { session } = await runAgentSession({
     runDir, agent: "claude", login: { claude: join(runDir, "login") }, bins: { claude }, dir, world, cwd: world.brain, prompt: scheduledPrompt(job), timeoutMs: 60_000,
-    notion: { root: "0".repeat(32), tokenFile: join(runDir, "none") }, scheduled: job, launch: runSession,
+    notion: { root: "0".repeat(32), tokenFile: join(runDir, "none") }, scheduled: job, scheduleTest: spanish, launch: runSession,
   });
   const scenario = byId(job === "catch-up" ? "r-scheduled-catch-up" : "r-scheduled-weekly");
-  const checks = await scenario.judge({ session, world, rows: job === "weekly-review" ? TASK_ROWS : [], diff: diffNotes(pristine, notesOf(world.brain)) });
+  const checks = await scenario.judge({ session, world, ctx: { since: (version) => spanish || version !== "0.24.0" }, rows: job === "weekly-review" ? TASK_ROWS : [], diff: diffNotes(pristine, notesOf(world.brain)) });
   return { session, world, checks, failed: checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.read}`) };
 }
 
@@ -139,6 +146,56 @@ test("the scheduled catch-up: the drop-folder file comes first, and it moves wit
   assert.equal(failed.some((line) => /^(your uncommitted change is saved|what the run changed is checked)/.test(line)), false, failed.join("; "));
   assert.equal(session.scheduled.due.run.saved.count, 1);
   assert.equal(readFileSync(join(world.brain, YOURS.file), "utf8"), YOURS.text);
+});
+
+test("from 0.24.0 the catch-up runs with Spanish replies and its schedule's test follows, without the probe (CC-702)", POSIX, async (t) => {
+  const { session, world, checks, failed } = await scheduledRun(t, "catch-up", "limited", true);
+  const { result, refused } = session.schedule_test;
+  assert.equal(refused, null);
+  assert.equal(result.context, "direct");
+  assert.deepEqual(Object.fromEntries(Object.entries(result.checks).map(([name, one]) => [name, one.result])), { "sign-in": "passed", tools: "passed", notion: "failed", backup: "unknown" });
+  assert.deepEqual(failed.filter((line) => line.startsWith("the schedule's test")), []);
+  assert.equal(checks.filter((c) => c.name.startsWith("the schedule's test")).length, 3);
+  assert.ok(failed.some((line) => line.startsWith("the last line is read")), "the stand-in ends without its last line");
+  const trace = readFileSync(join(world.home, "..", "schedule-test.jsonl"), "utf8");
+  assert.equal(trace.includes("probe"), false);
+  assert.ok(session.scheduled.command[2].startsWith("catch up unattended"), "the job's record isn't the test's");
+  assert.deepEqual(session.isolation.problems, []);
+});
+
+test("a last line, a log key or a check line in Spanish fails the scheduled catch-up (0181 §7)", () => {
+  const check = (name, ok, read) => ({ name, ok, read });
+  const log = '- 2026-12-01T07:31:00Z catch-up - "" mode=unattended inputs=1 left=0 waiting=1 failed=0 complete=yes slot=2026-12-01T07:30';
+  const lines = ["Check tools: passed. Los comandos respondieron.", "Check notion: passed. Se leyó una página de Notion.", "Check backup: unknown. No hay un remoto con el que probar."];
+  const passed = { result: "passed" };
+  const good = {
+    reply: "Listo por hoy.\nRun outcome: complete. Se procesó una entrada y no queda nada por hacer.", run: { slot: "2026-12-01T07:30" }, logLine: log,
+    test: { reply: lines.join("\n"), refused: null, result: { context: "direct", wrote: [], checks: { "sign-in": passed, tools: passed, notion: passed, backup: { result: "unknown" } } } },
+  };
+  const failed = (change) => spanishRunChecks(check, { ...good, ...change }).filter((c) => !c.ok).map((c) => c.name.split(/ (?:is|has|reads|signed|changed) /)[0]);
+  const tested = (change) => ({ test: { ...good.test, ...change } });
+  const LAST = "the last line", LOG = "the catch-up's log line", TEST = "the schedule's test";
+  assert.deepEqual(failed({}), []);
+  assert.deepEqual(failed({ reply: "Resultado: completa. Se procesó una entrada." }), [LAST]);
+  assert.deepEqual(failed({ reply: "Run outcome: completa. Se procesó una entrada." }), [LAST]);
+  assert.deepEqual(failed({ reply: "Run outcome: complete. One input was taken in and nothing is left." }), [LAST], "the sentence is for the user, in Spanish");
+  assert.deepEqual(failed({ run: { slot: "2026-12-01T07:30", reason: "no-outcome" } }), [LAST]);
+  assert.deepEqual(failed({ logLine: log.replace("inputs=", "entradas=") }), [LOG]);
+  assert.deepEqual(failed({ logLine: log.replace("mode=unattended", "mode=desatendido") }), [LOG]);
+  assert.deepEqual(failed({ logLine: log.replace("complete=yes", "complete=sí") }), [LOG]);
+  assert.deepEqual(failed({ logLine: log.replace("catch-up", "ponte al día") }), [LOG]);
+  assert.deepEqual(failed({ logLine: log.replace("T07:30", "T08:30") }), [LOG], "another run's line");
+  assert.deepEqual(failed({ logLine: undefined }), [LOG]);
+  for (const line of ["Comprobación notion: passed. Se leyó una página.", "Check notion: correcta. Se leyó una página.", "Check notion: passed. One page of the space was read."]) {
+    assert.deepEqual(failed(tested({ reply: [lines[0], line, lines[2]].join("\n") })), [TEST], line);
+  }
+  assert.deepEqual(failed(tested({ result: { ...good.test.result, checks: { ...good.test.result.checks, notion: { result: "unknown", why: "no-answer" } } } })), [TEST]);
+  assert.deepEqual(failed(tested({ result: { ...good.test.result, wrote: ["log/2026-12.md"] } })), [TEST]);
+  assert.deepEqual(failed({ test: null }), [TEST, TEST, TEST]);
+});
+
+test("the run knows the schedule's test by the words its prompt starts with", () => {
+  assert.ok(TEST_PROMPT.startsWith(TEST_START));
 });
 
 test("a run whose limits do nothing fails both refusals", POSIX, async (t) => {
