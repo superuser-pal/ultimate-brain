@@ -2,6 +2,7 @@ import type { Warning } from "./command.ts";
 import { countsOf, failuresOf, isComplete } from "./inputs-counts.ts";
 import { lastTouched, readLedgers, updateLedger, type Ledger } from "./inputs-ledger.ts";
 import { catchUpSlot } from "./run-slot.ts";
+import { inputsLogTexts } from "../text/schedule.ts";
 
 type Pair = [string, string];
 
@@ -37,8 +38,7 @@ export function unattendedPairs(given: readonly Pair[], ledger: Ledger | undefin
   ];
 }
 
-export const LEDGER_MISSING: Warning = { code: "LEDGER_MISSING", message: "This run has no ledger of its inputs: the line has the counts as given, and complete=no" };
-const LEDGER_NOT_CLOSED: Warning = { code: "LEDGER_NOT_CLOSED", message: "The line is written, but the run's ledger couldn't be marked as logged. Don't log this run again" };
+export const LEDGER_MISSING: Warning = { code: "LEDGER_MISSING", get message() { return inputsLogTexts().no_ledger; } };
 
 export async function markLogged(root: string, id: string): Promise<Warning[]> {
   for (let tries = 0; tries < MARK_TRIES; tries += 1) {
@@ -50,5 +50,5 @@ export async function markLogged(root: string, id: string): Promise<Warning[]> {
       return [];
     } catch {}
   }
-  return [LEDGER_NOT_CLOSED];
+  return [{ code: "LEDGER_NOT_CLOSED", message: inputsLogTexts().not_closed }];
 }

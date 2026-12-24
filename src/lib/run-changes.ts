@@ -8,6 +8,8 @@ import { JOB_NAMES, type Job } from "./schedule.ts";
 import { checkOf } from "./searchable.ts";
 import { answerNote, contextFor, loadSuppressions, titleWithheld } from "./suppressions.ts";
 import { git } from "./upgrade-git.ts";
+import { staysEnglish } from "../text/language.ts";
+import { runChangesTexts } from "../text/schedule.ts";
 
 export type Shown = "whole" | "withheld" | "id" | "gone";
 export type Undo = "remove" | "restore" | "cleanup" | "changed-since";
@@ -133,7 +135,7 @@ async function readHistory(root: string, inWindow: (time: number) => boolean): P
   const commits: Commit[] = [];
   const later: Commit[] = [];
   if (head !== null && head.trim() !== "") {
-    const log = await readText(root, ["log", "--format=%H %ct %P", "HEAD"]);
+    const log = await readText(root, ["log", staysEnglish("--format=%H %ct %P"), "HEAD"]);
     if (log === null) return null;
     let seenRun = false;
     for (const line of log.split("\n").filter(Boolean)) {
@@ -234,33 +236,40 @@ function shownAs(note: Note | undefined, failClosed: boolean, context: ReturnTyp
   return { shown: "whole", title: kept.attributes.title };
 }
 
-const JOB_WORDS: Record<string, string> = { "catch-up": "catch-up", "weekly-review": "weekly review" };
-const UNDO_WORDS: Record<Undo, string> = {
-  remove: "can be removed: the run made it",
-  restore: "can be put back as it was before the run",
-  cleanup: "brain cleanup undo",
-  "changed-since": "changed after the run: look at it in a session",
-};
-
 function noteWords(note: { type: string | null; id: string | null; title?: string | null; shown?: Shown }): string {
-  const title = note.title === null || note.title === undefined ? "" : ` "${note.title}"`;
-  return `${note.type} ${note.id}${title}${note.shown === "withheld" ? ", title withheld" : ""}`;
+  const say = runChangesTexts();
+  const title = note.title === null || note.title === undefined ? "" : say.quoted(note.title);
+  return say.note(String(note.type), String(note.id), title, note.shown === "withheld");
+}
+
+function undoWords(note: ChangedNote): string {
+  const { how } = runChangesTexts();
+  return `${noteWords({ type: note.type, id: note.id })}: ${note.undo === "cleanup" ? `${how.cleanup} ${note.proposal}` : how[note.undo]}`;
+}
+
+function pageWords(page: WrittenPage): string {
+  if (page.what !== "note") return runChangesTexts().written(page.what === "minutes", String(page.page));
+  return `${noteWords({ ...page, shown: page.page === null ? "withheld" : "id" })}${page.page === null ? "" : `: ${page.page}`}`;
 }
 
 export function runChangesLines(changes: RunChanges): string[] {
+  const say = runChangesTexts();
   const run = changes.run;
-  if (run === null) return ["No scheduled run is recorded on this computer yet."];
+  if (run === null) return [say.none];
+  const jobs: Readonly<Record<string, string>> = say.jobs;
   const reason = typeof run.reason === "string" ? ` (${run.reason})` : "";
-  const lines = [`The ${JOB_WORDS[String(run.job)] ?? String(run.job)} for ${String(run.slot).slice(0, 16).replace("T", " ")} (${String(run.id)}): ${String(run.outcome)}${reason}.`];
-  if (changes.git === "unreadable") lines.push("Git couldn't be read, so what the run committed isn't known.");
+  const lines = [say.run(jobs[String(run.job)] ?? String(run.job), String(run.slot).slice(0, 16).replace("T", " "), String(run.id), String(run.outcome), reason)];
+  if (changes.git === "unreadable") lines.push(say.git_unreadable);
   const section = (heading: string, items: string[]) => { if (items.length > 0) lines.push(`${heading}:`, ...items.map((item) => `  - ${item}`)); };
   const notes = changes.notes ?? [];
-  section("Notes changed", notes.map((note) => `${note.change} ${noteWords(note)}`));
-  section("Notion pages written", changes.pages.map((page) => page.what === "note" ? `${noteWords({ ...page, shown: page.page === null ? "withheld" : "id" })}${page.page === null ? "" : `: ${page.page}`}` : `${page.what === "minutes" ? "minutes on" : "meeting row"} ${page.page}`));
-  section("Questions left", (changes.questions ?? []).map((question) => `proposal ${question.id}: ${question.status}`));
-  section("Not taken in", (changes.left ?? []).map((input) => `${input.kind} ${input.id} from ${input.place}: ${input.state}${input.reason === null ? "" : ` (${input.reason})`}`).concat((changes.failed_places ?? []).map((place) => `${place}: couldn't be read`)));
-  section("To undo", notes.map((note) => `${note.type} ${note.id}: ${note.undo === "cleanup" ? `${UNDO_WORDS.cleanup} ${note.proposal}` : UNDO_WORDS[note.undo]}`).concat(changes.pages.length > 0 ? ["Notion pages: the brain doesn't undo them; Notion keeps each page's history"] : []));
-  const nothing = notes.length === 0 && changes.pages.length === 0 && (changes.questions ?? []).length === 0 && (changes.left ?? []).length === 0 && (changes.failed_places ?? []).length === 0;
-  if (nothing && changes.git === "read") lines.push("It changed nothing.");
+  const questions = changes.questions ?? [];
+  const left = changes.left ?? [];
+  const places = changes.failed_places ?? [];
+  section(say.notes, notes.map((note) => say.changed(note.change, noteWords(note))));
+  section(say.pages, changes.pages.map(pageWords));
+  section(say.questions, questions.map((question) => say.question(question.id, question.status)));
+  section(say.left, [...left.map((input) => say.input(input.kind, input.id, input.place, input.state, input.reason)), ...places.map(say.place_unread)]);
+  section(say.undo, [...notes.map(undoWords), ...(changes.pages.length > 0 ? [say.pages_undo] : [])]);
+  if ([notes, changes.pages, questions, left, places].every((list) => list.length === 0) && changes.git === "read") lines.push(say.nothing);
   return lines;
 }
