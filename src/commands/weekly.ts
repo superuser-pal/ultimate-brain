@@ -31,12 +31,15 @@ import { computeClaims, nextCursor, titleChanges, type Claim } from "../lib/week
 import { refusalsSince } from "../lib/skill-refusals.ts";
 import { readDeliveryHistory } from "../lib/memory-deliveries.ts";
 import { computePlan, correctionCursor, titlesSince, windowOf, type PlanData } from "../lib/weekly-plan.ts";
-import { buildRow, localProblems, MAX_WORDS, movedBody, nextState, recordProblems, renderBody, unmatchedLine, weeklyTitle, type RecordInput } from "../lib/weekly-record.ts";
+import { buildRow, localProblems, MAX_WORDS, movedBody, nextState, notionNames, recordProblems, renderBody, unmatchedLine, weeklyTitle, writtenIn, type RecordInput } from "../lib/weekly-record.ts";
 import { waitingProposals } from "../lib/proposals.ts";
 import { findTidyItems } from "../lib/tidy.ts";
 import { computeSelection, selectProblems, type SelectInput, type Selection } from "../lib/weekly-select.ts";
 import { emptyState, handoffPaths, isoWeek, localDate, mondayOf, readState, serializeState, STATE_PATH } from "../lib/weekly-state.ts";
+import { optionShown, spaceLanguage } from "../lib/space-names.ts";
 import { Workspace } from "../lib/workspace.ts";
+import { language, staysEnglish } from "../text/language.ts";
+import { weeklyTexts } from "../text/weekly.ts";
 import { readSnapshot } from "./assistant.ts";
 
 function validated<T>(def: string, value: unknown): T {
@@ -105,8 +108,8 @@ export const weeklyPlanCommand: Command = {
       data: summary,
       warnings: leftOutCounts(scanned.problems),
       human: data.quiet
-        ? `${data.week}: quiet, nothing to write.\n`
-        : `${data.week}: ${data.changes.length} changes, ${shown} findings to consider, ${data.clusters.length} clusters to judge${data.clusters_left.length > 0 ? ` (${data.clusters_left.length} beyond the budget)` : ""}.\n`,
+        ? weeklyTexts().command.quiet(data.week)
+        : weeklyTexts().command.planned(data.week, data.changes.length, shown, data.clusters.length, data.clusters_left.length),
     };
   },
 };
@@ -121,7 +124,7 @@ export const weeklySelectCommand: Command = {
   async run({ args, brain, environment }) {
     const raw = validated<Partial<SelectInput> & { input_hash?: string; judged: SelectInput["judged"] }>("selectInput", await readJsonInput(args.options.input as string | undefined, "weekly select"));
     const files = handoffPaths(brain!.root, environment.homeDirectory ?? homedir());
-    const plan = raw.plan ?? await readHandoff<PlanData>(files.plan, "plan", raw.input_hash!, "plan", "run brain weekly plan again");
+    const plan = raw.plan ?? await readHandoff<PlanData>(files.plan, "plan", raw.input_hash!, "plan", staysEnglish("run brain weekly plan again"));
     const input: SelectInput = { plan, judged: raw.judged };
     const { notes } = await scanNotes(brain!.root);
     const byId = new Map(withShownProposals(notes, contextFor(notes, requireSuppressions(brain!.root))).map((note) => [note.id, note]));
@@ -129,7 +132,7 @@ export const weeklySelectCommand: Command = {
     const data = computeSelection(input, byId, readState(brain!.root));
     await saveHandoff(files.selection, data);
     const part = (letter: string) => data.items.filter((item) => item.part === letter).length;
-    return { data, human: `${part("A")} actions, ${part("C")} doubtful items, ${part("T")} session items, ${data.queued.length} queued, coverage ${data.coverage}.\n` };
+    return { data, human: weeklyTexts().command.selected(part("A"), part("C"), part("T"), data.queued.length, data.coverage) };
   },
 };
 
@@ -148,8 +151,8 @@ export const weeklyRecordCommand: Command = {
       ? rest as RecordInput
       : {
           ...rest,
-          plan: await readHandoff<PlanData>(files.plan, "plan", hash, "plan", "run brain weekly plan and select again"),
-          selection: await readHandoff<Selection>(files.selection, "selection", hash, "selection", "run brain weekly select again"),
+          plan: await readHandoff<PlanData>(files.plan, "plan", hash, "plan", staysEnglish("run brain weekly plan and select again")),
+          selection: await readHandoff<Selection>(files.selection, "selection", hash, "selection", staysEnglish("run brain weekly select again")),
         };
     const current = readState(brain!.root);
     requireAgreed(brain!.root);
@@ -165,7 +168,7 @@ export const weeklyRecordCommand: Command = {
     const get = (id: string) => workspace.get(id);
     const previous = current?.weeks[input.plan.week]?.row ?? {};
     const context = contextFor(workspace.notes, requireSuppressions(brain!.root));
-    const row = buildRow(input, previous, (item) => item.proposal ?? proposals.get(item.key)!, get, namedNotes(workspace.notes, context), local, (id) => shownProposal(get(id)!, workspace, context), current?.weeks[input.plan.week]?.expectations ?? {});
+    const row = buildRow(input, previous, (item) => item.proposal ?? proposals.get(item.key)!, get, namedNotes(workspace.notes, context), local, (id) => shownProposal(get(id)!, workspace, context), current?.weeks[input.plan.week]?.expectations ?? {}, notionNames(brain!.config));
     const setWeekly = (id: string, value: string | null) => {
       const note = workspace.get(id);
       if (note === undefined || note.attributes.status !== "pending") return;
@@ -184,7 +187,7 @@ export const weeklyRecordCommand: Command = {
       ...(environment.hostname === undefined ? {} : { host: environment.hostname }),
     });
     const unmatched = nameUnmatched(workspace, input.plan);
-    const rendered = renderBody(input, row, waiting, byPath, runProblemLine(attention.warnings), unmatched, keyLayerLine(await keyLayerSummary(brain!, now, { toCarry: true })));
+    const rendered = renderBody(input, row, waiting, byPath, runProblemLine(attention.warnings), unmatched, keyLayerLine(await keyLayerSummary(brain!, now, { toCarry: true })), (status) => optionShown(spaceLanguage(brain!.config), "inbox", "Brain Status", status));
     assertNoProblems(rendered.problems);
     if (rendered.words > MAX_WORDS) throw new BrainError("WEEKLY_TOO_LONG", `Your week is ${rendered.words} words, over ${MAX_WORDS} (the header, the to-dos and link targets not counted): shorten In short, Highlights and Focus first`);
 
@@ -207,14 +210,14 @@ export const weeklyRecordCommand: Command = {
     let path: string;
     if (existing !== undefined) {
       const document = workspace.edit(existing);
-      Object.assign(document.attributes, fields, { window: { from: (document.attributes.window as { from: string } | undefined)?.from ?? plan.window.from, to: plan.window.to }, updated: date });
+      Object.assign(document.attributes, fields, writtenIn(existing.body) === language() ? {} : { title: weeklyTitle(monday) }, { window: { from: (document.attributes.window as { from: string } | undefined)?.from ?? plan.window.from, to: plan.window.to }, updated: date });
       document.body = `\n${rendered.body}`;
       workspace.save(existing.path, document);
       id = existing.id;
       path = existing.path;
     } else {
       id = generateId("vw", workspace.ids());
-      path = `reports/${monday}-weekly-review.md`;
+      path = staysEnglish(`reports/${monday}-weekly-review.md`);
       if (workspace.exists(path)) assertNoProblems([{ pointer: "/plan/report", message: `${path} exists but the state doesn't name it: plan again, or run brain lint` }]);
       workspace.write(path, serializeNewFile({ id, type: "view", title: weeklyTitle(monday), view_kind: "weekly_review", ...fields, created: date, updated: date }, rendered.body));
     }
@@ -249,7 +252,7 @@ export const weeklyRecordCommand: Command = {
     await rm(files.selection, { force: true });
     return {
       data: { id, path, week: plan.week, coverage, counts, changed: [...result.created, ...result.changed].sort(compareCodePoints), moved },
-      human: `${existing === undefined ? "wrote" : "rewrote"} ${path}: ${counts.actions} actions, ${counts.doubtful} doubtful, ${row.U.length} cleaned, coverage ${coverage}.\n`,
+      human: weeklyTexts().command.recorded(existing === undefined, path, counts.actions, counts.doubtful, row.U.length, coverage),
     };
   },
 };
@@ -317,7 +320,7 @@ export const weeklyCorrectionsListCommand: Command = {
     const next = offset + limit < claims.length ? offset + limit : null;
     return {
       data: { claims: page, total: claims.length, offset, next_offset: next },
-      human: claims.length === 0 ? "No correction checks are queued.\n" : `${claims.length} correction check${claims.length === 1 ? "" : "s"} queued; showing ${page.length} from ${offset}.\n`,
+      human: claims.length === 0 ? weeklyTexts().command.no_corrections : weeklyTexts().command.corrections(claims.length, page.length, offset),
     };
   },
 };
@@ -354,7 +357,7 @@ export const weeklyCorrectionsDoneCommand: Command = {
     await appendLog(brain!.root, now, [{ op: "weekly-corrections", id: "-", title: "", pairs: [["finished", finished.length], ["open", open.length]] as const }]);
     return {
       data: { finished, open, checked_on: corrections.checked_on },
-      human: `${finished.length} correction check${finished.length === 1 ? "" : "s"} finished, ${open.length} still queued.\n`,
+      human: weeklyTexts().command.corrections_done(finished.length, open.length),
     };
   },
 };
@@ -389,7 +392,7 @@ export const weeklyMarkCheckedCommand: Command = {
     await appendLog(brain!.root, now, [{ op: "weekly-checked", id: "-", title: "", pairs: [["marked", marked.length], ["refused", refused.length], ["dropped", dropped.length]] as const }]);
     return {
       data: { marked, refused, dropped },
-      human: `${marked.length} draft${marked.length === 1 ? "" : "s"} marked checked${refused.length === 0 ? "" : `, ${refused.length} refused`}${dropped.length === 0 ? "" : `, ${dropped.length} mark${dropped.length === 1 ? "" : "s"} dropped`}.\n`,
+      human: weeklyTexts().command.marked(marked.length, refused.length, dropped.length),
     };
   },
 };
@@ -407,7 +410,7 @@ export const weeklyCheckedCommand: Command = {
     const checked = Object.entries(kept).map(([id, mark]) => ({ id, marked_at: mark.marked_at }));
     return {
       data: { checked, lost },
-      human: checked.length === 0 && lost.length === 0 ? "No draft is marked checked.\n" : `${checked.length} checked draft${checked.length === 1 ? "" : "s"}${lost.length === 0 ? "" : `; ${lost.length} mark${lost.length === 1 ? "" : "s"} lost`}.\n`,
+      human: checked.length === 0 && lost.length === 0 ? weeklyTexts().command.none_checked : weeklyTexts().command.checked(checked.length, lost.length),
     };
   },
 };

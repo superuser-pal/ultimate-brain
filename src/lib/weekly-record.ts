@@ -6,21 +6,24 @@ import { compareCodePoints, type Note } from "./notes.ts";
 import type { LocalNotes } from "./reach.ts";
 import { pastTitle } from "./tidy.ts";
 import { nextCursor } from "./weekly-corrections.ts";
-import { HELD_ITEM, type ShownAttributes, type ShownProposal } from "./proposal-read.ts";
+import { heldItem, type ShownAttributes, type ShownProposal } from "./proposal-read.ts";
 import { correctionCursor, taskUrl, type CarryEntry, type PlanData } from "./weekly-plan.ts";
 import { CAPS, type Item, type Selection } from "./weekly-select.ts";
 import { addDays, isoWeek, KEEP_SHOWN_WEEKS, KEEP_WEEKS, localDate, mondayOf, mondayOfWeek, weeksBetween, hashOf, type ExpectationSlot, type RowSlot, type WeeklyState } from "./weekly-state.ts";
-import { additionBlocks, expectationQuestion, shortDate, type Block } from "./weekly-additions.ts";
+import { additionBlocks, expectationQuestion, type Block } from "./weekly-additions.ts";
+import { DAY_MONTH, clock, dayMonth, dayMonthYear, dayRange, weekdayDay } from "../text/dates.ts";
+import { inLanguage, LANGUAGES, staysEnglish, type Language } from "../text/language.ts";
+import { weeklyTexts } from "../text/weekly.ts";
+import { readPattern, said, WEEKLY, WEEKLY_LABELS } from "../text/words.ts";
+import { optionShown, propertyName, spaceLanguage } from "./space-names.ts";
 
 export const MAX_WORDS = 450;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const LABELS = ["Decided", "Changed", "Open", "Answered", "Next"];
+const LABELS = Object.keys(WEEKLY_LABELS) as Array<keyof typeof WEEKLY_LABELS>;
 const HIGHLIGHTS = 6;
 const DONE_LINES = 6;
 const FOCUS_LINES = 3;
 const LINE_CHARS = 200;
-const DATED = new RegExp(`\\b\\d{1,2} (${MONTHS.join("|")})\\b|\\b\\d{4}-\\d{2}-\\d{2}\\b`);
+const DATED = new RegExp(`\\b${DAY_MONTH}\\b|\\b\\d{4}-\\d{2}-\\d{2}\\b`);
 const NOTION_PAGE = /^https:\/\/www\.notion\.so\/[0-9a-f]{32}$/;
 
 export interface Cleaned { proposal: string; tidy: string; title: string; commit: string }
@@ -29,26 +32,20 @@ export interface RecordInput {
   in_short: string; highlights: string[]; focus_first: string[]; cleaned: Cleaned[];
   mode: "attended" | "unattended"; publish: boolean; failures: string[]; notes_read: number; seconds: number;
 }
-export const NOTHING_NEW = "- Nothing new this week.";
-export const NO_PROBLEM = "- No overdue, stalled or blocked work.";
+const inEither = (line: string | undefined, text: "nothing_new" | "no_problem"): boolean => LANGUAGES.some((each) => weeklyTexts.all[each][text] === line);
 
-export function dayMonthYear(date: string): string {
-  const [year, month, day] = date.split("-").map(Number) as [number, number, number];
-  return `${day} ${MONTHS[month - 1]} ${year}`;
+export const CLEAN_UP_HEADING = new RegExp(`^## ${readPattern(WEEKLY.clean_up)}$`, "m");
+
+export function writtenIn(body: string): Language {
+  const lines = new Set(body.split("\n"));
+  return LANGUAGES.find((each) => lines.has(`## ${WEEKLY.clean_up[each]}`)) ?? "en";
 }
 
-export function weeklyTitle(monday: string): string {
-  const sunday = addDays(monday, 6);
-  const [y1, m1, d1] = monday.split("-").map(Number) as [number, number, number];
-  const [y2, m2, d2] = sunday.split("-").map(Number) as [number, number, number];
-  const range = y1 !== y2 ? `${d1} ${MONTHS[m1 - 1]} ${y1}–${d2} ${MONTHS[m2 - 1]} ${y2}` : m1 !== m2 ? `${d1} ${MONTHS[m1 - 1]}–${d2} ${MONTHS[m2 - 1]} ${y2}` : `${d1}–${d2} ${MONTHS[m2 - 1]} ${y2}`;
-  return `Weekly review · ${range}`;
-}
+export const weeklyTitle = (monday: string): string => weeklyTexts().title(dayRange(monday, addDays(monday, 6)));
 
 function localStamp(timestamp: string): string {
   const at = new Date(timestamp);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${WEEKDAYS[at.getDay()]} ${at.getDate()} ${MONTHS[at.getMonth()]} ${pad(at.getHours())}:${pad(at.getMinutes())}`;
+  return `${weekdayDay(at)} ${clock(at)}`;
 }
 
 export function recordProblems(input: RecordInput, now: Date, current: WeeklyState | null, notes: ReadonlyMap<string, Note>, publishAuto: boolean): InputProblem[] {
@@ -78,7 +75,7 @@ export function recordProblems(input: RecordInput, now: Date, current: WeeklySta
   const planned = new Map((plan.additions?.expectations ?? []).map((entry) => [entry.key, entry]));
   selection.items.forEach((item, index) => {
     if (item.expectation === undefined) return;
-    const at = `/selection/items/${index}/expectation`;
+    const at = staysEnglish(`/selection/items/${index}/expectation`);
     const entry = planned.get(item.key);
     const question = notes.get(item.expectation.question);
     const page = (value: unknown) => String(value ?? "").replaceAll("-", "").toLowerCase();
@@ -108,7 +105,7 @@ export function recordProblems(input: RecordInput, now: Date, current: WeeklySta
 
 export function localProblems(input: RecordInput, notes: ReadonlyMap<string, Note>, local: LocalNotes): InputProblem[] {
   if (local.none) return [];
-  const stays = "a note that stays on your computer (reach: local)";
+  const stays = staysEnglish("a note that stays on your computer (reach: local)");
   const about = (id: string | null): boolean => id !== null && local.names(notes.get(id)?.raw ?? "");
   const { week_state: _state, report: _report, ...plan } = input.plan;
   return [
@@ -126,13 +123,25 @@ export interface Row { A: RowLine[]; C: RowLine[]; U: RowLine[]; slots: Record<s
 
 const clip = (text: string, room: number): string => (text.length <= room ? text : `${text.slice(0, Math.max(1, room - 1)).trimEnd()}…`);
 const titleOf = (get: (id: string) => Note | undefined, id: unknown): string => String(get(String(id))?.attributes.title ?? id);
-const quote = (text: string) => `"${text}"`;
 
 export const NOTION_PROPERTY: Readonly<Record<string, string>> = { status: "Status", due: "Due", project: "Project", area: "Area", archived: "Archived" };
 
-export function notionValueWords(property: string, value: unknown, notes: readonly Note[]): string {
-  if (value === null || value === undefined || (Array.isArray(value) && value.length === 0)) return "none";
-  if (typeof value === "boolean") return value ? "yes" : "no";
+export interface NotionNames { property: (database: string, key: string) => string; value: (database: string, key: string, value: string) => string }
+
+export function notionNames(config: Readonly<Record<string, unknown>>): NotionNames {
+  const space = spaceLanguage(config);
+  const english = (key: string) => NOTION_PROPERTY[key] ?? key;
+  const tasks = isRecord(config.notion) && isRecord(config.notion.tasks) && isRecord(config.notion.tasks.properties) ? config.notion.tasks.properties : {};
+  return {
+    property: (database, key) => space !== "en" && database === "tasks" && typeof tasks[key] === "string" && tasks[key] !== "" ? tasks[key] : propertyName(space, database, english(key)),
+    value: (database, key, value) => optionShown(space, database, english(key), value),
+  };
+}
+
+export function notionValueWords(property: string, value: unknown, notes: readonly Note[], shown: (value: string) => string = (text) => text): string {
+  const words = weeklyTexts().change;
+  if (value === null || value === undefined || (Array.isArray(value) && value.length === 0)) return words.none;
+  if (typeof value === "boolean") return value ? words.yes : words.no;
   if (Array.isArray(value)) {
     const titles: string[] = [];
     let unknown = 0;
@@ -140,52 +149,56 @@ export function notionValueWords(property: string, value: unknown, notes: readon
       const title = notes.find((note) => note.attributes.notion === page)?.attributes.title;
       if (typeof title === "string" && title !== "") titles.push(title); else unknown += 1;
     }
-    if (unknown > 0) titles.push(unknown === 1 ? "a page not in the brain" : `${unknown} pages not in the brain`);
+    if (unknown > 0) titles.push(words.unknown_pages(unknown));
     return titles.join(", ");
   }
   if (property === "due" && typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return dayMonthYear(value);
-  return String(value);
+  return shown(String(value));
 }
 
-function notionChangeText(a: Record<string, unknown>, notes: readonly Note[]): string {
-  const page = String(a.page_title ?? "the page");
+function notionChangeText(a: Record<string, unknown>, notes: readonly Note[], names: NotionNames): string {
+  const words = weeklyTexts().change;
+  const page = String(a.page_title ?? words.the_page);
   const property = String(a.property);
   const after = a.value_after;
   const empty = after === null || (Array.isArray(after) && after.length === 0);
   switch (property) {
-    case "status": return `Set ${page} ${String(after)}`;
-    case "archived": return `${after === true ? "Archive" : "Unarchive"} ${page}`;
-    case "due": return empty ? `Clear the due date of ${page}` : `Set the due date of ${page} to ${notionValueWords(property, after, notes)}`;
-    default: return empty ? `Clear the ${property} of ${page}` : `Set the ${property} of ${page} to ${notionValueWords(property, after, notes)}`;
+    case "status": return words.status(page, names.value(String(a.database), property, String(after)));
+    case "archived": return words.archived(page, after === true);
+    case "due": return empty ? words.clear_due(page) : words.set_due(page, notionValueWords(property, after, notes));
+    default: return empty ? words.clear(property, page) : words.set(property, page, notionValueWords(property, after, notes));
   }
 }
 
 const isPlacement = (a: Record<string, unknown>): boolean => typeof a.finding === "string" && a.finding.startsWith("no_area:");
 
-export function changeText(a: ShownAttributes, get: (id: string) => Note | undefined, notes: readonly Note[] = []): string {
+export function changeText(a: ShownAttributes, get: (id: string) => Note | undefined, notes: readonly Note[] = [], names: NotionNames = notionNames({})): string {
+  const words = weeklyTexts().change;
   const target = titleOf(get, a.target);
-  if (isPlacement(a) && a.kind === "set_field") return `Put ${quote(target)} in ${titleOf(get, a.after)}`;
-  if (isPlacement(a) && a.kind === "notion_change") return `Put ${quote(String(a.page_title ?? "the page"))} in ${notionValueWords(String(a.property), a.value_after, notes)}`;
+  if (isPlacement(a) && a.kind === "set_field") return words.put_in(target, titleOf(get, a.after));
+  if (isPlacement(a) && a.kind === "notion_change") return words.put_in(String(a.page_title ?? words.the_page), notionValueWords(String(a.property), a.value_after, notes));
   switch (a.kind) {
-    case "new_task": return `Add the next step ${quote(String(a.task_title))} to ${target}`;
-    case "notion_change": return notionChangeText(a, notes);
-    case "new_item": return `Draft a Document on ${String(isRecord(a.note) ? a.note.title : a.title)}`;
-    case "merge": return `Merge ${quote(target)} into ${quote(titleOf(get, a.merge_into))}`;
+    case "new_task": return words.new_task(String(a.task_title), target);
+    case "notion_change": return notionChangeText(a, notes, names);
+    case "new_item": return words.new_item(String(isRecord(a.note) ? a.note.title : a.title));
+    case "merge": return words.merge(target, titleOf(get, a.merge_into));
     case "set_field": {
       const value = typeof a.after === "string" && get(a.after) !== undefined ? titleOf(get, a.after) : JSON.stringify(a.after);
-      return a.field === "area" || a.field === "domain" ? `Move ${target} to ${value}` : `Set ${target}'s ${String(a.field)} to ${value}`;
+      return a.field === "area" || a.field === "domain" ? words.move(target, value) : words.set_field(target, String(a.field), value);
     }
-    case "update_fact": return `Set ${target}'s ${String(a.field).replace(/^facts\./, "").replaceAll("_", " ")} to ${quote(String(a.after))}`;
-    case "add_to_note": return `Add to ${target}: ${quote(String(a.content ?? "").split("\n").find((line) => line.trim() !== "")?.replace(/^\s*[-*]\s+/, "") ?? "")}`;
+    case "update_fact": return words.set_fact(target, String(a.field).replace(/^facts\./, "").replaceAll("_", " "), String(a.after));
+    case "add_to_note": return words.add_to(target, String(a.content ?? "").split("\n").find((line) => line.trim() !== "")?.replace(/^\s*[-*]\s+/, "") ?? "");
     default: return String(a.title ?? a.kind);
   }
 }
 
 function cleanedReason(tidy: string): string {
-  return ({ pair_half: "one side of a pair was missing", moved_link: "its file was renamed", repeated_value: "a value was listed twice", exact_duplicate: "same title and text", stale_draft: "never reviewed, nothing links to it" } as Record<string, string>)[tidy] ?? "a mechanical fix";
+  const { other, ...reasons } = weeklyTexts().item.cleaned;
+  return (reasons as Record<string, string>)[tidy] ?? other;
 }
 
-export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, proposalOf: (item: Item) => string, get: (id: string) => Note | undefined, notes: readonly Note[], local: LocalNotes, read: (id: string) => ShownProposal, previousExpectations: Record<string, ExpectationSlot> = {}): Row {
+export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, proposalOf: (item: Item) => string, get: (id: string) => Note | undefined, notes: readonly Note[], local: LocalNotes, read: (id: string) => ShownProposal, previousExpectations: Record<string, ExpectationSlot> = {}, notion: NotionNames = notionNames({})): Row {
+  const say = weeklyTexts().item;
   const names = new Map(notes.map((note) => [note.id, note]));
   const { selection, plan } = input;
   const reports = (id: string) => posix.relative("reports", get(id)?.path ?? "");
@@ -206,7 +219,7 @@ export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, 
       const kept = Object.entries(previousExpectations).find(([, slot]) => slot.question === question && slot.task === task && slot.due === due)?.[0];
       const label = kept ?? `A${(highest.A = (highest.A ?? 0) + 1)}`;
       const note = get(question);
-      const text = expectationQuestion(`[${clip(event, 120)}](${taskUrl(task)})`, shortDate(due), clip(check, 120));
+      const text = expectationQuestion(`[${clip(event, 120)}](${taskUrl(task)})`, dayMonth(due), clip(check, 120));
       row.A.push({ label, proposal: "", text: `${label} · ${text}` });
       row.expectations[label] = { question, task, due, version: hashOf(note?.raw ?? ""), ...(kept !== undefined && previousExpectations[kept]!.handled !== undefined ? { handled: previousExpectations[kept]!.handled } : {}), ...(kept !== undefined && previousExpectations[kept]!.note !== undefined ? { note: previousExpectations[kept]!.note } : {}) };
       continue;
@@ -214,7 +227,7 @@ export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, 
     const proposal = proposalOf(item);
     const { attributes: a, held } = read(proposal);
     const label = labelOf(item.part, proposal);
-    const what = held ? HELD_ITEM : changeText(a, (id) => names.get(id), notes);
+    const what = held ? heldItem() : changeText(a, (id) => names.get(id), notes, notion);
     if (item.part === "A") {
       const why = String(a.why ?? item.because).split("\n")[0]!.replace(/\.$/, "");
       const room = LINE_CHARS - `- [ ] ${label} · `.length;
@@ -222,9 +235,9 @@ export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, 
       row.A.push({ label, proposal, text: `${label} · ${shortWhat} (${clip(why, room - shortWhat.length - 3)})` });
     } else {
       const reason = isPlacement(a) && a.why !== undefined ? ` (${clip(String(a.why ?? "").split("\n")[0]!.replace(/\.$/, ""), 80)})` : "";
-      const advice = held ? "" : ` · recommended: yes${reason}`;
-      const tail = `${advice} · [Show the change]()`;
-      row.C.push({ label, proposal, text: `${label} · ${clip(what, LINE_CHARS - `- [ ] ${label} · `.length - tail.length)}${advice} · [Show the change](${reports(proposal)})` });
+      const advice = held ? "" : say.recommended(reason);
+      const tail = say.show(advice, "");
+      row.C.push({ label, proposal, text: say.show(`${label} · ${clip(what, LINE_CHARS - `- [ ] ${label} · `.length - tail.length)}${advice}`, reports(proposal)) });
     }
     row.slots[label] = { proposal, base: [] };
   }
@@ -235,9 +248,9 @@ export function buildRow(input: RecordInput, previous: Record<string, RowSlot>, 
   for (const proposal of [...new Set(cleaned)]) {
     const { attributes: a, held } = read(proposal);
     const label = labelOf("U", proposal);
-    const tail = " · tick to undo";
+    const tail = say.undo;
     const reason = ` (${cleanedReason(String(a.tidy))})`;
-    row.U.push({ label, proposal, text: `${label} · ${clip(held ? HELD_ITEM : pastTitle(String(a.title ?? proposal)), LINE_CHARS - `- [ ] ${label} · `.length - reason.length - tail.length)}${reason}${tail}` });
+    row.U.push({ label, proposal, text: `${label} · ${clip(held ? heldItem() : pastTitle(String(a.title ?? proposal)), LINE_CHARS - `- [ ] ${label} · `.length - reason.length - tail.length)}${reason}${tail}` });
     row.slots[label] = { proposal, base: [] };
   }
   const admitted = new Set(selection.items.map((item) => item.proposal).filter((id): id is string => id !== null));
@@ -261,34 +274,36 @@ export function unmatchedLine(named: readonly NamedUnmatched[], left: number): s
     const name = nameless === null ? `[${String(note.attributes.title ?? note.id)}](${path})` : nameless === "title" ? `[${note.type} ${note.id}](${path})` : `${note.type} ${note.id}`;
     return `${name} (${fields.join(", ")})`;
   });
-  const rest = left === 0 ? "" : ` ${left} more note${left === 1 ? " waits" : "s wait"} for the next review.`;
-  return `**Changed without your yes:** ${parts.join("; ")}.${rest} If a change is yours, say *that change is mine* in Claude Code or Codex.`;
+  return weeklyTexts().week.unmatched(parts.join("; "), left);
 }
 
 export interface Rendered { body: string; header: string[]; problems: InputProblem[]; words: number }
 
 function refusalLine(refusals: readonly SkillRefusal[]): string[] {
   if (refusals.length === 0) return [];
-  const named = refusals.map(({ skill, count }) => `${skill} (${count === 1 ? "once" : `${count} times`})`).join(", ");
-  return [`**Skills you tried to change:** ${named}. To keep a change, say *make ${refusals[0]!.skill} my own* in Claude Code or Codex.`];
+  const say = weeklyTexts().week;
+  const named = refusals.map(({ skill, count }) => say.refused(skill, count)).join(", ");
+  return [say.refusals(named, refusals[0]!.skill)];
 }
 
-export function renderBody(input: RecordInput, row: Row, waiting: number, byPath: ReadonlyMap<string, Note>, runLine: string | null = null, unmatched: string | null = null, keyLayer: string | null = null): Rendered {
+export function renderBody(input: RecordInput, row: Row, waiting: number, byPath: ReadonlyMap<string, Note>, runLine: string | null = null, unmatched: string | null = null, keyLayer: string | null = null, statusName: (status: "New" | "Ready") => string = (status) => status): Rendered {
+  const { header: head, week: say } = weeklyTexts();
+  const bold = (word: keyof typeof WEEKLY) => `**${said(WEEKLY[word])}**`;
   const { plan, selection } = input;
   const problems: InputProblem[] = [];
   const monday = mondayOf(plan.local_date);
-  const since = plan.window.first ? "first review, last 7 days" : `changes since ${localStamp(plan.window.from)}`;
-  const line1 = `Week of ${dayMonthYear(monday)} · ${since} · ${plan.notion === "live" ? "Notion read live" : "Notion not read: brain only"}`;
+  const since = plan.window.first ? head.first : head.since(localStamp(plan.window.from));
+  const line1 = head.line(dayMonthYear(monday), since, plan.notion === "live");
   const total = plan.changes.length;
   const notShown = plan.changes.filter((change) => !change.bullet);
-  const byLabel = LABELS.map((label) => [label, notShown.filter((change) => change.kind === label.toLowerCase()).length] as const).filter(([, n]) => n > 0);
+  const byLabel = LABELS.map((label) => [label, notShown.filter((change) => change.kind === label).length] as const).filter(([, n]) => n > 0);
   const partial = selection.omitted.clusters.length + selection.omitted.correction_targets;
-  const partialLine = partial > 0 ? `Partial: ${partial} check${partial === 1 ? "" : "s"} not done (budget); they come first next week.` : "";
+  const partialLine = partial > 0 ? head.partial(partial) : "";
   const line2 = [
-    plan.window.days > 14 ? `${plan.window.days} days since the last review.` : "",
-    `Covered: ${total} change${total === 1 ? "" : "s"} from ${plan.inputs.meetings} meeting${plan.inputs.meetings === 1 ? "" : "s"} and ${plan.inputs.sources} source${plan.inputs.sources === 1 ? "" : "s"}.`,
-    notShown.length > 0 ? `${notShown.length} not shown: ${byLabel.map(([label, n]) => `${n} ${label.toLowerCase()}`).join(", ")}.` : "",
-    selection.earlier_open > 0 ? `${selection.earlier_open} more item${selection.earlier_open === 1 ? "" : "s"} wait from earlier weeks.` : "",
+    plan.window.days > 14 ? head.days(plan.window.days) : "",
+    head.covered(total, plan.inputs.meetings, plan.inputs.sources),
+    notShown.length > 0 ? head.not_shown(notShown.length, byLabel.map(([label, n]) => head.kinds[label](n)).join(", ")) : "",
+    selection.earlier_open > 0 ? head.earlier(selection.earlier_open) : "",
     partialLine,
   ].filter((part) => part !== "").join(" ");
 
@@ -309,17 +324,22 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
   else if ((inShort.match(/[.!?](\s|$)/g) ?? []).length > 2) problems.push({ pointer: "/in_short", message: "is at most two sentences" });
   linkProblems(inShort, "/in_short");
 
-  const nothingNew = input.highlights.length === 1 && input.highlights[0] === NOTHING_NEW;
+  const nothingNew = input.highlights.length === 1 && inEither(input.highlights[0], "nothing_new");
   if (!nothingNew) {
-    if (input.highlights.length === 0) problems.push({ pointer: "/highlights", message: `is at least one bullet, or ${NOTHING_NEW}` });
+    if (input.highlights.length === 0) problems.push({ pointer: "/highlights", message: `is at least one bullet, or ${weeklyTexts().nothing_new}` });
     if (input.highlights.length > HIGHLIGHTS) problems.push({ pointer: "/highlights", message: `holds at most ${HIGHLIGHTS} bullets` });
+    const labels = LABELS.map((each) => said(WEEKLY_LABELS[each]));
+    let labelled: Language | undefined;
     let last = -1;
     input.highlights.forEach((line, index) => {
       const pointer = `/highlights/${index}`;
-      const label = /^- \*\*([A-Za-z]+):\*\*/.exec(line)?.[1];
-      const at = label === undefined ? -1 : LABELS.indexOf(label);
-      if (at === -1) { problems.push({ pointer, message: `must start - **<${LABELS.join("|")}>:**` }); return; }
-      if (at < last) problems.push({ pointer, message: `${label} comes after ${LABELS[last]}: the labels go ${LABELS.join(", ")}` });
+      const label = /^- \*\*(\p{L}+):\*\*/u.exec(line)?.[1];
+      const at = label === undefined ? -1 : LABELS.findIndex((each) => LANGUAGES.some((language) => WEEKLY_LABELS[each][language] === label));
+      if (at === -1) { problems.push({ pointer, message: `must start - **<${labels.join("|")}>:**` }); return; }
+      const written = LANGUAGES.find((language) => WEEKLY_LABELS[LABELS[at]!][language] === label)!;
+      if (labelled !== undefined && written !== labelled) problems.push({ pointer, message: `${label} is in another language than the labels before it: use ${labels.join(", ")}` });
+      labelled ??= written;
+      if (at < last) problems.push({ pointer, message: `${label} comes after ${WEEKLY_LABELS[LABELS[last]!][written]}: the labels go ${LABELS.map((each) => WEEKLY_LABELS[each][written]).join(", ")}` });
       last = Math.max(last, at);
       if (!/\]\(/.test(line)) problems.push({ pointer, message: "cites no note or task: every bullet links what it rests on" });
       if (!DATED.test(line)) problems.push({ pointer, message: "carries no date: every bullet says when (its freshness)" });
@@ -328,51 +348,48 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
   }
 
   const focus = input.focus_first;
-  if (!(focus.length === 1 && focus[0] === NO_PROBLEM)) {
-    if (focus.length < 1 || focus.length > FOCUS_LINES) problems.push({ pointer: "/focus_first", message: `holds 1 to ${FOCUS_LINES} numbered lines, or ${NO_PROBLEM}` });
+  if (!(focus.length === 1 && inEither(focus[0], "no_problem"))) {
+    if (focus.length < 1 || focus.length > FOCUS_LINES) problems.push({ pointer: "/focus_first", message: `holds 1 to ${FOCUS_LINES} numbered lines, or ${weeklyTexts().no_problem}` });
     focus.forEach((line, index) => {
       if (!new RegExp(`^${index + 1}\\. \\S.*: \\S`).test(line) && !new RegExp(`^${index + 1}\\. \\S`).test(line)) problems.push({ pointer: `/focus_first/${index}`, message: `must be ${index + 1}. <subject>: <reason>` });
       linkProblems(line, `/focus_first/${index}`);
     });
   }
 
-  const short = (date: string) => dayMonthYear(date).replace(/ \d{4}$/, "");
   const done = plan.done.slice(0, DONE_LINES).map((entry) => entry.kind === "task"
-    ? `- [${entry.title}](${entry.url})${entry.project === null ? "" : ` (${entry.project})`}, done ${short(entry.date)}.`
-    : `- [${entry.title}](${entry.url}) (project), Done ${short(entry.date)}.`);
-  if (plan.done.length > DONE_LINES) done.push(`${plan.done.length - DONE_LINES} more done.`);
+    ? say.done_task(entry.title, entry.url, entry.project, dayMonth(entry.date))
+    : say.done_project(entry.title, entry.url, dayMonth(entry.date)));
+  if (plan.done.length > DONE_LINES) done.push(say.more_done(plan.done.length - DONE_LINES));
 
-  const shownOf = selection.items.filter((item) => item.shown_of !== undefined).map((item) => ` (${item.shown_of!.k} of ${item.shown_of!.size} shown)`).join("");
+  const shownOf = selection.items.filter((item) => item.shown_of !== undefined).map((item) => say.shown_of(item.shown_of!.k, item.shown_of!.size)).join("");
   const clarify = (selection.corrections ?? []).reduce((sum, entry) => sum + entry.clarify, 0);
-  const waitingLine = waiting > 0
-    ? `**Waiting for you:** ${waiting} decision${waiting === 1 ? " waits" : "s wait"} in the session${shownOf}: say *what needs my decision* in Claude Code or Codex.`
-    : "**Waiting for you:** nothing waits in the session.";
+  const waitingLine = waiting > 0 ? say.waiting(waiting, shownOf) : say.nothing_waits;
   const yourWeek = [
-    `**In short:** ${inShort}`, "",
-    "**Highlights**", ...input.highlights, "",
-    ...(done.length > 0 ? ["**Done this week**", ...done, ""] : []),
-    ...(row.A.length > 0 ? ["**Actions**", ...row.A.map((line) => `- [ ] ${line.text}`), ""] : []),
-    "**Focus first**", ...focus, "",
+    say.in_short(inShort), "",
+    bold("highlights"), ...input.highlights, "",
+    ...(done.length > 0 ? [bold("done_this_week"), ...done, ""] : []),
+    ...(row.A.length > 0 ? [bold("actions"), ...row.A.map((line) => `- [ ] ${line.text}`), ""] : []),
+    bold("focus_first"), ...focus, "",
     waitingLine,
-    ...(clarify > 0 ? [`${clarify} correction match${clarify === 1 ? " needs" : "es need"} clarification: say "weekly review corrections".`] : []),
+    ...(clarify > 0 ? [say.clarify(clarify)] : []),
     ...(partialLine !== "" ? [partialLine] : []),
     ...(unmatched === null ? [] : [unmatched]),
     ...refusalLine(plan.skill_refusals ?? []),
   ];
-  yourWeek.push(...fittedBlocks(plan.additions === undefined ? [] : additionBlocks(plan.additions), wordCount(yourWeek.filter((line) => !line.startsWith("- [ ] ")).join("\n"))));
+  yourWeek.push(...fittedBlocks(plan.additions === undefined ? [] : additionBlocks(plan.additions, statusName), wordCount(yourWeek.filter((line) => !line.startsWith("- [ ] ")).join("\n"))));
   const itemKeys = new Set(selection.items.map((item) => item.key));
   const unplaced = plan.findings.filter((finding) => finding.signal === "no_area" && !itemKeys.has(finding.key) && finding.repetition.pending === null).length;
-  const needsPlace = unplaced === 0 ? [] : ["**Needs a place**", `- ${unplaced} ${unplaced === 1 ? "row has" : "rows have"} no Area and no one Area I can suggest: say *place them* in Claude Code or Codex.`];
+  const needsPlace = unplaced === 0 ? [] : [bold("needs_a_place"), say.unplaced(unplaced)];
   const parts = [
-    row.U.length > 0 ? ["**Already cleaned**", ...row.U.map((line) => `- [ ] ${line.text}`)] : [],
-    row.C.length > 0 ? ["**For you to tick**", ...row.C.map((line) => `- [ ] ${line.text}`)] : [],
+    row.U.length > 0 ? [bold("already_cleaned"), ...row.U.map((line) => `- [ ] ${line.text}`)] : [],
+    row.C.length > 0 ? [bold("for_you_to_tick"), ...row.C.map((line) => `- [ ] ${line.text}`)] : [],
     needsPlace,
   ].filter((part) => part.length > 0);
-  const cleanUp = parts.length === 0 ? ["- Nothing to clean up this week."] : parts.flatMap((part, index) => (index === 0 ? part : ["", ...part]));
+  const cleanUp = parts.length === 0 ? [say.nothing_to_clean] : parts.flatMap((part, index) => (index === 0 ? part : ["", ...part]));
   const labels = [...row.A, ...row.C, ...row.U].map((line) => line.label);
   if (new Set(labels).size !== labels.length) problems.push({ pointer: "/selection/items", message: "a label is used twice" });
   for (const line of cleanUp) if (line.replace(/\]\([^)]*\)/g, "]()").length > LINE_CHARS) problems.push({ pointer: "/cleaned", message: `a Clean-up line is over ${LINE_CHARS} characters` });
-  const sections = ["## Your week", ...yourWeek, "", "## Clean-up", ...cleanUp];
+  const sections = [`## ${said(WEEKLY.your_week)}`, ...yourWeek, "", `## ${said(WEEKLY.clean_up)}`, ...cleanUp];
   const header = [line1, line2, runLine, keyLayer].filter((line): line is string => line !== null);
   const body = `${header.join("\n")}\n\n${sections.join("\n")}\n`;
   return { body, header, problems, words: wordCount(yourWeek.filter((line) => !line.startsWith("- [ ] ")).join("\n")) };
@@ -383,7 +400,7 @@ export function fittedBlocks(blocks: readonly Block[], used: number): string[] {
   const out: string[] = [];
   let words = used;
   let omitted = 0;
-  const left = (n: number) => `**Not shown:** ${n} more notice${n === 1 ? " waits" : "s wait"} for the session: ask about this week's review in Claude Code or Codex.`;
+  const left = (n: number) => weeklyTexts().week.not_shown(n);
   for (const [index, block] of blocks.entries()) {
     const text = lines(block);
     const cost = wordCount(text.join("\n"));
@@ -399,8 +416,10 @@ export function wordCount(text: string): number {
   return text.replace(/\]\(\s*<?[^)\s>]+>?\s*\)/g, "]").split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token)).length;
 }
 
+const OFFERED = new Set([WEEKLY.actions, WEEKLY.for_you_to_tick].flatMap((word) => LANGUAGES.map((each) => `**${word[each]}**`)));
+
 export function movedBody(body: string, labels: ReadonlySet<string>, week: string, actions: number, cleanUp: number): string {
-  const moved = `Moved to Week of ${dayMonthYear(mondayOfWeek(week))}: ${actions} action${actions === 1 ? "" : "s"} and ${cleanUp} clean-up item${cleanUp === 1 ? "" : "s"}.`;
+  const moved = inLanguage(writtenIn(body), () => weeklyTexts().week.moved(dayMonthYear(mondayOfWeek(week)), actions, cleanUp));
   const out: string[] = [];
   let placed = false;
   for (const line of body.split("\n")) {
@@ -408,7 +427,7 @@ export function movedBody(body: string, labels: ReadonlySet<string>, week: strin
     if (label !== undefined && labels.has(label)) { if (!placed) { out.push(moved); placed = true; } continue; }
     out.push(line);
   }
-  return out.filter((line, index) => !((line === "**Actions**" || line === "**For you to tick**") && !/^- \[[ xX]\] /.test(out[index + 1] ?? ""))).join("\n");
+  return out.filter((line, index) => !(OFFERED.has(line) && !/^- \[[ xX]\] /.test(out[index + 1] ?? ""))).join("\n");
 }
 
 export function nextState(current: WeeklyState, input: RecordInput, report: { id: string; path: string }, row: Row): WeeklyState {
