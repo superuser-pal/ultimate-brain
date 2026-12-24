@@ -67,6 +67,14 @@ export function queryTerms(value: string): string[] {
   return withCjkNgrams(value, queryWords);
 }
 
+export interface SearchLanguage {
+  terms: (question: string) => string[];
+  nameWords: (name: string) => string[];
+  stem: (word: string) => string;
+  groups: readonly (readonly string[])[];
+  whole: (term: string) => boolean;
+}
+
 export function queryTypes(value: string | undefined): ReadonlySet<QueryType> {
   if (value === undefined) return DEFAULT_TYPES;
   const types = value.split(",");
@@ -217,8 +225,8 @@ function stringsOf(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
-function matches(terms: readonly string[], token: string): boolean {
-  return isCjkTerm(token) ? terms.includes(token) : terms.some((term) => term.startsWith(token));
+function matches(terms: readonly string[], token: string, whole: (term: string) => boolean = isCjkTerm): boolean {
+  return whole(token) ? terms.includes(token) : terms.some((term) => term.startsWith(token));
 }
 
 function stringValue(value: unknown): string | null {
@@ -256,6 +264,8 @@ export function stem(word: string): string {
 function undouble(w: string): string {
   return /([b-df-hj-np-tv-z])\1$/.test(w) && !/(?:ll|ss|zz)$/.test(w) ? w.slice(0, -1) : w;
 }
+
+export const ENGLISH: SearchLanguage = { terms: queryTerms, nameWords: queryWords, stem, groups: VOCABULARY, whole: () => false };
 
 export interface UnresolvedSubject {
   id: string;
@@ -330,10 +340,10 @@ function links(note: Note): string[] {
 
 interface SubjectName { id: string; type: string; words: string[] }
 
-function subjectNames(searched: readonly Note[], norm: (term: string) => string): SubjectName[] {
+function subjectNames(searched: readonly Note[], norm: (term: string) => string, nameWords: (name: string) => string[]): SubjectName[] {
   return searched.filter((note) => SUBJECT_TYPES.has(note.type) && !titleWithheld(note)).flatMap((note) =>
     [...stringsOf([note.attributes.title]), ...stringsOf(note.attributes.aliases)]
-      .map((name) => [...new Set(queryWords(name).map(norm))]).filter((words) => words.length > 0)
+      .map((name) => [...new Set(nameWords(name).map(norm))]).filter((words) => words.length > 0)
       .map((words) => ({ id: note.id, type: note.type, words })));
 }
 
@@ -358,24 +368,26 @@ export function searchCandidates(
   context: QueryContext,
   eligible: (note: Note) => Note | null,
   snippetsFor: { first: number; carry?: CarriedText } = { first: 50 },
+  language: SearchLanguage = ENGLISH,
 ): { candidates: QueryCandidate[]; unresolved: Unresolved | null } {
   const searched = notes
     .filter((note) => types.has(note.type))
     .flatMap((note) => { const kept = eligible(note); return kept === null ? [] : [kept]; });
   const stems = new Map<string, string>();
-  const norm = (term: string): string => { let found = stems.get(term); if (found === undefined) { found = isCjkTerm(term) ? term : stem(term); stems.set(term, found); } return found; };
+  const norm = (term: string): string => { let found = stems.get(term); if (found === undefined) { found = isCjkTerm(term) ? term : language.stem(term); stems.set(term, found); } return found; };
+  const whole = (term: string): boolean => isCjkTerm(term) || language.whole(term);
   const groups = tokens.map((token) => {
     const own = norm(token);
     if (isCjkTerm(token)) return [own];
-    const group = VOCABULARY.find((words) => words.some((word) => norm(word) === own));
+    const group = language.groups.find((words) => words.some((word) => norm(word) === own));
     return group === undefined ? [own] : [...new Set([own, ...group.map(norm)])];
   });
-  const sums = bm25Index(searched.map(documentTerms), isCjkTerm, norm);
+  const sums = bm25Index(searched.map(documentTerms), whole, norm);
   const scores = sums(groups);
   const byId = new Map(searched.map((note) => [note.id, note]));
 
   const words = new Set(tokens.filter((token) => !isCjkTerm(token)).map(norm));
-  const names = subjectNames(searched, norm);
+  const names = subjectNames(searched, norm, language.nameWords);
   const named = names.filter((name) => name.words.every((word) => words.has(word)));
   const specific = named.filter((name) => !named.some((other) => other.words.length > name.words.length && name.words.every((word) => other.words.includes(word))));
   const resolved = [...new Set(specific.map((name) => name.id))];
@@ -400,7 +412,7 @@ export function searchCandidates(
   const ordered = belowSuperseders(ranked);
   const candidates = ordered.map((candidate, rank) => {
     const note = byId.get(candidate.id)!;
-    const shown = rank < snippetsFor.first ? { ...candidate, snippets: searchSnippets(note, terms, groups, norm, snippetsFor.carry) } : candidate;
+    const shown = rank < snippetsFor.first ? { ...candidate, snippets: searchSnippets(note, terms, groups, { norm, whole }, snippetsFor.carry) } : candidate;
     const confidence = note.type === "memory" ? note.attributes.confidence : undefined;
     return typeof confidence === "string" && CONFIDENCE.has(confidence) ? { ...shown, confidence } : shown;
   });
@@ -453,14 +465,16 @@ function unresolvedSubjects(searched: readonly Note[], byId: ReadonlyMap<string,
   return { subjects, more: found.length - subjects.length };
 }
 
-function searchSnippets(note: Note, terms: readonly string[], groups: readonly (readonly string[])[], norm: (term: string) => string, carry?: CarriedText): QuerySnippet[] {
+interface Matching { norm: (term: string) => string; whole: (term: string) => boolean }
+
+function searchSnippets(note: Note, terms: readonly string[], groups: readonly (readonly string[])[], by: Matching, carry?: CarriedText): QuerySnippet[] {
   const given = (text: string, cut: (text: string) => string): Omit<QuerySnippet, "line"> => {
     if (carry === undefined) return { text: cut(text) };
     const whole = carry(text, note.path);
     return { text: cut(whole), whole };
   };
-  const lineTerms = (text: string) => queryTerms(text).map(norm);
-  const hitWords = (words: readonly string[]) => terms.some((term) => matches(words, term));
+  const lineTerms = (text: string) => queryTerms(text).map(by.norm);
+  const hitWords = (words: readonly string[]) => terms.some((term) => matches(words, term, by.whole));
   const offset = note.raw.slice(0, note.raw.length - note.body.length).split(/\r?\n/).length;
   const facts: QuerySnippet[] = [];
   const kept = note.attributes.facts;
@@ -479,19 +493,19 @@ function searchSnippets(note: Note, terms: readonly string[], groups: readonly (
   const lines = note.body.split(/\r?\n/).flatMap((text, index) => {
     const words = lineTerms(text);
     if (!hitWords(words)) return [];
-    return [{ index, text, items: groups.filter((group) => group.some((term) => matches(words, term))).length }];
+    return [{ index, text, items: groups.filter((group) => group.some((term) => matches(words, term, by.whole))).length }];
   }).sort((a, b) => b.items - a.items || a.index - b.index);
   const factCount = Math.min(facts.length, lines.length > 0 ? 2 : 3);
   const body = lines.slice(0, 3 - factCount).sort((a, b) => a.index - b.index);
-  return [...facts.slice(0, factCount), ...body.map(({ index, text }) => ({ line: offset + index, ...given(text.trim(), (line) => around(line, terms, norm)) }))];
+  return [...facts.slice(0, factCount), ...body.map(({ index, text }) => ({ line: offset + index, ...given(text.trim(), (line) => around(line, terms, by)) }))];
 }
 
-function around(text: string, terms: readonly string[], norm: (term: string) => string): string {
+function around(text: string, terms: readonly string[], by: Matching): string {
   if (text.length <= 200) return text;
   const word = /[\p{L}\p{N}]+/gu;
   let start = 0;
   for (let m = word.exec(text); m !== null; m = word.exec(text)) {
-    if (terms.some((term) => matches(queryTerms(m![0]).map(norm), term))) { start = m.index; break; }
+    if (terms.some((term) => matches(queryTerms(m![0]).map(by.norm), term, by.whole))) { start = m.index; break; }
   }
   if (start + 200 <= text.length && start < 80) return `${text.slice(0, 199)}…`;
   let from = Math.max(0, start - 80);

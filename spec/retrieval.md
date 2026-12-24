@@ -49,7 +49,7 @@ Each is compared alone, then the smallest combinations of those that help (CC-20
 
 ### 4.1 The Spanish lists (0.24.0, CC-706)
 
-The second list is C2's, for a question judged Spanish only (cli/query.md §5.13 step 1b). Its bounds are C2's: at most 40 groups of at most 6 words, printed in full there, general business words only, no project, client, person or product name, and no word taken from a held-back or blind case (§5.6). The twelve months are apart from the 40. Each group says which of its words are Spanish. No stem is in two groups, so a word never has a group that hides another. §2 holds for these lists as for C2: they run after the projection, add no store, no cache and no dependency.
+The second list is C2's, for a question judged Spanish only (cli/query.md §5.13 step 1b). Its bounds: at most 40 groups, each of at most 6 Spanish and 6 English words (C2's limit, once per language), printed in full there, general business words only, no project, client, person or product name, and no word taken from a held-back or blind case (§5.6). The twelve months are apart from the 40. Each group says which of its words are Spanish. No stem is in two groups, so a word never has a group that hides another. §2 holds for these lists as for C2: they run after the projection, add no store, no cache and no dependency.
 
 **Not compared:** raising the limit, retries, embeddings, a persisted index, model expansion, any new dependency, and a map or rule that names a case's project, question or answer.
 
