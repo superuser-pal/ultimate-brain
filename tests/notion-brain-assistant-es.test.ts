@@ -249,3 +249,14 @@ test("a skill's line fits one Notion text item, and the prompt that builds the s
   assert.match(prompt, /\]\(\.\.\/es\/brain-assistant\.md\)/);
   assert.match(read("brain-assistant.md"), /\]\(es\/brain-assistant\.md\)/);
 });
+
+test("each Spanish skill name finds its skill from the session, as its English name does (spec/assistant.md §13)", () => {
+  const session = readFileSync(join(NOTION, "..", "brain", "ultimate-assistant", "references", "brain-assistant-skills.md"), "utf8");
+  const pairsRead = [...session.matchAll(/^\| (?!English)([^|]+) \| ([^|-][^|]*) \|$/gm)].map(([, en, es]) => [en, es]);
+  assert.deepEqual(pairsRead, ENGLISH.map((skill, index) => [skill.name, SPANISH[index]!.name]));
+  assert.match(session, /`<product\.path>\/notion\/es\/brain-assistant\.md`, section \*\*Habilidades\*\*, with `\*\*Descripción:\*\*`/);
+  assert.match(session, /whose title matches, in either language and whatever the space's/);
+  const file = read("es/brain-assistant.md");
+  assert.match(file, /^## Habilidades$/m);
+  for (const { name } of SPANISH) assert.match(file, new RegExp(`^### ${name}\\n\\*\\*Descripción:\\*\\* `, "m"), name);
+});

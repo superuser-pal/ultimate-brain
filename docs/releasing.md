@@ -88,6 +88,15 @@ Decision [0118](../decisions/0118-one-release-per-planned-set-the-reference-brai
 - Its tests on synthetic fixtures, CI and the reviewer's pass, as for every PR.
 - **No live Notion check of its own, and no smoke run.** What the task would have checked live is a scenario of the end-to-end run, written in the task's PR: a file of its own in [`eval/e2e/lib/scenarios/`](../eval/e2e/lib/scenarios) with `since` set to the task's release ([how to add one](../eval/e2e/README.md#add-a-scenario)). The PR template's scenario line names it, or says why the task needs none. It joins the release's live test only if [its list](../eval/e2e/README.md#the-list-of-a-live-test) has room for it or it replaces another one (0180 §2); otherwise it is run by hand when its area changes.
 - **What only the candidate's run can prove** is a `**Live-only:**` line in the task's own row, below its `**Changelog:**` line. `node scripts/task.mjs live-only <x.y.z>` lists a release's lines for its handoff. Until the run proves one, the PR calls it delivered, not verified.
+- **Both languages, from 0.24.0 on** ([0106](../decisions/0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) §5.4, as [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) changes it). A PR that changes one of these changes its Spanish in the same PR, and the reviewer reads the two side by side: a missing or a different meaning in the Spanish is a serious finding.
+
+  | English | Spanish |
+  |---|---|
+  | a migration in `notion/migrations/` | its new texts in `notion/es/template.md`, and an `es` label in `notion/manifest.json` for each new name ([the Spanish template](../notion/TEMPLATE.md#the-spanish-template)) |
+  | the guides, `brain/brain-howto/references/{guide,everyday-guide}.md` | `brain/brain-howto/references/es/`, under the same file names |
+  | `notion/brain-assistant.md`, `notion/minutes-format.md` | `notion/es/`, under the same file names |
+  | a screen, question or sentence of brain-setup | `brain/brain-setup/references/es.md` |
+  | a text of the program that a person reads | the same key in `src/text/` ([spec/language.md](../spec/language.md)) |
 - **No task asks** for a copy of the template, a new connection or a new token, or for a yes to write in the test space. A task that must learn how Notion behaves (a fact about the API) writes under [the test space's Scratch page](#the-test-space) without asking, names what it wrote in its PR, and trashes it.
 
 ## Each release

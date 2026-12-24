@@ -14,7 +14,7 @@
     {
       "operation": "catch up: do everything that's waiting (decided reviews, reviewed meetings, the Inbox and its attachments, the ticks of a weekly row set Ready, the drop folder, linked repos, reports asked for), or undo a clean-up item (\"undo clean-up U2\")",
       "skill": "brain-catch-up",
-      "words": 3924
+      "words": 3926
     },
     {
       "operation": "ingest one input: reviewed minutes, a document, a web page, a pasted email or note, the Inbox, the drop folder, a linked repo",
@@ -39,7 +39,7 @@
     {
       "operation": "answer a question from the brain, write a report on a subject, or \"make my context pack\"",
       "skill": "brain-query",
-      "words": 3036
+      "words": 3041
     },
     {
       "operation": "link a repo with its kit, show, change or unlink a link, check its health, show its tasks, start a new repo",
@@ -59,12 +59,12 @@
     {
       "operation": "put what they ask for or settle where it goes (below): a to-do, a project, a goal, an idea, a plan to save, several at once; list and do their tasks for the brain",
       "skill": "ultimate-assistant",
-      "words": 2321
+      "words": 2331
     },
     {
       "operation": "review the structure of your work: what's overdue, stalled, missing a next step or misplaced",
       "skill": "ultimate-assistant",
-      "words": 2321
+      "words": 2331
     },
     {
       "operation": "tidy the brain: contradictions, duplicates, stale facts and recurring themes in your notes",
@@ -74,7 +74,7 @@
     {
       "operation": "review the week: your week, at most five actions and the clean-up, ticked in the week's Inbox row (\"weekly review\"); the rest that waited, the notes that still say a corrected value, or its schedule",
       "skill": "brain-weekly-review",
-      "words": 3986
+      "words": 3988
     },
     {
       "operation": "learn how the system works (\"how do I…\", \"why didn't…\"), or \"report this problem\"",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -12,7 +12,7 @@ import { runProblemLine } from "../src/lib/run-slot.ts";
 import { movedBody, wordCount, writtenIn } from "../src/lib/weekly-record.ts";
 import { inLanguage, LANGUAGES } from "../src/text/language.ts";
 import { assistantTexts, pageTexts, weeklyTexts } from "../src/text/weekly.ts";
-import { WEEKLY_LABELS } from "../src/text/words.ts";
+import { WEEKLY, WEEKLY_LABELS } from "../src/text/words.ts";
 
 type Json = Record<string, any>;
 type Setting = "en" | "es";
@@ -277,4 +277,13 @@ test("the files that write the weekly review take their texts from the catalog a
   const run = (mode: string) => execFileSync(process.execPath, ["--experimental-strip-types", "scripts/language-check.mjs", mode], { cwd: ROOT, encoding: "utf8" });
   assert.match(run("hardcoded"), /^language OK/);
   assert.equal(ENGLISH_GONE.length, 4);
+});
+
+test("no skill names the note line in one language only, and the note is what follows its first colon", () => {
+  const skills = join(ROOT, "brain");
+  const files = readdirSync(skills, { recursive: true, encoding: "utf8" }).map((file) => file.replaceAll("\\", "/")).filter((file) => file.endsWith(".md") && !/^brain-howto\/references\//.test(file));
+  const naming = files.filter((file) => readFileSync(join(skills, file), "utf8").includes(`${WEEKLY.your_note.en}:`));
+  for (const file of ["brain-weekly-review/SKILL.md", "brain-weekly-review/references/row.md", "brain-catch-up/SKILL.md", "brain-catch-up/references/weekly-ticks.md", "brain-catch-up/references/unattended.md"]) assert.ok(naming.includes(file), file);
+  assert.deepEqual(naming.filter((file) => !readFileSync(join(skills, file), "utf8").includes(`${WEEKLY.your_note.es}:`)), []);
+  assert.match(readFileSync(join(skills, "brain-weekly-review/references/row.md"), "utf8"), /`note`: whatever follows the \*\*first colon\*\* of the note line/);
 });

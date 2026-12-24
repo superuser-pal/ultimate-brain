@@ -4,7 +4,7 @@ How a run reads what the user ticked and wrote in a Weekly row (decision 0110 §
 
 ## What to read
 
-The row's body through the Notion tools (its page's content as Markdown, or its blocks). Make the page's Markdown the v1 text first, by the brain-sync skill's references/notion-markdown.md. Only the to-dos whose text starts with a label count:
+The row's body through the Notion tools (its page's content as Markdown, or its blocks). Make the page's Markdown the v1 text first, by the brain-sync skill's references/notion-markdown.md. Only the to-dos whose text starts with a label count, in either language (`Your note:` is `Tu nota:` in Spanish, Show the change is Ver el cambio):
 
 ```text
 - [x] A1 · Add the next step "Draft the talk outline" to Conference talk proposal (no next step since 30 Oct)
@@ -18,7 +18,7 @@ The row's body through the Notion tools (its page's content as Markdown, or its 
 For each such to-do, one entry:
 - `label`: `A<n>`, `C<n>` or `U<n>`, the first word of the to-do's text, exactly as written;
 - `ticked`: whether the to-do is checked;
-- `note`: the text after `Your note:` on the line that belongs to that to-do (the line right under it, or under its Show the change toggle), trimmed; `""` when the line is empty or missing. A `U` item has no note line: its `note` is `""`.
+- `note`: whatever follows the **first colon** of the note line that belongs to that to-do (the line right under it, or under its Show the change toggle), trimmed; `""` when nothing follows it or the line is missing. The line starts with `Your note:`, or `Tu nota:` in a row written in Spanish. Read both, whatever `settings.language` is now; a label the user retyped is still the note line. A `U` item has no note line: its `note` is `""`.
 
 Leave out every other block: the headings, In short, the Highlights, Done this week, Focus first, Waiting for you, and any to-do or line the user added that has no label. A to-do whose label the row's state doesn't know (one the user typed or retyped) is still passed: `cleanup ticks` skips it as `UNKNOWN_LABEL` and names it.
 

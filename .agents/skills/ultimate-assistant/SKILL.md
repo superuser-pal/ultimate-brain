@@ -11,7 +11,7 @@ Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means 
 
 ## Notion Brain Assistant's skills, by name (0.17.0)
 
-When the user asks for one of Notion Brain Assistant's skills ("prep my 3pm", "what's due today", "tidy that capture", "run Today") rather than a review, this isn't a review session: follow [references/brain-assistant-skills.md](references/brain-assistant-skills.md) instead of the steps below. It runs the skill from `<product.path>/notion/brain-assistant.md`, the one copy of its text, writes nothing to Git and logs nothing.
+When the user asks for one of Notion Brain Assistant's skills ("prep my 3pm", "what's due today", "tidy that capture", "run Today", or its Spanish name, «Hoy») rather than a review, this isn't a review session: follow [references/brain-assistant-skills.md](references/brain-assistant-skills.md) instead of the steps below. It runs the skill from `<product.path>/notion/brain-assistant.md` (`notion/es/` for a Spanish space), the one copy of its text, writes nothing to Git and logs nothing.
 
 ## Where things go
 
