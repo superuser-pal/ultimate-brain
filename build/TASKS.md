@@ -1049,7 +1049,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Output:** both guides in Spanish (26,500 words), the file chosen by `settings.language`. They say how to change the language, that a space keeps its own, how to go back to an earlier version, and that a tick in Notion is trusted, not proven. `docs/guide.md` is corrected: the guides are written in `brain/`, no longer in the fork.
 **Acceptance:** the same headings in the same order in both languages, by a test; each property, view and button named in Spanish is the manifest's; the README's and the setup page's links say that those pages are in English until 0.25.0.
 
-### CC-701 · The Claude Desktop extension in Spanish · `todo`
+### CC-701 · The Claude Desktop extension in Spanish · `in progress`
 **Release:** 0.24.0
 **Changelog:** The Claude Desktop extension shows its name, description and tools in Spanish.
 **Output:** the five tool titles, and the extension's name and description through its manifest's `localization` field ([MCPB manifest](https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md), read 2026-12-24). Claude Desktop picks the language of that part, not your setting, and the folder setting's title isn't in the field's list, so it stays English unless the page now says otherwise. What the tools say to the agent stays English.
