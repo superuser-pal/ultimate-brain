@@ -147,6 +147,14 @@ A related page is named by its title: the title of the note whose `notion` is th
 
 **Shape check** (`record`, `INPUT_INVALID`): the header has three lines, or four when §3.1's line 3 applies (one fewer before 0.21.0); there are exactly the two `##` sections, in order, with their parts in order; the caps hold (6 Highlights, 6 Done lines, 5 Actions including expectations, 3 Focus lines, 10 doubtful items, and the per-part caps of §§17–19); every label is unique; every link resolves (a relative link to a note or a proposal file, or a Notion page URL for a task); and **Your week** is at most 450 words, counting neither the header, the to-dos' text nor link targets. Over 450 words, `record` refuses (`WEEKLY_TOO_LONG`). Shorten the skill's prose first (In short, Highlights, Focus first), never an item. If the deterministic information still cannot fit, keep the earlier sections and leave the overflow notices for the session, with one count of the omitted notices inside the cap. A notice omitted for space does not count as shown. Clean-up has no word cap: each of its lines is at most 200 characters, link targets not counted.
 
+### 3.5 In Spanish (0.24.0, decision [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §7, [language.md](language.md))
+The English above is normative and unchanged; its Spanish is in `src/text/weekly.ts` and the fixed words are `WEEKLY` and `WEEKLY_LABELS` of `src/text/words.ts`.
+- **The report and its row are written in `settings.language` as it is when `record` runs:** the title, the row's name (`Semana del 9 nov 2026`), the headings, the lines, the dates, `Ver el cambio` and `Tu nota:`. The labels `A<n>`, `C<n>` and `U<n>` are the same in every language.
+- **A written row keeps its language.** `sync render` words what it adds to a row (Show the change, the note line, an item written again) in the language of that report's own `## Clean-up` or `## Limpieza` heading, so a change of the setting alone sends nothing. The line an earlier report gets when its items move (§15.6) is in that report's language too. A same-week rerun writes the whole report again, its title included, in the setting of that moment, and the labels, ticks and notes stay.
+- **What Notion shows keeps Notion's name.** A status or a field named inside a line is the space's (`notion.language`): `Set Pinecrest signage En pausa` with English replies and a Spanish space, `Cambiar el estado de Pinecrest signage a On Hold` the other way round.
+- **Both languages are read, always:** the headings, the bold parts, `Show the change`, and in `record`'s input the bold labels of Highlights with their months, and the lines for a week with nothing new or no open problem. One list of Highlights uses the labels of one language; a mix is `INPUT_INVALID`. A tick is known by its label, and what you write after the note line is handed over in your words, never read as a yes.
+- The limits are the same: 450 words for Your week and 200 characters for a Clean-up line.
+
 ## 4. The change window and coverage
 
 ### 4.1 The window
@@ -548,7 +556,7 @@ Under each doubtful item, the Notion row holds a toggle **Show the change** with
 - A row set Ready whose items with a note still wait is not carried: it stays Ready for an attended catch-up, and the new row doesn't repeat its items.
 
 ### 15.7 Ownership in the row (0110 §4, 0101)
-The row's body is the brain's (docs/notion-space-design.md §2), except **the ticks and the text after `Your note:`, which are yours**, and Brain Status's Ready. The brain never ticks or unticks a to-do and never writes a Your note line's text: a rerun in the same week, and every publish of the row, keeps each item's tick and note as you left them (cli.md §5.34, `--row-state`), and an item no longer offered loses its line with them. What you write anywhere else in the row's body is overwritten by the next publish, as for any brain-written body.
+The row's body is the brain's (docs/notion-space-design.md §2), except **the ticks and the text after `Your note:` (`Tu nota:` in a row written in Spanish, §3.5), which are yours**, and Brain Status's Ready. The brain never ticks or unticks a to-do and never writes a Your note line's text: a rerun in the same week, and every publish of the row, keeps each item's tick and note as you left them (cli.md §5.34, `--row-state`), and an item no longer offered loses its line with them. What you write anywhere else in the row's body is overwritten by the next publish, as for any brain-written body.
 
 ## 16. The area reads (0.19.0, decision [0121](../decisions/0121-the-area-brief-gets-the-brain-s-read-weekly-in-0-19-0.md) §1 to §5)
 

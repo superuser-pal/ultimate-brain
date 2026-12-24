@@ -136,7 +136,7 @@ function handle(space: Space, method: string, url: string, body: any, made: { co
   return { status: 200, body: page };
 }
 
-async function serve(context: TestContext, space: Space): Promise<string> {
+async function serve(context: TestContext, space: Space, answers = { lost: false }): Promise<string> {
   const made = { count: 0 };
   const server = createServer((request: IncomingMessage, response) => {
     const chunks: Buffer[] = [];
@@ -144,6 +144,7 @@ async function serve(context: TestContext, space: Space): Promise<string> {
     request.on("end", () => {
       const raw = Buffer.concat(chunks).toString("utf8");
       const answer = handle(space, request.method!, request.url!.replace(/^\/v1/, ""), raw === "" ? undefined : JSON.parse(raw), made);
+      if (answers.lost && request.method === "PATCH") { request.socket.destroy(); return; }
       response.writeHead(answer.status, { "content-type": "application/json" });
       response.end(JSON.stringify(answer.body));
     });
@@ -228,6 +229,29 @@ async function throughARun(context: TestContext, mix: Mix) {
   const { digest: _digest, brain: _brain, ...sameEverywhere } = snapshot;
   return { dir, run, env, config, space, snapshot: sameEverywhere, plan: planned.json.data, applied: applied.json.data, render: rendered.json.data, published: published.json, notes: await notesOf(dir) };
 }
+
+test("an edit found after a write whose reply was lost is named by the space's own field, in either reply language", async (context) => {
+  for (const [spaceIn, reply, said] of [["es", "es", /Resumen es tuyo/], ["es", "en", /Resumen is yours/], ["en", "es", /Summary es tuyo/], ["en", "en", /Summary is yours/]] as const) {
+    const space = spaceIn === "es" ? spanishSpace() : englishSpace();
+    const { dir, run } = await brainFor(context, { space: spaceIn, reply });
+    const answers = { lost: true };
+    const env = { UB_TEST_NOTION_API: await serve(context, space, answers) };
+    const pulled = await cli(dir, run, ["sync", "pull", "--output", join(run, "pull", "snapshot.json")], env);
+    assert.equal(pulled.code, 0, pulled.text);
+    const digest = JSON.parse(await readFile(join(dir, "_runs", "sync.json"), "utf8")).snapshot.digest;
+    const summary = propertyName(spaceIn, "people", "Summary");
+    const item = { id: "per-3h8w2n6c", type: "person", database: "people", database_id: DB.people, page_id: MARIA, action: "update", properties: { [summary]: { type: "rich_text", value: "Product manager at Acme." } }, body: null, sections: null, pending_relations: [], published: { Summary: "Product manager at Acme." } };
+    const file = join(run, "lost.json");
+    await writeFile(file, JSON.stringify({ rendered_at: NOW, snapshot: digest, preview: false, items: [item], errors: [], skipped: [] }));
+    const lost = await cli(dir, run, ["sync", "publish", "--render", file], env);
+    assert.equal(lost.json.data.items[0].result, "unknown", lost.text);
+    answers.lost = false;
+    space.people!.pages[0]!.properties[summary].rich_text = rt("Leads product at Acme.");
+    const again = await cli(dir, run, ["sync", "publish", "--render", file], env, false);
+    assert.match(again.text, said);
+    assert.equal(/Resumen|Summary/.exec(again.text)![0], summary);
+  }
+});
 
 const steadyIds = (value: unknown) => JSON.parse(steady(JSON.stringify(value)).replace(/"write":"w-[0-9a-f]+"/g, '"write":"w"'));
 

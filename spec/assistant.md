@@ -212,6 +212,8 @@ Answer with "yes 1, 2b", a change ("1: due Friday"), "skip 4 because …", or "p
 - After the blocks, a blank line, then only the lines that apply: `<total − shown> more. Say "more", or name an Area, Domain or Project.`; `<dismissed> skipped for now.`; and always `Answer with "yes 1, 2b", a change ("1: due Friday"), "skip 4 because …", or "propose 5" to decide it later; "done" to finish.`
 - **Nothing found:** after line 2, a blank line, `Nothing needs you.`, then the dismissed line when any, each on its own line. The text ends with one newline.
 
+**In Spanish** (0.24.0, [language.md](language.md)) the report is in `settings.language`: its first line, the line on how Notion was read, the categories, the closing lines and the notices for what was not checked. Titles are as the brain and Notion hold them, and a status is said by its name in the space. `data`'s keys, `signal`, `action` and `value` don't change.
+
 ### 4.2 What the skill adds
 Nothing to the report itself. When the user answers, the skill confirms each change in one line as it is made ("1: due date moved to 13 Nov", "4: skipped for 30 days"), quoting values as they were written.
 
