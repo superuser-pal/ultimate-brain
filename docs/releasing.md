@@ -454,7 +454,9 @@ Run `brain upgrade` only after `brain --version` prints the new version: the old
 3. Only when `<previous_cli>` is older than 0.20.0: delete the brain's secret scan hook, `.git/hooks/pre-commit`, which that version can't run and which would stop every commit (cli.md §5.45.3). The next `brain upgrade` to 0.20.0 or later installs it again.
 3. `brain lint` exits 0 (info issues such as `skills-update-available` don't count).
 
-Before step 1, when `<previous_cli>` is older than 0.22.0 and `brain.json` has `notion.token` or `notion.properties`, remove them with the newer CLI first: `brain notion token remove` on each computer that saved a token, `brain config unset notion.properties` once, then commit (spec/skills-delivery.md §8.1; the user's steps are docs/setup.md, [Going back before 0.22.0 after saving Notion settings](setup.md#going-back-before-0220-after-saving-notion-settings)).
+Before step 1, remove with the newer CLI the settings `<previous_cli>` can't read, then commit (spec/skills-delivery.md §8.1; the user's steps are docs/setup.md, [Settings to remove before going back](setup.md#settings-to-remove-before-going-back)); each command does nothing when the setting is absent:
+- Older than 0.23.0: `brain config unset notion.tasks.properties.agent`, `brain config unset settings.schedule.catch_up.model`, `brain config unset settings.schedule.weekly_review.model` and `brain config unset settings.unattended.max_usd`.
+- Older than 0.22.0, also: `brain notion token remove` on each computer that saved a token, and `brain config unset notion.properties` once.
 
 A later `brain upgrade` with the newer CLI applies the upgrade again. An older CLI refuses to lower the pin (`SKILLS_DOWNGRADE`) instead of doing it silently.
 
