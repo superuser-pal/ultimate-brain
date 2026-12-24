@@ -9,6 +9,7 @@ import { installedProduct } from "./skills.ts";
 import type { ReadTiming } from "./notion-read.ts";
 import type { SecureStore } from "./secure-store.ts";
 import { resolveNow } from "./time.ts";
+import { inLanguage, languageOf } from "../text/language.ts";
 import { refuseWhileJobRuns } from "./unattended-guard.ts";
 import { guardWrongBrain, otherBrainAround } from "./wrong-brain.ts";
 
@@ -107,36 +108,37 @@ export async function runCommand(
       return 0;
     }
     const now = resolveNow(args.options.now as string | undefined);
-    let brain: Brain | null = null;
-    if (command.needsBrain) {
-      const resolution = {
-        brainFlag: args.options.brain as string | undefined,
-        env: environment.env,
-        homeDirectory: environment.homeDirectory,
-      };
-      brain = await openBrain(resolution, command.allowInvalidBrainConfig);
-      brainRoot = brain.root;
-      const inside = brainWasChosen(resolution) ? null : otherBrainAround(brain, environment.currentFolder, environment.homeDirectory);
-      if (inside !== null) {
+    const resolution = {
+      brainFlag: args.options.brain as string | undefined,
+      env: environment.env,
+      homeDirectory: environment.homeDirectory,
+    };
+    const brain = command.needsBrain ? await openBrain(resolution, command.allowInvalidBrainConfig) : null;
+    brainRoot = brain?.root ?? null;
+    return await inLanguage(languageOf(brain?.config ?? {}), () => runOpened(brain));
+
+    async function runOpened(brain: Brain | null): Promise<number> {
+      const inside = brain === null || brainWasChosen(resolution) ? null : otherBrainAround(brain, environment.currentFolder, environment.homeDirectory);
+      if (brain !== null && inside !== null) {
         const note = guardWrongBrain(command.name, brain, inside);
         if (!json) io.stderr.write(note);
       }
-    }
-    refuseWhileJobRuns(command.name, environment.env);
-    if (brain !== null) {
-      if (!JOURNAL_EXEMPT.has(command.name)) refuseInterruptedWrite(brain.root);
-      if (!PIN_EXEMPT.has(command.name)) guardPin(brain.root, () => installedProduct().version);
-    }
+      refuseWhileJobRuns(command.name, environment.env);
+      if (brain !== null) {
+        if (!JOURNAL_EXEMPT.has(command.name)) refuseInterruptedWrite(brain.root);
+        if (!PIN_EXEMPT.has(command.name)) guardPin(brain.root, () => installedProduct().version);
+      }
 
-    const result = await command.run({ args, brain, now, environment });
-    const warnings = result.warnings ?? [];
-    if (json) {
-      writeJson(io, { ok: true, command: command.name, brain: result.resolvedBrain ?? brainRoot, data: result.data, warnings });
-    } else {
-      io.stdout.write(result.human ?? `${JSON.stringify(result.data, null, 2)}\n`);
-      for (const warning of warnings) io.stderr.write(`warning: ${warning.message}\n`);
+      const result = await command.run({ args, brain, now, environment });
+      const warnings = result.warnings ?? [];
+      if (json) {
+        writeJson(io, { ok: true, command: command.name, brain: result.resolvedBrain ?? brainRoot, data: result.data, warnings });
+      } else {
+        io.stdout.write(result.human ?? `${JSON.stringify(result.data, null, 2)}\n`);
+        for (const warning of warnings) io.stderr.write(`warning: ${warning.message}\n`);
+      }
+      return result.exitCode ?? 0;
     }
-    return result.exitCode ?? 0;
   } catch (error) {
     const known = error instanceof BrainError;
     const code = known ? error.code : "INTERNAL";

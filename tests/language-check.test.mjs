@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+
+import { hardcoded, moved, personCodes } from "../scripts/language-check.mjs";
+import { WORDS_LIST, wordsList } from "../scripts/words-list.mjs";
+import { EXIT_CODES } from "../src/lib/errors.ts";
+
+const REPO = join(import.meta.dirname, "..");
+const LANGUAGE = readFileSync(join(REPO, "src/text/language.ts"), "utf8");
+const BEFORE = [
+  'export const line = (n: number, who: string) => `${n} change${n === 1 ? "" : "s"} not backed up by ${who}`;',
+  'export const say = () => "Say \\"fix my backup\\" " + "to repair it.";',
+  "export const title = () => `**Focus first**`;",
+  "",
+].join("\n");
+const catalog = (line, say) => `import { texts } from "./language.ts";\nimport { PHRASES } from "./words.ts";\nexport const backupTexts = texts({ line: (n: number, who: string) => ${line}, say: ${say} }, { line: (n) => \`\${n}\`, say: \`di \${PHRASES.fix_my_backup.es}\` });\n`;
+const LINE = '`${n} change${n === 1 ? "" : "s"} not backed up by ${who}`';
+const SAY = '`Say "${PHRASES.fix_my_backup.en}" to repair it.`';
+const CONVERTED = 'import { backupTexts } from "../text/backup.ts";\nimport { said, WEEKLY } from "../text/words.ts";\nexport const line = (n: number, who: string) => backupTexts().line(n, who);\nexport const say = () => backupTexts().say;\nexport const title = () => `**${said(WEEKLY.focus_first)}**`;\n';
+
+function world(context) {
+  const root = mkdtempSync(join(tmpdir(), "language-check-"));
+  context.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 10 }));
+  const put = (path, text) => { mkdirSync(dirname(join(root, path)), { recursive: true }); writeFileSync(join(root, path), text); };
+  for (const path of ["spec/language.md", "notion/manifest.json", "src/text/words.ts"]) { mkdirSync(dirname(join(root, path)), { recursive: true }); cpSync(join(REPO, path), join(root, path)); }
+  put("src/text/language.ts", LANGUAGE);
+  put("package.json", '{ "type": "module" }\n');
+  put("src/lib/backup.ts", BEFORE);
+  const git = (...args) => execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-qm", "before");
+  return { root, put };
+}
+
+const shapes = (found) => found.map(({ shape }) => shape);
+
+test("a text moved byte for byte passes, a phrase and a word read back included", async (context) => {
+  const { root, put } = world(context);
+  put("src/lib/backup.ts", CONVERTED);
+  put("src/text/backup.ts", catalog(LINE, SAY));
+  assert.deepEqual(await moved("HEAD", root), []);
+  assert.deepEqual(await hardcoded(root), []);
+});
+
+test("a changed letter, a changed plural and a dropped text are each found", async (context) => {
+  const { root, put } = world(context);
+  put("src/lib/backup.ts", CONVERTED);
+  put("src/text/backup.ts", catalog(LINE, SAY.replace("repair it.", "repair it")));
+  assert.deepEqual(shapes(await moved("HEAD", root)), ['Say "fix my backup" to repair it.']);
+  put("src/text/backup.ts", catalog(LINE.replace('"s"', '"es"'), SAY));
+  assert.deepEqual(shapes(await moved("HEAD", root)), ["${} change${|s} not backed up by ${}"]);
+  put("src/text/backup.ts", catalog('"x"', SAY));
+  assert.deepEqual(await moved("HEAD", root), [{ path: "src/lib/backup.ts", line: 1, shape: "${} change${|s} not backed up by ${}" }]);
+});
+
+test("English put on the Spanish side is not kept, and a text the area lists as gone is let through", async (context) => {
+  const { root, put } = world(context);
+  put("src/lib/backup.ts", CONVERTED);
+  put("src/text/backup.ts", catalog(LINE, '"other"').replace("`di ${PHRASES.fix_my_backup.es}`", '"Say \\"fix my backup\\" to repair it."'));
+  assert.deepEqual(shapes(await moved("HEAD", root)), ['Say "fix my backup" to repair it.']);
+  put("tests/text-backup.test.ts", 'const ENGLISH_GONE = ["Say \\"fix my backup\\" to repair it."];\n');
+  assert.deepEqual(await moved("HEAD", root), []);
+});
+
+test("a file that uses no catalog may change its texts, and a text moved to another file is kept", async (context) => {
+  const { root, put } = world(context);
+  put("src/lib/backup.ts", 'export const line = "all new";\n');
+  assert.deepEqual(await moved("HEAD", root), []);
+  assert.deepEqual(await hardcoded(root), []);
+  put("src/lib/other.ts", BEFORE);
+  put("src/lib/backup.ts", CONVERTED);
+  put("src/text/backup.ts", catalog('"x"', '"y"'));
+  assert.deepEqual(await moved("HEAD", root), []);
+});
+
+test("in a converted file, what spec/language.md §7 keeps in English passes and every other text is named with its line", async (context) => {
+  const { root, put } = world(context);
+  put("src/text/backup.ts", catalog(LINE, SAY));
+  const allowed = [
+    'export const command = {\n  name: "backup now",\n  usage: "brain backup now [--json]",\n  summary: "Copy the brain.",\n};',
+    'throw new BrainError("USAGE", "brain backup needs a path");',
+    'throw new BrainError("INPUT_INVALID", `value ${x} is not valid`);',
+    'throw new Error("a state that never happens");',
+    'problems.push({ pointer: "/at", message: "must be a date" });',
+    'const status = row["Brain Status"] === "Won\'t Do";',
+    'run("backup now");',
+    'commit(staysEnglish("Save my changes"));',
+    'const word = "single";',
+  ];
+  const named = [
+    ['throw new BrainError("SWITCH_OFF", "Slack is off");', "Slack is off"],
+    ['throw new BrainError("WRONG_BRAIN", x, y, "another brain");', "another brain"],
+    ['const a = `${n} waiting`;', "${} waiting"],
+    ['const b = "not saved" + x;', "not saved${}"],
+    ['const c = ok ? "is fine" : "is not";', "is fine"],
+  ];
+  const lines = ['import { backupTexts } from "../text/backup.ts";', ...allowed, ...named.map(([code]) => code)];
+  put("src/lib/backup.ts", `${lines.join("\n")}\n`);
+  const found = await hardcoded(root);
+  assert.deepEqual(shapes(found), [...named.map(([, shape]) => shape), "is not"]);
+  assert.equal(found[0].line, lines.slice(0, 1 + allowed.length).join("\n").split("\n").length + 1);
+});
+
+test("the errors a person meets are error codes of the program", () => {
+  const codes = personCodes(readFileSync(join(REPO, "spec/language.md"), "utf8"));
+  assert.ok(codes.size > 40);
+  for (const code of codes) assert.ok(Object.hasOwn(EXIT_CODES, code), code);
+  for (const code of ["USAGE", "INPUT_INVALID", "UNKNOWN_ID"]) assert.ok(!codes.has(code), code);
+});
+
+test("the word list for the agent is what words.ts gives, and brain-query links it", () => {
+  assert.equal(readFileSync(join(REPO, WORDS_LIST), "utf8").replaceAll("\r\n", "\n"), wordsList());
+  assert.match(readFileSync(join(REPO, "brain/brain-query/SKILL.md"), "utf8"), /\]\(references\/words-es\.md\)/);
+});
+
+test("no file that uses a catalog holds a text of its own", async () => {
+  assert.deepEqual(await hardcoded(REPO), []);
+});

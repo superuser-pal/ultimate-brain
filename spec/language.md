@@ -35,7 +35,7 @@ The product speaks English (`en`) and Spanish (`es`). English is the default, an
 | `texts(en, es)` | makes a catalog (§3) |
 | `staysEnglish(text)` | returns `text`: marks a text in a converted file that is English on purpose (§7) |
 
-- `runCommand` reads the setting once, when the brain is open, and runs the rest of the command inside `inLanguage`. A command that opens its own brain (`status-line`, `repo kit check`, the local server) does the same as soon as it has it.
+- `runCommand` reads the setting once, when the brain is open, and runs the rest of the command inside `inLanguage`. A command that opens its own brain (`status-line`, the local server, and `repo kit check` for its two guards) does the same as soon as it has it.
 - **Nothing passes a language as a parameter.** A text is made where it was made before, and asks for its language there.
 - **An error before the brain is open is English:** the setting can't be known yet.
 - **A text that must be English whatever the setting** is made inside `inLanguage("en", …)`. The fingerprint of a warning (cli.md §5.41) is one: it is made from the English message, so a warning you silenced stays silent in the other language and today's fingerprints still match.
@@ -145,10 +145,10 @@ The skills hold one text, in English (0181 §6). In a Spanish brain `styleLines(
 | Nothing hardcoded | `node scripts/language-check.mjs hardcoded` | a file that uses a catalog holds no other text of two words or more |
 | The word list | `node scripts/words-list.mjs check` | `words-es.md` is what `words.ts` gives |
 
-`npm run language` runs the last three. CI runs all four on each PR.
+`npm run language` runs the last three. CI runs all four on each PR: `moved` in `pr-format`, against the PR's base, and the others in the test jobs.
 
 - **A converted file** is one in `src/` that imports a catalog. `language.ts`, `words.ts` and `dates.ts` are not catalogs, so importing them converts nothing.
-- **`hardcoded` lets through** what §7 keeps in English and can be told from the code: `usage` and `summary`, an error for the agent, a `{ pointer, message }` problem, a plain `Error`, a name of the Notion space from the manifest, and what `staysEnglish()` holds. Everything else moves to the catalog.
+- **`hardcoded` lets through** what §7 keeps in English and can be told from the code: `usage` and `summary`, an error for the agent, a `{ pointer, message }` problem, a plain `Error`, a command's name, a name of the Notion space from the manifest, and what `staysEnglish()` holds. Everything else moves to the catalog.
 - **`moved` compares shapes:** the fixed parts of a text and the choices inside it, not the names of its variables. A text the PR removes for good, or has to cut differently, is listed in the area's test, `tests/text-<area>.test.ts`, as `const ENGLISH_GONE = ["…"]`, where the reviewer sees it.
 
 ## 9. Going back

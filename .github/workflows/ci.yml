@@ -243,9 +243,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - run: node scripts/pr-format.mjs "${{ github.event.pull_request.number }}"
         env:
           GH_TOKEN: ${{ github.token }}
+      - run: npm ci
+      - run: git fetch --quiet --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+      - name: Each English text that left a converted file is in a catalog as it was (spec/language.md §8)
+        run: node --experimental-strip-types scripts/language-check.mjs moved "${{ github.event.pull_request.base.sha }}"
 
   main-guard:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
