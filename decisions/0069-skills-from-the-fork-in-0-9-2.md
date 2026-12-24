@@ -5,6 +5,7 @@
 **Release:** 0.9.0 (the plan), 0.9.2 (CC-105)
 **Amends:** 0064 (0.9.0 stays one release: CC-105 moves to a 0.9.2 patch release)
 **Keeps:** 0059 (shared skills, the fork, pinned snapshots; only the release of phase B changes), 0066, every architecture rule
+**Amended by:** [0168](0168-where-the-product-s-skills-live.md) (2026-12-17; 0.23.0, CC-642): the package builds its snapshot from its own `brain/` instead of taking the fork's release; `vendor-skills.mjs` is retired
 
 ## Context
 By 2026-11-04 every 0.9.0 task but CC-105 and the acceptance (CC-107) was merged. CC-105 is phase B of spec/skills-delivery.md §9: skill authorship moves to the ultimate-brain-skills fork, and the package ships the fork's released snapshot verbatim. It works across two repos: the fork's only release, brain-v1.0.0, predates CC-104, CC-112, CC-114 and CC-117, so the fork first needs those changes and a new release whose range includes the CLI, and phase B's init, link, upgrade and lint changes still have to be specified (§9 leaves them out of its contract). Phase A already ships every 0.9.0 feature with pinned snapshots built from the product's `skills/`, so phase B changes where skills are written, not what a user can do.

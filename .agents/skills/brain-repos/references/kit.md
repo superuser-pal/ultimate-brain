@@ -53,9 +53,21 @@ node -e 'const fs=require("fs");fs.writeFileSync(process.argv[2],JSON.stringify(
 - `patterns`: decision records (`decisions/**`, `adr/**`), docs that say what the work is (`docs/**/*.md`), `README.md`, `CHANGELOG.md`. Never code, tests, generated files or the task file.
 - `never_read`: `.env*`, `secrets/**`, and any folder of client, personal or credential material you saw.
 - `plan`: the roadmap, plan or vision file that says what is being built and in what order, when there is one besides the task file. None: leave it out.
-- Tasks: a `TASKS.md` or `PLAN.md` checklist → `tracked-in-repo` with that file; issues in use → that tracker; the user wants Notion to own them → `connected`.
+- Tasks: a `TASKS.md` or `PLAN.md` checklist → `tracked-in-repo` with that file; a `TASKS.md` in sections headed ``### FT-1 · title · `todo` `` (the factory starter's format) → `tracked-in-repo` with the factory source and map below; issues in use → that tracker; the user wants Notion to own them → `connected`. Never offer to rewrite an existing task file into the factory format: the user copies it (the setup guide's Factories section).
 
-**Starter** (`repo new`): `patterns` `["decisions/**", "docs/**", "README.md"]`, `never_read` `[".env*", "secrets/**"]`, tasks `tracked-in-repo` with `{ "kind": "markdown", "path": "TASKS.md", "format": "checklist" }` (the only source `repo new` accepts for that mode), and `methodology.summary` `"Record decisions in decisions/ before acting on them; plans in docs/; tasks in TASKS.md."` (the end becomes `tasks in Notion.` for connected, and is left out with no tasks). The user may change any of it before the yes.
+**Starter** (`repo new`, spec/linked-repos.md §7). Both starters: `patterns` `["decisions/**", "docs/**", "README.md"]`, `never_read` `[".env*", "secrets/**"]`, and `methodology.summary` `"Record decisions in decisions/ before acting on them; plans in docs/; tasks in TASKS.md."`. The user may change any of it before the yes, except what a starter requires below.
+- **`generic`:** tasks `tracked-in-repo` with `{ "kind": "markdown", "path": "TASKS.md", "format": "checklist" }` (the only source `repo new` accepts for that mode); for connected the summary ends `tasks in Notion.`, and with no tasks that part is left out.
+- **`factory`:** always with tasks. Tracked in the repo, exactly this source and map (`repo new` refuses any other, `KIT_INVALID`):
+
+  ```json
+  "tasks": {
+    "mode": "tracked-in-repo",
+    "source": { "kind": "markdown", "path": "TASKS.md", "format": "pattern", "pattern": "^### (?<id>[A-Z]+-\\d+) · (?<title>.+) · `(?<status>[^`]+)`$" },
+    "status_map": { "todo": "todo", "in progress": "in_progress", "review": "review", "done": "done", "dropped": "dropped" }
+  }
+  ```
+
+  Connected: `"tasks": { "mode": "connected", "source": { "kind": "notion" } }`, `"plan": ["TASKS.md"]` (required), and the summary ends `tasks in Notion; the detailed plan in TASKS.md.`.
 
 ## Issues
 

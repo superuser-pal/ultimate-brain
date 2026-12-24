@@ -50,7 +50,7 @@ Read each line for what it says, never for the heading it sits under (one except
 | Something a later document, meeting or answer can settle: "Is the Q3 budget confirmed?", "Who owns the mobile app?" | a **question** note, when it matters beyond the input; also a task only when its line carries `Track: Waiting On —` or the user says "track it" ([track.md](track.md)) |
 | A risk or concern: "the vendor may miss the deadline" | a question note with `kind: risk`; also a task only in the same two ways |
 | The owner's own explicit to-do: "I'll send Globex the revised quote", "can you send me the plan by Friday?" asked of the owner | a **task** (Tasks module on); with Tasks off, a line in the meeting's `## Action items` (or the report's list for another source). **Never a question** |
-| Someone else's commitment: "Dana will share the contract" | a line in `## Action items` (`action — Dana — due`). A **Waiting On** task only when the item carries `Track: Waiting On —` (selection.md §6); never add the token. **Never a question** |
+| Someone else's commitment: "Dana will share the contract" | a line in `## Action items` (`action — Dana — due`). A **Waiting On** task only when the item carries `Track: Waiting On —` (selection.md §6); never add the token. **Never a question,** unless it states a day and the user says yes to being asked whether it happened ([track.md](track.md), "A dated expectation") |
 | An ambiguous owner, "needs clarification", or a tentative idea: "we could try a pilot", "should we check the invoice?" with no one taking it on | **nothing**: no task, no question. Name it under the report's Check |
 
 So an Open questions section that reads "[s1.i5] I'll draft the onboarding checklist" yields one task (from item `s1.i5`), and "[s1.i6] Is the onboarding budget approved?" yields one question. A line already in the brain as a question is never turned into a task by a re-read ("Re-reads", below); the to-do tidy ([todo-tidy.md](todo-tidy.md)) converts those, after the user's yes.
@@ -149,11 +149,12 @@ Anything smaller ("send the deck on Friday", "use the blue logo") stays a line i
 ## Facts: change, new, or contradiction
 
 Compare each fact with the loaded notes' current `facts`, as step 5's `brain query --read` returned them (a fact the read left out is not there: it is not compared, proposed against or mentioned):
-- **Same value:** nothing to do.
+- **Same value:** nothing to do, unless the source gives a last day the note's entry doesn't hold: then an `update_fact` with the same value as `after` and that day as `expires` (below).
 - **The minutes state a new value as a change** ("launch moves to February"): `update_fact`, with `after` copied verbatim and `from` = the meeting date (the CLI fills `before`).
 - **No current value:** `update_fact` without `before`. If the field is held only as `contested` entries, the CLI sets `before` to them and the item is asked on its own. Send no `unsure` or `repeat` on it: they are only for folded items.
 - **The minutes disagree without saying it changed** (e.g. "budget is 70k" while the note says 80k and nobody said it was cut): `contradiction`. The user decides which is true.
 - **It may be the same thing in other words** (a role written "Product lead" where the note says "Product Manager"): ask in the pre-check whether it changed. Without an answer, leave it out rather than raise a `contradiction`.
+- **The source says up to which day the value holds** ("the price holds until 31 March 2027"): add `expires: 2027-03-31` to its timeline entry or its proposal, and name the day in the proposal's title and in its part. Only a day the source states: never from a month, a length of time or your own guess, and never ask for one.
 
 Fact keys are lowercase `snake_case` and stable: `launch_date`, `budget`, `deadline`, `owner`, `role`. Reuse an existing key before inventing one. Dates use `YYYY-MM-DD`, months use `YYYY-MM`. Money keeps its unit (`95000 EUR`).
 

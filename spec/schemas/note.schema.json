@@ -378,6 +378,10 @@
         "until": {
           "$ref": "#/$defs/dateOrMonth"
         },
+        "expires": {
+          "description": "0.23.0 (decision 0123 §8; spec/schema.md §5): the day the source says this assertion ceases to be current. Never a day the source doesn't state.",
+          "$ref": "#/$defs/date"
+        },
         "learned": {
           "$ref": "#/$defs/date"
         },
@@ -929,9 +933,10 @@
                 "part",
                 "learned",
                 "promoted",
-                "workflow"
+                "workflow",
+                "session"
               ],
-              "description": "whole: a source's converted text, verbatim; part: what Only keep named (not written since 0.16.0, decision 0098 §4: a part is a checked row); learned: an idea, method or definition the brain learned (a concept before 0.9.1, decision 0071); promoted: seeded from a decision (or, before 0.9.1, a concept); workflow: an artifact of a connected workflow. Absent: part (written before 0.6.0)."
+              "description": "whole: a source's converted text, verbatim; part: what Only keep named (not written since 0.16.0, decision 0098 §4: a part is a checked row); learned: an idea, method or definition the brain learned (a concept before 0.9.1, decision 0071); promoted: seeded from a decision (or, before 0.9.1, a concept); workflow: an artifact of a connected workflow; session: a plan, brief or draft saved from a session, its body the user's, never ingested or cited (0.23.0, decision 0133 §3). Absent: part (written before 0.6.0)."
             },
             "promoted_from": {
               "type": "string",
@@ -1018,7 +1023,8 @@
                 "origin": {
                   "enum": [
                     "workflow",
-                    "learned"
+                    "learned",
+                    "session"
                   ]
                 }
               }
@@ -1826,6 +1832,21 @@
           "type": "string",
           "minLength": 1
         },
+        "subject": {
+          "description": "report: the person or organisation the report is about (spec/schema.md §16.4, 0.23.0).",
+          "type": "string",
+          "pattern": "^(per|org)-[0-9abcdefghjkmnpqrstvwxyz]{8}$"
+        },
+        "report_inputs": {
+          "description": "report: per cited note, the fingerprints of its evidence groups at generation (spec/cli/report.md §5.18.1, 0.23.0).",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/id" },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": { "enum": ["facts", "timeline", "supersession", "version"] },
+            "additionalProperties": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+          }
+        },
         "asked_in": {
           "oneOf": [
             {
@@ -2136,6 +2157,15 @@
         "origin": {
           "type": "string",
           "minLength": 1
+        },
+        "review_on": {
+          "$ref": "#/$defs/date"
+        },
+        "review_snoozed_until": {
+          "$ref": "#/$defs/date"
+        },
+        "retired_on": {
+          "$ref": "#/$defs/date"
         }
       },
       "allOf": [

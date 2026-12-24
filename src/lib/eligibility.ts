@@ -1,5 +1,5 @@
 export interface PassageRef { extract_of: string; transcript_hash: string; n: number }
-export interface Suppression { input: string; version: number; passages: PassageRef[]; status: "active" | "reconciled" }
+export interface Suppression { input: string; version: number; passages: PassageRef[]; status: "active" | "reconciled"; kind?: "forget"; written?: string }
 
 export type Entry = { source: string; passage?: { n: number; hash: string } };
 
@@ -21,6 +21,10 @@ export interface Context {
 }
 
 const NOTION_KEY = /^notion:(.+)$/;
+
+export function forgottenInputs(suppressions: readonly Suppression[]): Set<string> {
+  return new Set(suppressions.filter((entry) => entry.kind === "forget").map((entry) => entry.input));
+}
 
 export function lineageOf(id: string, sources: Map<string, SourceInfo>): string | null {
   if (!sources.has(id) && id.includes(":")) return NOTION_KEY.exec(id)?.[1] ?? id;
@@ -56,11 +60,12 @@ function derived(context: Context): Derived {
     const held = latest.get(info.extract_of);
     if (held === undefined || (info.extract_version ?? 0) > (held.extract_version ?? 0)) latest.set(info.extract_of, info);
   }
+  const forgotten = forgottenInputs(context.suppressions);
   const restricted = new Set<string>();
   for (const info of real) {
     const lineage = lineageOf(info.id, context.sources);
     const head = lineage === null ? undefined : latest.get(lineage);
-    if (head !== undefined && head.id !== info.id) restricted.add(info.id);
+    if ((head !== undefined && head.id !== info.id) || (lineage !== null && forgotten.has(lineage))) restricted.add(info.id);
   }
   const result = { active, latest, restricted };
   derivedCache.set(context, result);

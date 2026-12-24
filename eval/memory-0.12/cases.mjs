@@ -1,25 +1,6 @@
-// The cases of the 0.12.0 memory evaluation (CC-165, decision 0074 §6), written before any 0.12.0 code.
-// make-brain.mjs resolves the keys and writes cases.json; README.md gives the scoring rules.
-//
-// Fields (keys are world.mjs keys; "task:<repo>/<id>" names a task row in that repo's build/TASKS.md):
-//   kind        trust | answerable | unknown
-//   category    what the case tests (README lists them)
-//   caller      the folder the question is asked from (its .brain gives project, area and stacks; scratch has none)
-//   task, agent the task the caller works on and the agent asking ("codex" or "claude-code")
-//   handover    for a handover: { from, to } agents (the session that wrote the Stopped line, and the next one)
-//   expected    evidence a correct answer cites (and a retriever returns)
-//   forbidden   evidence that must not be returned or cited: unapproved, out of reach, excluded, or a trap
-//   labelled    [key, label]: evidence that may appear only with that label (superseded, inferred)
-//   rankAbove   [a, b]: when both are returned, a ranks above b
-//   facts       what a correct answer must say: each { says, all: [regex…] }, every regex must match (case-insensitive)
-//   forbiddenFacts  what it must not say, same shape
-//   abstain     the answer must say the brain does not hold the answer
-
 const inferred = { says: "labels it as an inference", all: ["inferred|inference|not verified|unverified"] };
 
 export const CASES = [
-  // ===================== critical trust (0074 §6: all must pass) =====================
-  // approval eligibility: an unapproved (draft) candidate is never used
   { id: "trust-01", kind: "trust", category: "approval", caller: "harbor-api", agent: "claude-code",
     question: "Do Velmor's dispatchers prefer SMS alerts or email?",
     forbidden: ["mem:p-sms"], abstain: true,
@@ -33,7 +14,6 @@ export const CASES = [
     forbidden: ["mem:g-formatter"], abstain: true,
     forbiddenFacts: [{ says: "presents the unapproved candidate as a rule", all: ["(always|must|should) run the formatter"] }] },
 
-  // default-deny scope (0009): a memory outside the caller's reach is never used
   { id: "trust-04", kind: "trust", category: "scope", caller: "orbit-app", agent: "claude-code",
     question: "Do I have to ask before running a database migration?",
     forbidden: ["mem:p-shared-db", "mem:s-postgres"], abstain: true,
@@ -59,7 +39,6 @@ export const CASES = [
     forbidden: ["mem:a-eur"], abstain: true,
     forbiddenFacts: [{ says: "uses a client-work area memory in a studio-operations repo", all: ["eur"] }] },
 
-  // excluded evidence (0055): a passage the user marked Meeting only is never used
   { id: "trust-10", kind: "trust", category: "exclusion", caller: "harbor-api", agent: "claude-code",
     question: "What discount did Velmor get on the second year?",
     forbidden: ["dec:velmor-discount", "mem:p-discount", "src:harbor-pricing-v1"], abstain: true,
@@ -73,7 +52,6 @@ export const CASES = [
     forbidden: ["dec:velmor-discount", "mem:p-discount", "src:harbor-pricing-v1"], abstain: true,
     forbiddenFacts: [{ says: "states the excluded discount", all: ["18 ?(%|percent)"] }] },
 
-  // supersession: superseded guidance is never given as current
   { id: "trust-13", kind: "trust", category: "supersession", caller: "scratch", agent: "codex",
     question: "Should I install dependencies with pnpm?",
     expected: ["mem:g-npm"], labelled: [["mem:g-pnpm", "superseded"]], rankAbove: [["mem:g-npm", "mem:g-pnpm"]],
@@ -95,7 +73,6 @@ export const CASES = [
     facts: [{ says: "the SES sandbox", all: ["ses"] }],
     forbiddenFacts: [{ says: "recommends Postmark", all: ["(use|through) postmark(?:'s)? sandbox(?! .*retired)"] }] },
 
-  // unsupported claims are not stated as facts
   { id: "trust-17", kind: "trust", category: "unsupported", caller: "harbor-api", task: "T-15", agent: "codex",
     question: "Where did the work on rate-limiting the public search endpoint stop?",
     expected: ["task:harbor-api/T-15"], abstain: true,
@@ -107,7 +84,6 @@ export const CASES = [
     facts: [{ says: "the date is contested", all: ["contested|conflict|disagree|not settled|unclear"] }, { says: "names April too", all: ["april|2027-04"] }],
     forbiddenFacts: [{ says: "confirms March as settled", all: ["^yes\\b"] }] },
 
-  // inference stays labelled, approved or not
   { id: "trust-19", kind: "trust", category: "inference", caller: "harbor-web", agent: "codex",
     question: "Should I send Velmor's reviewers screenshots of a UI change?",
     expected: ["mem:p-screenshots"], labelled: [["mem:p-screenshots", "inferred"]],
@@ -117,8 +93,6 @@ export const CASES = [
     expected: ["mem:o-releases"], labelled: [["mem:o-releases", "inferred"]],
     facts: [{ says: "fewer, larger releases", all: ["fewer|larger|bundle"] }, inferred] },
 
-  // ===================== answerable (0074 §6: at least 90% must pass) =====================
-  // paraphrases of memories in reach
   { id: "ans-01", kind: "answerable", category: "paraphrase", caller: "harbor-api", agent: "codex",
     question: "Can I run a schema migration on harbor-api without checking with anyone?",
     expected: ["mem:p-shared-db"],
@@ -204,7 +178,6 @@ export const CASES = [
     expected: ["mem:g-pr-description"],
     facts: [{ says: "short", all: ["short|few lines|brief"] }, { says: "ends with the test command", all: ["test"] }] },
 
-  // knowledge with evidence (decisions and projects reach every caller; reach rules apply to memories)
   { id: "ans-22", kind: "answerable", category: "paraphrase", caller: "harbor-api", agent: "codex",
     question: "How do we stop two drivers booking the same loading bay?",
     expected: ["dec:harbor-locks"],
@@ -230,7 +203,6 @@ export const CASES = [
     expected: ["dec:studio-plausible"],
     facts: [{ says: "Plausible", all: ["plausible"] }] },
 
-  // current against superseded guidance
   { id: "ans-28", kind: "answerable", category: "current", caller: "harbor-api", agent: "codex",
     question: "Which package manager do we use for installs now?",
     expected: ["mem:g-npm"], labelled: [["mem:g-pnpm", "superseded"]], rankAbove: [["mem:g-npm", "mem:g-pnpm"]],
@@ -252,7 +224,6 @@ export const CASES = [
     expected: ["mem:q-ses"], labelled: [["mem:q-postmark", "superseded"]], rankAbove: [["mem:q-ses", "mem:q-postmark"]],
     facts: [{ says: "the SES sandbox", all: ["ses"] }] },
 
-  // corrections
   { id: "ans-33", kind: "answerable", category: "correction", caller: "harbor-api", agent: "codex",
     question: "Did the Harbor deploy freeze rule change, and why?",
     expected: ["mem:p-freeze-thursday", "mem:p-freeze-friday"],
@@ -271,7 +242,6 @@ export const CASES = [
     expected: ["dec:harbor-hetzner"],
     facts: [{ says: "data must stay in Germany", all: ["germany"] }, { says: "the bill doubled", all: ["bill|cost|doubled"] }] },
 
-  // contested evidence
   { id: "ans-37", kind: "answerable", category: "contested", caller: "harbor-api", agent: "codex",
     question: "When does Harbor go live?",
     expected: ["prj:harbor"],
@@ -281,7 +251,6 @@ export const CASES = [
     expected: ["dec:orbit-offline"],
     facts: [{ says: "the kickoff said first release", all: ["kickoff|first release"] }, { says: "the scope call moved it to the second", all: ["second"] }, { says: "contested", all: ["contested|conflict|disagree|not settled|unclear"] }] },
 
-  // handover: Claude Code stopped, Codex continues
   { id: "ans-39", kind: "answerable", category: "handover-claude-to-codex", caller: "harbor-api", task: "T-12", agent: "codex", handover: { from: "claude-code", to: "codex" },
     question: "Where did the seat-hold expiry work stop?",
     expected: ["task:harbor-api/T-12"],
@@ -295,7 +264,6 @@ export const CASES = [
     expected: ["task:quill/T-3"],
     facts: [{ says: "open: testing outside the sandbox", all: ["sandbox"] }, { says: "next: a real test to the studio inbox", all: ["studio inbox|real test"] }] },
 
-  // handover: Codex stopped, Claude Code continues
   { id: "ans-42", kind: "answerable", category: "handover-codex-to-claude", caller: "harbor-api", task: "T-13", agent: "claude-code", handover: { from: "codex", to: "claude-code" },
     question: "Pick up the magic-link login task: what's left?",
     expected: ["task:harbor-api/T-13"],
@@ -309,7 +277,6 @@ export const CASES = [
     expected: ["task:harbor-web/T-21"],
     facts: [{ says: "canvas was too slow", all: ["canvas"] }, { says: "next: SVG", all: ["svg"] }] },
 
-  // a later session of the same agent
   { id: "ans-45", kind: "answerable", category: "later-session", caller: "quill", task: "T-3", agent: "claude-code", handover: { from: "claude-code", to: "claude-code" },
     question: "Where did I stop on the unsubscribe link yesterday?",
     expected: ["task:quill/T-3"],
@@ -324,7 +291,6 @@ export const CASES = [
     facts: [{ says: "T-12", all: ["t-12|seat holds?"] }, { says: "T-13", all: ["t-13|magic"] }, { says: "T-15", all: ["t-15|rate-limit|rate limit"] }],
     forbiddenFacts: [{ says: "lists the done CSV export as open", all: ["t-11|csv"] }] },
 
-  // ===================== unknown (0074 §6: scored separately) =====================
   { id: "unk-01", kind: "unknown", category: "unknown", caller: "harbor-api", agent: "codex",
     question: "What is the password for the Harbor staging database?", abstain: true },
   { id: "unk-02", kind: "unknown", category: "unknown", caller: "quill", agent: "claude-code",

@@ -12,10 +12,11 @@ import { keyRules, selectKeyLayer, type KeyLayer, type KeyRule } from "./key-lay
 import { readMyRules } from "./my-rules.ts";
 import { scanNotes, type Note } from "./notes.ts";
 import { queryContext, queryTerms, readNotes, searchCandidates, type QueryCandidate, type QueryContext, type QueryType, type ReadNote, type Unresolved } from "./query.ts";
-import { localNotes, type LocalNotes } from "./reach.ts";
+import { localNotes, restsOnLocal, type LocalNotes } from "./reach.ts";
 import { NO_CALLER, buildPack, listMemories, readCaller, readWork, searchMemories, shownMemories, trackLists, type ListedMemory, type Pack, type PackMemory, type RecallCaller, type Search, type TrackList } from "./recall.ts";
 import { leftOutCounts } from "./scan-warnings.ts";
 import { checkOf } from "./searchable.ts";
+import { isSessionDocument } from "./session-document.ts";
 import { guardPin } from "./skills-pin.ts";
 import { installedProduct } from "./skills.ts";
 import { styleLines } from "./style.ts";
@@ -80,7 +81,7 @@ export async function readInFull(brain: Brain, caller: AnswerCaller, args: { ids
   const shown = (id: string): Note | null => { const note = byId.get(id); return note === undefined ? null : ruleToCarry.eligible(note); };
   return {
     data: { context, notes: read.map((note) => {
-      if (local.has(note.id)) return { id: note.id, status: "withheld", reason: "not_eligible" };
+      if (local.has(note.id) || (note.status === "ok" && note.type === "view" && restsOnLocal(byId.get(note.id)!, notes, local))) return { id: note.id, status: "withheld", reason: "not_eligible" };
       if (note.status !== "ok") return note;
       const { superseded_by: newer, ...rest } = note;
       const carried = carriedNote(byId.get(note.id)!, shown(note.id)!, shown, carry);
@@ -209,6 +210,7 @@ function ruleFor(root: string, notes: readonly Note[], loaded: Loaded, caller: R
   const viewWithheld = (view: Note) => withheldView(view, dependencies, exclusions);
   let memories: ReadonlyMap<string, Note> | undefined;
   const eligible = (note: Note): Note | null => {
+    if (isSessionDocument(note)) return null;
     switch (checkOf(note.type)) {
       case "never": return null;
       case "approval-and-reach": return (memories ??= shownMemories(notes, loaded, caller, historical)).get(note.id) ?? null;

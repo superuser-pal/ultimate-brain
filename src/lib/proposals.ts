@@ -14,24 +14,24 @@ import { newNotePath } from "./paths.ts";
 import { fingerprintProblem } from "./reflect.ts";
 import { loadSchemas } from "./schemas.ts";
 import type { Context } from "./eligibility.ts";
-import { passageProblems } from "./passages.ts";
+import { passageProblems, proposedText } from "./passages.ts";
 import { countedTitle, shownProposal, type ShownProposal } from "./proposal-read.ts";
 import { contextFor, publishableNote, publishedTitle, requireSuppressions, withheldSupport } from "./suppressions.ts";
 import { formatDate } from "./time.ts";
 import { hashOf } from "./weekly-state.ts";
 import type { Workspace } from "./workspace.ts";
 
-export const PROPOSAL_KINDS = ["update_fact", "add_to_note", "update_body", "add_link", "supersede", "contradiction", "merge", "new_item", "review_notes", "answer", "notion_change", "set_field", "replace_line", "archive_draft", "fix_structure", "new_task"] as const;
+export const PROPOSAL_KINDS = ["update_fact", "add_to_note", "update_body", "add_link", "supersede", "contradiction", "merge", "new_item", "review_notes", "answer", "notion_change", "set_field", "replace_line", "archive_draft", "fix_structure", "new_task", "split_note"] as const;
 export const TIDY_KINDS = ["pair_half", "moved_link", "repeated_value", "exact_duplicate", "stale_draft"] as const;
 const NOTION_KINDS = new Set(["notion_change", "new_task"]);
 export const PROPOSAL_STATUSES = ["pending", "approved", "rejected", "edited", "applied", "closed"] as const;
 
-const INPUT_KEYS = ["title", "kind", "target", "field", "notes", "answer", "answer_note", "before", "after", "from", "content", "note", "supersedes", "merge_into", "why", "source", "database", "page", "page_title", "property", "value_before", "value_after", "area", "finding", "fingerprint", "evidence", "passages", "note_passages", "note_flags", "unsure", "repeat", "line_before", "line_after", "correction", "needs_clarification", "subject", "section", "tidy", "task_title"];
+const INPUT_KEYS = ["title", "kind", "target", "field", "notes", "answer", "answer_note", "before", "after", "from", "expires", "content", "note", "supersedes", "merge_into", "why", "source", "database", "page", "page_title", "property", "value_before", "value_after", "area", "finding", "fingerprint", "evidence", "passages", "note_passages", "note_flags", "unsure", "repeat", "line_before", "line_after", "correction", "needs_clarification", "subject", "section", "tidy", "task_title", "hub_body", "split_into"];
 const ID = /^[a-z]{2,4}-[0-9a-hjkmnp-tv-z]{8}$/;
 const KNOWLEDGE_TYPES = new Set(["domain", "area", "goal", "project", "person", "org", "meeting", "decision", "question", "concept", "reference", "memory"]);
 const ADD_LINK_FIELDS = new Set(["aliases", "tags", "projects", "people", "attendees", "deciders"]);
 export const CHANGE_KINDS = ["update_fact", "update_body", "add_to_note", "replace_line"];
-const DEDUPE_KEYS = ["kind", "target", "field", "after", "content", "note", "supersedes", "merge_into", "answer", "answer_note", "line_before", "line_after"];
+const DEDUPE_KEYS = ["kind", "target", "field", "after", "expires", "content", "note", "supersedes", "merge_into", "answer", "answer_note", "line_before", "line_after"];
 const CLAIM_KEY = /^[a-z]{2,4}-[0-9a-hjkmnp-tv-z]{8}(:[a-z][a-z0-9_]*|:rule:prp-[0-9a-hjkmnp-tv-z]{8})?$/;
 const NEVER_LINE_TARGETS = new Set(["meeting", "decision", "memory"]);
 
@@ -99,13 +99,19 @@ export function stageProposals(
     (list as Array<Record<string, unknown>>).forEach((item, index) => {
       const pointer = `/proposals/${index}`;
       if (item.kind === "review_notes") return;
-      const text = [item.content, item.answer, item.line_after, isRecord(item.note) ? item.note.body : undefined].find((value): value is string => typeof value === "string") ?? null;
+      const text = proposedText(item);
       if (!NOTION_KINDS.has(String(item.kind)) && withheldSupport({ source: item.source, passages: item.passages, text }, excluded)) { skipped.push({ input_index: index, reason: "SOURCE_EXCLUDED" }); return; }
+      const pendingSplit = item.kind === "split_note" ? workspace.notes.find((note) => note.type === "proposal" && note.attributes.status === "pending" && note.attributes.kind === "split_note" && note.attributes.target === item.target) : undefined;
+      if (pendingSplit !== undefined) { skipped.push({ input_index: index, reason: "DUPLICATE_PENDING", existing: pendingSplit.id }); return; }
       const fields = resolveFields(workspace, item, pointer, today, excluded);
       if (typeof item.fingerprint === "string") {
         checkFingerprint(workspace, item, pointer);
         const held = fingerprintDuplicate(workspace, item.fingerprint);
         if (held !== undefined) { skipped.push({ input_index: index, reason: "DUPLICATE_PENDING", existing: held.id }); return; }
+        createProposal(workspace, fields, [index], today, pointer, pointers, created);
+        return;
+      }
+      if (item.kind === "split_note") {
         createProposal(workspace, fields, [index], today, pointer, pointers, created);
         return;
       }
@@ -311,12 +317,12 @@ export function reviewTitle(workspace: Workspace, source: string, changes: numbe
 }
 
 function changeEntry(fields: Record<string, unknown>): Record<string, unknown> {
-  const keys = ["kind", "target", "why", "field", "before", "after", "from", "content", "before_hash", "line_before", "line_after"];
+  const keys = ["kind", "target", "why", "field", "before", "after", "from", "expires", "content", "before_hash", "line_before", "line_after"];
   return Object.fromEntries(keys.filter((key) => fields[key] !== undefined).map((key) => [key, fields[key]]));
 }
 
 function sameChange(change: unknown, fields: Record<string, unknown>): boolean {
-  return isRecord(change) && ["kind", "target", "field", "after", "content", "line_before", "line_after"].every((key) => isDeepStrictEqual(change[key], fields[key]));
+  return isRecord(change) && ["kind", "target", "field", "after", "expires", "content", "line_before", "line_after"].every((key) => isDeepStrictEqual(change[key], fields[key]));
 }
 
 export function bodyOf(content: string): string {
@@ -486,7 +492,7 @@ function checkPassages(workspace: Workspace, item: Record<string, unknown>, poin
       for (const note of notes) check(map[note], `${pointer}/note_passages/${note}`, null);
     }
   } else {
-    const text = [item.content, item.answer, item.line_after, isRecord(item.note) ? item.note.body : undefined].find((value): value is string => typeof value === "string") ?? null;
+    const text = proposedText(item);
     check(item.passages, `${pointer}/passages`, text);
   }
   assertNoProblems(problems);
@@ -510,7 +516,7 @@ function checkShape(item: unknown, pointer: string): InputProblem[] {
   if (!isRecord(item)) return [{ pointer, message: "must be an object" }];
   const problems = unknownKeys(item, INPUT_KEYS, pointer);
   const at = (key: string, message: string) => problems.push({ pointer: `${pointer}/${key}`, message });
-  if (item.kind === "notion_correction" || item.kind === "tracked_task") at("kind", `a ${item.kind} is written only by brain sync apply, from what it read in Notion`);
+  if (item.kind === "notion_correction" || item.kind === "tracked_task" || item.kind === "orphan") at("kind", `a ${item.kind} is written only by brain sync apply, from what it read in Notion`);
   else if (!(PROPOSAL_KINDS as readonly unknown[]).includes(item.kind)) at("kind", `must be one of ${PROPOSAL_KINDS.join(", ")}`);
   const titled = item.kind !== "review_notes" && item.kind !== "notion_change" && item.kind !== "set_field";
   for (const key of titled ? ["title", "why", "source"] : item.kind === "review_notes" ? ["source"] : ["why", "source"]) {
@@ -540,6 +546,7 @@ function checkShape(item: unknown, pointer: string): InputProblem[] {
       else problems.push(...unknownKeys(flags, ["unsure", "repeat"], at2), ...flagProblems(flags, at2));
     }
   }
+  if (item.expires !== undefined && item.kind !== "update_fact" && item.kind !== "contradiction") at("expires", "is only allowed on update_fact and contradiction");
   if (item.kind === "answer" && (typeof item.answer !== "string" || item.answer.trim() === "")) at("answer", "must be a non-empty string");
   if (item.kind === "update_body" && (typeof item.content !== "string" || item.content.trim() === "")) at("content", "must be the whole new body");
   const lineFix = item.kind === "fix_structure" && item.tidy === "moved_link";
@@ -553,6 +560,8 @@ function checkShape(item: unknown, pointer: string): InputProblem[] {
   if (item.tidy !== undefined && !(tidyKinds[String(item.kind)] ?? []).includes(String(item.tidy))) at("tidy", tidyKinds[String(item.kind)] === undefined ? "is only allowed on fix_structure, archive_draft and merge" : `must be ${tidyKinds[String(item.kind)]!.join(" or ")} on a ${String(item.kind)}`);
   if ((item.kind === "fix_structure" || item.kind === "archive_draft") && item.tidy === undefined) at("tidy", `is required on a ${String(item.kind)}`);
   if (item.kind === "fix_structure" && item.tidy !== "moved_link" && (typeof item.field !== "string" || !Object.hasOwn(item, "after"))) at("after", "a pair_half or repeated_value fix gives field and after");
+  if (item.kind === "split_note") problems.push(...splitShape(item, pointer));
+  else for (const key of ["hub_body", "split_into"]) if (item[key] !== undefined) at(key, "is only allowed on split_note");
   if (item.kind === "new_task" && !oneLine(item.task_title)) at("task_title", "must be one non-empty line: the task's words");
   if (item.kind !== "new_task" && item.task_title !== undefined) at("task_title", "is only allowed on new_task");
   if (item.correction !== undefined) {
@@ -617,6 +626,7 @@ function resolveFields(workspace: Workspace, item: Record<string, unknown>, poin
     }
   }
 
+  if (kind === "split_note") return resolveSplit(workspace, target, fields, pointer, today);
   if (kind === "new_task") {
     if (target.type !== "project") invalid("target", `is a ${target.type}; a new_task's target is its project`);
     return fields;
@@ -663,6 +673,7 @@ function resolveFields(workspace: Workspace, item: Record<string, unknown>, poin
   if (kind === "update_body") {
     if (target.type !== "reference") invalid("target", `is a ${target.type}; update_body replaces the body of a reference`);
     if (target.attributes.origin === "promoted") invalid("target", `is a promoted Document; its body is yours, edited in Notion (0049)`);
+    if (target.attributes.origin === "session") invalid("target", `is a Session Document; its body is yours, edited in Notion (0133 §3)`);
     if (target.attributes.origin === "whole") {
       const kept = Array.isArray(target.attributes.sources) ? String(target.attributes.sources[0]) : "";
       if (!laterVersion(workspace, String(item.source), kept)) invalid("source", `must be a later version of ${kept}, the whole Document's source (its replaces chain leads back to it)`);
@@ -671,7 +682,7 @@ function resolveFields(workspace: Workspace, item: Record<string, unknown>, poin
   }
   if (kind === "replace_line") {
     const archived = target.attributes.lifecycle === "archived" || target.path.startsWith("archive/");
-    const whole = target.type === "reference" && (target.attributes.origin === undefined || ["promoted", "whole", "part", "workflow"].includes(String(target.attributes.origin)));
+    const whole = target.type === "reference" && (target.attributes.origin === undefined || ["promoted", "whole", "part", "workflow", "session"].includes(String(target.attributes.origin)));
     if (NEVER_LINE_TARGETS.has(target.type) || whole || archived) invalid("target", `is ${archived ? "archived" : whole ? "a whole or promoted Document" : `a ${target.type}`}; a replace_line changes a current note's restatement, never a record (weekly-review.md §8.2)`);
     const count = target.body.split("\n").filter((line) => line === item.line_before).length;
     if (count !== 1) invalid("line_before", count === 0 ? `is not a line of ${target.id}'s body` : `is ${count} lines of ${target.id}'s body; it must be exactly one`);
@@ -700,6 +711,81 @@ function resolveFields(workspace: Workspace, item: Record<string, unknown>, poin
     if (survivor.type !== target.type) invalid("merge_into", `is a ${survivor.type}, target is a ${target.type}`);
   }
   return fields;
+}
+
+const SPLIT_TYPES = new Set(["person", "meeting", "decision", "question", "reference"]);
+const NEVER_SPLIT = new Set(["source", "memory", "view", "proposal", "domain"]);
+const STAYS_ON_THE_HUB = ["facts", "timeline", "relations"];
+export const SPLIT_HEADING = "## Split into";
+
+function splitShape(item: Record<string, unknown>, pointer: string): InputProblem[] {
+  const problems: InputProblem[] = [];
+  const at = (key: string, message: string) => problems.push({ pointer: `${pointer}/${key}`, message });
+  if (typeof item.hub_body !== "string" || item.hub_body.trim() === "") at("hub_body", "must be the text that stays on the old note");
+  else if (item.hub_body.split("\n").some((line) => line.trim() === SPLIT_HEADING)) at("hub_body", `holds "${SPLIT_HEADING}": the CLI writes that list`);
+  if (!Array.isArray(item.split_into) || item.split_into.length === 0) { at("split_into", "must hold one new draft or more"); return problems; }
+  const ids = new Set<string>();
+  item.split_into.forEach((entry, index) => {
+    const here = `${pointer}/split_into/${index}`;
+    problems.push(...checkNoteInput(entry, here, true));
+    if (!isRecord(entry)) return;
+    if (typeof entry.id !== "string") problems.push({ pointer: `${here}/id`, message: "is required: the draft's id, from brain id new" });
+    else if (ids.has(entry.id)) problems.push({ pointer: `${here}/id`, message: `${entry.id} is given twice` });
+    else ids.add(entry.id);
+    if (!SPLIT_TYPES.has(String(entry.type))) problems.push({ pointer: `${here}/type`, message: `must be a type written as a draft: ${[...SPLIT_TYPES].join(", ")}` });
+    if (entry.file_date !== undefined) problems.push({ pointer: `${here}/file_date`, message: "is set by the CLI" });
+    const frontmatter = isRecord(entry.frontmatter) ? entry.frontmatter : {};
+    for (const key of STAYS_ON_THE_HUB) if (frontmatter[key] !== undefined) problems.push({ pointer: `${here}/frontmatter/${key}`, message: "stays on the old note, which keeps its structured values" });
+    if (entry.type === "reference" && frontmatter.origin !== "learned") problems.push({ pointer: `${here}/frontmatter/origin`, message: "a new reference draft has origin learned" });
+  });
+  return problems;
+}
+
+function resolveSplit(workspace: Workspace, target: Note, fields: Record<string, unknown>, pointer: string, today: string): Record<string, unknown> {
+  const invalid = (key: string, message: string): never => {
+    throw new BrainError("INPUT_INVALID", `${pointer}/${key} ${message}`, [{ pointer: `${pointer}/${key}`, message }]);
+  };
+  const origin = target.attributes.origin;
+  if (NEVER_SPLIT.has(target.type)) invalid("target", `is a ${target.type}; a split targets a knowledge note whose body the brain writes`);
+  if (target.type === "reference" && origin !== "learned") invalid("target", "is a Document whose text is someone's own; report it without a split");
+  if (target.attributes.lifecycle === "archived" || target.path.startsWith("archive/")) invalid("target", "is archived");
+  const items = (fields.split_into as NoteInput[]).map((entry) => ({ ...entry, file_date: today }));
+  const taken = workspace.notes.filter((note) => note.type === "proposal" && ["pending", "approved", "edited"].includes(String(note.attributes.status)) && note.attributes.kind === "split_note")
+    .flatMap((note) => (Array.isArray(note.attributes.split_into) ? note.attributes.split_into : []).filter(isRecord).map((entry) => String(entry.id)));
+  const clash = items.findIndex((entry) => taken.includes(String(entry.id)));
+  if (clash !== -1) throw new BrainError("ID_IN_USE", `${pointer}/split_into/${clash}/id ${String(items[clash]!.id)} is in another pending split`, [{ pointer: `${pointer}/split_into/${clash}/id`, message: "is in another pending split" }]);
+  const start = workspace.checkpoint();
+  try {
+    const staged = stageNotes(workspace, items, (index) => `${pointer}/split_into/${index}`, { now: new Date(`${today}T00:00:00Z`), lifecycle: "draft" });
+    if (staged.created.length !== items.length) invalid("split_into", "holds a note the brain would not write as a new draft");
+    const paths = new Map(staged.created.map((note) => [note.id, note.path]));
+    const hubBody = splitHubBody(String(fields.hub_body), target.path, items.map((entry) => ({ title: entry.title, path: paths.get(String(entry.id))! })));
+    const document = workspace.edit(target);
+    document.body = hubBody;
+    workspace.save(target.path, document);
+    const pointers = new Map(staged.pointers);
+    pointers.set(target.path, `${pointer}/hub_body`);
+    assertStagedValid(workspace, pointers, pointer);
+    return {
+      ...fields,
+      hub_body: hubBody,
+      split_into: items.map((entry) => ({ id: entry.id, type: entry.type, title: entry.title, file_date: today, path: paths.get(String(entry.id))!, frontmatter: entry.frontmatter, body: entry.body })),
+      file_hash: `sha256:${createHash("sha256").update(target.raw, "utf8").digest("hex")}`,
+    };
+  } finally {
+    workspace.restore(start);
+  }
+}
+
+export function splitHubBody(kept: string, hubPath: string, drafts: ReadonlyArray<{ title: string; path: string }>): string {
+  const from = hubPath.split("/").slice(0, -1);
+  const link = (path: string) => {
+    const to = path.split("/");
+    let shared = 0;
+    while (shared < from.length && shared < to.length - 1 && from[shared] === to[shared]) shared += 1;
+    return [...Array(from.length - shared).fill(".."), ...to.slice(shared)].join("/");
+  };
+  return `${kept.replace(/\s+$/, "")}\n\n${SPLIT_HEADING}\n\n${drafts.map((draft) => `- [${draft.title}](${link(draft.path)})`).join("\n")}\n`;
 }
 
 function listField(note: Note, field: string): unknown[] {
@@ -769,8 +855,8 @@ export function listProposals(workspace: Workspace, statuses: readonly string[],
 export function waitingGroup(a: Record<string, unknown>): 1 | 2 | 3 | 4 {
   const kind = String(a.kind);
   if (kind === "review_notes") return typeof a.correction === "string" ? 1 : isRecord(a.cleanup) ? 2 : 3;
-  if ((kind === "update_fact" && a.before !== undefined) || ["contradiction", "supersede", "replace_line", "update_body", "set_field", "notion_change", "notion_correction", "fix_structure", "archive_draft", "new_task"].includes(kind)) return 1;
-  if (["merge", "answer", "new_item", "tracked_task"].includes(kind)) return 2;
+  if ((kind === "update_fact" && a.before !== undefined) || ["contradiction", "supersede", "replace_line", "update_body", "set_field", "notion_change", "notion_correction", "fix_structure", "archive_draft", "new_task", "split_note"].includes(kind)) return 1;
+  if (["merge", "answer", "new_item", "tracked_task", "orphan"].includes(kind)) return 2;
   return 4;
 }
 

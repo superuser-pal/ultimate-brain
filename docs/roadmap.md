@@ -171,7 +171,7 @@ Scores run from 0 to 5. They are the judgement of the product reading of 2026-12
 | A3 Knowledge integrity | 3.5 | 4.5 | 5 / 11 | 0.20.0, 0.23.0 |
 | A4 Self-preservation | 3.0 | 4.0 | 6 / 9 | 0.20.0, 0.22.0 |
 | A5 Continuous learning | 3.0 | 4.0 | 8 / 9 | 0.21.0, 0.23.0 |
-| B1 Accessibility | 3.0 | 3.5 | 6 / 9 | 0.21.0, 0.23.0, 0.24.0 |
+| B1 Accessibility | 3.0 | 3.5 | 6 / 9 | 0.21.0, 0.23.0, 0.24.0, 0.25.0 |
 | B2 Collaboration | 1.5 | 2.0 | 0 / 1 | None, by [0116](../decisions/0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) |
 | B3 Context distribution | 2.0 | 3.5 | 2 / 8 | 0.20.0, 0.21.0 |
 | B4 Agent execution | 3.0 | 4.0 | 10 / 10 | 0.22.0, 0.23.0 |
@@ -190,27 +190,28 @@ Goals, projects and tasks have no pillar, on purpose: Notion owns them, and the 
 
 ## Roadmap to 1.0.0
 
-The order is [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md)'s and the checks are [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md)'s. The releases have no dates: they have not been sized.
+The order to 0.24.0 is [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md)'s and the checks are [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md)'s. 0.25.0 and where the beta opens are [0163](../decisions/0163-from-github-to-your-first-answer-in-0-25-0-and-the-beta-opens-on-it.md)'s. The releases have no dates: they have not been sized.
 
 | Release | What it brings | Pillars |
 |---|---|---|
 | **0.20.0 Trusted runs** | The merged work ships. The program checks a scheduled run's result, inputs, plan and publication. Quotes, numbers and dates are checked against their source. Context packs for Claude and ChatGPT. Labelled mail from Gmail | A3, A4, B3, B5, C1, C3, C4, C5, X1, X2, X4 |
-| **0.21.0 The gateway** | A local server so Claude Desktop can read the brain and add captures. Your own skills kept through upgrades. Drive and Sheets as sources, from a folder you name; Slack, Teams and Google Calendar, from a channel, chat or calendar you name ([0151](../decisions/0151-teams-and-google-calendar-are-pulled-from-a-place-you-name.md), [0155](../decisions/0155-slack-is-pulled-from-a-channel-you-name.md)). Scheduled pulls wait for 0.23.0 ([0150](../decisions/0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md) §1). A field that says where a note may go. A count of how often each memory is used | A5, B1, B3, C2, C3, C4, X3 |
+| **0.21.0 The gateway** | A local server so Claude Desktop can read the brain and add captures. Your own skills kept through upgrades. Drive and Sheets as sources, from a folder you name; Slack, Teams and Google Calendar, from a channel, chat or calendar you name ([0151](../decisions/0151-teams-and-google-calendar-are-pulled-from-a-place-you-name.md), [0155](../decisions/0155-slack-is-pulled-from-a-channel-you-name.md)). External app pulls are requested in a session. Scheduled app pulls are in [`1.next`](#1next-backlog). A field that says where a note may go. A count of how often each memory is used | A5, B1, B3, C2, C3, C4, X3 |
 | **0.22.0 Sync in code** | A measured trial decides whether the program itself reads and writes Notion. One description of the Notion space. Only changed rows are read, tested on a large space. A database you keep can be corrected or removed ([0167](../decisions/0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md)). "What did the last run change?" | A4, B4, C1, C2, C4, C5, X1 |
-| **0.23.0 Learning and the moved features** | Unused memories proposed for retirement; repeated corrections offered as rules. Reports that say when they are stale, and reports on people and organisations. "Think it through". Where things go, and tasks for the brain. What a finished task taught you, offered at catch-up ([0165](../decisions/0165-what-a-finished-task-taught-you-is-offered-at-catch-up.md)). "Save this chat" from Claude and ChatGPT ([0166](../decisions/0166-save-this-chat-a-short-handoff-you-approve-once.md)). The wrap-up, the factory starter, Obsidian as a reader. Scheduled pulls from your apps, if their checks pass. The one full functional test | A3, A5, B1, B4, B5, C4 |
-| **0.24.0 Español** | Everything a user meets in Spanish, search included. A time limit for a brain of 10,000 notes | A2, B1 |
-| **1.0.0 The beta** | No new features. It is released when the complete native run passes in both agents and no trust, data-loss or recovery issue is open. Testers use 1.0.0 itself | B5 |
+| **0.23.0 Learning and the moved features** | Unused or overdue memories proposed for private retirement review. Weekly review, knowledge upkeep and “Audit my knowledge”. Reports about people and organisations, with stale evidence flagged. Where things go, including connected folders and Factories. Tasks for the brain, learning from finished tasks, and the Factory starter. Guided scheduling for catch-up and weekly review. The rules-block split trial. The full functional test in both agents. [0170](../decisions/0170-narrow-0-23-0-and-move-four-features-to-1-next.md), [0172](../decisions/0172-the-0-23-0-scope-review-memory-scheduling-and-the-rules-trial.md) | A3, A5, B1, B4, B5, C4 |
+| **0.24.0 Español** | Everything a user meets in Spanish, search included. A time limit for a brain of 10,000 notes. The end of the rules-block split trial | A2, B1 |
+| **0.25.0 From GitHub to your first answer** | For a person who has never opened a terminal ([0163](../decisions/0163-from-github-to-your-first-answer-in-0-25-0-and-the-beta-opens-on-it.md)). One pasted prompt installs everything, on Mac and Windows. Your work shows in Notion in the first minutes, on a page of what your brain knows. A private copy, then one project, with help to choose what goes in. Setup ends with an answer you use that week. When Notion AI is worth paying for, a first weekly review with one action, and one routine from your own Notion. The product takes its new name, Sentina ([0164](../decisions/0164-the-product-is-called-sentina-from-0-25-0.md)). **The beta opens on it** | A5, B1, B3, C4, X4 |
+| **1.0.0 After the beta's first fixes** | No new features. It is released when the complete native run passes in both agents and no trust, data-loss or recovery issue is open, after the fixes of 0.25.x | B5 |
 
 ### How we will check the gateway and the answers it gives
 
-The [build plan](../build/TASKS.md) carries the 2026-12-14 scope review (CC-563). The release order and beta criteria stay the same.
+The [build plan](../build/TASKS.md) carries the 2026-12-14 scope review (CC-563). The release order and beta criteria stay the same; [0163](../decisions/0163-from-github-to-your-first-answer-in-0-25-0-and-the-beta-opens-on-it.md) later added 0.25.0.
 
 | When | First question to settle | What depends on the answer |
 |---|---|---|
 | 0.21.0 | Can an app without the query skill find every part of a supported answer? | Before settling the tools, try twelve questions about meetings, updates, changes over time and previous rules (CC-564). One assembled read and a change to historical ordering each need evidence. Neither is promised. |
 | 0.21.0 | Can you trust a citation, retry a capture and still distinguish two messages with identical text? | Check privacy and recovery whichever read wins. Define what the memory counter measures before collecting data. Delivery alone cannot show usefulness. Preserve personal skills and the origin of forwarded evidence. |
 | 0.22.0 | Did sync change only what was agreed? | Measure interrupted writes, intervening edits and restore losses in the existing trial. |
-| 0.23.0 | Do Claude Code and Codex both give complete, cited answers? | Score the twelve answers in the functional run. Use misses to target improvements. Resolve private memory review and the choice about repeated corrections with the author. Check stale reports against changed evidence. |
+| 0.23.0 | Do Claude Code and Codex both give complete, cited answers? | Score the twelve answers in the functional run. Use misses to target improvements. Verify the weekly count and private memory-retirement review. Check stale reports against changed evidence. |
 | 0.24.0 | Do the same questions work in Spanish? | Repeat a subset and measure search speed at 10,000 notes on both platforms before considering a cache. |
 
 ### What the architecture review adds
@@ -257,6 +258,16 @@ After the first month there is no fixed horizon. The next set is pulled from the
 **Parked after the gateway review.** Revisit shorter passages or following one permitted link only for measured cost or missed evidence. Consider temporary app access and local read history at the trust and privacy review only for a concrete need. Wait for recurring user problems before combining preferences or broadening contradiction detection. Reopen more complex retry or version protocols only on a demonstrated failure. The score cutoff experiment is closed for lack of meaningful savings.
 
 **Dropped:** the coordination profile for several agents, the pipeline starter and the Open Knowledge Format export. An idea of [v2-ideas.md](v2-ideas.md) that is not named here keeps its place there.
+
+### 1.next backlog
+
+The author placed these five candidates after 1.0.0. Their release and order will be set in a future scope review. The [build plan](../build/TASKS.md#1next-backlog) carries their dependencies and acceptance criteria. [0170](../decisions/0170-narrow-0-23-0-and-move-four-features-to-1-next.md), [0166](../decisions/0166-save-this-chat-a-short-handoff-you-approve-once.md)
+
+- Scheduled pulls from connected apps, subject to unattended checks in both agents on macOS and Windows.
+- Obsidian as an optional reading room.
+- “Think it through”, with cited evidence kept distinct from reasoning.
+- A one-time offer to wrap up when a session settles something worth keeping.
+- “Save this chat”: a short handoff from Claude or ChatGPT that you approve once.
 
 ### Full production
 

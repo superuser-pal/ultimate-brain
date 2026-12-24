@@ -11,9 +11,23 @@
     "cli",
     "source",
     "upstream",
-    "integrity",
     "skills"
   ],
+  "if": {
+    "properties": {
+      "version": {
+        "const": "0.0.0-local"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "integrity": true
+    },
+    "required": [
+      "integrity"
+    ]
+  },
   "additionalProperties": false,
   "properties": {
     "format": {

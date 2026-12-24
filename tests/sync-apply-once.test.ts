@@ -51,20 +51,22 @@ async function everyKind(b: Bench) {
   ]);
   const entry = { fingerprint: textHash(ACCEPTED), page_edited_at: EDITED };
   const verified = { verified: [{ note: based.id, ...entry }, { note: unbased.id, ...entry, adopt: true }] };
-  const keys = [`create/${plan.create[0].id}`, `updates/${MARIA}`, `corrections/${PROJECT}/summary`, `withdrawn/${waiting.proposal}`, `tracked_tasks/${QUESTION}`, `accepted_wording/${based.id}`, `adopt/${unbased.id}`];
+  const orphans = plan.orphans.map((item: any) => `orphans/${item.orphan}/${item.page_id}`);
+  const keys = [`create/${plan.create[0].id}`, `updates/${MARIA}`, `corrections/${PROJECT}/summary`, `withdrawn/${waiting.proposal}`, `tracked_tasks/${QUESTION}`, ...orphans, `accepted_wording/${based.id}`, `adopt/${unbased.id}`];
   return { path, plan, verified, verifiedPath: await b.file(verified), keys, based, unbased, org: plan.create[0].id as string };
 }
 
-const RESULTS = ["applied", "applied", "written", "withdrawn", "written", "applied", "applied"];
-const everyResult = (data: any): any[] => ["create", "updates", "corrections", "withdrawn", "tracked_tasks", "accepted_wording"].flatMap((list) => data[list]);
+const RESULTS = ["applied", "applied", "written", "withdrawn", "written", "written", "written", "written", "applied", "applied"];
+const everyResult = (data: any): any[] => ["create", "updates", "corrections", "withdrawn", "tracked_tasks", "orphans", "accepted_wording"].flatMap((list) => data[list]);
 const outcomes = async (b: Bench): Promise<Array<[string, string]>> => Object.entries((await b.record()).plans.at(-1)!.items).map(([key, item]) => [key, item.result]);
 
 async function stopApply(b: Bench, planPath: string, verified: unknown, stop: (run: PlanRun, saves: number) => boolean, saved = false): Promise<void> {
   const opened = await openBrain({ brainFlag: b.dir, env: {} });
   const workspace = await Workspace.open(opened);
   const plan = parsePlan(JSON.parse(await readFile(planPath, "utf8")));
-  const resumed = requireApplicable(plan.binding!, await readPull(opened.root), PLAIN, workspace);
-  const keep = planRunSaver(opened.root, plan.binding!.snapshot!);
+  const pulled = await readPull(opened.root);
+  const resumed = requireApplicable(plan.binding!, pulled, PLAIN, workspace);
+  const keep = planRunSaver(opened.root, plan.binding!.snapshot!, pulled, plan.binding!.id);
   let saves = 0;
   await assert.rejects(applyBoundPlan(workspace, {
     plan, id: plan.binding!.id, now: new Date(NOW), recordOnly: false, skipConflicted: false, dryRun: false, verified: parseVerified(verified), hold: [], resumed,
@@ -88,7 +90,7 @@ async function brainState(b: Bench) {
   };
 }
 
-test("each item's outcome is recorded, in the order create, updates, corrections, withdrawn, tracked tasks, wording, adopt", async (context) => {
+test("each item's outcome is recorded, in the order create, updates, corrections, withdrawn, tracked tasks, orphans, wording, adopt", async (context) => {
   const b = await bench(context);
   const { path, plan, verifiedPath, keys } = await everyKind(b);
   const data = await b.ok(["sync", "apply", "--input", path, "--verified", verifiedPath]);
@@ -214,7 +216,7 @@ test("a failed item leaves the plan partly applied: the same command runs only t
   assert.equal((await b.record()).plans[0]!.finished, NOW);
   assert.equal((await b.run(["sync", "render", "--changed", "--plan", path])).json.error, undefined, "a failed item doesn't stop a publication");
   const data = await b.ok(["sync", "apply", "--input", path, "--verified", verifiedPath]);
-  assert.deepEqual(everyResult(data).map((item) => item.earlier === true), [true, true, true, true, true, false, false]);
+  assert.deepEqual(everyResult(data).map((item) => item.earlier === true), RESULTS.map((_, index) => index < RESULTS.length - 2));
   assert.deepEqual(everyResult(data).map((item) => item.result), RESULTS);
 });
 
@@ -347,7 +349,7 @@ test("--hold leaves one wording item out, is recorded before the first item, and
 test("--hold of a wording already imported is INPUT_INVALID", async (context) => {
   const b = await bench(context);
   const { path, verified, keys, based } = await everyKind(b);
-  await stopApply(b, path, verified, (run) => run.items[keys[6]!] !== undefined);
+  await stopApply(b, path, verified, (run) => run.items[keys.at(-1)!] !== undefined);
   assert.equal((await b.refused(["sync", "apply", "--input", path, "--hold", based.id]))[0], "INPUT_INVALID");
 });
 
@@ -407,7 +409,7 @@ test("wording accepted in Notion is agreed with its item, and a resumed apply ke
   };
   const before = await agreedBodies();
   const planned = await b.planned([documentRow(DOCUMENT_PAGES.based), documentRow(DOCUMENT_PAGES.unbased)]);
-  await stopApply(b, planned.path, verified, (run) => run.items[keys[5]!] !== undefined, true);
+  await stopApply(b, planned.path, verified, (run) => run.items[keys.at(-2)!] !== undefined, true);
   const stopped = await agreedBodies();
   assert.notEqual(stopped[0], before[0]);
   assert.equal(stopped[1], before[1]);

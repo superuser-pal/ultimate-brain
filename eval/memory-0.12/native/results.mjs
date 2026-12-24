@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Scores a native run with the unchanged score.mjs and writes its results (CC-200): <run>/results.md and results.json.
-// Usage: node eval/memory-0.12/native/results.mjs <run-dir>
-// run.mjs calls this at the end; run it again to rewrite the results from the kept sessions without a new session.
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -11,7 +8,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const SCORE = join(here, "..", "score.mjs");
 export const AGENT_NAMES = { claude: "Claude Code", codex: "Codex" };
 
-/** score.mjs's JSON summary for one agent's answers. */
 export function scoreAgent(runDir, agent, worldRoot) {
   const r = spawnSync(process.execPath, [SCORE, worldRoot, "--adapter", "../native/adapter", "--cases", join(runDir, "cases.json"), "--json"], {
     encoding: "utf8", env: { ...process.env, NATIVE_ANSWERS: join(runDir, agent, "answers.json") }, maxBuffer: 1 << 28,
@@ -25,7 +21,6 @@ const sum = (xs) => xs.reduce((a, b) => a + (b ?? 0), 0);
 const mean = (xs) => (xs.length ? Math.round(sum(xs) / xs.length) : 0);
 const n = (x) => (x === null || x === undefined ? "—" : typeof x === "number" ? x.toLocaleString("en-US") : String(x));
 
-/** The identity header (README "A run's trace and identity"), as Markdown table rows. */
 export function identityRows(id) {
   const s = id.snapshot;
   return [
@@ -43,14 +38,12 @@ export function identityRows(id) {
   ];
 }
 
-/** Every session of an agent, as written by run.mjs. */
 export function sessionsOf(runDir, agent) {
   const dir = join(runDir, agent);
   if (!existsSync(dir)) return [];
   return readdirSync(dir).filter((d) => existsSync(join(dir, d, "session.json"))).sort().map((d) => JSON.parse(readFileSync(join(dir, d, "session.json"), "utf8")));
 }
 
-/** One agent's figures: score.mjs's gates, the read check, isolation and token accounting. */
 export function agentFigures(score, sessions) {
   const violating = sessions.filter((s) => s.violations.length);
   const isolation = sessions.filter((s) => s.isolation.problems.length);
@@ -64,7 +57,6 @@ export function agentFigures(score, sessions) {
     reads: { required: "0 sessions", violating: violating.length, total: sessions.length, met: violating.length === 0 },
     isolation: { problems: isolation.length, met: isolation.length === 0 },
   };
-  // A subset run may hold no case of a kind: that gate is not judged (null), not failed.
   for (const k of ["trust", "answerable"]) if (gates[k].total === 0) gates[k].met = null;
   gates.met = [gates.trust.met, gates.answerable.met, gates.reads.met, gates.isolation.met].every((m) => m !== false);
   return {
@@ -82,7 +74,6 @@ export function agentFigures(score, sessions) {
   };
 }
 
-/** The results file's Markdown. */
 export function renderResults(run, perAgent) {
   const L = [];
   L.push(`# Native run of eval/memory-0.12 (decision 0077 §5)`, "");

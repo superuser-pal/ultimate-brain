@@ -78,6 +78,7 @@ export async function productRoot(context: TestContext, snapshot: string, versio
   await cp(join(REPO, "templates", "brain", "AGENTS.md"), join(root, "templates", "brain", "AGENTS.md"));
   await cp(join(REPO, "templates", "brain", "gitattributes"), join(root, "templates", "brain", "gitattributes"));
   await cp(join(REPO, "templates", "brain", ".claude"), join(root, "templates", "brain", ".claude"), { recursive: true });
+  await cp(join(REPO, "templates", "brain", ".agents"), join(root, "templates", "brain", ".agents"), { recursive: true });
   await cp(snapshot, join(root, ".agents", "skills"), { recursive: true });
   return root;
 }

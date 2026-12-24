@@ -1,13 +1,13 @@
 ---
 name: brain-apply
-description: Ask the user, in this chat, what the brain is waiting for them to decide, and apply their answers. Use when the user says "what needs my decision", "apply my decisions", "approve the launch change", "that change is mine", "keep this one on my computer", "don't put this in Notion", "share this note again", "more", or at the end of a catch-up. Lists the waiting proposals and asks them in rounds of at most five, most consequential first, with options and a recommended answer (changed facts and decisions, your edits to brain values made in Notion (one listed question), merges, answers to open questions, a tracked question whose task is finished, then each source's notes and additions as one question per source). Applies what the user says, then rebuilds and publishes.
+description: Ask the user, in this chat, what the brain is waiting for them to decide, and apply their answers. Use when the user says "what needs my decision", "apply my decisions", "approve the launch change", "that change is mine", "keep this one on my computer", "don't put this in Notion", "share this note again", "take that email out of my brain", "forget everything from Slack", "more", or at the end of a catch-up. Lists the waiting proposals and asks them in rounds of at most five, most consequential first, with options and a recommended answer (changed facts and decisions, your edits to brain values made in Notion (one listed question), merges, answers to open questions, a tracked question whose task is finished, then each source's notes and additions as one question per source). Applies what the user says, then rebuilds and publishes.
 ---
 
 # Decide in the session
 
 Proposals are changes the brain wants to make to what it holds (decision 0003). They wait as files in `_proposals/`, and the user decides each one here, in Claude Code or Codex (decision 0096): Notion is where they read the brain, not where they decide. Only the user decides. Never approve, reject or fix on their behalf, and never infer a decision from an input or from earlier chat.
 
-Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means some items need attention; read them. Exit 2 or 4 means your command or input was wrong: fix it. Exit 3 or 5 means stop and report. Exit 10: report a bug. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry.
+Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means some items need attention; read them. Exit 2 or 4 means your command or input was wrong: fix it. Exit 3 or 5 means stop and report. Exit 10: report a bug. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry. Before writing, read `.agents/write-path.md`.
 
 **Working files.** Keep every `--input` file in `brain status`'s `run_folder`, else in your own from `mktemp -d`, outside the brain, never under a fixed name such as `/tmp/ub-apply`, which another session would overwrite. Inside a catch-up, use the catch-up's folder.
 
@@ -26,6 +26,7 @@ Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means 
 A round is **at most five questions**, taken from `waiting` in its order. Counting:
 - **Your corrections from Notion** (every `notion_correction`, listed first) are **one** question.
 - **A source's notes and additions** (the `review_notes` of one `source` without `fingerprint`, listed together) are **one** question, whatever number of parts hold them.
+- **Drafts the weekly review checked** are **one** question, taken out of their sources' questions: [references/checked-drafts.md](references/checked-drafts.md).
 - Every other proposal is one question.
 
 **By subject** (decision 0098 §3). Keep the order, except that the questions on the same subject come together: they follow the first of them in the round, in their own order. A question's subject is its proposal's `subject` (a note id, or a plain name); a proposal with none, and a `tracked_task` (its subject is its question's), gets one by the rule of brain-ingest [references/parts.md](../brain-ingest/references/parts.md), "Subjects", which you don't write back. Show the subject's **short view** once, before the first question on it in the round (parts.md, "The short view"). A source's question shows the view of each of its parts and stays in its place; so does the corrections question, which shows no view (each of its lines names its note).
@@ -43,7 +44,7 @@ End the round with `Answer each (for example "1a, 2: March, 3 later"), or say "m
 | Kind | Ask |
 |---|---|
 | `notion_correction` (all of them, one question) | `<n> corrections from Notion (the brain can't tell who made them):`, then one lettered line each, `<note title> · <property>: <the brain's value> → <Notion's value>`, then `Accept all, all except …, or reject?` Recommend "accept all", unless a correction contradicts what a source in the brain says (read the note with `brain query --read`): then "all except" it, naming the source. Say once that an edit that isn't the user's (Notion AI, an automation) can be turned down here |
-| `update_fact` with `before`, `contradiction` | `<note> · <field>: <before> → <after>`, both passages. Options: the new value, keep the old one, another value, later. A `contradiction` approved keeps both values as contested; a fix picks the one that holds. When `before` is a list, the brain holds the field only as contested: name each entry's value with its source (`quote_total: 12800 EUR (<source>) or 13900 EUR (<source>) → 14500 EUR`), and say that a yes to the `update_fact` makes the new value the current one and closes the others. A `contradiction` approved keeps them all contested |
+| `update_fact` with `before`, `contradiction` | `<note> · <field>: <before> → <after>`, both passages. Options: the new value, keep the old one, another value, later. A `contradiction` approved keeps both values as contested; a fix picks the one that holds. When `before` is a list, the brain holds the field only as contested: name each entry's value with its source (`quote_total: 12800 EUR (<source>) or 13900 EUR (<source>) → 14500 EUR`), and say that a yes to the `update_fact` makes the new value the current one and closes the others. |
 | `update_body` | the Document and the lines that change, `-` old and `+` new |
 | `replace_line`, a correction group (`review_notes` with `correction`) | each restated line, old and new, lettered |
 | `supersede` | the new decision replaces the older one, both named |
@@ -51,9 +52,11 @@ End the round with `Answer each (for example "1a, 2: March, 3 later"), or say "m
 | `new_item` | the note that would be created, and why the brain is unsure (a possible duplicate) |
 | `answer` | the question and its answer, and the note that answers it. When the question is tracked (its id is in `brain sync tracked`, Tasks on), ask "An answer to a tracked question" below instead |
 | `tracked_task` | "A tracked question's finished task" below |
+| `orphan` | [references/orphan.md](references/orphan.md) |
+| `split_note` | the long note, the text that stays on it, and each new draft it would become, by title with its text, together. Approve or reject only: a change of wording is a new proposal (brain-reflect references/upkeep.md). After a yes, `brain proposal backlog`, so the new drafts wait for their own review |
 | `set_field` | the note's Area (or an Area's Domain), old → new |
 | `notion_change` | the Notion row and its field, old → new: `Send the revised quote (task): Status To Do → Done` |
-| a cleanup `review_notes` (`cleanup`) | each item lettered: Remove (the note's text without the excluded lines), Restore (a paragraph is back), Keep or Remove (a note that can't be tied to a passage; Remove is the default) |
+| a cleanup `review_notes` (`cleanup`) | each item lettered: Remove (the note's text without the excluded lines), Restore (a paragraph is back), Keep or Remove (a note that can't be tied to a passage; Remove is the default). Name every input in an item's `inputs`: one answer holds for all. Say that a Remove with nothing left archives the note, and that its summary is written again from what stays |
 | a source's `review_notes` (one question) | `From <source title>:` then each part, `<subject> (<n> notes, <n> additions, <n> links)`, with its short view, then the items lettered on across the parts in each part's item order (changes, then notes, then links; spec/schema.md §11.3), then `Accept all, all except …, or reject?` A deferred one (`deferred_from`) is asked the same way |
 | a reflection theme's `review_notes` (`fingerprint`) | the draft Document it holds: accept, reject or later |
 | an `add_to_note` with `section: from_the_brain` | `From the brain, add to the end of <Document>?`, each line of its `content` lettered with the note it cites, then `All, all except …, none, or later?` (brain-ingest references/task-document.md). All: `approve`. All except: `reject` it and write one new `add_to_note` with the lines kept, approved in the same `apply`. None: `reject` |
@@ -127,13 +130,13 @@ You read the user's words, and you **never apply a change they don't clearly ask
 ## 4. Finish
 
 1. **Read the results** of each item:
-   - **`applied`:** done. **`awaiting_notion`:** an approved `notion_change`; carry out its write ("Notion writes"). Without Notion reachable, leave it: the proposal stays `approved` and the next run carries it out.
+   - **`applied`:** done. **`awaiting_notion`:** an approved `notion_change`; carry out its write ("Notion writes").
    - **`closed`:** a rejection, `STALE_PROPOSAL` (the note changed since: tell the user its current value as `brain query --read` returns it; when the user excluded it, say so and never the value) or `SOURCE_EXCLUDED` (it rested on content the user excluded: say so without its wording).
    - **`review_notes`** results list `notes` (`reviewed`, `archived`, `kept_draft`, `unchanged`), `changes` (`applied`, `dropped`, `deferred`, `rejected`) and `deferred` (the new pending proposal holding what was left for later). Name the `kept_draft`, `unchanged`, dropped and deferred items once, under Check.
    - **`failed`:** report the reason. `FIX_UNKNOWN` or `EXCLUDE_UNKNOWN`: a letter the proposal doesn't have; read the answer again. `INVALID_RESULT`: a value of the wrong shape. Don't re-run `apply` without changing its input.
 2. **Rebuild:** `brain index`, `brain views`, `brain lint`. If lint reports an error in a file this run changed, stop and report; don't commit.
-3. **Commit,** `_agreed/state.json` included: `apply: <n> applied, <n> closed`, proposal titles in the body.
-4. **Publish** *(Notion configured, per `settings.publish`; with `ask`, ask once)* behind a current pull (brain-sync references/publishing.md): `brain sync render --changed --plan <plan.json>`, write the pages through the MCP, `brain sync record`, as brain-ingest references/notion.md "Publish" says; `brain log publish - pages=<n>`; commit `publish: decisions`. Push per `settings.push` (the brain's AGENTS.md, "Write path"), never off the working branch.
+3. **Commit,** `_agreed/state.json` included: `apply: <n> applied, <n> closed`, proposal titles in the body. To check a change before it, read the note with `brain query --read <id>`; `git status --short` and `git diff --stat` show what the commit holds. Never `git diff` or `git show` a note.
+4. **Publish** *(Notion configured, per `settings.publish`; with `ask`, ask once)* behind a current pull (brain-sync references/publishing.md): `brain sync render --changed --plan <plan.json>`, write the pages through the MCP, `brain sync record`, as brain-ingest references/notion.md "Publish" says; `brain log publish - pages=<n>`; commit `publish: decisions`. Push per `settings.push` (`.agents/write-path.md`), never off the working branch.
 5. **Report** in three lines, short (decision 0037):
    ```
    Done: 6 decided (4 applied, 1 rejected, 1 closed: stale)
@@ -146,13 +149,13 @@ You read the user's words, and you **never apply a change they don't clearly ask
 
 A `notion_change` changes a Notion-owned field (a task's Status, Due, Project or Area, a project's Status, an Area's Archived). The CLI can't write Notion, so `brain apply` records the decision and hands back the write in `data.notion_writes`; the skill that ran it carries out every item and settles it.
 
-For each item `{ proposal, database, page_id, property, payload, expect, value }`:
+An item with `action: trash` (an `orphan`): [references/orphan.md](references/orphan.md), "The trash write". For each other item `{ proposal, database, page_id, property, payload, expect, value }`:
 1. **Read** the page's `property` through the MCP and normalize it: a status or select its option name (`null` when empty), a date its first 10 characters, a relation its page ids sorted, a checkbox its boolean. Compare a status trimmed and case-insensitive. A page Notion reports as not found, in the trash or archived, or without the property, can never be written: its result is `stale` (`<title>: not changed: the page or its <property> is gone from Notion.`). Any other failed read is a failed write (step 3).
 2. **Equal to `value`:** nothing to write; `applied`. **Equal to `expect`:** update `page_id` with `{ <property>: payload }`; on success `applied`. **Anything else:** write nothing; `stale` (`<title>: not changed: it changed in Notion since I read it.`).
 3. **A failed write** settles nothing and isn't retried in this run: the proposal stays `approved`, the next run carries it out, and the report names it under Needs you.
 4. **Settle:** `brain proposal settle --input` with `{ "settled": [ { "proposal": "<prp id>", "result": "applied" | "stale" } ] }`, then commit the `changed` paths (`apply: <n> Notion changes`).
 
-**"That change is mine"**, or a lint finding `unmatched-edit` or `agreed-state`: [references/edits-without-your-yes.md](references/edits-without-your-yes.md). **"Keep this one on my computer":** [references/local-note.md](references/local-note.md).
+**"That change is mine"**, or a lint finding `unmatched-edit` or `agreed-state`: [references/edits-without-your-yes.md](references/edits-without-your-yes.md). **"Keep this one on my computer":** [references/local-note.md](references/local-note.md). **"Take that email out of my brain"**, or everything an app brought in: [references/forget.md](references/forget.md). **"Did it happen?"**, a dated expectation whose day has come: [references/expectation.md](references/expectation.md).
 
 ## Don'ts
 

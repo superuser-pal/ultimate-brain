@@ -79,7 +79,8 @@
               "type": "integer",
               "minimum": 1,
               "default": 10
-            }
+            },
+            "max_usd": { "description": "The scheduled catch-up's hard ceiling with Claude Code, claude -p --max-budget-usd (0.23.0, cli.md §5.21.13). Absent: no ceiling.", "type": "number", "exclusiveMinimum": 0 }
           }
         },
         "weekly": {
@@ -445,6 +446,7 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "token": { "description": "The name of the token the brain's program uses for its own Notion reads and property writes, in each computer's secure store (decision 0169, cli.md §5.57); never the token itself.", "const": "notion-token" },
         "template_version": {
           "description": "The number of the last Notion migration the user's space includes (decision 0078, spec/setup.md §9). Absent: unknown.",
           "type": "string",
@@ -515,6 +517,16 @@
           "type": "boolean",
           "description": "Review has the Decided property (migration 0013 or a fresh setup, decision 0055): a Review row from a source is rendered as a page with one section per change. Absent or false: the row keeps the old layout (Proposed property with the detail, Your call, What to fix). A row published before keeps its layout either way."
         },
+        "properties": {
+          "description": "The local binding of the product's properties to your space (spec/cli/notion-check.md §5.56.5): database key, then property key (notion/manifest.json), then the property's id in your space, so a field renamed or translated in Notion keeps its key and owner. Never in the manifest.",
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+            "additionalProperties": { "type": "string", "minLength": 1 }
+          }
+        },
         "review_format": {
           "enum": [1, 2],
           "description": "The format of a new Review page with sections (capture-and-review §7.12.1). Absent or 2: the page of 0.15.0. 1: the page of 0.8.0 to 0.14.0, and no rebuild. A row published before keeps its format either way."
@@ -575,6 +587,10 @@
                 "document_asked": {
                   "type": "string",
                   "description": "The Tasks database's Document asked checkbox, ticked by the Keep as document button (decision 0100, schema.md §12). Empty or absent: the database has none, and a task is kept as a document only when you ask in the session."
+                },
+                "agent": {
+                  "type": "string",
+                  "description": "The Tasks database's Agent select, whose option Brain marks a task for the brain (decision 0133 §7, schema.md §12). Empty or absent: the database has none, and tasks for the brain are off."
                 },
                 "factory": {
                   "type": "string",
@@ -670,7 +686,8 @@
           "additionalProperties": false,
           "properties": {
             "at": { "description": "Local times, 24-hour HH:MM, sorted, without repeats.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" } },
-            "days": { "description": "Days of the week, mon to sun in that order; absent: every day.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] } }
+            "days": { "description": "Days of the week, mon to sun in that order; absent: every day.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] } },
+            "model": { "description": "This job's own model, a full id of the agent's models (0.23.0, cli.md §5.21.13); absent: the schedule's model.", "type": "string", "pattern": "^[a-z0-9][a-z0-9.\\-]*$" }
           }
         }
       ]

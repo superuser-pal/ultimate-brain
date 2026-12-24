@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
+import { checkSetupPath } from "./package-setup-path.mjs";
 import { checkUpgradeGit } from "./package-upgrade-git.mjs";
 
 const run = promisify(execFile);
@@ -69,6 +70,7 @@ try {
   assert.equal(shipped.reason, null, `packed snapshot: ${shipped.reason}`);
   assert.ok(satisfies(packedVersion, shipped.manifest.cli), `packed snapshot range ${shipped.manifest.cli} excludes ${packedVersion}`);
   assert.equal(shipped.manifest.name, "ultimate-brain-skills");
+  if (published !== undefined) assert.notEqual(shipped.manifest.version, "0.0.0-local", "the published package ships a development copy of the skills");
   assert.deepEqual((await readdir(join(installed, ".agents", "skills"))).sort(), [...shipped.manifest.skills.map((skill) => skill.name), "LICENSE", "NOTICE.md", "snapshot.json"].sort());
   const help = await exec("npx", ["--no-install", "ultimate-brain", "--help"], { cwd: temp, env });
   assert.match(help.stdout, /^Usage: brain /);
@@ -88,6 +90,7 @@ try {
   await access(join(temp, "brain", ".gitignore"));
   await access(join(temp, "brain", ".claude", "agents", "ultimate-assistant.md"));
   await access(join(temp, "brain", ".claude", "agents", "brain-reader.md"));
+  await access(join(temp, "brain", ".agents", "write-path.md"));
   for (const skill of ["brain-ingest", "brain-apply", "brain-query", "brain-connect-notion", "brain-sync", "brain-notion-change"]) {
     await access(join(temp, "brain", ".agents", "skills", skill, "SKILL.md"));
   }
@@ -128,7 +131,16 @@ try {
   const started = await exec("npx", ["--no-install", "ultimate-brain", "repo", "new", "--brain", "brain", "--path", join(temp, "starter"), "--starter", "generic", "--input", "kit.json", "--confirm", confirm, "--json"], { cwd: temp, env });
   assert.deepEqual(JSON.parse(started.stdout).data.files, [".gitignore", "AGENTS.md", "CLAUDE.md", "README.md", "TASKS.md", "brain-kit.json", "decisions/_template.md", "docs/README.md"]);
   assert.equal(await readFile(join(temp, "starter", "brain-kit.json"), "utf8"), written);
+  const factoryKit = { ...kit, name: "factory-check", tasks: { mode: "tracked-in-repo", source: { kind: "markdown", path: "TASKS.md", format: "pattern", pattern: "^### (?<id>[A-Z]+-\\d+) · (?<title>.+) · `(?<status>[^`]+)`$" }, status_map: { todo: "todo", "in progress": "in_progress", review: "review", done: "done", dropped: "dropped" } } };
+  await writeFile(join(temp, "factory-kit.json"), JSON.stringify(factoryKit));
+  await writeFile(join(temp, "factory-proposed.json"), JSON.stringify({ ...factoryKit, starter: { name: "factory", version: packedVersion } }));
+  const factoryCheck = JSON.parse((await exec("npx", ["--no-install", "ultimate-brain", "repo", "kit", "check", "--brain", "brain", "--input", "factory-proposed.json", "--json"], { cwd: temp, env })).stdout).data;
+  assert.deepEqual(factoryCheck.problems, []);
+  const factory = await exec("npx", ["--no-install", "ultimate-brain", "repo", "new", "--brain", "brain", "--path", join(temp, "factory"), "--starter", "factory", "--input", "factory-kit.json", "--confirm", factoryCheck.confirm_sha256, "--json"], { cwd: temp, env });
+  assert.deepEqual(JSON.parse(factory.stdout).data.files, [".github/pull_request_template.md", ".gitignore", "AGENTS.md", "CLAUDE.md", "README.md", "TASKS.md", "brain-kit.json", "decisions/_template.md", "docs/README.md"]);
+  assert.match(await readFile(join(temp, "factory", "TASKS.md"), "utf8"), /^### FT-1 · Deliver the first change · `todo`$/m);
   for (const line of await checkUpgradeGit(installed, join(temp, "upgrade-git"))) process.stdout.write(`${line}\n`);
+  for (const line of await checkSetupPath(installed, join(temp, "setup-path"), packedVersion)) process.stdout.write(`${line}\n`);
   process.stdout.write("Packed CLI initializes, pins, lints and upgrades a brain successfully.\n");
   process.stdout.write(`Checked ${published === undefined ? "this checkout's" : "the published"} ultimate-brain@${packedVersion} on ${process.platform} (${packed.integrity}).\n`);
 } finally {

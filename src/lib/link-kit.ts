@@ -30,8 +30,28 @@ export interface Kit {
   plan?: string[];
   tasks?: { mode: "connected" | "tracked-in-repo"; source: TaskSource; status_map?: Record<string, Meaning> };
   methodology: { summary: string; files?: string[] };
-  starter?: { name: "generic"; version: string };
+  starter?: { name: StarterName; version: string };
 }
+
+export type StarterName = "generic" | "factory";
+export const STARTERS: readonly StarterName[] = ["generic", "factory"];
+
+export const FACTORY_PLAN = "TASKS.md";
+export const FACTORY_TASK_SOURCE = {
+  kind: "markdown",
+  path: FACTORY_PLAN,
+  format: "pattern",
+  pattern: "^### (?<id>[A-Z]+-\\d+) · (?<title>.+) · `(?<status>[^`]+)`$",
+} as const satisfies TaskSource;
+export const hasFactoryPlan = (kit: Kit | null | undefined): boolean =>
+  kit?.starter?.name === "factory" && kit.tasks?.mode === "connected" && (kit.plan ?? []).includes(FACTORY_PLAN);
+export const FACTORY_STATUS_MAP: Readonly<Record<string, Meaning>> = {
+  todo: "todo",
+  "in progress": "in_progress",
+  review: "review",
+  done: "done",
+  dropped: "dropped",
+};
 
 export interface KitProblem { pointer: string; message: string }
 

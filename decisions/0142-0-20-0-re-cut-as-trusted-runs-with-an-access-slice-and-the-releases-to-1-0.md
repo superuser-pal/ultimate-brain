@@ -9,8 +9,10 @@
 **Amended by:** [0150](0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md) (2026-12-15; 0.21.0): §8: the scheduled pull of CC-461 leaves 0.21.0 for 0.23.0
 **Amended by:** [0162](0162-the-rules-block-split-moves-to-0-23-0.md) (2026-12-16; 0.23.0): §8: CC-500, the rules block split, leaves 0.21.0 for 0.23.0
 **Amended by:** [0165](0165-what-a-finished-task-taught-you-is-offered-at-catch-up.md) (2026-12-16; 0.23.0): §10: what a finished task taught you, offered at catch-up, joins 0.23.0
-**Amended by:** [0166](0166-save-this-chat-a-short-handoff-you-approve-once.md) (2026-12-16; 0.23.0): §10: "Save this chat" joins 0.23.0
 **Amended by:** [0167](0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md) (2026-12-16; 0.22.0): §9: 0.22.0 also repairs the databases you keep and tests a large Notion space, and the manifest holds views and page sections
+**Amended by:** [0169](0169-the-brain-s-program-reads-and-writes-notion-properties-with-your-own-token.md) (2026-12-17; 0.22.0): §12: the program holds a Notion token, yours, in the secure store, and reads Notion and writes its properties
+**Amended by:** [0168](0168-where-the-product-s-skills-live.md) (2026-12-17; 0.22.0): §9: the brain's skills move into this repository (CC-642, 0.23.0) and the fork gets the standalone copy at each product release
+**Amended by:** [0170](0170-narrow-0-23-0-and-move-four-features-to-1-next.md) (2026-12-18): §6 and §10: 0170 sets the smaller 0.23.0 scope and the post-beta 1.next backlog.
 
 ## Context
 

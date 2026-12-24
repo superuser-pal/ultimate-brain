@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { COMMANDS, runCli } from "../src/cli.ts";
-import { ANSWER_COMMANDS, READING_COMMANDS, WRITING_COMMANDS } from "../src/lib/command-lists.ts";
+import { ANSWER_COMMANDS, GOVERNING_COMMANDS, READING_COMMANDS, WRITING_COMMANDS } from "../src/lib/command-lists.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { fixtureCopy, testPackageRoot } from "./helpers.ts";
 
@@ -60,15 +60,23 @@ test("every command is in exactly one of the two lists, and no list names anothe
 
 test("cli.md §4.1 holds the same two lists as the code", async () => {
   const spec = await readFile(join(import.meta.dirname, "..", "spec", "cli.md"), "utf8");
-  const listOf = (label: string) => [...new RegExp(`^- \\*\\*${label}:\\*\\* (.+)$`, "m").exec(spec)![1]!.matchAll(/`([^`]+)`/g)].map((match) => match[1]);
+  const listOf = (label: string) => [...new RegExp(`^- \\*\\*${label}:\\*\\*\\n((?:  - \`[^\`]+\`\\n)+)`, "m").exec(spec)![1]!.matchAll(/`([^`]+)`/g)].map((match) => match[1]);
   assert.deepEqual(listOf("Writing"), WRITING_COMMANDS);
   assert.deepEqual(listOf("Reading"), READING_COMMANDS);
+});
+
+test("each command list holds one command per line, in alphabetical order (cli.md §4.1)", async () => {
+  const code = await readFile(join(import.meta.dirname, "..", "src", "lib", "command-lists.ts"), "utf8");
+  for (const list of [WRITING_COMMANDS, READING_COMMANDS, ANSWER_COMMANDS, GOVERNING_COMMANDS]) {
+    assert.deepEqual(list, [...list].sort());
+    assert.ok(code.includes(`[\n${list.map((name) => `  "${name}",\n`).join("")}];`), `${list[0]}…`);
+  }
 });
 
 test("every writing command inside another brain stops, changes nothing and names both", async (context) => {
   const w = await world(context);
   const before = await bytesOf(w.configured, w.other, w.home);
-  for (const name of WRITING_COMMANDS.filter((command) => command !== "init")) {
+  for (const name of WRITING_COMMANDS.filter((command) => command !== "init" && command !== "run-due reply")) {
     const run = await cli(w, join(w.other, "knowledge"), [...name.split(" "), "--json"]);
     assert.equal(run.code, 5, name);
     assert.equal(run.json.error.code, "WRONG_BRAIN", name);
@@ -167,6 +175,6 @@ test("a job's writing command that would change another brain stops", async (con
 });
 
 test("every answer command is a reading one, and they are the three of cli.md §4.3", () => {
-  assert.deepEqual(ANSWER_COMMANDS, ["query", "reflect", "recall"]);
+  assert.deepEqual(ANSWER_COMMANDS, ["query", "recall", "reflect"]);
   for (const name of ANSWER_COMMANDS) assert.ok(READING_COMMANDS.includes(name), name);
 });

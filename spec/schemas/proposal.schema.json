@@ -51,9 +51,11 @@
         "replace_line",
         "notion_correction",
         "tracked_task",
+        "orphan",
         "archive_draft",
         "fix_structure",
-        "new_task"
+        "new_task",
+        "split_note"
       ]
     },
     "target": {
@@ -86,6 +88,27 @@
     "merge_into": {
       "$ref": "note.schema.json#/$defs/id"
     },
+    "hub_body": { "description": "split_note (0.23.0, CC-666): the old note's whole new body, ending with its ## Split into list (spec/cli/proposal.md §5.6).", "type": "string", "minLength": 1 },
+    "split_into": {
+      "description": "split_note (0.23.0, CC-666): the new drafts, each a brain note new input item with its id and the file_date and path the CLI gave it.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "title", "file_date", "path", "frontmatter", "body"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "note.schema.json#/$defs/id" },
+          "type": { "enum": ["person", "meeting", "decision", "question", "reference"] },
+          "title": { "type": "string", "minLength": 1 },
+          "file_date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+          "path": { "type": "string", "minLength": 1 },
+          "frontmatter": { "type": "object" },
+          "body": { "type": "string" }
+        }
+      }
+    },
+    "file_hash": { "description": "split_note (0.23.0, CC-666): the hash of the old note's whole file when the proposal was written.", "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
     "why": {
       "type": "string",
       "minLength": 1
@@ -151,13 +174,19 @@
             "anyOf": [
               { "required": ["value"] },
               { "description": "tracked_task (a): the answer, one sentence.", "required": ["answer"], "maxProperties": 1 },
-              { "description": "tracked_task (b): drop the question.", "required": ["drop"], "maxProperties": 1 }
+              { "description": "tracked_task (b): drop the question.", "required": ["drop"], "maxProperties": 1 },
+              { "description": "orphan no_page (a): archive the note.", "required": ["archive"], "maxProperties": 1 },
+              { "description": "orphan no_page (b): publish it again, a new page.", "required": ["publish_again"], "maxProperties": 1 },
+              { "description": "orphan no_note (a): move the page to Notion's trash.", "required": ["trash"], "maxProperties": 1 }
             ],
             "additionalProperties": false,
             "properties": {
               "value": {},
               "answer": { "type": "string", "minLength": 1 },
               "drop": { "const": true },
+              "archive": { "const": true },
+              "publish_again": { "const": true },
+              "trash": { "const": true },
               "item": {
                 "description": "a cleanup review_notes (cli.md §5.7): the it- id of a remove or independence item.",
                 "type": "string",
@@ -436,6 +465,7 @@
     "from": {
       "$ref": "note.schema.json#/$defs/dateOrMonth"
     },
+    "expires": { "description": "0.23.0 (decision 0123 §8; spec/schema.md §11.1): the day the source says the new value ceases to be current, copied to its timeline entry.", "$ref": "note.schema.json#/$defs/date" },
     "note": {
       "description": "For new_item: one `brain note new` input item without id (spec/cli.md §5.5).",
       "type": "object",
@@ -466,7 +496,7 @@
       }
     },
     "closed_reason": {
-      "description": "stale: the target changed before apply, or the proposal is withheld. withdrawn (0.16.0): a notion_correction or tracked_task sync no longer reads in Notion, closed with no decision (spec/cli.md §5.14.2).",
+      "description": "stale: the target changed before apply, or the proposal is withheld. withdrawn (0.16.0): a notion_correction or tracked_task, or from 0.22.0 an orphan, sync no longer reads in Notion, closed with no decision (spec/cli.md §5.14.2).",
       "enum": [
         "stale",
         "withdrawn",
@@ -535,6 +565,7 @@
           "kind": { "enum": ["note", "link", "change", "remove", "restore", "independence"] },
           "n": { "description": "restore only: the paragraph number to restore.", "type": "integer", "minimum": 1 },
           "ref": { "description": "A note id (kind note), an index into links or changes, or (a grouped link item, from 0.15.0) a list of indexes into links that share one target and field.", "anyOf": [{ "type": "integer", "minimum": 0 }, { "$ref": "note.schema.json#/$defs/id" }, { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 0 } }] },
+          "inputs": { "description": "remove and independence only (0.23.0, decision 0178): the forgotten inputs the item answers for, the proposal's own first, when the note rests on more than one. Absent: the proposal's own input.", "type": "array", "minItems": 2, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
           "passages": { "description": "note, link and change items from 0.13.0 on: the item's passages (spec/schema.md §11.5). An item without them is legacy.", "$ref": "#/$defs/passages" },
           "unsure": { "description": "0.15.0 (capture-and-review §7.12.8): one-line flags the ingest judged.", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "pattern": "^[^\\n]+$" } },
           "repeat": { "description": "0.15.0: a short key shared by the items that record the same thing.", "type": "string", "minLength": 1, "pattern": "^[^\\n]+$" }
@@ -638,18 +669,20 @@
       "$ref": "note.schema.json#/$defs/id"
     },
     "database": {
-      "description": "notion_change and notion_correction: the Notion database of page (spec/schema.md §11, spec/assistant.md §6, spec/cli.md §5.14.2).",
+      "description": "notion_change, notion_correction and orphan: the Notion database of page (spec/schema.md §11, spec/assistant.md §6, spec/cli.md §5.14.2).",
       "enum": ["tasks", "projects", "areas", "domains", "goals", "people", "orgs", "documents"]
     },
-    "page": { "description": "notion_change, notion_correction, tracked_task: the Notion page id, dashed and lowercase.", "$ref": "#/$defs/pageId" },
-    "page_title": { "description": "notion_change: the row's Name when proposed; tracked_task: the task's title as read, else the question's.", "type": "string", "minLength": 1 },
+    "page": { "description": "notion_change, notion_correction, tracked_task, orphan: the Notion page id, dashed and lowercase.", "$ref": "#/$defs/pageId" },
+    "page_title": { "description": "notion_change: the row's Name when proposed; tracked_task: the task's title as read, else the question's; orphan: the note's title, or the row's Name.", "type": "string", "minLength": 1 },
+    "orphan": { "description": "orphan (0.22.0, CC-531): no_page, the note's page is absent from a whole read of its database; no_note, a row's Brain ID names no note (spec/cli.md §5.14.2).", "enum": ["no_page", "no_note"] },
+    "brain_id": { "description": "orphan no_note: the Brain ID the row holds, whose note is gone.", "$ref": "note.schema.json#/$defs/id" },
     "property": {
       "description": "notion_change: tasks take status, due, project, area; projects status, archived; areas archived. notion_correction: the Notion property as sync plan reports it (Role, Key Facts/<key>).",
       "type": "string",
       "minLength": 1
     },
     "notion_value": { "description": "notion_correction (0.16.0, 0101 §4): N, the value Notion showed, in the normalized form of spec/cli.md §5.14.1; for Key Facts/<key>, that key's value.", "$ref": "#/$defs/normalizedValue" },
-    "observed_at": { "description": "notion_correction: the row's last_edited when sync read the edit.", "$ref": "note.schema.json#/$defs/timestamp" },
+    "observed_at": { "description": "notion_correction: the row's last_edited when sync read the edit; orphan: the read_from of the whole read (no_page) or the row's last_edited (no_note).", "$ref": "note.schema.json#/$defs/timestamp" },
     "task_state": { "description": "tracked_task (0.16.0, 0101 §6): what sync read of the task.", "enum": ["done", "dropped", "gone", "unreadable"] },
     "task_status": { "description": "tracked_task: the status name read; null when gone or unreadable.", "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] },
     "task_edited": { "description": "tracked_task: the task row's last_edited when read; null when unreadable.", "anyOf": [{ "$ref": "note.schema.json#/$defs/timestamp" }, { "type": "null" }] },
@@ -674,6 +707,8 @@
     {"description": "line_before and line_after belong to replace_line, and from 0.17.0 to a moved_link fix_structure.", "if": {"anyOf": [{"required": ["line_before"]}, {"required": ["line_after"]}]}, "then": {"anyOf": [{"properties": {"kind": {"const": "replace_line"}}}, {"required": ["tidy"], "properties": {"kind": {"const": "fix_structure"}, "tidy": {"const": "moved_link"}}}]}},
     {"description": "archive_draft (0.17.0): a never-reviewed draft archived by the clean-up's stale_draft.", "if": {"properties": {"kind": {"const": "archive_draft"}}, "required": ["kind"]}, "then": {"required": ["target", "tidy"], "properties": {"tidy": {"const": "stale_draft"}}, "not": {"anyOf": [{"required": ["field"]}, {"required": ["before"]}, {"required": ["after"]}, {"required": ["content"]}, {"required": ["note"]}, {"required": ["merge_into"]}]}}},
     {"description": "fix_structure (0.17.0): one structural fix; pair_half and repeated_value change field from before to after, moved_link replaces line_before with line_after.", "if": {"properties": {"kind": {"const": "fix_structure"}}, "required": ["kind"]}, "then": {"required": ["target", "tidy"], "properties": {"tidy": {"enum": ["pair_half", "moved_link", "repeated_value"]}}, "if": {"properties": {"tidy": {"const": "moved_link"}}}, "then": {"required": ["line_before", "line_after", "before_hash"], "not": {"anyOf": [{"required": ["field"]}, {"required": ["before"]}, {"required": ["after"]}]}}, "else": {"required": ["field", "after"]}}},
+    {"description": "split_note (0.23.0, CC-666): a long note split into a hub and new drafts.", "if": {"properties": {"kind": {"const": "split_note"}}, "required": ["kind"]}, "then": {"required": ["target", "hub_body", "split_into", "file_hash", "passages"], "not": {"anyOf": [{"required": ["field"]}, {"required": ["before"]}, {"required": ["after"]}, {"required": ["content"]}, {"required": ["note"]}, {"required": ["merge_into"]}, {"required": ["supersedes"]}]}}},
+    {"description": "only a split_note holds hub_body, split_into and file_hash.", "if": {"properties": {"kind": {"not": {"const": "split_note"}}}, "required": ["kind"]}, "then": {"not": {"anyOf": [{"required": ["hub_body"]}, {"required": ["split_into"]}, {"required": ["file_hash"]}]}}},
     {"description": "new_task (0.17.0): a next-step task for its project, created in Notion on the user's tick; no passages.", "if": {"properties": {"kind": {"const": "new_task"}}, "required": ["kind"]}, "then": {"required": ["target", "task_title"], "properties": {"target": {"pattern": "^prj-"}}, "not": {"anyOf": [{"required": ["passages"]}, {"required": ["field"]}, {"required": ["before"]}, {"required": ["after"]}, {"required": ["content"]}, {"required": ["note"]}]}}},
     {"description": "tidy belongs to fix_structure, archive_draft and a merge (exact_duplicate).", "if": {"required": ["tidy"]}, "then": {"anyOf": [{"properties": {"kind": {"enum": ["fix_structure", "archive_draft"]}}}, {"properties": {"kind": {"const": "merge"}, "tidy": {"const": "exact_duplicate"}}}]}},
     {"description": "task_title belongs to new_task.", "if": {"required": ["task_title"]}, "then": {"properties": {"kind": {"const": "new_task"}}}},
@@ -692,12 +727,14 @@
     {"description": "notion_change (0072): its own fields, no fact or note fields.", "if": {"properties": {"kind": {"const": "notion_change"}}, "required": ["kind"]}, "then": {"required": ["database", "page", "page_title", "property", "value_before", "value_after"], "not": {"anyOf": [{"required": ["field"]}, {"required": ["before"]}, {"required": ["after"]}, {"required": ["content"]}, {"required": ["note"]}, {"required": ["links"]}, {"required": ["notes"]}, {"required": ["changes"]}, {"required": ["supersedes"]}, {"required": ["merge_into"]}, {"required": ["answer"]}, {"required": ["answer_note"]}, {"required": ["passages"]}]}}},
     {"description": "A review_notes names its passages per item (spec/schema.md §11.5), not as a whole.", "if": {"properties": {"kind": {"const": "review_notes"}}, "required": ["kind"]}, "then": {"not": {"required": ["passages"]}}},
     {"description": "value_before and value_after belong to notion_change only.", "if": {"anyOf": [{"required": ["value_before"]}, {"required": ["value_after"]}]}, "then": {"properties": {"kind": {"const": "notion_change"}}}},
-    {"description": "database and property belong to notion_change and notion_correction.", "if": {"anyOf": [{"required": ["database"]}, {"required": ["property"]}]}, "then": {"properties": {"kind": {"enum": ["notion_change", "notion_correction"]}}}},
-    {"description": "page belongs to notion_change, notion_correction and tracked_task; page_title to notion_change and tracked_task.", "if": {"required": ["page"]}, "then": {"properties": {"kind": {"enum": ["notion_change", "notion_correction", "tracked_task"]}}}},
-    {"if": {"required": ["page_title"]}, "then": {"properties": {"kind": {"enum": ["notion_change", "tracked_task"]}}}},
+    {"description": "database belongs to notion_change, notion_correction and orphan.", "if": {"required": ["database"]}, "then": {"properties": {"kind": {"enum": ["notion_change", "notion_correction", "orphan"]}}}},
+    {"description": "property belongs to notion_change and notion_correction.", "if": {"required": ["property"]}, "then": {"properties": {"kind": {"enum": ["notion_change", "notion_correction"]}}}},
+    {"description": "page belongs to notion_change, notion_correction, tracked_task and orphan; page_title to notion_change, tracked_task and orphan.", "if": {"required": ["page"]}, "then": {"properties": {"kind": {"enum": ["notion_change", "notion_correction", "tracked_task", "orphan"]}}}},
+    {"if": {"required": ["page_title"]}, "then": {"properties": {"kind": {"enum": ["notion_change", "tracked_task", "orphan"]}}}},
     {"description": "notion_change: its databases and properties (spec/assistant.md §6).", "if": {"properties": {"kind": {"const": "notion_change"}}, "required": ["kind"]}, "then": {"properties": {"database": {"enum": ["tasks", "projects", "areas"]}, "property": {"enum": ["status", "due", "project", "area", "archived"]}}}},
     {"description": "notion_correction (0.16.0, 0101 §4): an edit to a brain-owned value found in Notion, written only by sync apply; no passages.", "if": {"properties": {"kind": {"const": "notion_correction"}}, "required": ["kind"]}, "then": {"required": ["target", "field", "after", "database", "page", "property", "notion_value", "observed_at"], "properties": {"database": {"enum": ["domains", "areas", "goals", "projects", "people", "orgs", "documents"]}, "field": {"pattern": "^(facts\\.[a-z][a-z0-9_]*|title|summary|why|area|goal|client|org|domain|people)$"}}, "not": {"anyOf": [{"required": ["content"]}, {"required": ["note"]}, {"required": ["links"]}, {"required": ["notes"]}, {"required": ["changes"]}, {"required": ["supersedes"]}, {"required": ["merge_into"]}, {"required": ["answer"]}, {"required": ["answer_note"]}, {"required": ["passages"]}, {"required": ["from"]}, {"required": ["items"]}]}}},
-    {"description": "notion_value and observed_at belong to notion_correction.", "if": {"anyOf": [{"required": ["notion_value"]}, {"required": ["observed_at"]}]}, "then": {"properties": {"kind": {"const": "notion_correction"}}}},
+    {"description": "notion_value belongs to notion_correction; observed_at to notion_correction and orphan.", "if": {"required": ["notion_value"]}, "then": {"properties": {"kind": {"const": "notion_correction"}}}},
+    {"if": {"required": ["observed_at"]}, "then": {"properties": {"kind": {"enum": ["notion_correction", "orphan"]}}}},
     {"description": "A field of the facts.<key> form, a null after and a list value belong to notion_correction; a before that lists contested entries belongs to update_fact and contradiction (0.20.0).", "if": {"anyOf": [{"properties": {"field": {"pattern": "^facts\\."}}, "required": ["field"]}, {"properties": {"after": {"not": {"$ref": "note.schema.json#/$defs/factValue"}}}, "required": ["after"]}, {"properties": {"before": {"not": {"$ref": "note.schema.json#/$defs/factValue"}}}, "required": ["before"]}]}, "then": {"anyOf": [{"properties": {"kind": {"enum": ["notion_correction", "fix_structure"]}}}, {"properties": {"kind": {"enum": ["update_fact", "contradiction"]}, "field": {"not": {"pattern": "^facts\\."}}, "before": {"$ref": "#/$defs/contestedEntries"}, "after": {"$ref": "note.schema.json#/$defs/factValue"}}, "required": ["before"]}]}},
     {"description": "tracked_task (0.16.0, 0101 §6): a tracked question's task finished, in the trash or unreadable; written only by sync apply; no passages.", "if": {"properties": {"kind": {"const": "tracked_task"}}, "required": ["kind"]}, "then": {"required": ["target", "page", "page_title", "task_state", "task_status", "task_edited"], "properties": {"target": {"pattern": "^que-"}}, "not": {"anyOf": [{"required": ["field"]}, {"required": ["before"]}, {"required": ["after"]}, {"required": ["content"]}, {"required": ["note"]}, {"required": ["links"]}, {"required": ["notes"]}, {"required": ["changes"]}, {"required": ["supersedes"]}, {"required": ["merge_into"]}, {"required": ["answer"]}, {"required": ["answer_note"]}, {"required": ["passages"]}, {"required": ["from"]}, {"required": ["items"]}]}}},
     {"description": "A tracked_task's state: a status on done or dropped; null on gone and unreadable; no last edit on unreadable.", "if": {"properties": {"task_state": {"enum": ["done", "dropped"]}}, "required": ["task_state"]}, "then": {"properties": {"task_status": {"type": "string"}, "task_edited": {"type": "string"}}}, "else": {"properties": {"task_status": {"type": "null"}}}},
@@ -705,7 +742,11 @@
     {"if": {"properties": {"task_state": {"const": "gone"}}, "required": ["task_state"]}, "then": {"properties": {"task_edited": {"type": "string"}}}},
     {"description": "task_state, task_status and task_edited belong to tracked_task.", "if": {"anyOf": [{"required": ["task_state"]}, {"required": ["task_status"]}, {"required": ["task_edited"]}]}, "then": {"properties": {"kind": {"const": "tracked_task"}}}},
     {"description": "A tracked_task is decided with fix ({answer} or {drop: true}) or reject, never approve or edit (spec/schema.md §11.1).", "if": {"properties": {"kind": {"const": "tracked_task"}}, "required": ["kind", "decision"]}, "then": {"properties": {"decision": {"properties": {"action": {"enum": ["fix", "reject"]}}}}}},
-    {"description": "withdrawn (0.16.0): a notion_correction or tracked_task closed by sync apply, with no decision.", "if": {"properties": {"closed_reason": {"const": "withdrawn"}}, "required": ["closed_reason"]}, "then": {"properties": {"kind": {"enum": ["notion_correction", "tracked_task"]}}, "not": {"required": ["decision"]}}},
+    {"description": "withdrawn (0.16.0): a notion_correction or tracked_task closed by sync apply, with no decision.", "if": {"properties": {"closed_reason": {"const": "withdrawn"}}, "required": ["closed_reason"]}, "then": {"properties": {"kind": {"enum": ["notion_correction", "tracked_task", "orphan"]}}, "not": {"required": ["decision"]}}},
+    {"description": "orphan (0.22.0, CC-531, 0142 §9): a note whose page is gone, or a page whose note is gone; written only by sync apply; no passages.", "if": {"properties": {"kind": {"const": "orphan"}}, "required": ["kind"]}, "then": {"required": ["orphan", "database", "page", "page_title", "observed_at"], "properties": {"database": {"enum": ["domains", "areas", "goals", "projects", "people", "orgs", "documents"]}}, "not": {"anyOf": [{"required": ["field"]}, {"required": ["before"]}, {"required": ["after"]}, {"required": ["content"]}, {"required": ["note"]}, {"required": ["links"]}, {"required": ["notes"]}, {"required": ["changes"]}, {"required": ["supersedes"]}, {"required": ["merge_into"]}, {"required": ["answer"]}, {"required": ["answer_note"]}, {"required": ["passages"]}, {"required": ["from"]}, {"required": ["items"]}]}}},
+    {"description": "An orphan no_page names its note as target; a no_note names the gone id as brain_id and has no target.", "if": {"properties": {"kind": {"const": "orphan"}, "orphan": {"const": "no_page"}}, "required": ["kind", "orphan"]}, "then": {"required": ["target"], "not": {"required": ["brain_id"]}}, "else": {"if": {"properties": {"kind": {"const": "orphan"}}, "required": ["kind"]}, "then": {"required": ["brain_id"], "not": {"required": ["target"]}}}},
+    {"description": "orphan and brain_id belong to orphan.", "if": {"anyOf": [{"required": ["orphan"]}, {"required": ["brain_id"]}]}, "then": {"properties": {"kind": {"const": "orphan"}}}},
+    {"description": "An orphan is decided with fix or reject, never approve or edit (spec/schema.md §11.1).", "if": {"properties": {"kind": {"const": "orphan"}}, "required": ["kind", "decision"]}, "then": {"properties": {"decision": {"properties": {"action": {"enum": ["fix", "reject"]}}}}}},
     {"description": "area belongs to notion_change and set_field only.", "if": {"required": ["area"]}, "then": {"properties": {"kind": {"enum": ["notion_change", "set_field"]}}}},
     {"description": "A task has no note: no target; tasks take status, due, project, area.", "if": {"properties": {"kind": {"const": "notion_change"}, "database": {"const": "tasks"}}, "required": ["kind", "database"]}, "then": {"not": {"required": ["target"]}, "properties": {"property": {"enum": ["status", "due", "project", "area"]}}}},
     {"description": "projects: the project note is the target; Status or Archived.", "if": {"properties": {"kind": {"const": "notion_change"}, "database": {"const": "projects"}}, "required": ["kind", "database"]}, "then": {"required": ["target"], "properties": {"target": {"pattern": "^prj-"}, "property": {"enum": ["status", "archived"]}}}},
@@ -715,6 +756,7 @@
     {"description": "due: a date or null.", "if": {"properties": {"property": {"const": "due"}}, "required": ["property"]}, "then": {"properties": {"value_before": {"anyOf": [{"$ref": "note.schema.json#/$defs/date"}, {"type": "null"}]}, "value_after": {"anyOf": [{"$ref": "note.schema.json#/$defs/date"}, {"type": "null"}]}}}},
     {"description": "project and area: a sorted, duplicate-free list of page ids.", "if": {"properties": {"property": {"enum": ["project", "area"]}}, "required": ["property"]}, "then": {"properties": {"value_before": {"$ref": "#/$defs/pageIds"}, "value_after": {"$ref": "#/$defs/pageIds"}}}},
     {"description": "archived: a boolean.", "if": {"properties": {"property": {"const": "archived"}}, "required": ["property"]}, "then": {"properties": {"value_before": {"type": "boolean"}, "value_after": {"type": "boolean"}}}},
+    {"description": "expires belongs to a fact (0.23.0).", "if": {"required": ["expires"]}, "then": {"properties": {"kind": {"enum": ["update_fact", "contradiction"]}}}},
     {"description": "set_field (0072, 0092): the area of a project, decision, question, Document, source or (0.19.0, 0120 §4) meeting, or an Area's domain, as note ids.", "if": {"properties": {"kind": {"const": "set_field"}}, "required": ["kind"]}, "then": {"required": ["target", "field", "after"], "properties": {"field": {"enum": ["area", "domain"]}}, "not": {"anyOf": [{"required": ["content"]}, {"required": ["note"]}, {"required": ["links"]}, {"required": ["notes"]}, {"required": ["changes"]}, {"required": ["supersedes"]}, {"required": ["merge_into"]}, {"required": ["answer"]}, {"required": ["answer_note"]}, {"required": ["from"]}]}}},
     {"if": {"properties": {"kind": {"const": "set_field"}, "field": {"const": "area"}}, "required": ["kind", "field"]}, "then": {"properties": {"target": {"pattern": "^(prj|dec|que|ref|con|src|mtg)-"}, "before": {"type": "string", "pattern": "^area-[0-9abcdefghjkmnpqrstvwxyz]{8}$"}, "after": {"type": "string", "pattern": "^area-[0-9abcdefghjkmnpqrstvwxyz]{8}$"}}}},
     {"if": {"properties": {"kind": {"const": "set_field"}, "field": {"const": "domain"}}, "required": ["kind", "field"]}, "then": {"properties": {"target": {"pattern": "^area-"}, "before": {"type": "string", "pattern": "^dom-[0-9abcdefghjkmnpqrstvwxyz]{8}$"}, "after": {"type": "string", "pattern": "^dom-[0-9abcdefghjkmnpqrstvwxyz]{8}$"}}}},
@@ -1742,6 +1784,7 @@
         "from": {
           "$ref": "note.schema.json#/$defs/dateOrMonth"
         },
+        "expires": { "$ref": "note.schema.json#/$defs/date" },
         "content": {
           "type": "string",
           "minLength": 1
@@ -1754,6 +1797,7 @@
         "line_after": { "type": "string", "pattern": "^[^\\n]+$" }
       },
       "allOf": [
+        { "if": { "required": ["expires"] }, "then": { "properties": { "kind": { "const": "update_fact" } } } },
         {
           "if": { "properties": { "kind": { "const": "replace_line" } } },
           "then": { "required": ["line_before", "line_after", "before_hash"], "not": { "anyOf": [{ "required": ["field"] }, { "required": ["before"] }, { "required": ["after"] }, { "required": ["from"] }, { "required": ["content"] }] } },

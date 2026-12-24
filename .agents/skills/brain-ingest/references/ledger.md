@@ -10,7 +10,7 @@ The ledger lists what a run was given and records what became of each input. `br
 
 | The ingest | Run |
 |---|---|
-| Meetings or the Inbox in Notion | brain-sync's Pull first, its apply included. Before its `sync snapshot`, also save two queries in the pull's folder, each read to its last page, empty ones included: `meetings.ready.<n>.json` (Brain Status Ready, or Reviewed) and `inbox.ready.<n>.json` (Brain Status Ready). They come on top of the pull's own Inbox queries, never in their place: with `inbox.ready` alone, the Inbox wasn't read (`SNAPSHOT_INCOMPLETE`). Each reply is saved as brain-sync step 3 says: **An inline reply** (shown in the conversation) is written with your file tool (Write in Claude Code), its text whole as shown, from its first `{` to its last `}`: nothing added, left out, reordered or re-indented. **A reply your agent saved to a file** ("Output has been saved to …", `<persisted-output>`) is copied with `jq -c . <that file> > <the pull's folder>/<name>`, the identity filter and nothing else (a scheduled run has no `cp`). Either is the reply as returned; picking fields out of a reply, or writing rows from it, is retyping. A reply that came back inline is never a reason to stop. Then `brain inputs list --only notion --snapshot <snapshot.json>` |
+| Meetings or the Inbox in Notion | brain-sync's Pull first, its apply included. With a token, `brain sync pull --output <snapshot.json> --ready` also reads the Ready meetings and Inbox rows. Without one, follow the brain-sync skill's references/by-hand.md, "Pull", and before its `sync snapshot` also save two queries in the pull's folder as that section saves a reply, each read to its last page, empty ones included: `meetings.ready.<n>.json` (Brain Status Ready, or Reviewed) and `inbox.ready.<n>.json` (Brain Status Ready). They come on top of the pull's own Inbox queries, never in their place: with `inbox.ready` alone, the Inbox wasn't read (`SNAPSHOT_INCOMPLETE`). Then `brain inputs list --only notion --snapshot <snapshot.json>` |
 | The drop folder | `brain inputs list --only drop-folder` |
 | One file the user names, a capture from Claude Desktop included | `brain inputs list --file <path>` |
 | A linked repo | `brain inputs list --only repo:<name>` |
@@ -23,6 +23,8 @@ When Notion can't be read, pass `--notion-failed login` or `--notion-failed unre
 The reply's `data` has `run` (the id every later command takes), `resumed` (an earlier run was left open: go on with it), `open` (the inputs to take, in order) and `closed` (those already settled; a file closed as `duplicate` is moved as sources.md says). For an input in `open`:
 - **`written: { source, notes }`:** an earlier run wrote its source and didn't finish it (it stopped, or set it aside, or failed after that). Finish from what is there: write no note again, add only the proposals, log line and commit that are missing, then close it `--taken`. Never `--duplicate`.
 - **`busy: true`:** another run has it. Leave it, and close it `--deferred question --code OTHER_RUN`.
+
+**The ledger is read only through these replies.** `_runs/` is the program's: never open, list or script it. A resumed run learns what the earlier one did from `resumed`, `written` and `closed`, its log lines from `brain log find <operation>`, and its notes from `brain query --read` on the `written` ids, never from `git show`, `git diff` or `git log -p` of a note or of `log/`.
 
 **Closed, but still Ready, with subjects and ids:** it still goes through [selection.md](selection.md) §6, since a task can be missing for a note that is already in.
 
@@ -57,5 +59,5 @@ For all that are left at once: `brain inputs close --rest --run <run> --deferred
 `brain inputs finish --run <run>`, with `--failed <step>` for each step that failed (`sync`, `ticks`, `minutes`, `documents`, `reports`, `tasks`, `publish`, `overviews`, `lint`), all of them in every call. Inside a catch-up this is the catch-up's.
 
 - **`complete: true`:** write the report.
-- **`complete: false` with inputs in `open`:** go back for each one, as SKILL.md step 13 says, in a catch-up too (the same inputs still open after a second try: stop and name them). An input that can't be taken in is closed with the reason that applies (section 2), never left open.
+- **`complete: false` with inputs in `open`:** go back for each one now, in a catch-up too: take it in (SKILL.md step 3 for a meeting, sources.md for the rest), or close it with the reason that applies (section 2). "Not processed yet" is never a reason, and none is left open. The same inputs still open after a second try: stop and name each with what was refused; don't loop.
 - **`failed_places`** (Notion, the drop folder, a linked repo, a database) can't be closed: name each under Needs you. With nothing in `open`, the answer stays `complete: false` (exit code 1) however often you finish: don't run it again, and go on to the report.

@@ -33,6 +33,7 @@ Say which skill: `That changes brain-catch-up, a skill Ultimate Brain ships. Kee
 - **Keep:** "Make it theirs", step 2 on.
 - **Drop:** the `git restore` line the message prints, after the yes: the edit is lost.
 - **`ultimate-assistant.md` or `brain-reader.md`** in `.claude/agents/`: to keep it, save it there under another file name and another `name:`, then drop the edit.
+- **`.agents/write-path.md`:** the rules for writing in the brain. To keep the change, offer it as a line of "My rules", then drop the edit.
 
 Never skip the check (`--no-verify`).
 
@@ -46,6 +47,7 @@ Nothing was written. Show every item at once, in plain words, and ask for **one 
 | `retired_edited` | "The product no longer has <skill>, and you changed it." `own`: it stays, yours alone. `product`: it goes |
 | `name_taken` | "This release has a skill named <skill>, and so do you." Three ways: yours stands in for the product's (`own`); both, with yours renamed (its folder in both trees, and its `name`); the product's (`product`, with yours kept in Git) |
 | `sub_agent_edited` | Keep it under another file name and `name:`, then delete this one; or delete it, and the upgrade writes the new one |
+| `rules_file_edited` | "You changed the brain's writing rules." Offer the change as a line of "My rules", then delete `.agents/write-path.md`; or only delete it. The upgrade writes the new one |
 | `surface` | "Your <skill or Factory> uses a name this version changed", with the line and the new name. Change it, or go on as it is with `brain upgrade --anyway`, which passes only these |
 
 Before `own` or `product` for an edit that isn't committed, say which files it touches. Then carry out the answers, commit them, and run `brain upgrade` again. For each skill of theirs the upgrade's report names as changed, offer "show what changed in <skill>" once.

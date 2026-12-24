@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 export const ROOT = process.env.UB_ROOT ?? resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const MAX_OUTPUT = 64 * 1024 * 1024;
+const READ_TRIES = 3;
+const READ_RETRY_MS = Number(process.env.UB_READ_RETRY_MS ?? 2000);
 
 export function command(command, args, options = {}) {
   return String(execFileSync(command, args, { cwd: ROOT, encoding: "utf8", maxBuffer: MAX_OUTPUT, stdio: ["ignore", "pipe", "pipe"], ...options }) ?? "").trim();
@@ -59,6 +61,18 @@ export function taskRowProblem(id, base, head) {
   return task.changelog.trim() === "" ? `PR task ${id} has an empty **Changelog:** line` : undefined;
 }
 
+export function liveOnlyChecks(release, tasks = taskFiles()) {
+  return taskEntries(tasks).filter((entry) => entry.release === release && entry.status !== "dropped").flatMap(({ id, offset }) => {
+    const row = tasks.slice(offset).split(/\n(?=#{2,3} )/, 1)[0];
+    return [...row.matchAll(/^\*\*Live-only:\*\* (.+)$/gm)].map((match) => ({ id, check: match[1] }));
+  });
+}
+
+export function statusColumnProblem(tasks) {
+  const lines = tasks.split("\n").flatMap((line, index) => (/^\| Task \|.*\| Status \|\s*$/.test(line) ? [`build/TASKS.md:${index + 1}`] : []));
+  return lines.length === 0 ? undefined : `PR has a task table with a Status column (${lines.join(", ")}): a task's status is only in its heading`;
+}
+
 function tableRowLines(files) {
   const lines = new Map();
   for (const { path, text } of files) {
@@ -102,31 +116,74 @@ export function donePrNumbers(suffix) {
 }
 
 export function checkRunsAt(repo, sha) {
-  return tryCommand("gh", ["api", `repos/${repo}/commits/${sha}/check-runs`, "--paginate", "--jq", ".check_runs[] | [.name,.status,.conclusion] | @tsv"]);
+  return tryCommand("gh", ["api", `repos/${repo}/commits/${sha}/check-runs`, "--paginate", "--jq", ".check_runs[] | [.name,.status,.conclusion,.check_suite.id] | @tsv"]);
 }
 
 function checkRuns(tsv) {
-  return tsv.split("\n").filter(Boolean).map((line) => line.split("\t")).map(([name, status, conclusion = ""]) => ({ name, status, conclusion }));
+  return tsv.split("\n").filter(Boolean).map((line) => line.split("\t")).map(([name, status, conclusion = "", suite = ""]) => ({ name, status, conclusion, suite }));
 }
 
-export function checksPassed(tsv) {
-  const runs = checkRuns(tsv);
+const JOB_PARTS = new Map([
+  ["test", /^test-(?:part \(\d+\)|package)$/],
+  ["test-windows", /^test-windows-(?:part \(\d+\)|package)$/],
+]);
+const SAYS_NOTHING = ["cancelled", "skipped", ""];
+
+const hasFailed = ({ status, conclusion }) => status === "completed" && conclusion !== "success" && !SAYS_NOTHING.includes(conclusion);
+
+function jobFromParts(job, own, parts) {
+  if (parts.some(hasFailed)) return [{ name: job, status: "completed", conclusion: "failure" }];
+  if (parts.some(({ status }) => status !== "completed")) return [{ name: job, status: "in_progress", conclusion: "" }];
+  if (parts.every(({ conclusion }) => conclusion === "success")) return own;
+  return own.map((run) => (hasFailed(run) ? { ...run, conclusion: "cancelled" } : run));
+}
+
+function readThroughParts(runs) {
+  let read = runs;
+  for (const [job, pattern] of JOB_PARTS) {
+    for (const suite of new Set(runs.map((run) => run.suite))) {
+      const parts = runs.filter((run) => run.suite === suite && pattern.test(run.name));
+      if (parts.length === 0) continue;
+      const isOwn = (run) => run.suite === suite && run.name === job;
+      read = [...read.filter((run) => !isOwn(run)), ...jobFromParts(job, runs.filter(isOwn), parts).map((run) => ({ ...run, suite }))];
+    }
+  }
+  return read;
+}
+
+function withoutCancelledDuplicates(runs) {
+  const passed = new Set(runs.filter(({ conclusion }) => conclusion === "success").map(({ name }) => name));
+  return runs.filter(({ name, conclusion }) => conclusion !== "cancelled" || !passed.has(name));
+}
+
+const countedRuns = (tsv) => withoutCancelledDuplicates(readThroughParts(checkRuns(tsv)));
+
+export const REQUIRED_CI_JOBS = ["test", "test-windows"];
+export const MACOS_CI_JOB = "test-macos";
+
+export function checksPassed(tsv, { macosNeeded = true } = {}) {
+  const runs = countedRuns(tsv).filter((run) => macosNeeded || run.name !== MACOS_CI_JOB || hasFailed(run));
   return runs.some(({ conclusion }) => conclusion === "success")
     && runs.every(({ status, conclusion }) => status === "completed" && ["success", "skipped", "neutral"].includes(conclusion));
 }
 
-export const REQUIRED_CI_JOBS = ["test", "test-windows", "test-macos"];
-
-export function ciJobsProblem(tsv, sha) {
-  const runs = checkRuns(tsv);
-  const states = REQUIRED_CI_JOBS.map((job) => {
+export function ciJobsProblem(tsv, sha, { macosNeeded = true } = {}) {
+  const runs = countedRuns(tsv);
+  const states = [...REQUIRED_CI_JOBS, MACOS_CI_JOB].map((job) => {
     const own = runs.filter(({ name }) => name === job);
+    const failed = own.find(hasFailed) ?? own.find(({ status, conclusion }) => status === "completed" && conclusion !== "success");
+    if (job === MACOS_CI_JOB && !macosNeeded) return failed !== undefined && hasFailed(failed) ? `${job} ended ${failed.conclusion}` : undefined;
     if (own.length === 0) return `${job} has not run`;
     if (own.some(({ status }) => status !== "completed")) return `${job} is running`;
-    const failed = own.find(({ conclusion }) => conclusion !== "success");
     return failed === undefined ? undefined : `${job} ended ${failed.conclusion || "without a conclusion"}`;
   }).filter((state) => state !== undefined);
   return states.length === 0 ? undefined : `CI at ${String(sha).slice(0, 7)}: ${states.join(", ")}`;
+}
+
+export function ciJobState(tsv, job) {
+  const own = countedRuns(tsv).filter(({ name }) => name === job);
+  if (own.some(({ status, conclusion }) => status === "completed" && !["success", "cancelled"].includes(conclusion))) return "failed";
+  return own.length > 0 && own.every(({ conclusion }) => conclusion === "success") ? "passed" : "unfinished";
 }
 
 export function ciWorkflowPassed(tsv) {
@@ -156,31 +213,43 @@ export function contentAt(repo, path, ref) {
 }
 
 export function reviewersFor(author) {
-  return author === "codex" ? ["Claude Code"] : ["Codex", "Claude reviewer"];
+  return author === "codex" ? [] : ["Codex", "Claude reviewer"];
 }
 
-export function hasOtherAgentPass(repo, pr, head, author) {
-  const endpoint = [`repos/${repo}/pulls/${pr}/reviews`, `repos/${repo}/issues/${pr}/comments`];
-  const verdict = new RegExp(`^Review \\((?:${reviewersFor(author).join("|")})\\): pass at ([0-9a-f]{7,})\\b`, "i");
-  return endpoint.some((path) => {
+export function readList(path) {
+  let message;
+  for (let attempt = 1; attempt <= READ_TRIES; attempt++) {
+    if (attempt > 1) sleep(READ_RETRY_MS);
     const result = tryCommand("gh", ["api", path, "--paginate", "--slurp"]);
-    if (!result.ok) return false;
-    try {
-      return JSON.parse(result.stdout).flat().some((item) => {
-        const match = verdict.exec(item.body ?? "");
-        return item.user?.login?.toLowerCase() === repo.split("/")[0].toLowerCase() && match !== null && head.toLowerCase().startsWith(match[1].toLowerCase());
-      });
-    } catch {
-      return false;
-    }
-  });
+    if (!result.ok) { message = result.message; continue; }
+    try { return { ok: true, items: JSON.parse(result.stdout).flat() }; }
+    catch { message = "GitHub's answer is not JSON"; }
+  }
+  return { ok: false, message };
+}
+
+function passProblem(repo, pr, head, author) {
+  const reviewers = reviewersFor(author).join("|");
+  const verdict = new RegExp(`^Review \\((?:${reviewers})\\): pass at ([0-9a-f]{7,})\\b`, "i");
+  const isPass = (item) => {
+    const match = verdict.exec(item.body ?? "");
+    return item.user?.login?.toLowerCase() === repo.split("/")[0].toLowerCase() && match !== null && head.toLowerCase().startsWith(match[1].toLowerCase());
+  };
+  let unread;
+  for (const path of [`repos/${repo}/pulls/${pr}/reviews`, `repos/${repo}/issues/${pr}/comments`]) {
+    const list = readList(path);
+    if (list.ok && list.items.some(isPass)) return undefined;
+    if (!list.ok) unread ??= list.message;
+  }
+  if (unread !== undefined) return `cannot read the PR's reviews and comments: ${unread}`;
+  return `no pass from the other agent (${reviewersFor(author).join(" or ")}) at ${String(head).slice(0, 7)}`;
 }
 
 export function sleep(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-export function readinessProblems(repo, pr, details, { skipPass = false } = {}) {
+export function readinessProblems(repo, pr, details, { skipPass = false, macosNeeded = true } = {}) {
   const problems = [];
   const branch = /^(claude|codex)\/((?:CC|CX)-\d+)-/.exec(details.headRefName ?? "");
   if (branch === null) problems.push("branch must be claude|codex/<CC|CX>-N-…");
@@ -188,7 +257,7 @@ export function readinessProblems(repo, pr, details, { skipPass = false } = {}) 
   if (/^- \[ \]/m.test(details.body ?? "")) problems.push("unticked checklist boxes");
   if (details.baseRefName !== undefined && details.baseRefName !== "main") problems.push(`base is ${details.baseRefName}: merge the PR below first, then retarget this one to main`);
   const checks = checkRunsAt(repo, details.headRefOid);
-  const ci = checks.ok ? ciJobsProblem(checks.stdout, details.headRefOid) : `cannot read CI's check runs: ${checks.message}`;
+  const ci = checks.ok ? ciJobsProblem(checks.stdout, details.headRefOid, { macosNeeded }) : `cannot read CI's check runs: ${checks.message}`;
   if (ci !== undefined) problems.push(ci);
   if (branch !== null) {
     const tasks = contentAt(repo, "build/TASKS.md", details.headRefOid);
@@ -199,8 +268,9 @@ export function readinessProblems(repo, pr, details, { skipPass = false } = {}) 
     else if (task?.status !== "done" || !donePrNumbers(task.suffix)?.includes(Number(pr))) {
       problems.push(`${branch[2]} is ${task === undefined ? "missing" : `\`${task.status}\`${task.suffix}`}, not \`done\` (#${pr})`);
     }
-    if (!skipPass && !hasOtherAgentPass(repo, pr, details.headRefOid, branch[1])) {
-      problems.push(`no pass from the other agent (${reviewersFor(branch[1]).join(" or ")}) at ${String(details.headRefOid).slice(0, 7)}`);
+    if (!skipPass && reviewersFor(branch[1]).length > 0) {
+      const pass = passProblem(repo, pr, details.headRefOid, branch[1]);
+      if (pass !== undefined) problems.push(pass);
     }
   }
   return problems;

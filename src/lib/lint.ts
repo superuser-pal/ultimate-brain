@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
 import { AGREED_PATH, fieldLine, readAgreed, unmatchedFields } from "./agreed.ts";
-import { installedProduct, SUB_AGENTS } from "./skills.ts";
+import { installedProduct, PRODUCT_FILES } from "./skills.ts";
 import { ownSkillProblems } from "./own-skills.ts";
 import { competingCopies, competingMessage } from "./skills-competing.ts";
 import { checkedNames, incompatibleMessage, LOCK, pinState, readLock, skillDrift, type Lock, type Pin } from "./skills-pin.ts";
@@ -17,7 +17,9 @@ import { rangesProblem, splitParts } from "./parts.ts";
 import { sourceFolder } from "./paths.ts";
 import { extractPassages, PASSAGE_REF, passageHash } from "./selection.ts";
 import { lineageOf } from "./eligibility.ts";
+import { isSessionDocument } from "./session-document.ts";
 import { reportLinks } from "./report-body.ts";
+import { reportFreshnessList } from "./report-freshness.ts";
 import { DISMISSALS_PATH, readDismissals } from "./assistant-dismissals.ts";
 import { STATE_PATH as WEEKLY_STATE_PATH, stateFileProblems } from "./weekly-state.ts";
 import { contextFor, eligibleNotes, indexNotes, loadSuppressions, restrictionOf } from "./suppressions.ts";
@@ -308,6 +310,7 @@ export function lintBrain(input: LintInput): Issue[] {
         const reference = typeof target === "string" ? byId.get(target) : undefined;
         if (reference !== undefined && reference.type !== "reference") err("update-body", lineOfKey(note, a.kind === "update_body" ? "target" : "changes"), `update_body targets ${reference.id}, a ${reference.type}; only a reference has its body replaced (0045)`);
         if (reference?.type === "reference" && reference.attributes.origin === "promoted") err("update-body", lineOfKey(note, a.kind === "update_body" ? "target" : "changes"), `update_body targets ${reference.id}, a promoted Document, whose body is yours (0049)`);
+        if (reference?.type === "reference" && reference.attributes.origin === "session") err("update-body", lineOfKey(note, a.kind === "update_body" ? "target" : "changes"), `update_body targets ${reference.id}, a Session Document, whose body is yours (0133 §3)`);
       }
     }
     if (note.type === "proposal" && a.item_decisions !== undefined && !Array.isArray(a.items)) err("proposal-items", lineOfKey(note, "item_decisions"), "item_decisions without items: a decision needs an item to name");
@@ -379,8 +382,10 @@ export function lintBrain(input: LintInput): Issue[] {
         if (entry === undefined) err("passage-ref", 1, `${id}#¶${n} is not a passage of an extract`);
         else if (entry.hash !== hash) err("passage-ref", 1, `${id}#¶${n} has the hash ${entry.hash}, not ${hash}`);
       }
+      const independentOf = new Set(list(a.lineage_cleared));
       for (const source of list(a.sources).map(String)) {
-        if (byId.get(source)?.attributes.extract === true && !cited.has(source)) err("passage-ref", lineOfKey(note, "sources"), `${source} is an extract: cite its passages with ^[${source}#¶n:hash]`);
+        const extract = byId.get(source)?.attributes;
+        if (extract?.extract === true && !cited.has(source) && !independentOf.has(extract.extract_of)) err("passage-ref", lineOfKey(note, "sources"), `${source} is an extract: cite its passages with ^[${source}#¶n:hash]`);
       }
     }
     if (note.type === "source" && Array.isArray(a.notion_parts)) {
@@ -390,7 +395,7 @@ export function lintBrain(input: LintInput): Issue[] {
 
     if (KNOWLEDGE.has(note.type)) {
       if (typeof a.summary === "string" && a.summary.length > 200) warn("summary-length", lineOfKey(note, "summary"), `summary is ${a.summary.length} characters; aim for 200`);
-      if (!["area", "goal", "project", "decision"].includes(note.type) && list(a.sources).length === 0) {
+      if (!["area", "goal", "project", "decision"].includes(note.type) && !isSessionDocument(note) && list(a.sources).length === 0) {
         warn("no-sources", 1, "knowledge without sources can't be traced");
       }
     }
@@ -398,6 +403,11 @@ export function lintBrain(input: LintInput): Issue[] {
 
   for (const finding of citedTextFindings(input.root, input.notes)) {
     add("warning", QUOTE_RULE, finding.path, bodyLineOffset(byPath.get(finding.path)!) + finding.bodyLine - 1, finding.id, citedTextMessage(finding));
+  }
+
+  for (const entry of reportFreshnessList(input.notes, exists, loadSuppressions(input.root))) {
+    const note = byId.get(entry.id)!;
+    add("warning", entry.status === "stale" ? "report-stale" : "report-freshness-unknown", note.path, 1, note.id, entry.message);
   }
 
   lintReflection(input, byId, add);
@@ -439,6 +449,17 @@ function lintAgreed(input: LintInput, add: Add): void {
   }
 }
 
+export const NOTE_WORDS = 1_500;
+export const NOTE_BYTES = 10_240;
+
+export function noteSizeOver(body: string): string | null {
+  const bytes = Buffer.byteLength(body, "utf8");
+  const words = body.split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token)).length;
+  if (bytes > NOTE_BYTES) return `body is ${(bytes / 1024).toFixed(1)} KB, over 10 KB`;
+  if (words > NOTE_WORDS) return `body is ${words} words, over ${NOTE_WORDS.toLocaleString("en-US")}`;
+  return null;
+}
+
 function lintReflection(input: LintInput, byId: ReadonlyMap<string, Note>, add: Add): void {
   const knowledge = input.notes.filter((note) => KNOWLEDGE.has(note.type));
   for (const note of input.notes) {
@@ -448,8 +469,8 @@ function lintReflection(input: LintInput, byId: ReadonlyMap<string, Note>, add: 
   }
   for (const note of knowledge) {
     if (holdsWholeText(note)) continue;
-    const bytes = Buffer.byteLength(note.body, "utf8");
-    if (bytes > 10_240) add("warning", "note-size", note.path, bodyLineOffset(note), note.id, `body is ${(bytes / 1024).toFixed(1)} KB, over 10 KB`);
+    const over = noteSizeOver(note.body);
+    if (over !== null) add("warning", "note-size", note.path, bodyLineOffset(note), note.id, over);
   }
   const byPath = new Map(input.notes.map((note) => [note.path, note]));
   const pointedAt = new Set<string>();
@@ -484,7 +505,7 @@ function proposalStatusProblem(a: Record<string, unknown>): string | null {
   const stale = a.closed_reason === "stale";
   if (a.closed_reason !== undefined && status !== "closed") return "closed_reason is only allowed on a closed proposal";
   if (a.closed_reason === "withdrawn") {
-    if (a.kind !== "notion_correction" && a.kind !== "tracked_task") return "closed_reason withdrawn is only allowed on a notion_correction or a tracked_task";
+    if (a.kind !== "notion_correction" && a.kind !== "tracked_task" && a.kind !== "orphan") return "closed_reason withdrawn is only allowed on a notion_correction, a tracked_task or an orphan";
     return action === undefined ? null : `a withdrawn proposal has no decision, found ${String(action)}`;
   }
   if (a.closed_reason === "undone") {
@@ -614,15 +635,15 @@ function lintProductFiles(input: LintInput, add: Add): void {
   try { product = installedProduct(); } catch (error) { add("error", "product-file", "AGENTS.md", 1, null, `installed package not found: ${String(error)}`); return; }
   const message = `product files differ from ultimate-brain ${product.version}; run brain upgrade, or file a finding`;
   const template = join(product.root, "templates/brain/AGENTS.md");
-  const agentTemplates = SUB_AGENTS.map((path) => [path, join(product.root, "templates/brain", path)] as const);
-  if (!existsSync(template) || agentTemplates.some(([, file]) => !existsSync(file))) { add("error", "product-file", "AGENTS.md", 1, null, "installed package not found: missing product files"); return; }
+  const fileTemplates = PRODUCT_FILES.map((path) => [path, join(product.root, "templates/brain", path)] as const);
+  if (!existsSync(template) || fileTemplates.some(([, file]) => !existsSync(file))) { add("error", "product-file", "AGENTS.md", 1, null, "installed package not found: missing product files"); return; }
   const block = /<!-- ultimate-brain:rules:start\b[^>]*-->[\s\S]*?<!-- ultimate-brain:rules:end -->/.exec(readFileSync(template, "utf8"))?.[0];
   const agents = planned?.get("AGENTS.md") ?? (existsSync(join(root, "AGENTS.md")) ? readFileSync(join(root, "AGENTS.md"), "utf8") : null);
   const actual = agents?.match(/<!-- ultimate-brain:rules:start\b[^>]*-->[\s\S]*?<!-- ultimate-brain:rules:end -->/g) ?? null;
   if (block === undefined || actual?.length !== 1 || actual[0] !== block) add("error", "product-file", "AGENTS.md", 1, null, message);
-  for (const [path, file] of agentTemplates) {
-    const agent = planned?.has(path) ? planned.get(path)! : readRegularFile(join(root, path));
-    if (agent !== readFileSync(file, "utf8")) add("error", "product-file", path, 1, null, message);
+  for (const [path, file] of fileTemplates) {
+    const content = planned?.has(path) ? planned.get(path)! : readRegularFile(join(root, path));
+    if (content !== readFileSync(file, "utf8")) add("error", "product-file", path, 1, null, message);
   }
   lintSkills(input, product, add);
 }

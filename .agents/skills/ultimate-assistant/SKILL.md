@@ -1,17 +1,25 @@
 ---
 name: ultimate-assistant
-description: Review the structure of the user's work (Areas, Domains, Projects and Tasks), place what the user talks through, and run Notion Brain Assistant's skills by name. Use when the user says "review my projects", "what's stalled?", "anything misplaced?", "place them", "review again", talks through their work to get it placed, says "move these notes to …", or asks for one of those skills ("prep my 3pm", "what's due today", "tidy that capture"). Finds what is overdue, stalled, missing a next step, finished but still open, misplaced, duplicated or without an Area, recommends a change for each, and applies a yes, leaves a pending proposal ("propose 5"), or remembers a skip. Places a ramble (tasks, projects, Areas, people, captures) after a yes, moves notes to another Area on one yes, and guides setup's seeding. With "report only" in the request it only reports and changes nothing.
+description: Review the structure of the user's work (Areas, Domains, Projects and Tasks), place what the user talks through, and run Notion Brain Assistant's skills by name. Use when the user says "review my projects", "what's stalled?", "anything misplaced?", "place them", "review again", asks for something to be put in its place ("add a task…", "save this plan"), says "your tasks", talks through their work, says "move these notes to …", or asks for one of those skills ("prep my 3pm", "what's due today", "tidy that capture"). Finds what is overdue, stalled, misplaced or duplicated, recommends a change for each, and applies a yes, leaves a pending proposal ("propose 5"), or remembers a skip. Places a ramble (tasks, projects, goals, people, captures) after a yes, moves notes to another Area on one yes, and guides setup's seeding. With "report only" in the request it only reports and changes nothing.
 ---
 
 # Ultimate Assistant
 
 A review session over the user's work: read Notion live, compute the findings, show the report, then carry out the user's answers one by one (decisions 0064, 0072). **Report first, and the user picks:** the session changes something only after the user's yes in this chat, leaves a pending proposal only when the user says "propose", and remembers a skip only when the user says "skip". The CLI does the deterministic half (the signals, the ranking, the report text, the proposals, the skips); this skill reads Notion and linked repos, talks with the user, and writes Notion through the MCP.
 
-Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means some items need attention; read them. Exit 2 or 4 means your command or input was wrong: fix it. Exit 3 or 5 means stop and report. Exit 10: report a bug. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry. Keep working files (`snapshot.json`, `exclude.json`, inputs) in `brain status`'s `run_folder`, else one from `mktemp -d`, outside the brain.
+Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means some items need attention; read them. Exit 2 or 4 means your command or input was wrong: fix it. Exit 3 or 5 means stop and report. Exit 10: report a bug. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry. Before writing, read `.agents/write-path.md`. Keep working files (`snapshot.json`, `exclude.json`, inputs) in `brain status`'s `run_folder`, else one from `mktemp -d`, outside the brain.
 
 ## Notion Brain Assistant's skills, by name (0.17.0)
 
 When the user asks for one of Notion Brain Assistant's skills ("prep my 3pm", "what's due today", "tidy that capture", "run Today") rather than a review, this isn't a review session: follow [references/brain-assistant-skills.md](references/brain-assistant-skills.md) instead of the steps below. It runs the skill from `<product.path>/notion/brain-assistant.md`, the one copy of its text, writes nothing to Git and logs nothing.
+
+## Where things go
+
+A request to put something in its place ("add a task to call Sam Friday", "save this plan"), something the user settles in conversation, or a plan to save is not a review: follow [references/where-things-go.md](references/where-things-go.md), in the main session, with no report. Several things at once are a ramble (step 7).
+
+## Tasks for the brain
+
+In an attended session in the brain folder, after your first reply, check once for the tasks the user gave you (Agent Brain), list them, and take one to Done with the user: [references/tasks-for-the-brain.md](references/tasks-for-the-brain.md). So does "your tasks". Never in a sub-agent or an unattended run.
 
 ## Which run this is
 
@@ -58,7 +66,7 @@ Close only when the user ends the session in words ("done", "that's all", "stop"
 1. `brain index`, `brain views`, `brain lint`.
 2. **The log line:** `brain log assistant - mode=<live|brain_only> scope=<id|all> findings=<total> shown=<n> applied=<n> proposals=<n> dismissed=<n> tasks=<n> projects=<n> captures=<n>`. Every number comes from the session record's counts: `findings` is `total`, `applied` is `changed`, `proposals` and `dismissed` are the summary's proposed and skipped, the last three what a ramble created. `scope` is the first report's (`all` when it had none, or when the session showed no report).
 3. **Commit** what isn't committed yet, naming the paths: `_assistant/dismissals.json` when a skip changed it, `_agreed/state.json`, the regenerated index and views, the log. Every commit of the session names the paths the skill's commands wrote; never `git add -A`, so the user's own uncommitted edits stay as they are. Message: `assistant: close session <session id>`.
-4. **Push** per `settings.push` (the brain's AGENTS.md, "Write path"), never off the working branch. When `brain lint` reported errors: still commit your own paths (each was written by a CLI command that validates it), push nothing, and add to the summary `brain lint found <n> errors (first: <path>); nothing was pushed. Run brain lint to see them.`
+4. **Push** per `settings.push` (`.agents/write-path.md`), never off the working branch. When `brain lint` reported errors: still commit your own paths (each was written by a CLI command that validates it), push nothing, and add to the summary `brain lint found <n> errors (first: <path>); nothing was pushed. Run brain lint to see them.`
 5. **The closing summary,** one line, then the backup line (brain-setup references/backup.md, "The report's last line"): none after a push that succeeded; `<n> changes not backed up yet (Back up after each run: remind me).` with `remind`; `Not backed up: <reason>. Say "fix my backup".` when the push failed or wasn't made (a lint error that stopped the push keeps its own line, above, instead):
    `Done: <n> changed, <n> proposed, <n> skipped, <n> created (<t> tasks, <p> projects, <c> captures, <o> other notes).`
    Parts at 0 are left out; `Nothing changed.` when every count is 0.
@@ -67,7 +75,7 @@ Close only when the user ends the session in words ("done", "that's all", "stop"
    - **skipped:** the skips written with `brain assistant dismiss`.
    - **created:** what a ramble created. **Other notes** are the Domains, Areas, Orgs and people it created; they are named here and not counted in the log line, which keeps its keys.
 
-   Items a ramble couldn't place (brain only) are named after it: `Not placed (Notion unreachable): <item>; <item>.`
+   Items a ramble couldn't place (brain only) are named after it: `Not placed (Notion unreachable): <item>; <item>.` Before this summary, items left unplaced for another reason are offered once as Inbox captures, New (where-things-go.md, "Parking").
 
 ## Rules
 

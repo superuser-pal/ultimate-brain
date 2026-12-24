@@ -1,12 +1,6 @@
-// Okapi BM25 over in-memory documents (whole notes or chunks).
-// Adapted from claude-obsidian scripts/bm25-index.py (`build_index`, `query`: k1 = 1.5, b = 0.75,
-// idf = ln(1 + (N − df + 0.5) / (df + 0.5))) at commit 2e545563172f97f02ecaaaab376ceea1246a0583, MIT License,
-// Copyright (c) 2026 AgriciDaniel. Written in TypeScript from reading the file; none of its code is run.
-// Left out: the JSON index on disk, its schema validation and the vault lock. Ties break by key, so the order is deterministic.
-// Added here: the optional prefix match, so a ranking change could keep cli.md §5.13's matching rule.
+// Adapted from claude-obsidian scripts/bm25-index.py (`build_index`, `query`) at commit 2e545563172f97f02ecaaaab376ceea1246a0583, MIT License, Copyright (c) 2026 AgriciDaniel.
 
 export interface Doc {
-  /** Unique within the index: a note id, or `<note id>:<chunk index>`. */
   key: string;
   terms: string[];
 }
@@ -15,7 +9,6 @@ export interface Index {
   docs: { key: string; len: number; tf: Map<string, number> }[];
   df: Map<string, number>;
   avg: number;
-  /** Query terms tokenised as the documents were. */
   tokenize: (text: string) => string[];
 }
 
@@ -31,13 +24,10 @@ export function buildIndex(docs: readonly Doc[], tokenize: (text: string) => str
   return { docs: built, df, avg, tokenize };
 }
 
-/** BM25 scores, best first. With `prefix`, a query term matches every indexed term it starts (cli.md §5.13's rule,
- *  `deci` matches `decision`): its frequency in a document is the sum over those terms, its df the documents with any. */
 export function score(index: Index, query: string, options: { prefix?: boolean; k1?: number; b?: number } = {}): { key: string; score: number }[] {
   const { prefix = false, k1 = 1.5, b = 0.75 } = options;
   const n = index.docs.length;
   const vocab = prefix ? [...index.df.keys()] : [];
-  // Upstream sums over every query term, repeats included.
   const terms = index.tokenize(query).map((term) => ({ term, matching: prefix ? vocab.filter((word) => word.startsWith(term)) : [term] }));
   const freq = (doc: Index["docs"][number], matching: string[]) => matching.reduce((sum, word) => sum + (doc.tf.get(word) ?? 0), 0);
   const df = new Map(terms.map(({ term, matching }) => [term, prefix ? index.docs.filter((doc) => freq(doc, matching) > 0).length : (index.df.get(term) ?? 0)]));

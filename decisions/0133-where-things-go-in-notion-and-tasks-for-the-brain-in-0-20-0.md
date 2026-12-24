@@ -8,6 +8,7 @@
 **Amended by:** [0134](0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md) (2026-12-06; 0.20.0): every database you keep has its line in "Your structure", connected or only known, with its Area and a write setting whose default is no, written by one `brain` command that refuses a line without them (§2)
 **Amended by:** [0139](0139-a-wrap-up-offered-once-and-a-word-budget-before-the-rules-block-is-split.md) (2026-12-08; 0.20.0 and 0.21.0): a recorded word budget per operation beside the block's cap, and a split of the block held behind a scenario, with today's block as its backup (§8)
 **Amended by:** [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) (2026-12-10; 0.20.0 to 0.24.0): §1 to §8 ship in 0.23.0 and §9 with them, their rules unchanged
+**Amended by:** [0175](0175-the-rules-block-cap-is-2-850-words-until-the-split-trial.md) (2026-12-22; 0.23.0): §8's cap is 2,850 words until CC-500's split trial brings the block down
 
 ## Context
 

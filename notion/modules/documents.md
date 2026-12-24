@@ -7,7 +7,7 @@ Keep a document, or part of one, as a page you can read, linked to its source, p
 ### 1 · The database
 
 **Notion AI**, on **Brain Data** (the API can't create databases):
-> In this page, create one full-page database "Documents" with: Name (title), Summary (text), Lifecycle (select: Draft, Reviewed, Disputed, Archived), Origin (select: Kept, Learned, Report, Promoted, Workflow), Brain ID (text), Last Synced (date), Created time (created time), Last edited time (last edited time). Don't change anything else.
+> In this page, create one full-page database "Documents" with: Name (title), Summary (text), Lifecycle (select: Draft, Reviewed, Disputed, Archived), Origin (select: Kept, Learned, Report, Promoted, Workflow, Session), Brain ID (text), Last Synced (date), Created time (created time), Last edited time (last edited time). Don't change anything else.
 
 ### 2 · Properties and relations
 

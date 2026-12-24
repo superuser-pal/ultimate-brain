@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
-import { excludableDecision, INPUT } from "./exclusion-fixture.ts";
+import { excludableDecision, INPUT, mark, OTHER_INPUT, sameParagraphBackElsewhere, SECRET } from "./exclusion-fixture.ts";
 import { brain, fixtureCopy } from "./helpers.ts";
 
 const NOW = "2026-12-10T09:00:00Z";
@@ -137,4 +137,82 @@ test("cleanup approve with one item turned down: the Restore record is written f
   assert.equal(file.find((record) => record.kind !== "restore")!.status, "reconciled");
   assert.deepEqual((await attributes(dir, path)).item_decisions.map((entry: { decision: string }) => entry.decision), ["reject", "accept"]);
   assert.equal((await run(dir, ["source", "cleanup-plan", "--page", INPUT])).json.data.restore.length, 0, "nothing waits for Restore any more");
+});
+
+test("a note whose only text was excluded: accepting its Remove archives it, and the user's own words keep it, though its extract is cited no more (CC-679)", async (context) => {
+  for (const own of [undefined, "The price is agreed."]) {
+    const dir = await fixtureCopy(context);
+    const { exclude } = await excludableDecision(dir, SYNC, PROJECT, true);
+    const created = await run(dir, ["note", "new"], { notes: [{ type: "decision", title: "Price of 95,000", frontmatter: { summary: "95,000 it is.", date: "2026-12-03", assessment: "accepted", projects: [PROJECT], sources: ["src-ex1a3b4c"] }, body: `${SECRET} ${mark(2, SECRET)}\n` }] });
+    const note = created.json.data.created[0] as { id: string; path: string };
+    await exclude();
+    const proposed = (await run(dir, ["source", "cleanup-propose", "--page", INPUT])).json.data;
+    const item = (await attributes(dir, proposed.path)).items.find((entry: { ref: string }) => entry.ref === note.id);
+    const { applied, result } = await decide(dir, proposed.proposal, own === undefined ? { action: "approve" } : { action: "fix", note: "in my words", fixes: [{ item: item.item_id, value: own }] });
+    assert.deepEqual([result.result, result.reconciled], ["applied", true], applied.stdout);
+    const after = await attributes(dir, note.path);
+    if (own === undefined) assert.deepEqual([after.lifecycle, after.lineage_cleared], ["archived", undefined]);
+    else assert.deepEqual([after.lifecycle === "archived", after.summary, after.sources, after.lineage_cleared], [false, own, ["src-ex1a3b4c"], [INPUT]]);
+    const read = await run(dir, ["query", "--read", note.id]);
+    assert.doesNotMatch(JSON.stringify(read.json.data.notes[0].summary ?? "") + JSON.stringify(read.json.data.notes[0].body ?? ""), /95,000/);
+  }
+});
+
+test("the summary of a note that stays is written again from its own text, so what it said of the excluded content doesn't come back (CC-679)", async (context) => {
+  const dir = await fixtureCopy(context);
+  const { note, id } = await setup(dir, true);
+  await decide(dir, id, { action: "approve" });
+  assert.equal((await attributes(dir, note.path)).summary, "Kept statement.");
+});
+
+test("a paragraph back in two inputs is offered for Restore only in the clean-up of the input the note cites (CC-679)", async (context) => {
+  const dir = await fixtureCopy(context);
+  const { note, exclude, reinclude } = await excludableDecision(dir, SYNC, PROJECT, true);
+  await exclude();
+  await reinclude();
+  await sameParagraphBackElsewhere(dir);
+  const restore = async (page: string) => (await run(dir, ["source", "cleanup-plan", "--page", page])).json.data.restore.map((entry: { note: string }) => entry.note);
+  assert.deepEqual([await restore(INPUT), await restore(OTHER_INPUT)], [[note.id], []]);
+});
+
+test("a Remove of a note archived after it was proposed changes nothing in it (CC-679)", async (context) => {
+  const dir = await fixtureCopy(context);
+  const { note, id } = await setup(dir, true);
+  const path = join(dir, note.path);
+  const text = (await readFile(path, "utf8")).replace(/^lifecycle: .*$/m, "lifecycle: archived");
+  assert.match(text, /^lifecycle: archived$/m);
+  await writeFile(path, text);
+  const { result } = await decide(dir, id, { action: "approve" });
+  assert.deepEqual([result.result, result.reconciled], ["applied", true]);
+  assert.equal(await readFile(path, "utf8"), text);
+});
+
+test("an input stays unreconciled while a turned-down line rests on it and on a paragraph another input still waits to restore (CC-679)", async (context) => {
+  const dir = await fixtureCopy(context);
+  const { note, exclude } = await excludableDecision(dir, SYNC, PROJECT, true);
+  await exclude();
+  const back = await sameParagraphBackElsewhere(dir);
+  const created = (await run(dir, ["note", "new"], { notes: [{ type: "decision", title: "Two calls agree", frontmatter: { summary: "s", date: "2026-12-03", assessment: "accepted", projects: [PROJECT], sources: [SYNC] }, body: `${SECRET} ${mark(2, SECRET)} ${back}\n` }] })).json.data.created[0];
+  const proposed = (await run(dir, ["source", "cleanup-propose", "--page", INPUT])).json.data;
+  const items = (await attributes(dir, proposed.path)).items as Array<{ item_id: string; ref: string }>;
+  assert.deepEqual(items.map((item) => item.ref).sort(), [note.id, created.id].sort());
+  const { applied, result } = await decide(dir, proposed.proposal, { action: "approve", reject: [{ item: items.find((item) => item.ref === created.id)!.item_id }] });
+  assert.deepEqual([result.result, result.reconciled], ["applied", undefined], applied.stdout);
+});
+
+test("a page's clean-up turned down is asked again only with --again, until a newer version excludes or brings back something (CC-679)", async (context) => {
+  const dir = await fixtureCopy(context);
+  const { exclude, reinclude } = await excludableDecision(dir, SYNC, PROJECT, true);
+  await exclude();
+  const propose = async (...more: string[]) => (await run(dir, ["source", "cleanup-propose", "--page", INPUT, ...more])).json.data;
+  const kinds = async (path: string) => (await attributes(dir, path)).items.map((item: { kind: string }) => item.kind);
+  await decide(dir, (await propose()).proposal, { action: "reject" });
+  assert.equal((await propose()).result, "TURNED_DOWN");
+  await reinclude();
+  const newer = await propose();
+  assert.equal(newer.result, "WRITTEN");
+  assert.deepEqual(await kinds(newer.path), ["remove", "restore"]);
+  await decide(dir, newer.proposal, { action: "reject" });
+  assert.equal((await propose()).result, "TURNED_DOWN", "the Restore isn't asked again either");
+  assert.deepEqual(await kinds((await propose("--again")).path), ["remove", "restore"]);
 });

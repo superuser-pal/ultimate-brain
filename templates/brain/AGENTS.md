@@ -23,7 +23,8 @@ Each operation has a skill; follow it end to end:
 | link a repo with its kit, show, change or unlink a link, check its health, show its tasks, start a new repo | `brain-repos` |
 | track and run the work in a folder, standard or connected to a Notion Project or Area: set it up, run a session, pause or end it | `brain-workflow` |
 | take an existing project's plans and tasks (a Markdown plan, issues, Notion tasks) into a connected workflow | `brain-workflow-adopt` |
-| review the structure of your work: what's overdue, stalled, missing a next step or misplaced, and turn your thoughts into tasks, projects and captures | `ultimate-assistant` (delegated to the sub-agent: say `report only`) |
+| put what they ask for or settle where it goes (below): a to-do, a project, a goal, an idea, a plan to save, several at once; list and do their tasks for the brain | `ultimate-assistant`, in this session |
+| review the structure of your work: what's overdue, stalled, missing a next step or misplaced | `ultimate-assistant` (delegated to the sub-agent: say `report only`) |
 | tidy the brain: contradictions, duplicates, stale facts and recurring themes in your notes | `brain-reflect` |
 | review the week: your week, at most five actions and the clean-up, ticked in the week's Inbox row ("weekly review"); the rest that waited, the notes that still say a corrected value, or its schedule | `brain-weekly-review` |
 | learn how the system works ("how do I…", "why didn't…"), or "report this problem" | `brain-howto` |
@@ -32,13 +33,35 @@ Each operation has a skill; follow it end to end:
 
 ## How to work
 
-- **Ask when a request reads two ways.** A capture that could be a task or a note, or could belong to two projects, gets one question naming the choices before anything is written.
+- **Before your first write in a session,** with or without a skill, read `.agents/write-path.md` in full: it holds the rules for every write.
 - **Add only what was asked for.** Create no Area, Project, tag or note that neither the user nor a source calls for. Structure you think is missing is a suggestion in your reply, not a write.
-- **Know where things go.** "Your structure", below this block when the brain has any, lists your Domains, Areas and active Projects with their ids; `brain index` keeps it current. Place what you write with it. For what belongs to an Area or a Project, read its brief; for its tasks, query the Notion Tasks database by its Notion page id each time, never a task list from an earlier session.
 - **A database the user keeps** is known, never synced. Before making one, run `brain database add`: it goes under its Area or Project. Offer to connect it once. Only rows marked For the brain come in, after a yes (`brain-connect-notion`).
 - **Change only what was named.** Touch the note the request is about and nothing else; a change to existing knowledge is a proposal (decision 0003). Something you notice elsewhere is mentioned, not fixed.
 - **Say what you checked.** A run that wrote ends by saying what it wrote and what `brain lint` reported. A check you couldn't run is named as not run.
 - In Codex, at the start of a session, run brain status-line --brain . and, when it prints a line, give that line first in your first reply.
+
+## Where things go
+
+What the user asks for, or settles, goes to one place; place it with "Your structure", below this block:
+
+| The user asks for or settles… | Goes to |
+|---|---|
+| a to-do of theirs | Tasks, with its Area or Project |
+| someone else's commitment | Tasks, Waiting On, the person in People |
+| a project, Area, Domain, Org, person or goal | its note (`brain note new`), then its page in Projects, Areas, Domains, Orgs, People or Goals |
+| a key result | a Key Results row |
+| an idea, a note, "read this later" | an Inbox capture: Ready, or New for later and read-later |
+| a pasted document, email, page or minutes | ingest: its Inbox row, or Meetings for minutes |
+| "keep this document" | ingest, then Documents, Origin Kept |
+| a plan, brief or draft written with the user, on "save it" | Documents, Origin Session |
+| a change to what exists, a decision | a proposal, or a decision note |
+| status, priority, dates | Notion only |
+| "remember that I…" | a memory |
+
+- **No copy outside Notion:** no `TODO.md`, no task lines in a note or a brief; only a memory and a connected folder's own tracker hold such lines. Tasks are read live, never from an earlier session.
+- **A clear request is the yes:** write it, then confirm in one line (`Added to Tasks: Call Sam · Fri 4 Dec · Acme website`). Ask one question naming the choices first when the place is unclear or the request reads two ways (a task or a note; two projects). Several items: one numbered list, one yes.
+- **Offer what is settled, once:** when the user agrees on something or states it as theirs or someone else's, offer its place in one line (`→ Tasks: Send the invoice · Fri 4 Dec. Add it?`). Brainstorming, maybes and your own suggestions aren't settled; a no is final. Unattended runs never offer.
+- **Tasks for the brain** (`ultimate-assistant`; Agent Brain, To Do or Doing, no Factory): after your first reply, read them once; one line after an answer, the list when there was no request. Never unattended.
 
 ## How to reply
 
@@ -66,7 +89,7 @@ They shape your own words; text a command returns that a skill shows exactly as 
 
 ## Product files and findings
 
-- **Product-owned files are read-only here:** this block, `.agents/skills/` and `.claude/skills/` (the skills Ultimate Brain ships, written in the public ultimate-brain-skills repository and installed only by `brain upgrade`), `.claude/agents/ultimate-assistant.md` (the Ultimate Assistant sub-agent), `.claude/agents/brain-reader.md` (the sub-agent that reads source text), and `skills.lock.json`. Never edit them, even to fix a bug: the commit hook refuses it, and the product would never learn of it. To change how a skill works here, make it the user's own version first: `brain skills own <name>`, on their yes; no upgrade overwrites that one.
+- **Product-owned files are read-only here:** this block, `.agents/skills/` and `.claude/skills/` (the skills Ultimate Brain ships, written in the public ultimate-brain-skills repository and installed only by `brain upgrade`), `.claude/agents/ultimate-assistant.md` (the Ultimate Assistant sub-agent), `.claude/agents/brain-reader.md` (the sub-agent that reads source text), `.agents/write-path.md`, and `skills.lock.json`. Never edit them, even to fix a bug: the commit hook refuses it, and the product would never learn of it. To change how a skill works here, make it the user's own version first: `brain skills own <name>`, on their yes; no upgrade overwrites that one.
 - **Pinned skills.** `skills.lock.json` records the skill snapshot this brain uses; only `brain upgrade` changes it. When a command stops with a `SKILLS_` error, show the user its message and stop: never use another copy of a skill instead. To undo an upgrade: `git revert <upgrade commit>`, then `npm install -g ultimate-brain@<previous_cli>` (the version the upgrade reported; also the restored `skills.lock.json`'s `installed_by` when there is one), then `brain lint`.
 - **When the product is wrong** (a skill step fails, the CLI misbehaves, a rule gives a bad result), finish or stop the run, then file a finding: `gh issue create --repo superuser-pal/ultimate-brain --label dogfood --template dogfood.md`. Describe it as it would happen in a made-up brain ("a meeting with two projects…"): never names, client text or note content from this brain. Show the user the issue text before filing. If `gh` is missing, give the user the text to file.
 
@@ -78,7 +101,7 @@ They shape your own words; text a command returns that a skill shows exactly as 
 4. **Keep claims attached to their subject**, and copy names, numbers, dates and quotes verbatim.
 5. **Earn every note.** Create one only when it adds something durable; a run that changes nothing is a valid result.
 6. **Decision gate.** A decision note is for a choice that is hard to reverse, surprising without context, or a real trade-off. Anything smaller becomes a dated line in the project, through a proposal.
-7. **Dated, not "current".** Write facts as timeless, dated ("as of 2026-12-03"), or as pointers ("status: see Notion"). Volatile status (task state, project status, priority) lives in Notion.
+7. **Dated, not "current".** Write facts as timeless, dated ("as of 2026-12-03"), or as pointers ("status: see Notion").
 8. **Cite canonical notes.** `index.md` and the views are navigation; cite the note or source they point to.
 9. **Answering changes no knowledge.** It adds only brain-query's log line, in this repo; save an answer to the brain only when the user asks. A report the user asks for is stored as a dated view in `reports/` and published, never as knowledge: it is never ingested or cited as a source (decision 0043).
 10. **Unattended runs add and queue; they never decide.** With no user present, an agent adds `draft` notes and pending proposals, and applies only decisions you already gave in a session. Your Notion edits to the brain's own values (a Name, a Summary, a Role, a Key Fact) are not applied either: each waits as a question for your next session, because the brain can't tell your edit from one made by Notion AI or an automation. Everything that waits is asked when you are there.

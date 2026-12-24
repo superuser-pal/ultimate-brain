@@ -59,13 +59,19 @@
     },
     "correctionKey": { "description": "correction:<claim key> (weekly-review.md §7).", "type": "string", "pattern": "^correction:[a-z]{2,4}-[0-9abcdefghjkmnpqrstvwxyz]{8}(:[a-z][a-z0-9_]*|:rule:prp-[0-9abcdefghjkmnpqrstvwxyz]{8})?$" },
     "itemKey": {
-      "description": "A weekly finding key (weekly-review.md §7): an assistant key, a reflection or clean-up fingerprint, correction:<claim key>, or proposal:<id> for a carried item whose proposal has no key (§15.6).",
+      "description": "A weekly finding key (weekly-review.md §7): an assistant key, a reflection or clean-up fingerprint, correction:<claim key>, or proposal:<id> for a carried item whose proposal has no key (§15.6). From 0.23.0 also expectation:notion:<task page>:<due date>, a due expectation (§17.3).",
       "anyOf": [
         { "$ref": "#/$defs/findingKey" },
         { "$ref": "#/$defs/fingerprint" },
         { "$ref": "#/$defs/correctionKey" },
-        { "type": "string", "pattern": "^proposal:prp-[0-9abcdefghjkmnpqrstvwxyz]{8}$" }
+        { "type": "string", "pattern": "^proposal:prp-[0-9abcdefghjkmnpqrstvwxyz]{8}$" },
+        { "$ref": "#/$defs/expectationKey" }
       ]
+    },
+    "expectationKey": {
+      "description": "A due expectation (weekly-review.md §17.3, 0.23.0): its task page and due date.",
+      "type": "string",
+      "pattern": "^expectation:notion:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:\\d{4}-\\d{2}-\\d{2}$"
     },
     "clusterKey": {
       "description": "A reflection cluster (cli.md §5.32): <signal>:<member ids sorted, joined by +>, or recurring_term:<slug>.",
@@ -73,8 +79,8 @@
       "pattern": "^(shared_ground|overtaken|near_duplicate):[a-z]{2,4}-[0-9abcdefghjkmnpqrstvwxyz]{8}(\\+[a-z]{2,4}-[0-9abcdefghjkmnpqrstvwxyz]{8})?$|^recurring_term:[a-z0-9]+(-[a-z0-9]+){1,2}$"
     },
     "category": {
-      "description": "What kind of attention a finding asks for: the assistant's categories (assistant.md §3.3) and the knowledge ones. overdue is the category §7 rule 2 compares. cleanup is a mechanical item (weekly-review.md §15.2).",
-      "enum": ["overdue", "stalled", "no next step", "structure", "correction", "contradiction", "stale", "promotion", "duplicate", "theme", "cleanup"]
+      "description": "What kind of attention a finding asks for: the assistant's categories (assistant.md §3.3) and the knowledge ones. overdue is the category §7 rule 2 compares. cleanup is a mechanical item (weekly-review.md §15.2). expectation is a due expectation (§17.3, 0.23.0).",
+      "enum": ["overdue", "stalled", "no next step", "structure", "correction", "contradiction", "stale", "promotion", "duplicate", "theme", "cleanup", "expectation"]
     },
     "repetition": {
       "description": "Whether a finding may be a decision item this week (weekly-review.md §7). show is false for a finding shown before whose evidence, overdue state and urgency are unchanged and that is no critical problem. because: new (never shown, or shown 26 weeks ago and dropped), this_week (already an item of this week: a rerun keeps it), evidence, overdue, urgency, critical (§7 rules 1 to 4), or null when show is false. pending is the finding's pending proposal, when it has one. carried: an item of an earlier row never set Ready (§15.6).",
@@ -83,7 +89,7 @@
       "additionalProperties": false,
       "properties": {
         "show": { "type": "boolean" },
-        "because": { "enum": ["new", "this_week", "evidence", "overdue", "urgency", "critical", "carried", null] },
+        "because": { "enum": ["new", "this_week", "evidence", "overdue", "urgency", "critical", "carried", "due", null] },
         "shown": { "description": "The last week it was a decision item, or null.", "anyOf": [{ "$ref": "#/$defs/week" }, { "type": "null" }] },
         "pending": { "anyOf": [{ "$ref": "#/$defs/proposalId" }, { "type": "null" }] },
         "evidence_hash": { "$ref": "#/$defs/hash" }
@@ -188,6 +194,146 @@
         "passages": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
         "open": { "type": "boolean" },
         "targets": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/correctionTarget" } }
+      }
+    },
+    "additions": {
+      "description": "0.23.0 (weekly-review.md §17, §18): what record renders after Your week's lines. Loose ends (§17.1), Planning (§17.2, null with the module off), due expectations (§17.3), database notices (§17.4), the knowledge upkeep notices (§18, knowledge-upkeep.md §1, §3) and, from CC-544, the count of memories to review (§19, memory.md §6.5), present only when it is above zero: never which memories, why or when.",
+      "type": "object",
+      "required": ["loose_ends", "planning", "expectations", "databases", "upkeep"],
+      "additionalProperties": false,
+      "properties": {
+        "memories": { "type": "integer", "minimum": 1 },
+        "loose_ends": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["kind", "count", "oldest"],
+            "additionalProperties": false,
+            "properties": { "kind": { "enum": ["inbox", "meetings"] }, "count": { "type": "integer", "minimum": 1 }, "oldest": { "$ref": "#/$defs/date" } }
+          }
+        },
+        "planning": {
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["goal", "no_open_work"],
+              "additionalProperties": false,
+              "properties": {
+                "goal": {
+                  "anyOf": [
+                    { "type": "null" },
+                    {
+                      "type": "object",
+                      "required": ["id", "title", "path", "last", "days"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": { "$ref": "#/$defs/noteId" },
+                        "title": { "type": "string" },
+                        "path": { "type": "string" },
+                        "days": { "type": "integer", "minimum": 21 },
+                        "last": {
+                          "anyOf": [
+                            { "type": "null" },
+                            {
+                              "type": "object",
+                              "required": ["what", "title", "date"],
+                              "additionalProperties": false,
+                              "properties": { "what": { "enum": ["goal", "project", "task"] }, "title": { "type": "string" }, "date": { "$ref": "#/$defs/date" } }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "no_open_work": {
+                  "type": "array",
+                  "maxItems": 3,
+                  "items": {
+                    "type": "object",
+                    "required": ["id", "title", "path"],
+                    "additionalProperties": false,
+                    "properties": { "id": { "$ref": "#/$defs/noteId" }, "title": { "type": "string" }, "path": { "type": "string" } }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "expectations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key", "question", "task", "due", "check", "title", "url"],
+            "additionalProperties": false,
+            "properties": {
+              "key": { "$ref": "#/$defs/expectationKey" },
+              "question": { "type": "string", "pattern": "^que-[0-9abcdefghjkmnpqrstvwxyz]{8}$" },
+              "task": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+              "due": { "$ref": "#/$defs/date" },
+              "check": { "type": "string", "minLength": 1 },
+              "title": { "type": "string" },
+              "url": { "$ref": "#/$defs/taskUrl" }
+            }
+          }
+        },
+        "databases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "title", "kind"],
+            "additionalProperties": false,
+            "properties": { "id": { "type": "string", "minLength": 1 }, "title": { "type": "string" }, "kind": { "enum": ["unknown", "outside"] } }
+          }
+        },
+        "upkeep": {
+          "type": "object",
+          "required": ["expiring", "replaced", "long"],
+          "additionalProperties": false,
+          "properties": {
+            "expiring": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["note", "title", "path", "field", "expires"],
+                "additionalProperties": false,
+                "properties": {
+                  "note": { "$ref": "#/$defs/noteId" },
+                  "title": { "type": "string" },
+                  "path": { "type": "string" },
+                  "field": { "type": "string" },
+                  "expires": { "$ref": "#/$defs/date" }
+                }
+              }
+            },
+            "replaced": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["note", "title", "path", "source", "successor"],
+                "additionalProperties": false,
+                "properties": {
+                  "note": { "$ref": "#/$defs/noteId" },
+                  "title": { "type": "string" },
+                  "path": { "type": "string" },
+                  "source": { "$ref": "#/$defs/noteId" },
+                  "successor": { "anyOf": [{ "$ref": "#/$defs/noteId" }, { "type": "null" }] }
+                }
+              }
+            },
+            "long": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["note", "title", "path", "size"],
+                "additionalProperties": false,
+                "properties": { "note": { "$ref": "#/$defs/noteId" }, "title": { "type": "string" }, "path": { "type": "string" }, "size": { "type": "string" } }
+              }
+            }
+          }
+        }
       }
     },
     "plan": {
@@ -315,6 +461,7 @@
             }
           }
         },
+        "additions": { "$ref": "#/$defs/additions" },
         "carry": {
           "type": "array",
           "items": {
@@ -453,7 +600,19 @@
         "key": { "$ref": "#/$defs/itemKey" },
         "stream": { "enum": ["work", "knowledge", "correction", "cleanup"] },
         "kind": {
-          "enum": ["Correction", "Contradiction", "Stale fact", "Stalled", "No next step", "Done but open", "Misplaced", "Duplicate project", "No project", "No Domain", "Empty Area", "No Area", "Duplicate", "Promotion", "Theme", "Clean-up", "Action"]
+          "enum": ["Correction", "Contradiction", "Stale fact", "Stalled", "No next step", "Done but open", "Misplaced", "Duplicate project", "No project", "No Domain", "Empty Area", "No Area", "Duplicate", "Promotion", "Theme", "Clean-up", "Action", "Expectation"]
+        },
+        "expectation": {
+          "description": "A due expectation's saved association (weekly-review.md §17.3, 0.23.0): the open question, its task page, the due date and the check. Such an item has write false and proposal null.",
+          "type": "object",
+          "required": ["question", "task", "due", "check"],
+          "additionalProperties": false,
+          "properties": {
+            "question": { "type": "string", "pattern": "^que-[0-9abcdefghjkmnpqrstvwxyz]{8}$" },
+            "task": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+            "due": { "$ref": "#/$defs/date" },
+            "check": { "type": "string", "minLength": 1 }
+          }
         },
         "category": { "$ref": "#/$defs/category" },
         "subject": { "type": "string", "minLength": 1 },
@@ -461,7 +620,7 @@
         "write": { "type": "boolean" },
         "proposal": { "anyOf": [{ "$ref": "#/$defs/proposalId" }, { "type": "null" }] },
         "targets": { "type": "array", "minItems": 0, "items": { "type": "string" }, "uniqueItems": true },
-        "because": { "enum": ["new", "this_week", "evidence", "overdue", "urgency", "critical", "carried"] },
+        "because": { "enum": ["new", "this_week", "evidence", "overdue", "urgency", "critical", "carried", "due"] },
         "evidence_hash": { "$ref": "#/$defs/hash" },
         "days_late": { "type": "integer" },
         "days_idle": { "type": "integer" },
@@ -489,7 +648,8 @@
       },
       "allOf": [
         { "if": { "properties": { "write": { "const": true } } }, "then": { "properties": { "proposal": { "type": "null" } } } },
-        { "if": { "properties": { "write": { "const": false } } }, "then": { "properties": { "proposal": { "$ref": "#/$defs/proposalId" } }, "not": { "required": ["proposal_input"] } } }
+        { "if": { "properties": { "write": { "const": false } }, "not": { "required": ["expectation"] } }, "then": { "properties": { "proposal": { "$ref": "#/$defs/proposalId" } }, "not": { "required": ["proposal_input"] } } },
+        { "if": { "required": ["expectation"] }, "then": { "properties": { "write": { "const": false }, "proposal": { "type": "null" }, "part": { "const": "A" } }, "not": { "required": ["proposal_input"] } } }
       ]
     },
     "selection": {
@@ -595,7 +755,7 @@
       }
     },
     "state": {
-      "description": "_weekly/state.json (weekly-review.md §9.5), written only by brain weekly record. last_success: the latest report written; covered_to is its window.to, covered_on_to the change keys dated on covered_to's UTC date that it covered, so a change made later that day is still next week's (§4.1). weeks: the last 8 weeks, each with its report, window (window_from and window_skip, the keys a rerun keeps out on from's date), input_hash, counts and item keys. shown: entries of the last 26 weeks, one per key. queued: this week's queued remainder. carry: omitted cluster keys (§10). corrections: the correction cursor (§8.1).",
+      "description": "_weekly/state.json (weekly-review.md §9.5), written only by brain weekly record. last_success: the latest report written; covered_to is its window.to, covered_on_to the change keys dated on covered_to's UTC date that it covered, so a change made later that day is still next week's (§4.1). weeks: the last 8 weeks, each with its report, window (window_from and window_skip, the keys a rerun keeps out on from's date), input_hash, counts and item keys. shown: entries of the last 26 weeks, one per key. queued: this week's queued remainder. carry: omitted cluster keys (§10). corrections: the correction cursor (§8.1). checked (0.23.0): the checked marks of drafts, written only by weekly mark-checked.",
       "type": "object",
       "required": ["version", "last_success", "weeks", "shown", "queued", "carry", "corrections"],
       "additionalProperties": false,
@@ -660,7 +820,29 @@
                   }
                 }
               },
-              "carried_to": { "description": "The week its pending items moved to (§15.6), else null.", "anyOf": [{ "$ref": "#/$defs/week" }, { "type": "null" }] }
+              "carried_to": { "description": "The week its pending items moved to (§15.6), else null.", "anyOf": [{ "$ref": "#/$defs/week" }, { "type": "null" }] },
+              "expectations": {
+                "description": "0.23.0 (weekly-review.md §17.3): each A label of a due expectation → its open question, task page, due date and the question's version read by record. In place of a proposal: a tick never answers it. handled is written by cleanup ticks once the row has nothing left to ask about it: not_yet (the user's answer, --not-yet) or unticked (declined for this week). note is the hash of the Your note the not_yet answered: a later, different note is asked. The question stays open.",
+                "type": "object",
+                "propertyNames": { "pattern": "^A[1-9]\\d*$" },
+                "additionalProperties": {
+                  "type": "object",
+                  "required": ["question", "task", "due", "version"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "question": { "type": "string", "pattern": "^que-[0-9abcdefghjkmnpqrstvwxyz]{8}$" },
+                    "task": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+                    "due": { "$ref": "#/$defs/date" },
+                    "version": { "$ref": "#/$defs/hash" },
+                    "handled": { "enum": ["not_yet", "unticked"] },
+                    "note": { "$ref": "#/$defs/hash" }
+                  }
+                }
+              },
+              "goal": {
+                "description": "0.23.0 (weekly-review.md §17.2): the goal this week's row named as having no movement, so the next week rotates away from it.",
+                "anyOf": [{ "type": "string", "pattern": "^gol-[0-9abcdefghjkmnpqrstvwxyz]{8}$" }, { "type": "null" }]
+              }
             }
           }
         },
@@ -690,8 +872,27 @@
           "additionalProperties": false,
           "properties": { "clusters": { "type": "array", "items": { "$ref": "#/$defs/clusterKey" }, "uniqueItems": true } }
         },
-        "corrections": { "$ref": "#/$defs/corrections" }
+        "corrections": { "$ref": "#/$defs/corrections" },
+        "checked": { "$ref": "#/$defs/checkedMarks" }
       }
+    },
+    "checkedMarks": {
+      "description": "The checked marks of drafts (knowledge-upkeep.md §2, cli.md §5.34 mark-checked; 0.23.0, CC-666): note id → the hash of its whole file, the hash of its evidence, and when it was marked. Absent in an older state: no draft is checked.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z]{2,4}-[0-9abcdefghjkmnpqrstvwxyz]{8}$" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["version", "evidence", "marked_at"],
+        "additionalProperties": false,
+        "properties": { "version": { "$ref": "#/$defs/hash" }, "evidence": { "$ref": "#/$defs/hash" }, "marked_at": { "$ref": "#/$defs/timestamp" } }
+      }
+    },
+    "markCheckedInput": {
+      "description": "The input of brain weekly mark-checked (cli.md §5.34): the drafts the agent checked against their passages.",
+      "type": "object",
+      "required": ["drafts"],
+      "additionalProperties": false,
+      "properties": { "drafts": { "type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": { "$ref": "#/$defs/noteId" } } }
     },
     "corrections": {
       "description": "The correction cursor (weekly-review.md §8.1, §9.5): checked_on and the claims finished on that date, and the claims with targets still queued, each with what plan needs to list it again.",
@@ -808,7 +1009,18 @@
               "proposal": { "anyOf": [{ "$ref": "#/$defs/proposalId" }, { "type": "null" }] },
               "result": { "enum": ["applied", "declined", "open", "stale", "waiting", "ask", "undone", "kept", "already", "skipped", "failed"] },
               "reason": { "type": "string" },
-              "note": { "type": "string" }
+              "note": { "type": "string" },
+              "expectation": {
+                "description": "A due expectation's saved item (weekly-review.md §17.3): what the session rechecks before it asks. A tick never answers it.",
+                "type": "object",
+                "required": ["question", "task", "due"],
+                "additionalProperties": false,
+                "properties": {
+                  "question": { "type": "string", "pattern": "^que-[0-9abcdefghjkmnpqrstvwxyz]{8}$" },
+                  "task": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+                  "due": { "$ref": "#/$defs/date" }
+                }
+              }
             }
           }
         },

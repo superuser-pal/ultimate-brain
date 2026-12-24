@@ -1,6 +1,6 @@
 ---
 name: brain-reflect
-description: Tidy the brain, reporting contradictions, stale facts, duplicate notes, rules worth adding to a project or Area, and recurring themes with no note. Use when the user says "tidy the brain", "what's inconsistent?", "any duplicates?", "what's out of date in my notes?", "anything contradictory?". Reads the clusters `brain reflect --candidates` finds and judges each one, with a recommendation; then applies what the user says yes to, leaves a pending proposal for "later", and remembers a skip. Changes nothing without a yes. With "report only" in the request it only reports and changes nothing.
+description: Tidy the brain, reporting contradictions, stale facts, duplicate notes, rules worth adding to a project or Area, and recurring themes with no note. Use when the user says "tidy the brain", "what's inconsistent?", "any duplicates?", "what's out of date in my notes?", "anything contradictory?", "split this note", or "audit my knowledge" ("is my brain ready for …?"), which checks it against what they are about to do and saves test questions. Reads the clusters `brain reflect --candidates` finds and judges each one, with a recommendation; then applies what the user says yes to, leaves a pending proposal for "later", and remembers a skip. Changes nothing without a yes. With "report only" in the request it only reports and changes nothing.
 ---
 
 # Tidy the brain
@@ -9,12 +9,14 @@ A reflection session over the content of the user's notes (decisions 0052, 0076)
 
 The CLI does the deterministic half: `brain reflect --candidates` finds the clusters (places where something may be wrong), applies the restricted-evidence rule and leaves out what the user already answered. This skill does the judgment: it reads each cluster's notes and inputs through `brain query --read`, decides what is wrong, if anything, and talks with the user. Ultimate Assistant reviews the structure of the user's work (projects, tasks, Areas); this skill reviews the notes themselves.
 
-Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means some items need attention; read them. Exit 2 or 4 means your command or input was wrong: fix it. Exit 3 or 5 means stop and report. Exit 10: report a bug. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry. Keep working files (inputs to `proposal new`, `apply`, `note new`) in `brain status`'s `run_folder`, else one from `mktemp -d`, outside the brain.
+Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means some items need attention; read them. Exit 2 or 4 means your command or input was wrong: fix it. Exit 3 or 5 means stop and report. Exit 10: report a bug. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry. Before writing, read `.agents/write-path.md`. Keep working files (inputs to `proposal new`, `apply`, `note new`) in `brain status`'s `run_folder`, else one from `mktemp -d`, outside the brain.
 
 ## Which run this is
 
 - **Report only:** the request says `report only` (the Ultimate Assistant sub-agent is called that way; a user may say it too). That phrase is the one signal: never infer it. Run steps 1 to 4, return the report as your whole answer, and stop. Write nothing: no proposal, no note, no log line, no commit.
 - **Interactive:** every other run. Run steps 1 to 4, then wait for the user's answers (step 5) until the session ends (step 6).
+- **"Audit my knowledge"** ("audit my brain before the Acme project", "is my brain ready for …?"): a different session, with its own steps and report: [references/audit.md](references/audit.md). Attended only.
+- **"Split this note",** a line of the weekly row's Knowledge upkeep, or a request the audit named ("propose a split of …"): [references/upkeep.md](references/upkeep.md).
 - **Only when asked:** reflection runs when the user asks, in a chat (0076 §5). A request to run it with nobody there ("tidy the brain unattended") writes nothing: say `Tidying the brain runs only when you ask in a chat.` and stop.
 - **Answering a report another session showed.** When the user answers a report the Ultimate Assistant sub-agent returned ("yes 2" after its report), the numbers refer to that report: take its findings as yours, in its numbers, instead of judging again. Run step 1, then `brain reflect --candidates` to check each answered finding's cluster is still there and its fingerprint isn't held, and carry out the answer.
 
@@ -77,7 +79,7 @@ The session ends when the user says so ("done", "that's all", "stop") or turns t
 
 1. **Publish,** when anything changed, with `settings.publish` as an attended catch-up uses it (`auto` publishes; `ask` asks once, "Publish to Notion now?"), and only when `notion.configured` is true: behind a current pull (brain-sync references/publishing.md), `brain sync render --changed --plan <plan.json>`, write the payloads as brain-sync's Push says, `brain sync record`, commit (`publish: tidy the brain`). No proposal is published (decision 0096): the changed notes are, and a drafted Document gets its page once it is accepted in the session.
 2. **The log line,** when the session showed a report with at least one finding: `brain log reflect - clusters=<total> findings=<n> shown=<n> applied=<n> proposals=<n> skipped=<n> drafted=<n> notes_read=<n> seconds=<s>`, each `key=value` its own argument, from the session record's counts; `seconds` is `date +%s` now minus the start time step 2 kept, waiting for the user included. Commit the log file (`reflect: session <session id>`).
-3. **Push** per `settings.push` (the brain's AGENTS.md, "Write path"), never off the working branch.
+3. **Push** per `settings.push` (`.agents/write-path.md`), never off the working branch.
 4. **The closing summary,** one line: `Done: <n> changed, <n> waiting, <n> skipped, <n> drafted.` Parts at 0 are left out; `Nothing changed.` when all are 0. Then the backup line (brain-setup references/backup.md, "The report's last line"): none after a push that succeeded; `<n> changes not backed up yet (Back up after each run: remind me).` with `remind`; `Not backed up: <reason>. Say "fix my backup".` when the push failed or wasn't made. **changed** counts the proposals applied after a yes, **waiting** the "later" proposals still pending, asked with "what needs my decision", **skipped** the skips written, **drafted** the theme Documents written (after a yes or a "later").
 
 ## Rules

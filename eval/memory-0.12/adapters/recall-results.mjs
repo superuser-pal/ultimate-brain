@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-// Prints the measured part of results-recall-0.12.txt (CC-172): score.mjs's report for the recall adapter, then every
-// pack's measured tokens beside the CLI's estimate ⌈bytes ÷ 3⌉ and its budget (spec/memory.md §5.2).
-// Usage: node eval/memory-0.12/adapters/recall-results.mjs <out-dir>   (what make-brain.mjs wrote)
-// Not an adapter: score.mjs loads only the module named by --adapter.
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { TOKENIZER } from "./recall.mjs";
