@@ -1240,7 +1240,7 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] The repaired check passes. It fails on a planted text in a file that imports no catalog, and on a list entry with no reason.
 - [ ] `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-712 · The lines a command prints in the terminal, in Spanish · `todo`
+### CC-712 · The lines a command prints in the terminal, in Spanish · `in progress`
 **Release:** 0.24.0
 **Changelog:** What a `brain` command prints in the terminal is in Spanish when you choose it.
 **Output:** about 65 texts in these files: what a command prints when it runs without `--json` («Nothing waiting for your decision.», «12 candidates.»). They follow `settings.language`. The skills mostly use `--json`, so a person sees them only in a terminal. In `minutes-check.ts` only the printed result moves: the reasons why minutes can't be read stay English (0181 §7). `spec/language.md` is CC-711's, which writes the rule for printed lines there; this row changes no spec page that CC-711 changes.
