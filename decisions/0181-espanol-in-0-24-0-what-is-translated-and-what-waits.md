@@ -1,6 +1,6 @@
 # 0181 — Español in 0.24.0: what is translated, what waits, and ticks in a shared space
 
-**Status:** Accepted (by the author merging CC-354's PR; §1 to §6 are the author's answers, §7 to §9 what the merge settles)
+**Status:** Accepted (by the author merging CC-354's PR; §1 to §6 are the author's answers, §7 to §10 what the merge settles)
 **Date:** 2026-12-24
 **Release:** 0.24.0 (CC-354)
 **Amends:** [0106](0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) §5.1 (the README and `docs/setup.md` wait for 0.25.0), §5.3 (no conversion of a space; two settings, not one) and §5.4 (the skills' texts have no Spanish copy, setup's screens aside); [0116](0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) §8 (0106 §5 is no longer followed word for word); [0118](0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §7 (one more copy, for the Spanish template); [0110](0110-the-weekly-row-scheduling-on-mac-and-windows-and-0-16-x-folded-into-0-17-0.md) §4 (a tick on a fact, in a space others can edit); [0163](0163-from-github-to-your-first-answer-in-0-25-0-and-the-beta-opens-on-it.md) §2 (the Spanish of `docs/setup.md` joins the README's); [0170](0170-narrow-0-23-0-and-move-four-features-to-1-next.md) (1.next holds two more candidates)
@@ -71,6 +71,11 @@ You say so. `notion.shared` in `brain.json` is `true` or `false`, from one quest
 
 **Default for a brain that exists today:** no answer counts as shared. A ticked fact change waits, the run names it once, and the next session asks the question before the change. After "no", ticks work as today. The other default, "not shared until you say so", would leave open the gap this rule closes for whoever never sees the question.
 
+### 10. Spanish search
+- **The question decides the language,** not the notes or a setting. An English question gives exactly today's results.
+- **What 90% counts (0144 §7):** the Spanish cases mirrored from the English ones, the same gate English has. A set written blind is reported beside it and gates nothing. The prototype reached 58 of 60 on the first and 34 of 40 on the second, where today's code also finds 34. CC-706 works on distant synonyms first, and nothing claims 90% for questions in general.
+- **PENDING the author's answer:** an English question doesn't look for Spanish words in 0.24.0. Example: "What discount did Harlow get?" misses a note that says "descuento".
+
 ## Where each rule of 0106 §5 went
 
 | Rule | Where |
@@ -92,7 +97,7 @@ You say so. `notion.shared` in `brain.json` is `true` or `false`, from one quest
 | §5.6 the contract first, then the author's template | CC-688, then U-40 |
 
 ## Consequences
-- `build/TASKS.md` holds CC-688 to CC-704; CC-598 and U-40 are rewritten; CC-565 is in `1.next`; CC-615 gains the setup page's Spanish.
+- `build/TASKS.md` holds CC-688 to CC-706; CC-598 and U-40 are rewritten; CC-565 is in `1.next`; CC-615 gains the setup page's Spanish.
 - A Spanish space can't go back to a version before 0.24.0, which looks for English names. A brain with Spanish replies or an answer about sharing goes back by removing the key first. The guide says so.
 - A sentence of a skill may be worded a little differently from one day to the next.
 - **The live test** keeps the two hours of decision 0180 (CC-686). A new scenario says its minutes or what it replaces.
