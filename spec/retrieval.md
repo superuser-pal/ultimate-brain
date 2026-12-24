@@ -156,6 +156,14 @@ The answer-level gates are met by the native runs of CC-186, on the final packag
 - **Design:** paired and interleaved on the same machine in one session: for each of the 130 questions (80 cases and 50 originals), 5 repetitions, baseline and candidate alternating and their order swapped every repetition, after one discarded warm-up pass; each question's time is the median of its repetitions; the statistics are the median and the 95th percentile (nearest rank) over the questions. The ratio of each statistic (candidate over baseline) is gated, for both measures.
 - **Recorded:** CPU model, core count, memory, OS, Node version, the load average before and after, and the commits of both sides. A run under heavy load is repeated, not discounted.
 
+**The limit on a large brain (0.24.0, CC-708; decision [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §11):** one search of a brain with 10,000 notes answers within **3 seconds**.
+
+- **What it covers:** `brain query --candidates`, `brain recall --search` and `brain recall --pack`, each with an English and, where it takes a question, a Spanish one. `status` and the gateway in Claude Desktop (cli/mcp.md) are outside it: their numbers are recorded and promise nothing.
+- **How it is measured:** on the made-up brain of `eval/speed/`, the wall time of a new process, from its start to its end, as the 95th percentile (nearest rank) of at least 10 runs of each question on a quiet computer. The first search after the computer restarts is slower, because its disk cache is empty, and isn't measured.
+- **Who reads the clock:** a person, once per release. The numbers are kept in `eval/speed/RESULTS.md` with the machine, the load and the Node version. A miss goes back to the author; the limit isn't changed without a decision.
+- **What CI holds is the work, never the time** (0143 §4): a search opens each note's file once, and `query --candidates` looks for snippets in at most 50 notes, however many match.
+- **How it is met:** a search counts only the words the question asks for, by the same matching as step 1 (word forms, groups and whole short stems, in the question's language), and looks for snippets only in the candidates that show them. Neither changes a candidate, its order, its score or its snippets.
+
 ### 7.2 Output tokens
 
 - **Search output (gated):** the `--json` stdout of the first search, counted with `gpt-tokenizer` 4.1.0, `o200k_base`, the measurement-only package pinned in `eval/retrieval-0.12/package.json` (never a product dependency). Median and 95th percentile over the 130 questions, candidate over baseline. Bytes are reported beside tokens and are not a token count.
