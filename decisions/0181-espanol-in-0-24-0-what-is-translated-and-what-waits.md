@@ -62,7 +62,7 @@ From the language study's list. The author has not answered these one by one, th
 | Marks the brain writes in your Notion pages: «File:», «Dropped:», «Altered:», «Done by the brain, 3 Dec», «Repo tasks» | The space's language; read in both |
 | The headings «Split into» and «Merged from», which the brain adds to a note | Your language, and read in both. A note's other headings stay English (§8) |
 | What you write to keep something out of the brain | «Solo la reunión», and «Usar en el cerebro» to put it in; the English words always work too. **A mistake here shares private text, so read this row yourself** |
-| The Spanish names | [docs/names-es.md](../docs/names-es.md), with Ready as «Listo». **Approved by the author on 2026-12-24**, choice by choice in its part 1 |
+| The Spanish names | [docs/names-es.md](https://github.com/superuser-pal/ultimate-brain/blob/51c46dba315c43cd137d5068ac6a9ffa934f707e/docs/names-es.md), with Ready as «Listo». **Approved by the author on 2026-12-24**, choice by choice in its part 1 |
 
 ### 8. How it is built
 - **Two settings in `brain.json`.** `settings.language` (`en` or `es`) is what you are spoken to in, and you can change it any time. `notion.language` is what the space was made in, and is never changed while the space is connected. Absent means English, and an English brain gets neither key. The `Language:` line stays what it is: the language of your notes.
