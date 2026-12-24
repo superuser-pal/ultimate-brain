@@ -131,7 +131,7 @@ La revisión semanal la escribe tu agente («revisión semanal», o todos los lu
 | Llevar tu contexto a ChatGPT o Claude | **«Haz mi paquete de contexto para ChatGPT»** (o **«para Claude»**). Te dice qué archivo es y cómo subirlo. En ChatGPT, borra primero el archivo anterior. Si cambiaste a mano el paquete anterior, pregunta antes de sustituirlo. |
 | Usar tu cerebro desde Claude Desktop | Instala la extensión (en la guía completa, **Tu cerebro en Claude Desktop**) y di **«Activa Claude Desktop».** |
 | Cambiar cómo funciona una habilidad, solo en tu cerebro | **«Cambia cómo funciona Ponte al día».** Una actualización nunca sobrescribe tu versión; **«Muestra qué cambió en brain-catch-up»** la compara con la del producto. |
-| Cambiar el idioma en el que te habla el cerebro | **«Háblame en español».** / **«Háblame en inglés».** Los nombres de tu espacio de Notion se quedan como están. |
+| Cambiar el idioma en el que te habla el cerebro | **«Háblame en español».** / **«Háblame en inglés».** Los nombres de tu espacio de Notion se quedan como están. Con un espacio en inglés y respuestas en español, puede que Notion Brain Assistant necesite una línea más: mira **Tu idioma** en la [guía completa](guide.md). |
 | Que el cerebro lea una base de datos tuya de Notion | **«Conecta mi base de datos Lista de lecturas».** Después marca **Para el cerebro** en las filas que quieres procesar. |
 | Revisar tu semana | **«Revisión semanal».** / **«Revisa mi semana todos los lunes».** |
 | Deshacer algo que hizo la limpieza semanal | **«Deshaz la limpieza U1».** (o marca su línea en la fila y ponla en Listo) |

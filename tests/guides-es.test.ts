@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -143,6 +144,19 @@ test("each Spanish guide gives the button setting's English name once, where it 
     assert.equal(text.split("Send message to").length, 2, file);
     assert.equal(text.indexOf(SETTING_IN_ENGLISH), text.indexOf("**Enviar mensaje a**") + "**Enviar mensaje a**".length, file);
   }
+});
+
+const ASSISTANT_LINE = /^- Answer in the language I write in\..*$/m;
+
+test("both languages' guides give the same line to paste into Notion Brain Assistant's Instructions", async () => {
+  const given = await Promise.all(["guide.md", "es/guide.md"].map(async (file) => ASSISTANT_LINE.exec(await read(`${GUIDES}/${file}`))?.[0]));
+  assert.ok(given[0]);
+  assert.equal(given[1], given[0]);
+});
+
+test("the line to paste is the first rule of Notion Brain Assistant's English Instructions", { skip: !existsSync(join(root, "notion/es/brain-assistant.md")) && "waits for the Spanish Notion Brain Assistant (CC-699)" }, async () => {
+  const line = ASSISTANT_LINE.exec(await read(`${GUIDES}/guide.md`))![0];
+  assert.ok((await read("notion/brain-assistant.md")).includes(`\nRules:\n${line}\n`));
 });
 
 test("the table of names in both languages is the manifest's", async () => {

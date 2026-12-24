@@ -578,6 +578,14 @@ El cerebro habla inglés o español: lo que te dice tu agente, los mensajes del 
 
 **Después de cambiar el primero,** cada resumen cambia la próxima vez que se escribe. Los reportes guardados, las filas semanales que ya decidiste y tus notas se quedan como estaban. El ajuste es un solo comando, `brain config set settings.language es` (o `en`), que también puedes ejecutar tú en la carpeta de tu cerebro. Una carpeta enlazada lo sigue la próxima vez que ejecutas `brain link` en ella.
 
+**Un espacio de Notion en inglés con respuestas en español necesita una línea más,** si usas Notion Brain Assistant y lo configuraste antes de la versión 0.24.0. En Notion, abre Agentes → Notion Brain Assistant y, en sus instrucciones, pega esto como primera línea debajo de «Rules:», si no está ya. Va en inglés, como el resto de esas instrucciones:
+
+```text
+- Answer in the language I write in. The brain may write a row in English or in Spanish: read its headings in either. On a page, use the exact words, names and fixed headings your skill gives.
+```
+
+Sin ella, la revisión semanal llega en español, y puede que Notion Brain Assistant no la encuentre cuando se la pidas.
+
 **Puedes escribir en cualquiera de los dos.** Tu agente entiende una petición en ambos idiomas, y las palabras que dejan algo fuera del cerebro funcionan en los dos, hayas elegido el que hayas elegido: **Solo la reunión** y **Meeting only**.
 
 **Un espacio en inglés con respuestas en español funciona,** y también al revés: se te habla en un idioma, y los nombres de Notion siguen en el otro. Esta guía usa los nombres de un espacio hecho en español. Si el tuyo se hizo en inglés, estos son los que más vas a encontrar:

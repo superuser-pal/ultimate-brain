@@ -131,7 +131,7 @@ The weekly review itself is written by your agent ("weekly review", or every Mon
 | Take your context to ChatGPT or Claude | **“Make my context pack for ChatGPT”** (or **“for Claude”**). It names the file and the steps to upload it. In ChatGPT, delete the old file first. If you changed the old pack by hand, it asks before replacing it. |
 | Use your brain from Claude Desktop | Install the extension (full guide, **Your brain in Claude Desktop**), then say **“Switch on Claude Desktop.”** |
 | Change how a skill works, for your brain only | **“Change how catch-up works.”** An upgrade never overwrites your version; **“Show what changed in brain-catch-up”** compares it with the product's. |
-| Change the language the brain speaks to you in | **“Talk to me in Spanish.”** / **“Talk to me in English.”** The names in your Notion space stay as they are. |
+| Change the language the brain speaks to you in | **“Talk to me in Spanish.”** / **“Talk to me in English.”** The names in your Notion space stay as they are. With an English space and Spanish replies, Notion Brain Assistant may need one line more: see **Your language** in the [full guide](guide.md). |
 | Let the brain read a Notion database of yours | **“Connect my Reading list database.”** Then tick **For the brain** on the rows to take in. |
 | Review your week | **“Weekly review.”** / **“Review my week every Monday.”** |
 | Undo something the weekly clean-up did | **“Undo clean-up U1.”** (or tick its line in the row, then set it Ready) |
