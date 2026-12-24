@@ -1055,7 +1055,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Output:** the five tool titles, and the extension's name and description through its manifest's `localization` field ([MCPB manifest](https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md), read 2026-12-24). Claude Desktop picks the language of that part, not your setting, and the folder setting's title isn't in the field's list, so it stays English unless the page now says otherwise. What the tools say to the agent stays English.
 **Acceptance:** the built package holds both languages and its text files, by `test-extension.mjs` on macOS and Windows; an English brain's tool list is unchanged.
 
-### CC-702 · Español closed: the whole product read in Spanish, and the check on the candidate · `todo`
+### CC-702 · Español closed: the whole product read in Spanish, and the check on the candidate · `in progress`
 **Release:** 0.24.0
 **Changelog:** development only: Español is checked as a whole, and from here on a change to a migration or a guide comes in both languages.
 **Live-only:** `r-spanish-words-1`, `r-spanish-words-2` and `r-spanish-row` pass in Claude Code, and each skill they ran kept its facts and exact words in both replies, or gets its fixed Spanish copy.
