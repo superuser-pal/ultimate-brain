@@ -198,7 +198,7 @@ The order to 0.24.0 is [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-wi
 | **0.21.0 The gateway** | A local server so Claude Desktop can read the brain and add captures. Your own skills kept through upgrades. Drive and Sheets as sources, from a folder you name; Slack, Teams and Google Calendar, from a channel, chat or calendar you name ([0151](../decisions/0151-teams-and-google-calendar-are-pulled-from-a-place-you-name.md), [0155](../decisions/0155-slack-is-pulled-from-a-channel-you-name.md)). External app pulls are requested in a session. Scheduled app pulls are in [`1.next`](#1next-backlog). A field that says where a note may go. A count of how often each memory is used | A5, B1, B3, C2, C3, C4, X3 |
 | **0.22.0 Sync in code** | A measured trial decides whether the program itself reads and writes Notion. One description of the Notion space. Only changed rows are read, tested on a large space. A database you keep can be corrected or removed ([0167](../decisions/0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md)). "What did the last run change?" | A4, B4, C1, C2, C4, C5, X1 |
 | **0.23.0 Learning and the moved features** | Unused or overdue memories proposed for private retirement review. Weekly review, knowledge upkeep and “Audit my knowledge”. Reports about people and organisations, with stale evidence flagged. Where things go, including connected folders and Factories. Tasks for the brain, learning from finished tasks, and the Factory starter. Guided scheduling for catch-up and weekly review. The rules-block split trial. The full functional test in both agents. [0170](../decisions/0170-narrow-0-23-0-and-move-four-features-to-1-next.md), [0172](../decisions/0172-the-0-23-0-scope-review-memory-scheduling-and-the-rules-trial.md) | A3, A5, B1, B4, B5, C4 |
-| **0.24.0 Español** | Everything a user meets in Spanish, search included. A time limit for a brain of 10,000 notes. The end of the rules-block split trial | A2, B1 |
+| **0.24.0 Español** | The program, setup, the guides and a Notion space in Spanish, search included; the README and the setup page follow in 0.25.0. A time limit for a brain of 10,000 notes. In a space others can edit, a ticked change to a fact waits for you. The end of the rules-block split trial ([0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md)) | A2, B1 |
 | **0.25.0 From GitHub to your first answer** | For a person who has never opened a terminal ([0163](../decisions/0163-from-github-to-your-first-answer-in-0-25-0-and-the-beta-opens-on-it.md)). One pasted prompt installs everything, on Mac and Windows. Your work shows in Notion in the first minutes, on a page of what your brain knows. A private copy, then one project, with help to choose what goes in. Setup ends with an answer you use that week. When Notion AI is worth paying for, a first weekly review with one action, and one routine from your own Notion. The product takes its new name, Sentina ([0164](../decisions/0164-the-product-is-called-sentina-from-0-25-0.md)). **The beta opens on it** | A5, B1, B3, C4, X4 |
 | **1.0.0 After the beta's first fixes** | No new features. It is released when the complete native run passes in both agents and no trust, data-loss or recovery issue is open, after the fixes of 0.25.x | B5 |
 
@@ -224,7 +224,7 @@ On 2026-12-16 the author agreed a release for each of the review's twenty findin
 | 0.21.0 | Recovery keeps your later edits, stops when it can't read, and says whether your files were put back. A context pack commits only what it checked. A labelled email waits when its protected reader can't start. Upgrade safeguards, documents and connector tests are brought in line | AR-06, AR-07, AR-08, AR-09, AR-11, AR-12, AR-13, AR-14, AR-16, AR-18 | CC-581 to CC-588 |
 | 0.22.0 | A scheduled run saves your changes first and is checked after every launch. An uncertain write to Notion is read back before it is sent again. One description of the Notion space and one rule for an empty Inbox title | AR-01, AR-02, AR-03, AR-05, AR-10 | CC-530, CC-552, CC-589 to CC-592 |
 | 0.23.0 | The functional test also covers interrupted publication, setup from installation to a first answer, and every supported connector. The guide explains withdrawing a source and restoring on another computer. Delivered and verified are recorded apart | AR-02, AR-15, AR-17, AR-18, AR-19 | CC-593 to CC-597 |
-| 0.24.0 | Spanish field names and default titles work like the English ones. Approving a prepared change in Notion ships only if the product can prove you approved it. Otherwise it moves beyond the beta and you approve in the session | AR-04, AR-05, AR-10 | CC-354, CC-598 |
+| 0.24.0 | Spanish field names and default titles work like the English ones. Notion can't prove that an approval there was yours, so you approve a prepared change in the session, and one-click approval waits in `1.next` | AR-04, AR-05, AR-10 | CC-598, CC-694, CC-695 |
 | 1.0.0 | The evidence for all twenty is reviewed, deferrals included | All | CC-186 |
 
 The recovery fixes (AR-12, AR-13, AR-14) ship in 0.21.0, not as a patch of 0.20.0: the author settled it in [0158](../decisions/0158-recovery-undoes-only-what-it-can-prove.md), as a one-time exception to the patch rule of [0118](../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §1.
@@ -261,13 +261,15 @@ After the first month there is no fixed horizon. The next set is pulled from the
 
 ### 1.next backlog
 
-The author placed these five candidates after 1.0.0. Their release and order will be set in a future scope review. The [build plan](../build/TASKS.md#1next-backlog) carries their dependencies and acceptance criteria. [0170](../decisions/0170-narrow-0-23-0-and-move-four-features-to-1-next.md), [0166](../decisions/0166-save-this-chat-a-short-handoff-you-approve-once.md)
+The author placed these seven candidates after 1.0.0. Their release and order will be set in a future scope review. The [build plan](../build/TASKS.md#1next-backlog) carries their dependencies and acceptance criteria. [0170](../decisions/0170-narrow-0-23-0-and-move-four-features-to-1-next.md), [0166](../decisions/0166-save-this-chat-a-short-handoff-you-approve-once.md), [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md)
 
 - Scheduled pulls from connected apps, subject to unattended checks in both agents on macOS and Windows.
 - Obsidian as an optional reading room.
 - “Think it through”, with cited evidence kept distinct from reasoning.
 - A one-time offer to wrap up when a session settles something worth keeping.
 - “Save this chat”: a short handoff from Claude or ChatGPT that you approve once.
+- A prepared change approved with one click in Notion, once the approval can be proven to be yours.
+- A Notion space converted from one language to the other.
 
 ### Full production
 

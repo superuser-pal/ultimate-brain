@@ -15,6 +15,7 @@
 **Amended by:** [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) (2026-12-10; 1.0.0): §2 and §6: the beta opens with 1.0.0-rc.1, cut once 0.24.0 is released, no trust, data-loss or recovery issue is open and U-36 passed; the 3 testers' 2 weeks come before 1.0.0, not before rc.1
 **Amended by:** [0145](0145-the-roadmap-in-one-document-1-0-0-is-the-beta-and-the-first-month-after-it.md) (2026-12-10; 1.0.0): §6: 1.0.0 waits for no tester, and that bar moves to full production; §7: 1.0.0 is the beta, not the launch
 **Amended by:** [0163](0163-from-github-to-your-first-answer-in-0-25-0-and-the-beta-opens-on-it.md) (2026-12-16; 0.25.0): §2: the beta's testers are people who have never opened a terminal, on any Notion plan
+**Amended by:** [0181](0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) (2026-12-24; 0.24.0): §5: the README and `docs/setup.md` are translated in 0.25.0; converting a space is out; two settings; the agent says the skills' sentences in Spanish itself, with fixed Spanish for setup's screens, the program's messages and the words matched exactly
 
 ## Context
 
