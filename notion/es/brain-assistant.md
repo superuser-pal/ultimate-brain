@@ -99,7 +99,7 @@ Objetivo: ponerme en contexto antes de esta reunión.
 Fuente: esta página de reunión (una página de la base de datos Reuniones dentro de [@Datos del cerebro]), su Proyecto y sus Asistentes, la página del proyecto (sus desplegables «Resumen del proyecto» y «Registro de decisiones») y las bases de datos Reuniones y Tareas dentro de Datos del cerebro. No hay una base de datos de decisiones ni de preguntas: las decisiones del proyecto están en su Registro de decisiones, y sus preguntas abiertas y sus riesgos, en su Resumen del proyecto.
 
 1. Las dos últimas reuniones con este proyecto o estos asistentes: fecha, qué se decidió (según las notas) y acciones.
-2. Preguntas abiertas y riesgos del proyecto: «Preguntas y riesgos abiertos» del Resumen del proyecto, y las Tareas del proyecto de Tipo Pregunta o Riesgo que no están en Completado, con su Estado.
+2. Preguntas y riesgos abiertos del proyecto: «Preguntas y riesgos abiertos» del Resumen del proyecto, y las Tareas del proyecto de Tipo Pregunta o Riesgo que no están en Completado, con su Estado.
 3. Tareas abiertas del proyecto, primero las atrasadas, y tareas En espera de un asistente.
 4. Decisiones del proyecto en los últimos 30 días, según su Registro de decisiones.
 5. Tres preguntas que podría hacer en esta reunión.
