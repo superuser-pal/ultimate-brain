@@ -953,7 +953,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Output:** the parsers read both languages (`words.ts`), with the Spanish minutes prompt beside the English one. **«Solo la reunión», «Usar en el cerebro» and their near misses are the highest risk of the release:** a miss lets private text into the brain, so a doubtful line still stops the input, as today. The Spanish default titles ("Sin título", "Página nueva", "Nueva página", "Captura sin título") join the one list of CC-591. Notion's own "Sin título" is not confirmed: check it on Notion's page or under Scratch, and name it in the PR.
 **Acceptance:** with no language set, every existing test passes and no expected text changes; the English-unchanged check finds each moved text byte for byte; the files are listed in the task's hardcoded-text test, which passes; a text with a length limit fits it in Spanish; no Spanish outside `src/text/`; every selection case in the tests has a Spanish twin; no near miss of «Solo la reunión» lets text in; each Spanish default title passes CC-591's whole table, with ordinary and nonbreaking spaces, real titles that contain those words, distinct unnamed files and a second processing.
 
-### CC-696 · The weekly row in Spanish · `todo`
+### CC-696 · The weekly row in Spanish · `in progress`
 **Release:** 0.24.0
 **Changelog:** Your weekly review is in Spanish when you choose it.
 **Output:** the 178 texts (840 words) of these files, and the line about scheduled runs in Your week (`run-slot.ts`), which that count leaves out. The to-do labels (`A1`, `C2`, `U1`) are never translated. The row's headings, the report's words (`Decided`, `Changed`, …), its months and `Your note:` are read in both languages.
