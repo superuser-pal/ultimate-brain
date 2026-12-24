@@ -21,8 +21,8 @@ A new Notion space is made in English or in Spanish and stays so. Converting an 
 
 ### 3. The Spanish template, in four steps
 1. The author duplicates the English template, once.
-2. The agent renames and translates everything Notion's API allows.
-3. The author does the buttons, the layouts and the views from a list that holds the Spanish text.
+2. The agent renames and translates everything Notion's API allows, views and tabs included.
+3. The author does the rest from a list that holds the Spanish text: the names of the options in use, which the API can't rename, the buttons, the titles of the meeting-notes blocks and the section names of the layouts.
 4. After a clean scan, the author publishes it.
 
 This is one more copy than 0118 §7 allows, as 0122 §5 allowed one, for 0.24.0's Spanish template only. The author: "i agree".
