@@ -4,7 +4,7 @@ import { isRecord } from "./input.ts";
 import { modulesOf } from "./modules.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { linkedRepos, projectsOf } from "./repos.ts";
-import { optionShown, spaceLanguage, taskOption, taskStatusInEnglish } from "./space-names.ts";
+import { optionShown, propertyName, spaceLanguage, taskOption, taskStatusInEnglish } from "./space-names.ts";
 import { dayMonth as dayMonthOf, type Moment } from "../text/dates.ts";
 import { findingsTexts } from "../text/findings.ts";
 import { staysEnglish } from "../text/language.ts";
@@ -251,6 +251,7 @@ export function computeFindings(input: FindingsInput): FindingsResult {
   const titleOf = (id: string | null): string => (id === null ? "" : projects.get(id)?.title ?? areas.get(id)?.title ?? domains.get(id)?.title ?? notes.find((note) => note.id === id)?.attributes.title as string ?? id);
 
   const space = spaceLanguage(config);
+  const statusProperty = propertyName(space, "projects", "Status");
   const projectStatusShown = (value: string): string => optionShown(space, "projects", "Status", value);
   const optionNames = (snapshot.task_statuses ?? []).map((option) => option.name);
   const means = (candidate: string, name: string): boolean => norm(taskStatusInEnglish(config, candidate)) === norm(name);
@@ -332,7 +333,7 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     .filter((draft) => draft.keep !== false && !(draft.notionOwned && !live))
     .map((draft, index) => ({ letter: String.fromCharCode(97 + index), action: draft.action, value: draft.value, label: draft.label }));
   const taskStatus = (value: string | null): Draft => ({ action: "set_task_status", value, label: advice.mark_task(String(value)), notionOwned: true, keep: value !== null });
-  const projectStatus = (project: Project, value: string): Draft => ({ action: "set_project_status", value, label: advice.set_status(projectStatusShown(value)), notionOwned: true, keep: project.page !== null });
+  const projectStatus = (project: Project, value: string): Draft => ({ action: "set_project_status", value, label: advice.set_status(projectStatusShown(value), statusProperty), notionOwned: true, keep: project.page !== null });
   const hasCancelled = (snapshot.project_statuses ?? []).some((name) => name.trim().toLowerCase() === "cancelled");
   const cancelProject = (project: Project): Draft => ({ ...projectStatus(project, "Cancelled"), keep: project.page !== null && hasCancelled });
   const addTask = (project: Project): Draft => ({ action: "add_task", value: { project: project.id }, label: advice.add_next_step, notionOwned: true, keep: tasksOn });
@@ -450,7 +451,7 @@ export function computeFindings(input: FindingsInput): FindingsResult {
       const done = own.filter((task) => task.state === "done").length;
       const dropped = own.filter((task) => task.state === "dropped").length;
       projectFinding(project, "project_done_but_open", { tasks_done: done, tasks_dropped: dropped },
-        found.all_done(done, dropped, project.status === null ? null : projectStatusShown(project.status)),
+        found.all_done(done, dropped, project.status === null ? null : projectStatusShown(project.status), statusProperty),
         finish([projectStatus(project, "Done"), addTask(project)]), [], null);
     }
     if (project.live) {
