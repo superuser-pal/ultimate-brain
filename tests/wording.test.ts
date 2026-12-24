@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { parseFrontmatter, serializeFrontmatter } from "../src/lib/frontmatter.ts";
-import { ORG_REPORT_SECTIONS, PERSON_REPORT_SECTIONS, REPORT_SECTIONS, sectionHeadings } from "../src/lib/report-body.ts";
+import { ORG_REPORT_SECTIONS, PERSON_REPORT_SECTIONS, REPORT_SECTIONS, reportSections, sectionHeadings } from "../src/lib/report-body.ts";
 import { gitBodyOf, textHash } from "../src/lib/wording.ts";
+import { inLanguage } from "../src/text/language.ts";
 import { approveNote, fixtureCopy, withPassages } from "./helpers.ts";
 import { asIfPlanned, brain } from "./pull-fixture.ts";
 
@@ -384,6 +385,31 @@ for (const { kind, subject, sections } of REPORT_KINDS) test(`${kind} report ref
   const wrong = other.map((section) => `## ${section}\n\n- None\n`).join("\n");
   const refused = await plan(dir, [reportRow(page, wording({ body_markdown: wrong }), { "Brain ID": report.id })]);
   assert.equal(refused.wording_waiting[0].reason, "INVALID_REPORT_SHAPE");
+});
+
+for (const { kind, subject, sections } of REPORT_KINDS) test(`${kind} report written in one language comes back from Notion while the setting is the other, and a mix is refused`, async (context) => {
+  const page = "5c4d3e2f-1a0b-4c9d-8e7f-6a5b4c3d2e1f";
+  const written = (headings: readonly string[], line = "- x") => headings.map((heading) => `## ${heading}\n\n${line}\n`).join("\n");
+  const spanish = inLanguage("es", () => reportSections(subject));
+  for (const { from, to, headings } of [{ from: "es", to: "en", headings: spanish }, { from: "en", to: "es", headings: sections }]) {
+    const dir = await fixtureCopy(context);
+    const speak = async (value: string) => assert.equal((await run(dir, ["config", "set", "settings.language", JSON.stringify(value)])).code, 0);
+    await speak(from);
+    const report = await publishedReport(dir, { body: written(headings), ...(subject === undefined ? {} : { subject }) });
+    await speak(to);
+    const accepted = written(headings, "- y");
+    const planned = await plan(dir, [reportRow(page, wording({ body_markdown: accepted }), { "Brain ID": report.id })]);
+    assert.deepEqual(planned.wording_waiting, []);
+    assert.equal((await applyVerified(dir, planned)).json.data.accepted_wording[0].result, "applied");
+    assert.equal(await bodyOf(dir, report.path), `\n${accepted}`);
+
+    const mixed = written([sections[0]!, ...spanish.slice(1)]);
+    const refused = await plan(dir, [reportRow(page, wording({ body_markdown: mixed }), { "Brain ID": report.id })]);
+    assert.equal(refused.wording_waiting[0].reason, "INVALID_REPORT_SHAPE");
+    const stored = await run(dir, ["report", "new"], { title: "Mixed", question: "Mixed?", body: mixed, ...(subject === undefined ? {} : { subject }) });
+    assert.equal(stored.json.error.code, "INPUT_INVALID");
+    assert.ok(stored.json.error.details[0].message.includes((to === "es" ? spanish : sections).join(", ")), "the refusal names the headings to write");
+  }
 });
 
 test("the Refresh report prompt names a section only some reports have under a condition", async () => {
