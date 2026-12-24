@@ -15,7 +15,7 @@ The cases of [spec/retrieval.md](../../spec/retrieval.md) §5.6 and their gate (
 | `score.mjs`, `lib.mjs` | The scorer; `--checkout <folder>` scores another version of the code, `--dev` hides what is held, `--fails` names the development misses |
 | `identity.mjs`, `short-english.mjs` | English questions, before against after, byte for byte |
 | `results-before.txt`, `results.txt` | The code before Spanish search, and with it |
-| `costs.mjs`, `results-costs.txt` | Time and output tokens of the same questions, before against after (§7) |
+| `costs.mjs` | Time and output tokens, before against after in pairs (§7.1); `--try` runs one question of each set and prints no time |
 
 ```sh
 S=$(mktemp -d)
