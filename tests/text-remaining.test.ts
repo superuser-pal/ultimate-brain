@@ -8,6 +8,8 @@ import { test, type TestContext } from "node:test";
 import { parseQuestions, questionsMarkdown } from "../src/lib/audit.ts";
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { checkNotionSpace } from "../src/lib/notion-check.ts";
+import { settledLines } from "../src/lib/notion-settle.ts";
+import { taskLines } from "../src/lib/notion-tasks.ts";
 import { pdfDocumentMarkdown } from "../src/lib/pdf-document.ts";
 import { withPublishLock, withRecordsLock } from "../src/lib/records-lock.ts";
 import { inLanguage, type Language, LANGUAGES } from "../src/text/language.ts";
@@ -255,3 +257,21 @@ test("two runs that meet are told so in your language", async (context) => {
   assert.equal(await met("es", withPublishLock), "Otro brain sync publish está escribiendo en Notion: ejecuta el comando otra vez cuando termine");
   assert.equal(await met("es", records), "Otro comando del cerebro está escribiendo sends: ejecuta el comando otra vez");
 });
+
+test("what a read or a publication left unsure, and a task's Scope still to write, are told in Spanish", async (context) => {
+  const settled = settledLinesIn("es");
+  assert.equal(settled, "per-3h8w2n6c: una escritura sin confirmar queda para la próxima ejecución (no se pudo leer Notion)\n");
+  assert.match(settledLinesIn("en"), /^per-3h8w2n6c: a write not confirmed is left for the next run/);
+  const reply = { settled: [], items: [], records: [], warnings: [], bodies: [{ write: "w-1", key: "k", note: SYNC, page_id: "p" }] };
+  assert.equal(inLanguage("es", () => taskLines(reply)), `${SYNC}: falta escribir en una sesión el Alcance de una tarea creada en Notion (después, brain sync sends --body-written w-1)\n`);
+  assert.equal(taskLines(reply), `${SYNC}: the Scope of a task made in Notion waits to be written in a session (brain sync sends --body-written w-1 once it is)\n`);
+  const dir = await fixtureCopy(context);
+  await speak(dir, "es");
+  const refused = await run(dir, ["sync", "pull", "--output", join(dir, "..", "pulled")]);
+  assert.equal(refused.json.error.code, "NOTION_TOKEN_NOT_IN_USE");
+  assert.match(refused.json.error.message, /^Este cerebro no tiene guardado un token de Notion, así que el programa no lee Notion: /);
+});
+
+function settledLinesIn(each: Language): string {
+  return inLanguage(each, () => settledLines([{ write: "w-1", id: "per-3h8w2n6c", result: "left", reason: "NOT_READ" }]));
+}

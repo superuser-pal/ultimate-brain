@@ -614,7 +614,7 @@ function resolveFields(workspace: Workspace, item: Record<string, unknown>, poin
 
   if (typeof item.source === "string" && ID.test(item.source)) existing("source");
   if (kind === "new_item") return fields;
-  if (kind === "notion_change") return { ...fields, noChange: checkNotionChange(workspace, item, pointer).noChange };
+  if (kind === "notion_change") return { ...fields, ...checkNotionChange(workspace, item, pointer) };
   if (kind === "set_field") {
     const { noChange } = resolveSetField(workspace, item, fields, pointer);
     return { ...fields, noChange };

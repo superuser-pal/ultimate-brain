@@ -8,7 +8,7 @@ import { contentLines, sectionLine, withSectionLines } from "./from-the-brain.ts
 import { assertNoProblems, isRecord, unknownKeys, type InputProblem } from "./input.ts";
 import { stageNotes, type NoteInput } from "./note-new.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
-import { areaGroup, createTaskWrite, fixValueProblem, notionWrite, projectsProblem, type PageWrite } from "./notion-change.ts";
+import { areaGroup, createTaskWrite, fixValueProblem, notionWrite, projectsProblem, trashWrite, valueInEnglish, type PageWrite } from "./notion-change.ts";
 import { NO_LIFECYCLE_PROPERTY } from "./note-new.ts";
 import { localNotes } from "./reach.ts";
 import { bodyHash, bodyOf, decisionFingerprint, reviewTitle, sourceTitle, stageNewItem, subjectLabel, writeProposal } from "./proposals.ts";
@@ -205,7 +205,7 @@ function applyDecision(workspace: Workspace, input: DecisionInput, today: string
   const p = document.attributes;
   if (p.status === "applied" || p.status === "closed") return { result: "skipped", reason: "ALREADY_TERMINAL" };
 
-  const incoming: Decision = { action: input.action, ...(input.value === undefined ? {} : { value: input.value }), ...(input.note === undefined ? {} : { note: input.note }), ...(input.fixes === undefined ? {} : { fixes: input.fixes }), ...(input.exclude === undefined ? {} : { exclude: input.exclude }), ...(input.reject === undefined ? {} : { reject: input.reject }), decided_at: input.decided_at, decided_by: input.decided_by, proposed_hash: decisionFingerprint(p) };
+  const incoming: Decision = { action: input.action, ...(input.value === undefined ? {} : { value: input.value }), ...(input.note === undefined ? {} : { note: input.note }), ...(input.fixes === undefined ? {} : { fixes: p.kind === "notion_change" ? input.fixes.map((fix) => (Object.hasOwn(fix, "value") ? { ...fix, value: valueInEnglish(workspace, String(p.database), String(p.property), fix.value) } : fix)) : input.fixes }), ...(input.exclude === undefined ? {} : { exclude: input.exclude }), ...(input.reject === undefined ? {} : { reject: input.reject }), decided_at: input.decided_at, decided_by: input.decided_by, proposed_hash: decisionFingerprint(p) };
   const recorded = isRecord(p.decision) ? (p.decision as unknown as Decision) : undefined;
   let decision = incoming;
   if (recorded !== undefined && (recorded.action !== incoming.action || !isDeepStrictEqual(recorded.value, incoming.value) || !isDeepStrictEqual(recorded.fixes, incoming.fixes) || !isDeepStrictEqual(recorded.exclude, incoming.exclude) || !isDeepStrictEqual(recorded.reject, incoming.reject))) {
@@ -275,7 +275,7 @@ function applyDecision(workspace: Workspace, input: DecisionInput, today: string
       p.decision = decision; p.status = "edited"; p.updated = today;
       workspace.save(proposal.path, document);
     }
-    return { result: "awaiting_notion", action, write: { proposal: proposal.id, database: String(p.database), page_id: String(p.page), action: "trash", expect: { "Brain ID": String(p.brain_id) } } };
+    return { result: "awaiting_notion", action, write: trashWrite(workspace, proposal.id, p) };
   }
   if (p.kind === "notion_change" && decision.action !== "reject") {
     const write = recordOnly ? undefined : notionWrite(workspace, proposal.id, p, decision.action === "fix" ? fixed.value : p.value_after);
