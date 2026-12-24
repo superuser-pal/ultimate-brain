@@ -13,7 +13,7 @@ const NOT_BLOCKERS: ReadonlySet<SelectionCode> = new Set(["DEPENDS_ON_EXCLUDED",
 export interface Subject { id: string; title: string; selection: Selection; raw: string | null }
 export interface Item {
   id: string; subject: string | null; explicit: Selection | null; waiting_on: boolean;
-  text: string; anchors: string[]; depends_on: string[]; line: string;
+  text: string; anchors: string[]; unread?: string; depends_on: string[]; line: string;
 }
 export interface Problem { code: SelectionCode; id: string | null; reason: string; with?: string[] }
 export interface Unnumbered { subject: string | null; text: string }
@@ -48,7 +48,7 @@ export const SCOPE_FIELD = new RegExp(`^(?:[-*+]\\s+)?[*_]*(${readPattern(...Obj
 const ABSENT = /^(?:none|n\/a|-|—)?$/i;
 export const SELECTION_LABEL = readPattern(SELECTION.selection);
 export const SELECTION_LINE = new RegExp(`^(?:[-*+]\\s+)?${SELECTION_LABEL}\\s*:\\s*(.*)$`, "i");
-export const QUOTE = /[“"]([^“”"]+)[”"]/g;
+export const QUOTE = /[“"]([^“”"]+)[”"]|«([^«»]+)»|„([^„“”"]+)[“”"]|‹([^‹›]+)›/g;
 export const DEPENDS = new RegExp(`\\(\\s*${readPattern(SELECTION.depends_on)}\\s+((?:\\[[^\\]]+\\](?:\\s*,\\s*)?)+)\\s*\\)\\s*$`, "i");
 export const TRACK = new RegExp(`^${readPattern(MINUTES_PREFIXES.track).replaceAll(": ", "\\s*:\\s*")}\\s*[—–-]\\s*`, "i");
 export const CONTROL = readPattern(SELECTION.meeting_only, SELECTION.use_in_brain);
@@ -82,15 +82,18 @@ function sha(text: string): string {
 const USE_IN_BRAIN = new RegExp(`^${readPattern(SELECTION.use_in_brain)}$`, "i");
 const MEETING_ONLY = new RegExp(`^${readPattern(SELECTION.meeting_only)}$`, "i");
 
+const QUOTED_VALUE = /^(?:“([^“”"]+)”|"([^“”"]+)"|«([^«»]+)»)$/;
+
 export function selectionOf(raw: string): Selection | null {
-  const value = normalize(raw.replace(/[*_`]/g, ""));
+  const written = normalize(raw.replace(/[*_`]/g, ""));
+  const value = normalize(QUOTED_VALUE.exec(written)?.slice(1).find((inner) => inner !== undefined) ?? written);
   return USE_IN_BRAIN.test(value) ? "use" : MEETING_ONLY.test(value) ? EXCLUDED : null;
 }
 
 const TOKENS = [SELECTION.meeting_only.en, SELECTION.use_in_brain.en].map((token) => token.toLowerCase());
-const NOTICE_TEXT = /all\s+subjects\s+included\s+unless\s+marked\s+meeting\s+only\.?\s*(?:mark|set)\s+(?:reviewed|ready)(?:\s*\(\s*inbox:\s*ready\s*\))?\s+to\s+confirm\.?/gi;
+const NOTICE_TEXT = /all\s+subjects\s+included\s+unless\s+marked\s+[«"“]?meeting\s+only\.?[»"”]?\.?\s*(?:mark|set)\s+[«"“]?(?:reviewed|ready)[»"”]?(?:\s*\(\s*inbox:\s*ready\s*\))?\s+to\s+confirm\.?/gi;
 const SPANISH_NOTICE = new RegExp(NOTICE_AS_EDITED, "gi");
-const LEAD = /^[\s[({"'“”‘’*_>•–—-]+/;
+const LEAD = /^[\s[({"'“”‘’«»„‹›*_>•–—-]+/;
 const PHRASE_START = /^(?:meeting[\s-]*only|use[\s-]+in[\s-]+(?:the[\s-]+)?brain)/i;
 const PHRASE_BRACKETED = /[[({][^\])}]*(?:meeting[\s-]*only|use[\s-]+in[\s-]+(?:the[\s-]+)?brain)[^\])}]*[\])}]/i;
 
@@ -105,6 +108,10 @@ const SPANISH_LABEL = new RegExp(`(?<!\\p{L})(?:${NEAR_SELECTION.label})(?!\\p{L
 const ORDINARY_SELECTION = new RegExp(`^${NEAR_SELECTION.ordinary_after_selection}(?: |$)`);
 const NEAR_DEPENDS = new RegExp(`\\(\\s*${NEAR_SELECTION.depends}(?!\\p{L})[^)]*(?<!\\p{L})s\\d`, "iu");
 const BETWEEN_PARTS = /[:;=|()[\]{}—–.!?]|\s-\s/;
+const QUOTE_MARKS = /[“”„‟"«»‹›「」『』〝〞‘’‚‛'`´]+|<<|>>/;
+const UNREAD_MARK = /[“”„‟"«»‹›「」『』〝〞]|<<|>>|′′|''/;
+const NESTED_STRAIGHT = /“[^“”]*"[^“”]*”/;
+const SINGLE_BESIDE_A_QUOTE = /\|[\s,;.]*(?:(?:y|e|and|&)\s+)?['‘’‚‛`´]\S|(?:^|[\s(,;])['‘‚‛`][^|]*['’`´][\s,;.]*\|/;
 const IN_BRACKETS = /[[({]([^\])}]*)[\])}]/g;
 
 function startsNearSpanishToken(text: string): boolean {
@@ -118,8 +125,17 @@ export function nearSelectionLine(text: string): boolean {
   return near(label, SELECTION_LABELS, 2) && (startsNearSpanishToken(value) || near(value, TOKENS, 3) || TOKENS.some((token) => value.startsWith(token)));
 }
 
+export function quotesControl(text: string): boolean {
+  const parts = text.split(QUOTE_MARKS);
+  return parts.length > 1 && parts.some((part) => {
+    const label = folded(part.split(/[:—–]|\s-\s/)[0] ?? "");
+    return near(label, TOKENS, 2) || near(label, SPANISH_TOKENS, 2) || SPANISH_WHOLE_PART.test(label) || nearSelectionLine(part);
+  });
+}
+
 export function holdsControl(text: string): boolean {
   const body = folded(text);
+  if (quotesControl(text)) return true;
   if (startsNearSpanishToken(body) || nearSelectionLine(text) || PHRASE_START.test(text.replace(/^[^\p{L}\p{N}]+/u, ""))) return true;
   if (!ID_IN_LINE.test(text) && text.split(BETWEEN_PARTS).some((part) => folded(part) === TOKENS[0])) return true;
   if (body.startsWith(NOTICE_OPENING) && SPANISH_PHRASE.test(body)) return true;
@@ -130,7 +146,18 @@ export function holdsControl(text: string): boolean {
 }
 
 export const withoutQuotes = (text: string): string => text.replace(QUOTE, " | ");
-export const nearDependsOn = (text: string): boolean => NEAR_DEPENDS.test(withoutQuotes(text));
+export const anchorsOf = (text: string): string[] => [...text.matchAll(QUOTE)].map((match) => normalize(match.slice(1).find((inner) => inner !== undefined) ?? ""));
+
+export function nearDependsOn(text: string): boolean {
+  const unmarked = text.split(QUOTE_MARKS).join("").trim();
+  return NEAR_DEPENDS.test(withoutQuotes(text)) || NEAR_DEPENDS.test(unmarked) || DEPENDS.test(unmarked);
+}
+
+export function unreadQuote(text: string): { unread?: string } {
+  const outside = withoutQuotes(text.replaceAll("|", " "));
+  const cut = [...text.matchAll(QUOTE)].some((match) => match[1] !== undefined && /^\s/.test(match[1]) !== /\s$/.test(match[1]));
+  return cut || UNREAD_MARK.test(outside) || NESTED_STRAIGHT.test(text) || SINGLE_BESIDE_A_QUOTE.test(outside) ? { unread: normalize(text) } : {};
+}
 
 export function controlLike(text: string): boolean {
   const body = text.replace(LEAD, "");
@@ -332,12 +359,12 @@ export function parseSummary(markdown: string): Summary {
       const depends = DEPENDS.exec(rest);
       const dependsOn = depends === null ? [] : [...(depends[1] ?? "").matchAll(/\[([^\]]+)\]/g)].map((match) => match[1] ?? "");
       if (depends !== null) rest = rest.slice(0, depends.index).trim();
-      const anchors = [...rest.matchAll(QUOTE)].map((match) => normalize(match[1] ?? ""));
+      const anchors = anchorsOf(rest);
       const text = normalize(rest.replace(QUOTE, ""));
-      const entry = { id: item[1] ?? "", subject: current?.id ?? null, explicit, waiting_on: waiting !== null, text, anchors, depends_on: dependsOn, line };
+      const entry = { id: item[1] ?? "", subject: current?.id ?? null, explicit, waiting_on: waiting !== null, text, anchors, ...unreadQuote(rest), depends_on: dependsOn, line };
       if (group === "quick") quickItems.push(entry);
       else { items.push(entry); lastItem = item[1] ?? null; }
-      if ((token === null && looksLikeToken(rest)) || controlLike(text) || mixedScript(rest) || holdsControl(withoutQuotes(rest)) || nearDependsOn(rest)) problems.push({ code: "SELECTION_UNREADABLE", id: item[1] ?? null, reason: staysEnglish(`unreadable item token: ${rest.slice(0, 40)}`) });
+      if ((token === null && looksLikeToken(rest)) || controlLike(text) || mixedScript(rest) || quotesControl(rest) || holdsControl(withoutQuotes(rest)) || nearDependsOn(rest)) problems.push({ code: "SELECTION_UNREADABLE", id: item[1] ?? null, reason: staysEnglish(`unreadable item token: ${rest.slice(0, 40)}`) });
     } else if (subject !== null) {
       lines.push(line);
       current = { id: subject[1] ?? "", title: normalize(subject[2] ?? ""), selection: "use", raw: null };
@@ -440,6 +467,7 @@ export function planExtract(summary: Summary, transcript: string): Plan {
       if (included) quotes.push({ item: item.id, anchor: null, result: "unplaced", reason: staysEnglish("no quote") });
       else { broken.add(item.id); problems.push({ code: "SELECTION_UNMAPPABLE", id: item.id, reason: staysEnglish("no anchor") }); }
     }
+    if (!included && item.unread !== undefined) { broken.add(item.id); problems.push({ code: "SELECTION_UNMAPPABLE", id: item.id, reason: staysEnglish(`a quote that can't be read: ${item.unread.slice(0, 80)}`) }); }
     for (const anchor of item.anchors) {
       const hits = paras.filter((entry) => entry.text.includes(anchor));
       if (hits.length === 1) { found.push(hits[0]?.n ?? 0); continue; }

@@ -135,11 +135,79 @@ test("ordinary Spanish that holds the words of a control is not stopped", () => 
   }
 });
 
+const READ_MARKS: readonly (readonly [string, string])[] = [["“", "”"], ["\"", "\""], ["«", "»"], ["« ", " »"], ["„", "“"], ["„", "”"], ["‹", "›"]];
+const UNREAD_MARKS: readonly (readonly [string, string])[] = [["‘", "’"], ["'", "'"], ["<<", ">>"], ["«", "”"], ["”", "”"], ["»", "«"], ["«", ""], ["", "»"], ["「", "」"], ["“un \"", "\" dos”"], ["\"un \"", "\" dos\""]];
+const CONTROLS = [
+  { label: "Selección", out: "Solo la reunión", back: "Usar en el cerebro", toggle: "Para el cerebro", depends: "depende de" },
+  { label: "Selection", out: "Meeting only", back: "Use in brain", toggle: "For the brain", depends: "depends on" },
+];
+const inToggle = (minutes: string, toggle: string): string => minutes.replace("Para el cerebro", toggle);
+
+test("a quote is read the same in every kind of quotation mark, in both languages", () => {
+  for (const { label, out, toggle } of CONTROLS) for (const [open, close] of READ_MARKS) {
+    const quote = `${open}cifra secreta${close}`;
+    const says = `${open}…${close} with ${out}`;
+    for (const minutes of [inline(`- [s2.i1] La cifra ${quote}`), inToggle(lean({ toggle: `[s2.i1] ${quote}` }), toggle)]) {
+      const plan = planOf(minutes);
+      assert.deepEqual([plan.ok, plan.copied.map((entry) => entry.n)], [true, [1, 2]], `${says}: ${JSON.stringify(plan.problems)}`);
+    }
+    isReadAsExcluded(inline(`${label}: ${out}\n- [s2.i1] La cifra ${quote}`), says);
+    isReadAsExcluded(inline(`- [s2.i1] ${out}: La cifra ${quote}`), says);
+    isReadAsExcluded(inToggle(lean({ toggle: `[s2] ${label}: ${out}\n[s2.i1] ${quote}` }), toggle), says);
+    isReadAsExcluded(inToggle(lean({ toggle: `${out}: [s2.i1] ${quote}` }), toggle), says);
+  }
+});
+
+const SHARED = "El plan es público.\n\nLa cifra secreta es zebra95.\n\nOtra frase privada.";
+
+test("a passage to leave out is never lost because of its quotation marks, even when an included item cites it too", () => {
+  for (const { label, out, toggle } of CONTROLS) for (const [open, close] of [...READ_MARKS, ...UNREAD_MARKS]) for (const beside of ["“frase privada” ", "«frase privada» y ", "\"frase privada\", "]) {
+    const quotes = `${beside}${open}cifra secreta${close}`;
+    const shares = "- [s1.i2] Otra cosa “secreta es”";
+    for (const minutes of [
+      `## [s1] Plan\n- [s1.i1] El plan “plan es público”\n${shares}\n\n## [s2] Presupuesto\n${label}: ${out}\n- [s2.i1] La cifra ${quotes}\n`,
+      inToggle(lean({ toggle: `[s1.i2] “secreta es”\n[s2] ${label}: ${out}\n[s2.i1] ${quotes}` }).replace("- El plan [s1.i1]", "- El plan [s1.i1]\n- Otra cosa [s1.i2]"), toggle),
+      inToggle(lean({ line: "", toggle: `[s1.i2] “secreta es”\n${out}: [s2.i1] ${quotes}` }).replace("- El plan [s1.i1]", "- El plan [s1.i1]\n- Otra cosa [s1.i2]"), toggle),
+    ]) for (const language of LANGUAGES) assert.equal(inLanguage(language, () => planExtract(readSummary(minutes), SHARED)).ok, false, minutes);
+  }
+});
+
+test("an apostrophe or a word in single quotation marks in an item to leave out is not a lost quote", () => {
+  for (const text of ["Ana's figure", "La cifra 'grande' de Ana"]) isReadAsExcluded(inline(`Selección: Solo la reunión\n- [s2.i1] ${text} “cifra secreta”`), text);
+});
+
+test("a control in quotation marks is read on a Selection line, and stops the input anywhere else", () => {
+  for (const { label, out, back } of CONTROLS) {
+    for (const [open, close] of [["“", "”"], ["\"", "\""], ["«", "»"], ["« ", " »"]] as const) {
+      isReadAsExcluded(inline(`${label}: ${open}${out}${close}\n- [s2.i1] La cifra “cifra secreta”`), `${open}${out}${close}`);
+      isReadAsExcluded(lean({ toggle: `[s2] ${label}: ${open}${out}${close}\n[s2.i1] “cifra secreta”` }), `${open}${out}${close}`);
+      assert.equal(selectionOf(`${open}${back}${close}`), "use");
+    }
+    for (const [open, close] of [...READ_MARKS, ...UNREAD_MARKS.slice(0, 9), ["`", "`"], ["*«", "»*"]] as const) for (const [place, make] of Object.entries(PLACES)) {
+      for (const form of [out, `${out}.`, ...(open === "" || close === "" ? [] : [out.slice(0, -1), out.replace(" ", "")])]) keepsOut(make(`${open}${form}${close}`), `${place}, ${open}${form}${close}`);
+    }
+    for (const title of [`Presupuesto «${out}»`, `Presupuesto “${out}”`, `Presupuesto "${out}"`, `«Presupuesto» ${out}`]) {
+      assert.equal(planOf(inline("- [s2.i1] La cifra “cifra secreta”", title)).ok, false, title);
+      assert.equal(planOf(lean({ title: `## ${title} [s2]` })).ok, false, title);
+    }
+  }
+  assert.equal(planOf(inline("- [s2.i1] Ana dijo “solo la reunión del lunes cuenta” “cifra secreta”")).ok, true, "a longer quote that holds the words is a quote");
+});
+
+test("a dependency written in quotation marks stops the input", () => {
+  for (const { label, out, depends } of CONTROLS) for (const [open, close] of READ_MARKS) {
+    const minutes = `## [s1] Plan\n- [s1.i1] El plan “plan es público” (${depends} ${open}[s2]${close})\n\n## [s2] Otro\n${label}: ${out}\n- [s2.i1] La cifra “cifra secreta”\n`;
+    assert.equal(planOf(minutes).ok, false, minutes);
+  }
+});
+
 const NOTICES: Readonly<Record<string, string>> = {
   English: SELECTION.notice.en,
   Spanish: SELECTION.notice.es,
   "both, on one line": `${SELECTION.notice.en} ${SELECTION.notice.es}`,
   "both, on two lines": `${SELECTION.notice.es}\n${SELECTION.notice.en}`,
+  "in quotation marks": SELECTION.notice.es.replace("Solo la reunión", "«Solo la reunión»"),
+  "English, in quotation marks": SELECTION.notice.en.replace("Meeting only", "“Meeting only”"),
   "with an icon": `💡 ${SELECTION.notice.es}`,
   "wrapped in a quote": SELECTION.notice.es.replace("como Solo", "como\n> Solo").replace(/^/, "> "),
   "in bold": SELECTION.notice.es.replace("Solo la reunión", "**Solo la reunión**"),
