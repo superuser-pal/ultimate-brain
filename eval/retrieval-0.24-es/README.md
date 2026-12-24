@@ -47,7 +47,7 @@ node eval/retrieval-0.24-es/identity.mjs $S --before <checkout of the commit bef
 
 **The gate is not "90% of questions".** On the two blind sets together the search finds 71 of 80 questions, against 69 before, with the right note first 58 times against 52. What it gains there is word forms and dates; distant synonyms gain nothing (8 of 16, against 9), so the 17 of 20 of the `dev` questions doesn't carry over. A distant synonym that no short list should hold stays a miss, and there the agent's second try is what answers: it found 29 of 30 here.
 
-**Cost (§7.1, limit 1.25).** After over before, one pass at a load of 10 to 7: the command takes 1.005 times as long for a Spanish question and 1.007 for an English one, no interval passes 1.04, and the 95th percentiles stay under 1.05. A Spanish answer has 1.009 times the tokens; an English one has the same.
+**Cost (§7.1, limit 1.25).** After over before, one pass on a quiet machine (load 1.9 to 3.0): the command takes 1.001 times as long for a Spanish question and for an English one, no interval of the times passes 1.03, and their 95th percentiles stay under 1.03. A Spanish answer has 1.009 times the tokens, 1.048 at the 95th percentile; an English one has the same.
 
 ## What was tried for distant synonyms
 
