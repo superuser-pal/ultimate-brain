@@ -793,7 +793,7 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] The by-hand pull never queries a data source without `filter_properties`, except where the spec reads it whole, and says what to do with a reply that is too large; the catch-up and the ingest pass `--notion-failed` only for a Notion that was tried: `tests/run-reply.test.ts`.
 - [ ] `.agents/skills/` is rebuilt from `brain/`, and the three pages together hold no more words than before.
 
-### CC-686 · A release's live test takes at most two hours · `in progress`
+### CC-686 · A release's live test takes at most two hours · `done` (#849)
 **Release:** 0.23.0
 **Changelog:** This version was tested live in Claude Code only: its live test ran no session in Codex, so treat Codex as untried here; a release's live test is now one short list of sessions and takes at most two hours.
 **Live-only:** the next candidate's `--plan core --pairs r-guided-schedule/claude,r-scheduled-weekly/claude,r-scheduled-catch-up/claude` says its expected time at the start and ends before its limit.
