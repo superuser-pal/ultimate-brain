@@ -11,7 +11,7 @@ Notion is the user's view of the brain. The brain is canonical (Markdown + Git),
 - the **Notion-owned** fields: status, priority, dates, progress, archived, email and so on;
 - *(Tasks)* the **tasks that follow up open questions**, to ask about a finished one (0101 §6).
 
-Then it publishes what the brain changed, behind a current pull: [references/publishing.md](references/publishing.md) holds that rule for every skill that publishes, and the next step for each code a sync command refuses with. Nothing is decided in Notion but a Weekly row's ticks, which a catch-up applies once the row is Ready (decision 0110 §4): what needs the user is asked in the session (brain-apply).
+Then it publishes what the brain changed, behind a current pull: [references/publishing.md](references/publishing.md) holds that rule for every skill that publishes, and the next step for each code a sync command refuses with. Nothing is decided in Notion but a Weekly row's ticks, which a catch-up applies once the row is Ready (decision 0110 §4), asking first about a changed fact when others can edit the space (0181 §5): what needs the user is asked in the session (brain-apply).
 
 Run CLI commands as `brain <command> --brain <brain> --json`. If `brain` is not found (`command not found`), install it with `npm install -g ultimate-brain`, then retry. Before writing, read `.agents/write-path.md`.
 

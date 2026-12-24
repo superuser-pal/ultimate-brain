@@ -63,8 +63,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "f363cb07972712cfef92f37029626e21440c0fe7a7e68e4944ad688c5982b8d0",
-          "bytes": 26659
+          "sha256": "da1179a449b625752cbd0d5b7228ad65bc297a443b281d74044b373ea99525e3",
+          "bytes": 26752
         },
         {
           "path": "references/closed-tasks.md",
@@ -446,8 +446,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "97133514e6a23e9d8dbb61631211ea87cdbe41b14e658d250e7e989fd592de37",
-          "bytes": 16545
+          "sha256": "38a6f019345a480681a04cc292e5aab77cc8ba79b779d5700d9813df4b25be08",
+          "bytes": 16622
         },
         {
           "path": "references/accepted-wording.md",
@@ -494,8 +494,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "e0b728d6fc8b1a116551a63b11affe3e35006bc1b2d0c669a2bc20f249cf2140",
-          "bytes": 24491
+          "sha256": "2fa07886d46de6c2bd041cba1aca3da5c7294af19ff1debd51c9ca2a07140413",
+          "bytes": 24777
         },
         {
           "path": "references/additions.md",

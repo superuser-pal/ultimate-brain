@@ -13,7 +13,7 @@
 Notion is the **human side** of the brain. You use it to:
 
 1. **Review meeting minutes** and mark them ready for the brain.
-2. **See what needs your decision**: the weekly review's Inbox row lists it. From 0.17.0 you tick its Actions and clean-up items there and set the row Ready, and the next catch-up applies them ([0110](../decisions/0110-the-weekly-row-scheduling-on-mac-and-windows-and-0-16-x-folded-into-0-17-0.md) §4); every other decision is made in the agent session: say "what needs my decision" in Claude Code or Codex ([0096](../decisions/0096-one-place-to-decide.md)).
+2. **See what needs your decision**: the weekly review's Inbox row lists it. From 0.17.0 you tick its Actions and clean-up items there and set the row Ready, and the next catch-up applies them, but for a fact that waits for your session (§3.11; [0110](../decisions/0110-the-weekly-row-scheduling-on-mac-and-windows-and-0-16-x-folded-into-0-17-0.md) §4); every other decision is made in the agent session: say "what needs my decision" in Claude Code or Codex ([0096](../decisions/0096-one-place-to-decide.md)).
 3. **Plan**: areas, goals, key results, projects.
 4. **Navigate** what the brain knows: projects, people, clients, decisions, open questions.
 5. **Capture** quick thoughts and create new projects, goals, people.
@@ -309,7 +309,7 @@ Everything that came into the brain except meetings, which have their own databa
 - **Clean-up:** **Already cleaned** (what the run did alone, each a to-do `U1 · … · tick to undo`), then **For you to tick** (at most 10 to-dos `C1 · <the change> · recommended: …`).
 - Under each Action and each clean-up item to tick: a toggle **Show the change** with the before and after, and a line **Your note:**, empty.
 
-You tick what you agree with, write on an item's Your note line to change it, then set the row's Brain Status to **Ready**. The next catch-up, scheduled or not, applies each plain tick after checking nothing changed since (a changed item is not applied and is named in its report), leaves an item with a note for a catch-up in Claude Code or Codex with you, and declines an item left unticked. Brain Status: **New** when written, **Ready** when you say so, **Done** when nothing in it waits. A row you never set Ready hands its items to next week's row, which says where they went.
+You tick what you agree with, write on an item's Your note line to change it, then set the row's Brain Status to **Ready**. The next catch-up, scheduled or not, applies each plain tick after checking nothing changed since (a changed item is not applied and is named in its report). From 0.24.0 a ticked change to a fact waits for your session when others can edit your space, or while you haven't said whether they can ([0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §5, §9). It leaves an item with a note for a catch-up in Claude Code or Codex with you, and declines an item left unticked once nothing else in the row waits. Brain Status: **New** when written, **Ready** when you say so, **Done** when nothing in it waits. A row you never set Ready hands its items to next week's row, which says where they went.
 
 **The key layer (0.21.0, spec/cli/key-layer.md)** is seen here in one place: a line of counts at the top of the weekly report, so in this row's body. It is no card, property, view or database, and the rest is shown in the agent session.
 
