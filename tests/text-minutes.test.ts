@@ -245,6 +245,23 @@ test("Meeting only misspelled with no colon stops the input, and ordinary words 
   }
 });
 
+const HELP_LINES = [
+  "To leave a subject out, change its line to Selection: Meeting only. To leave one item out, write Meeting only: at its start. Nothing is added to the brain until you set Reviewed.",
+  ...["Reviewed", "Ready"].map((status) => `Tick the quick follow-ups you've done: the ones left unticked become Tasks when you set ${status}. To leave a subject out, open For the brain and change its line to Selection: Meeting only. To leave one item out, write Meeting only: at the start of its quote line there. Nothing is added to the brain until you set ${status}.`),
+  "Marca las acciones rápidas que ya hiciste: las que queden sin marcar serán tareas. Para dejar fuera un tema, abre Para el cerebro y cambia su línea a Selección: Solo la reunión. Para dejar fuera un punto, escribe Solo la reunión: al principio de su línea de citas. Nada entra en el cerebro hasta que la marques como Listo.",
+];
+
+test("the Meetings template's own help line stops nothing, beside the notice or alone, and a real control under it still works", () => {
+  for (const help of HELP_LINES) for (const above of [help, `> *${help}*`, `${SELECTION.notice.en}\n${help}`, `${SELECTION.notice.es} ${help}`]) {
+    for (const minutes of [inline("- [s2.i1] La cifra “cifra secreta”"), lean({})]) {
+      const plan = planOf(`${above}\n\n${minutes}`);
+      assert.deepEqual([plan.ok, plan.copied.map((entry) => entry.n)], [true, [1, 2]], `${above}: ${JSON.stringify(plan.problems)}`);
+    }
+    isReadAsExcluded(`${above}\n\n${inline("Selección: Solo la reunión\n- [s2.i1] La cifra “cifra secreta”")}`, above);
+    isReadAsExcluded(`${above}\n\n${lean({ toggle: "[s2] Selection: Meeting only\n[s2.i1] “cifra secreta”" })}`, above);
+  }
+});
+
 test("a dependency written in quotation marks stops the input", () => {
   for (const { label, out, depends } of CONTROLS) for (const [open, close] of READ_MARKS) {
     const minutes = `## [s1] Plan\n- [s1.i1] El plan “plan es público” (${depends} ${open}[s2]${close})\n\n## [s2] Otro\n${label}: ${out}\n- [s2.i1] La cifra “cifra secreta”\n`;

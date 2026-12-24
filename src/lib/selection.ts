@@ -169,14 +169,17 @@ export function titleControl(line: string, id: string, lean: boolean): string {
   return staysEnglish(`a selection token in a subject title is not a control: ${line.slice(0, 80)} — to leave the subject out, write ${lean ? `[${id}] ${choice} in the ${TOGGLE[language]} toggle` : `${choice} on the line under it`}; to keep it, take those words out of the title`);
 }
 
+const INSTRUCTION = new RegExp(`((?:[^\\s]+\\s+){6,}(?:${SELECTION_LABEL}):\\s*)(?:${CONTROL})\\.(?=\\s+\\p{L})`, "giu");
+const separateParts = (text: string): string[] => text.replace(INSTRUCTION, "$1").split(BETWEEN_PARTS).map(folded);
+
 export function holdsControl(text: string): boolean {
   const body = folded(text);
   if (quotesControl(text) || nearMeetingOnly(body.split(" ").slice(0, 2).join(" ").replace(/[^\p{L}]+$/u, ""))) return true;
   if (startsNearSpanishToken(body) || nearSelectionLine(text) || PHRASE_START.test(text.replace(/^[^\p{L}\p{N}]+/u, ""))) return true;
-  if (!ID_IN_LINE.test(text) && text.split(BETWEEN_PARTS).some((part) => folded(part) === TOKENS[0])) return true;
+  if (!ID_IN_LINE.test(text) && separateParts(text).includes(TOKENS[0]!)) return true;
   if (body.startsWith(NOTICE_OPENING) && SPANISH_PHRASE.test(body)) return true;
   if ([...text.matchAll(IN_BRACKETS)].some((match) => SPANISH_PHRASE.test(folded(match[1] ?? "")))) return true;
-  if (text.split(BETWEEN_PARTS).map(folded).some((part) => near(part, SPANISH_TOKENS, 3) || SPANISH_WHOLE_PART.test(part))) return true;
+  if (separateParts(text).some((part) => near(part, SPANISH_TOKENS, 3) || SPANISH_WHOLE_PART.test(part))) return true;
   const [label, ...rest] = body.split(/[^\p{L}]+/u);
   return label === folded(SELECTION.selection.es) && (!ORDINARY_SELECTION.test(rest.join(" ")) || SPANISH_PHRASE.test(body));
 }
