@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { label, notionManifest } from "../src/lib/notion-manifest.ts";
+import { readSummary } from "../src/lib/lean-minutes.ts";
 import { parseSummary, planExtract } from "../src/lib/selection.ts";
 import { MINUTES, MINUTES_PREFIXES, MONTHS, NOTION_TEXT, PHRASES, REPORT, SCOPE, SELECTION, WEEKLY, type Word } from "../src/text/words.ts";
 
@@ -143,6 +144,24 @@ test("each word the brain reads back is written exactly as words.ts has it, on t
 test("the Spanish texts have no other form of the two words that keep text out and let it in", () => {
   const forms = lines.flatMap(({ es }) => [...es.matchAll(/s[oó]lo (?:\p{L}+ )?reuni[oó]n|reuni[oó]n s[oó]lo|us(?:ar|a|e|o) en (?:\p{L}+ )?cerebro/giu)].map(([form]) => form));
   assert.deepEqual([...new Set(forms)].sort(), [SELECTION.meeting_only.es, SELECTION.use_in_brain.es]);
+});
+
+test("the check of the minutes shows the words on an item without quotation marks, as the brain reads them", () => {
+  const check = SPANISH.find((skill) => skill.name === NAMES["Check minutes"])!.text;
+  const shown = /así: (Solo la reunión: \[s1\.i2\] "cita")\. Escríbelas siempre sin comillas/.exec(check)?.[1];
+  assert.ok(shown);
+  const read = (item: string) => {
+    const page = [
+      "## Precios [s1]", "- El precio sube en mayo. [s1.i1]", "- **Decidido:** el tope [s1.i2]",
+      `<details><summary>${MINUTES.for_the_brain.es}</summary>`, SELECTION.notice.es, "[s1] Selección: Usar en el cerebro", "[s1.i1] \"El precio sube en mayo\"", item, "</details>",
+    ].join("\n");
+    const { ok, copied } = planExtract(readSummary(page), "El precio sube en mayo.\n\nEl tope son mil euros.");
+    return { ok, copied: copied.map(({ text }) => text) };
+  };
+  const line = shown.replace("cita", "El tope son mil euros");
+  assert.deepEqual(read(line), { ok: true, copied: ["El precio sube en mayo."] });
+  assert.equal(read(line.replace("Solo la reunión:", "«Solo la reunión:»")).ok, false);
+  for (const { at, es } of lines) assert.doesNotMatch(es, /[«"“](?:Solo la reunión|Usar en el cerebro):?[»"”]:? ?\[s\d|\[s\d+\.i\d+\] ?[«"“](?:Solo la reunión|Usar en el cerebro)/, at);
 });
 
 const ENGLISH_MINUTES = ["For the brain", "Quick follow-ups", "Decided:", "In one line: ...", "Mark Reviewed to confirm.", "Selection:", "My actions", "Tasks", "Scope", "Meeting only"];
