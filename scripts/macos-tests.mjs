@@ -110,6 +110,7 @@ export const MACOS_FILES = [
   "tests/scripts-macos-tests.test.mjs",
   "tests/setup-spanish.test.ts",
   "tests/setup.test.ts",
+  "tests/space-names.test.ts",
   "tests/status-line.test.ts",
   "tests/sync-publish.test.ts",
   "tests/sync-pull-large.test.ts",

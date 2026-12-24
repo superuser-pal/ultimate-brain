@@ -8,8 +8,8 @@ import type { Note } from "./notes.ts";
 import { formatDate } from "./time.ts";
 import type { LogEntry } from "./log.ts";
 import type { Workspace } from "./workspace.ts";
-import { optionShown, propertyName, propertyValue, spaceLanguage } from "./space-names.ts";
-import { language, staysEnglish } from "../text/language.ts";
+import { propertyName, propertyValue, spaceLanguage } from "./space-names.ts";
+import { staysEnglish } from "../text/language.ts";
 import { spaceTexts } from "../text/space.ts";
 
 const PROPERTIES: Readonly<Record<string, readonly string[]>> = { tasks: ["status", "due", "project", "area"], projects: ["status", "archived"], areas: ["archived"] };
@@ -182,12 +182,10 @@ function titleOfPage(workspace: Workspace, page: string, title: NoteTitle): stri
 
 const cut = (title: string) => (title.length > 120 ? `${title.slice(0, 119)}…` : title);
 
-const fieldShown = (field: unknown): string => spaceTexts().field[String(field) as keyof typeof LABELS];
-
 export function defaultTitle(workspace: Workspace, fields: Record<string, unknown>): string {
-  if (fields.kind === "notion_change") return cut(`${String(fields.page_title)}: ${fieldShown(fields.property)} → ${shownValue(optionShown(language(), String(fields.database), LABELS[fields.property as keyof typeof LABELS], fields.value_after), workspace)}`);
+  if (fields.kind === "notion_change") return cut(`${String(fields.page_title)}: ${LABELS[fields.property as keyof typeof LABELS]} → ${shownValue(fields.value_after, workspace)}`);
   const target = workspace.get(String(fields.target));
-  return cut(`${String(target?.attributes.title ?? fields.target)}: ${fieldShown(fields.field)} → ${shownValue(fields.after, workspace, true)}`);
+  return cut(`${String(target?.attributes.title ?? fields.target)}: ${LABELS[fields.field as keyof typeof LABELS]} → ${shownValue(fields.after, workspace, true)}`);
 }
 
 export function duplicateOf(workspace: Workspace, fields: Record<string, unknown>): Note | undefined {

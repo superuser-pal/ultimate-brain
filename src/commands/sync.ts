@@ -29,7 +29,7 @@ import { databaseId } from "../lib/modules.ts";
 import { notionAccess, notionCall, type NotionAccess } from "../lib/notion-token.ts";
 import { openWriteRecord, parsePublishRender, publishItems, type PublishResult } from "../lib/notion-write.ts";
 import { publishTasks, taskLines, type TasksReply } from "../lib/notion-tasks.ts";
-import { databaseNames, englishRow, planForSpace, planInEnglish, propertyName, renderForSpace, renderInEnglish, sendInEnglish, spaceLanguage, type DatabaseNames } from "../lib/space-names.ts";
+import { databaseNames, englishRow, planForSpace, planInEnglish, propertyName, renderForSpace, renderInEnglish, sendInEnglish, spaceLanguage, taskForSpace, type DatabaseNames } from "../lib/space-names.ts";
 import { ENGLISH, notionManifest, pullLabels } from "../lib/notion-manifest.ts";
 import { staysEnglish } from "../text/language.ts";
 import { spaceTexts } from "../text/space.ts";
@@ -469,7 +469,8 @@ export const syncTasksCommand: Command = {
     const given = await readJsonInput(input, "sync tasks");
     checkBodies(isRecord(given) ? given.items : undefined, keep);
     const rendered = question !== undefined ? renderQuestionTask(await Workspace.open(brain!), question, given) : renderTasks(await Workspace.open(brain!), direct ? undefined : meeting ?? source!, given, asked);
-    const { warnings, ...data } = rendered;
+    const { warnings, items, ...others } = rendered;
+    const data = { ...others, items: items.map((item) => isRecord(item.properties) ? { ...item, properties: taskForSpace(brain!.config, item.properties) } : item) };
     const human = question !== undefined ? spaceTexts().task_payload : spaceTexts().task_payloads;
     if (!keep) return { data, warnings, human };
     const note = (question ?? meeting ?? source)!;
