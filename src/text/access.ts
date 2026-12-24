@@ -53,7 +53,7 @@ export const secretScanTexts = texts({
   takeItOut: "Quita la clave del archivo y repite el commit. Una fuente que escribió el cerebro no se puede editar: bórrala y vuelve a capturar el mensaje sin la clave. Si el commit lo estaba haciendo un comando de brain, ya dejó sus archivos como estaban y no queda nada que borrar: ejecútalo otra vez cuando la clave ya no esté en lo que leyó.",
   allowIt: "Si no es una clave, permítela: brain secrets allow <fingerprint> --reason \"<por qué>\"",
   allowed: (fingerprint) => `Permitido: ${fingerprint}\n`,
-  notGit: "El cerebro no está en un repositorio de Git, así que no hay ningún commit que revisar.",
+  notGit: "El cerebro no es un repositorio de Git, así que no hay ningún commit que comprobar.",
   hookChanged: (path) => `El hook de la revisión de secretos se cambió en este clon, así que se dejó como está: ${path}. Para tener el de esta versión, borra ese archivo y ejecuta brain upgrade.`,
   hooksPath: "Git lee los hooks de core.hooksPath",
   outerRepo: "el cerebro es una carpeta dentro de otro repositorio de Git",

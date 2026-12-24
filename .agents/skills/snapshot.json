@@ -73,8 +73,8 @@
         },
         {
           "path": "references/publish.md",
-          "sha256": "8c803078d706702259d30e38374880c100fc234df2329e1da63a04ee172638dc",
-          "bytes": 17216
+          "sha256": "4689236a387c7d99dd0be7437b4cd66f7a9cb8b564b0061f413b10a93c7a70ad",
+          "bytes": 17247
         },
         {
           "path": "references/read-only-pass.md",
@@ -327,8 +327,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "9aac868f51935f3c02e633cfc038a707d10eb1e725627b65a2ee2e55097c8280",
-          "bytes": 13592
+          "sha256": "3de0a0072c0a4dba1eaaed571d7355c5bddcba200dca56eef14b125ec76e76c0",
+          "bytes": 13649
         },
         {
           "path": "references/answers.md",
@@ -337,8 +337,8 @@
         },
         {
           "path": "references/audit.md",
-          "sha256": "31c161e95cd9ccd6dd913f19f060a2f19fcfdb2a44a155a5f1473e41a08ce21c",
-          "bytes": 4608
+          "sha256": "ca11dce48f9ff6c037bb4dab6f938b7ffc556dece095e69431d94df262f65482",
+          "bytes": 4636
         },
         {
           "path": "references/judging.md",
@@ -347,8 +347,8 @@
         },
         {
           "path": "references/upkeep.md",
-          "sha256": "20d565dd1919d8278275c6233f980902017e42a5ac427ed8f62d6376f9564579",
-          "bytes": 4153
+          "sha256": "eea46e7e13a07627ed59938c3c05f171970b30e30a42c32b6a94f8e0f3ded6f4",
+          "bytes": 4173
         }
       ]
     },
@@ -360,8 +360,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "51086166ba79154c63601cf843d48e2a0358a225fe6e3a4466992046b20af8fb",
-          "bytes": 15407
+          "sha256": "f49e4099b32e240752ef10951c03bef2e0ad7c5237cbf54bd1eb749d07add13c",
+          "bytes": 15637
         },
         {
           "path": "references/kit.md",
@@ -553,8 +553,8 @@
         },
         {
           "path": "references/overview.md",
-          "sha256": "58592ea653eb74475e6c823d260ed8f695a692b5e95afb80653869e5ca47eb41",
-          "bytes": 5207
+          "sha256": "24d7ecc070f379c406a34b3dfc9436237bdfaa9c70563c4c1133583967b55630",
+          "bytes": 5238
         },
         {
           "path": "references/setup.md",

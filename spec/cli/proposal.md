@@ -12,6 +12,8 @@ brain proposal settle --input <file|-> [--dry-run]
 
 **`proposal new`** writes proposals (schema §11) for changes to existing knowledge (0003).
 
+**Language** (0.24.0, [language.md](../language.md)): the texts this command writes itself (`title`, the default `why`, and the heading that opens a split's list) are in the brain's language on the day they are written, and stay so after a change of the setting. This page gives the English; `src/text/remaining.ts` and `src/text/words.ts` hold both. A problem with its pointer stays English.
+
 ```json
 {
   "proposals": [
@@ -59,10 +61,10 @@ Input keys are the proposal fields of schema §11 except `id`, `type`, `created`
 
 **`split_note` (0.23.0, CC-666, [knowledge-upkeep.md](../knowledge-upkeep.md) §1.1).** A long note split into a hub and one new draft per subject. Input: `{ "kind": "split_note", "title": "…", "target": "<id>", "hub_body": "<the text that stays>", "split_into": [ { "id": "ref-…", "type": "reference", "title": "…", "frontmatter": { "origin": "learned", … }, "body": "…" } ], "why": "…", "source": "<id or key>", "passages": [ … ] }`. The CLI, each `INPUT_INVALID` with its pointer unless named:
 - `target` is a current knowledge note (not archived) of a type whose body the brain writes: not a source, memory, view, proposal or domain, and not a `reference` whose `origin` is `whole`, `promoted`, `workflow` or `part`, or that has none: their text is someone's own, so the finding is reported without a split;
-- `hub_body` is non-empty text; it holds no `## Split into` heading, which the CLI writes;
+- `hub_body` is non-empty text; it holds no `## Split into` heading, nor `## Dividida en`, whatever the setting: the CLI writes it;
 - `split_into` holds one or more `note new` input items (§5.5), each with an unused `id` of its type's prefix (`ID_IN_USE` when taken, unique in the item and among the `split_into` of every pending `split_note`), of a type written as a `draft` (`person`, `meeting`, `decision`, `question`, or a `reference` with `origin: learned`), with no `file_date`, and with no `facts`, `timeline` or `relations` in its `frontmatter`: those stay on the hub (upkeep §1.1);
 - every passage reference in `hub_body` and in each body is among `passages`, as for any text (above);
-- sets each item's `file_date` to today and its `path` to where `note new` would write it, then ends `hub_body` with one blank line, `## Split into`, a blank line and one line per item, `- [<title>](<relative link from the hub to its path>)`, in input order, so the stored `hub_body` is exactly what apply writes;
+- sets each item's `file_date` to today and its `path` to where `note new` would write it, then ends `hub_body` with one blank line, `## Split into` (`## Dividida en` in a Spanish brain), a blank line and one line per item, `- [<title>](<relative link from the hub to its path>)`, in input order, so the stored `hub_body` is exactly what apply writes;
 - sets `file_hash` to the hash of the target's whole file;
 - checks the whole write set as `note new` checks a batch, with the hub's new body in place (schema, references, every lint error rule; §5.5): a link in a body or in `hub_body` that doesn't resolve from where it will be written is `INPUT_INVALID` with its pointer, and nothing is written;
 - dedupes: a pending `split_note` on the same `target` → skipped, `DUPLICATE_PENDING`.

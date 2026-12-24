@@ -8,6 +8,8 @@ brain lint [<path>…] [--strict]
 
 Validates the brain against schema §15 (CX-05). With paths (relative to the brain), only issues **in those files** are reported, but cross-file checks still read the whole brain. `brain.json` is always checked. Exit 1 if any error, or any warning with `--strict`.
 
+**Language** (0.24.0, [language.md](../language.md)): every finding is English in every brain, the ones about the skills included: the agent says what is wrong in its own words. A view is still compared with the one the brain would write today, in its language. The same trouble shown by `brain status` or by a refusal is in the brain's language.
+
 ```json
 { "data": {
     "errors": 1,

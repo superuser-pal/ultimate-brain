@@ -10,6 +10,8 @@ brain notion check --input <file|-> [--remove <page>.<tab|view>]... [--json]
 
 It compares a **snapshot** of a Notion space's structure with the product's design in [`notion/manifest.json`](../../notion/manifest.json) ([spec/notion-manifest.md](../notion-manifest.md)) and says, for each difference, what it holds back. It reads one file and writes nothing: no Notion call, no file in the brain. Who made the snapshot doesn't matter: the agent through its Notion connection today (brain-notion-change, after a migration or when you say "check my Notion space"), the program with a token once CC-645 reads Notion. A reading command (§4.1), allowed while a job runs.
 
+**Language** (0.24.0, [language.md](../language.md)): `lines` and `held` are in the language the user is spoken to in, whatever the space's is; a label is written as the space has it, and a key as the manifest has it. A line about a removal says one of three things in either language: it holds these views of yours, so ask first; what it holds couldn't be read, so ask first; or it holds nothing of yours. The skill reads `removal`, not the line.
+
 #### 5.56.1 The snapshot
 
 `--input` is JSON (§3.2), validated by [notion-snapshot.schema.json](../schemas/notion-snapshot.schema.json); an unknown key is `INPUT_INVALID`.

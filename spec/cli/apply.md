@@ -8,6 +8,8 @@ brain apply [--input <file|->] [--record-only] [--dry-run]
 
 Applies **decided** proposals (schema §11.1–11.2), your corrections from Notion among them (`notion_correction`, 0023, 0027, decided in the session since 0.16.0, 0101 §4). Deterministic. Each proposal writes exactly the files in its kind's write set (schema §11.2).
 
+**Language** (0.24.0, [language.md](../language.md)): a title it writes for a new proposal (`Deferred from …`, `Review the Document "…"`) and the heading `## Merged from <title>` of a merge (`## Texto fusionado de <title>`) are in the brain's language. A closed decision's `message` comes with its `reason` code, for the agent, and stays English, as `Source:` in a note does.
+
 **Input** (`decisions`, non-empty):
 ```json
 {

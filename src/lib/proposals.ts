@@ -20,6 +20,9 @@ import { contextFor, publishableNote, publishedTitle, requireSuppressions, withh
 import { formatDate } from "./time.ts";
 import { hashOf } from "./weekly-state.ts";
 import type { Workspace } from "./workspace.ts";
+import { staysEnglish } from "../text/language.ts";
+import { noteTexts } from "../text/remaining.ts";
+import { NOTE_HEADINGS, readPattern, said } from "../text/words.ts";
 
 export const PROPOSAL_KINDS = ["update_fact", "add_to_note", "update_body", "add_link", "supersede", "contradiction", "merge", "new_item", "review_notes", "answer", "notion_change", "set_field", "replace_line", "archive_draft", "fix_structure", "new_task", "split_note"] as const;
 export const TIDY_KINDS = ["pair_half", "moved_link", "repeated_value", "exact_duplicate", "stale_draft"] as const;
@@ -240,7 +243,7 @@ export function stageProposals(
         links,
         ...(changes.length === 0 ? {} : { changes: changes.map(({ change }) => change) }),
         items,
-        why: review.item.why ?? `What came in from ${sourceTitle(workspace, source)}`,
+        why: review.item.why ?? noteTexts().proposal.came_in(sourceTitle(workspace, source)),
         source,
         ...(typeof review.item.subject === "string" ? { subject: review.item.subject } : {}),
         ...(typeof review.item.fingerprint === "string" ? { fingerprint: review.item.fingerprint, evidence: review.item.evidence } : {}),
@@ -401,16 +404,16 @@ function proposalLinks(attributes: Record<string, unknown>): Array<{ field: unkn
 }
 
 function groupedTitle(workspace: Workspace, target: Note, group: Array<{ fields: Record<string, unknown> }>): string {
-  const order = ["people", "projects", "attendees", "deciders", "aliases", "tags"];
-  const nouns: Record<string, [string, string]> = { people: ["person", "people"], projects: ["project", "projects"], attendees: ["attendee", "attendees"], deciders: ["decider", "deciders"], aliases: ["alias", "aliases"], tags: ["tag", "tags"] };
+  const { proposal, linked } = noteTexts();
+  const order = ["people", "projects", "attendees", "deciders", "aliases", "tags"] as const;
   const parts = order.flatMap((field) => {
     const values = group.filter(({ fields }) => fields.field === field).map(({ fields }) => fields.after);
     if (values.length === 0) return [];
     const shown = values.slice(0, 3).map((value) => ["people", "projects", "attendees", "deciders"].includes(field) ? String(workspace.get(String(value))?.attributes.title ?? value) : String(value));
     if (values.length > 3) shown.push("…");
-    return [`${values.length} ${nouns[field]![values.length === 1 ? 0 : 1]} (${shown.join(", ")})`];
+    return [`${values.length} ${linked[field](values.length)} (${shown.join(", ")})`];
   });
-  const title = `${String(target.attributes.title)}: add ${parts.join(", ")}`;
+  const title = proposal.add(String(target.attributes.title), parts.join(", "));
   return title.length > 120 ? `${title.slice(0, 119)}…` : title;
 }
 
@@ -432,7 +435,7 @@ function checkSubject(workspace: Workspace, item: Record<string, unknown>, point
 function checkCheckedOriginal(versions: ReadonlyMap<string, string>, item: Record<string, unknown>, pointer: string): void {
   if (versions.size === 0) return;
   const refused = (at: string, original: string): never => {
-    const message = `CHECKED_ORIGINAL: ${original} was taken in as its checked version ${versions.get(original)!}; cite that`;
+    const message = staysEnglish(`CHECKED_ORIGINAL: ${original} was taken in as its checked version ${versions.get(original)!}; cite that`);
     throw new BrainError("INPUT_INVALID", `${at} ${message}`, [{ pointer: at, message }]);
   };
   const named = (entry: unknown): string | undefined => typeof entry === "string" ? entry.split("#")[0] : undefined;
@@ -716,13 +719,14 @@ function resolveFields(workspace: Workspace, item: Record<string, unknown>, poin
 const SPLIT_TYPES = new Set(["person", "meeting", "decision", "question", "reference"]);
 const NEVER_SPLIT = new Set(["source", "memory", "view", "proposal", "domain"]);
 const STAYS_ON_THE_HUB = ["facts", "timeline", "relations"];
-export const SPLIT_HEADING = "## Split into";
+const SPLIT_HEADING = new RegExp(`^## ${readPattern(NOTE_HEADINGS.split_into)}$`);
 
 function splitShape(item: Record<string, unknown>, pointer: string): InputProblem[] {
   const problems: InputProblem[] = [];
   const at = (key: string, message: string) => problems.push({ pointer: `${pointer}/${key}`, message });
   if (typeof item.hub_body !== "string" || item.hub_body.trim() === "") at("hub_body", "must be the text that stays on the old note");
-  else if (item.hub_body.split("\n").some((line) => line.trim() === SPLIT_HEADING)) at("hub_body", `holds "${SPLIT_HEADING}": the CLI writes that list`);
+  const heading = typeof item.hub_body === "string" ? item.hub_body.split("\n").map((line) => line.trim()).find((line) => SPLIT_HEADING.test(line)) : undefined;
+  if (heading !== undefined) at("hub_body", `holds "${heading}": the CLI writes that list`);
   if (!Array.isArray(item.split_into) || item.split_into.length === 0) { at("split_into", "must hold one new draft or more"); return problems; }
   const ids = new Set<string>();
   item.split_into.forEach((entry, index) => {
@@ -785,7 +789,7 @@ export function splitHubBody(kept: string, hubPath: string, drafts: ReadonlyArra
     while (shared < from.length && shared < to.length - 1 && from[shared] === to[shared]) shared += 1;
     return [...Array(from.length - shared).fill(".."), ...to.slice(shared)].join("/");
   };
-  return `${kept.replace(/\s+$/, "")}\n\n${SPLIT_HEADING}\n\n${drafts.map((draft) => `- [${draft.title}](${link(draft.path)})`).join("\n")}\n`;
+  return `${kept.replace(/\s+$/, "")}\n\n## ${said(NOTE_HEADINGS.split_into)}\n\n${drafts.map((draft) => `- [${draft.title}](${link(draft.path)})`).join("\n")}\n`;
 }
 
 function listField(note: Note, field: string): unknown[] {
@@ -933,7 +937,7 @@ export function stageBacklog(workspace: Workspace, now: Date): CreatedProposal[]
         title: reviewTitle(workspace, provenance, 0, notes.length, 0),
         notes: notes.map((note) => note.id),
         links: [],
-        why: `Notes from ${sourceTitle(workspace, provenance)} waiting for your review`,
+        why: noteTexts().proposal.waiting(sourceTitle(workspace, provenance)),
         source: provenance,
       };
       const { input_indexes: _unused, ...proposal } = createProposal(workspace, fields, [], today, "", pointers, []);

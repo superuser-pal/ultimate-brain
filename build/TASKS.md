@@ -1148,7 +1148,7 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] An English space gives the same bytes as before, with no expected text changed.
 - [ ] `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-711 · The last texts a person meets, in Spanish, and a check that reads every file · `todo`
+### CC-711 · The last texts a person meets, in Spanish, and a check that reads every file · `in progress`
 **Release:** 0.24.0
 **Changelog:** Your decisions' titles, the notes and pages the brain writes, and its last warnings are in Spanish when you choose it.
 **Output:** about 85 texts that no other row covers, found by reading all of `src/` on 2026-12-24.

@@ -24,6 +24,9 @@ import { generateItemId } from "./ids.ts";
 import type { Workspace } from "./workspace.ts";
 import type { LogEntry } from "./log.ts";
 import type { FrontmatterDocument } from "./frontmatter.ts";
+import { staysEnglish } from "../text/language.ts";
+import { noteTexts } from "../text/remaining.ts";
+import { NOTE_HEADINGS, said } from "../text/words.ts";
 
 export interface Decision {
   action: "approve" | "reject" | "fix" | "edit";
@@ -248,7 +251,7 @@ function applyDecision(workspace: Workspace, input: DecisionInput, today: string
     if (archived || typeof page !== "string") {
       p.decision = decision; p.status = "closed"; p.closed_reason = "stale"; p.updated = today;
       workspace.save(proposal.path, document);
-      return { result: "closed", reason: "STALE_PROPOSAL", message: archived ? `${String(p.target)} is no longer a live project` : `${String(p.target)} has no Notion page`, action };
+      return { result: "closed", reason: "STALE_PROPOSAL", message: archived ? staysEnglish(`${String(p.target)} is no longer a live project`) : staysEnglish(`${String(p.target)} has no Notion page`), action };
     }
     const title = decision.action === "fix" && typeof fixed.value === "string" ? fixed.value : String(p.task_title);
     if (!(recorded !== undefined && decision === recorded && (p.status === "approved" || p.status === "edited"))) {
@@ -266,7 +269,7 @@ function applyDecision(workspace: Workspace, input: DecisionInput, today: string
     if (workspace.get(String(p.brain_id)) !== undefined) {
       p.decision = decision; p.status = "closed"; p.closed_reason = "stale"; p.updated = today;
       workspace.save(proposal.path, document);
-      return { result: "closed", reason: "STALE_PROPOSAL", message: `${String(p.brain_id)} is in the brain again`, action };
+      return { result: "closed", reason: "STALE_PROPOSAL", message: staysEnglish(`${String(p.brain_id)} is in the brain again`), action };
     }
     if (!(recorded !== undefined && decision === recorded && p.status === "edited")) {
       p.decision = decision; p.status = "edited"; p.updated = today;
@@ -336,7 +339,7 @@ function applyDecision(workspace: Workspace, input: DecisionInput, today: string
       p.status = "closed";
       p.closed_reason = "stale";
       workspace.save(proposal.path, document);
-      return { result: "closed", reason: "SOURCE_EXCLUDED", message: "no item has eligible support: each rests on evidence the user excluded, or was written before passages and its input has excluded content", action, notes: applied.notes, changes: applied.changes, ...extra };
+      return { result: "closed", reason: "SOURCE_EXCLUDED", message: staysEnglish("no item has eligible support: each rests on evidence the user excluded, or was written before passages and its input has excluded content"), action, notes: applied.notes, changes: applied.changes, ...extra };
     }
     p.status = "applied";
     workspace.save(proposal.path, document);
@@ -352,10 +355,10 @@ function applyDecision(workspace: Workspace, input: DecisionInput, today: string
     p.status = "closed";
     p.closed_reason = "stale";
     workspace.save(proposal.path, document);
-    return { result: "closed", reason: "SOURCE_EXCLUDED", message: p.passages === undefined ? "the proposal was written before passages and its input has content you excluded: it can be proposed again from that input's current version" : "the proposal rests on evidence the user excluded from the brain", action, ...reproposal(workspace, p, p.passages === undefined) };
+    return { result: "closed", reason: "SOURCE_EXCLUDED", message: p.passages === undefined ? staysEnglish("the proposal was written before passages and its input has content you excluded: it can be proposed again from that input's current version") : staysEnglish("the proposal rests on evidence the user excluded from the brain"), action, ...reproposal(workspace, p, p.passages === undefined) };
   }
   const sourceExcluded = own && withheldSupport({ source: p.source, passages: p.passages, text: proposed }, context);
-  const changedSince = p.kind === "split_note" && typeof decision.proposed_hash === "string" && decision.proposed_hash !== decisionFingerprint(p) ? "the split changed after it was decided" : null;
+  const changedSince = p.kind === "split_note" && typeof decision.proposed_hash === "string" && decision.proposed_hash !== decisionFingerprint(p) ? staysEnglish("the split changed after it was decided") : null;
   const stale = changedSince ?? applyKind(workspace, fixed.q, proposal.path, V, D, today, exclude as Array<{ field: string; value: unknown }>, own ? proposal.id : undefined, sourceExcluded);
   if (stale !== null) {
     p.status = "closed";
@@ -486,7 +489,7 @@ function applyCleanup(workspace: Workspace, proposal: Note, document: Frontmatte
     p.status = "closed";
     p.closed_reason = "stale";
     workspace.save(proposal.path, document);
-    return { result: "closed", reason: "SOURCE_EXCLUDED", message: "no item has eligible support: the input this cleanup is for is excluded", action, ...extra };
+    return { result: "closed", reason: "SOURCE_EXCLUDED", message: staysEnglish("no item has eligible support: the input this cleanup is for is excluded"), action, ...extra };
   }
   const reconciled = accepted > 0 && [...resolvedInputs].filter((covered) => reconcile(workspace, covered, decision.decided_at)).includes(input);
   p.status = "applied";
@@ -668,7 +671,7 @@ function defer(workspace: Workspace, id: string, p: Record<string, unknown>, exc
   ];
   const fields = {
     kind: "review_notes",
-    title: reviewTitle(workspace, source, changes.length, notes.length, links.length, "Deferred from", typeof p.subject === "string" ? subjectLabel(workspace, p.subject, contextFor(workspace.notes, requireSuppressions(workspace.root))) : undefined),
+    title: reviewTitle(workspace, source, changes.length, notes.length, links.length, noteTexts().proposal.deferred_from, typeof p.subject === "string" ? subjectLabel(workspace, p.subject, contextFor(workspace.notes, requireSuppressions(workspace.root))) : undefined),
     notes, links,
     ...(changes.length === 0 ? {} : { changes }),
     ...(items === undefined ? {} : { items }),
@@ -684,11 +687,11 @@ function defer(workspace: Workspace, id: string, p: Record<string, unknown>, exc
 const CORRECTION_REFERENCES: Record<string, string> = { area: "area", goal: "gol", client: "org", org: "org", domain: "dom" };
 
 function correctionValueProblem(workspace: Workspace, field: string, value: unknown): string | undefined {
-  if (field.startsWith("facts.")) return typeof value === "string" || typeof value === "number" ? undefined : "a fact value is a string or a number";
-  if (["title", "summary", "why"].includes(field)) return typeof value === "string" && value.trim() !== "" ? undefined : `${field} is a non-empty text`;
+  if (field.startsWith("facts.")) return typeof value === "string" || typeof value === "number" ? undefined : staysEnglish("a fact value is a string or a number");
+  if (["title", "summary", "why"].includes(field)) return typeof value === "string" && value.trim() !== "" ? undefined : staysEnglish(`${field} is a non-empty text`);
   const prefix = CORRECTION_REFERENCES[field];
-  if (prefix !== undefined) return value === null || (typeof value === "string" && value.startsWith(`${prefix}-`) && workspace.get(value) !== undefined) ? undefined : `${field} is an existing ${prefix}- id, or null to remove it`;
-  if (field === "people") return Array.isArray(value) && value.every((id) => typeof id === "string" && id.startsWith("per-") && workspace.get(id) !== undefined) ? undefined : "people is a list of existing per- ids";
+  if (prefix !== undefined) return value === null || (typeof value === "string" && value.startsWith(`${prefix}-`) && workspace.get(value) !== undefined) ? undefined : staysEnglish(`${field} is an existing ${prefix}- id, or null to remove it`);
+  if (field === "people") return Array.isArray(value) && value.every((id) => typeof id === "string" && id.startsWith("per-") && workspace.get(id) !== undefined) ? undefined : staysEnglish("people is a list of existing per- ids");
   return undefined;
 }
 
@@ -700,7 +703,7 @@ function applyNotionCorrection(workspace: Workspace, p: Record<string, unknown>,
   const correctable = KNOWLEDGE_TYPES.has(note.type) && (factKey !== undefined ? known?.has("facts") === true : ["title", "summary", "why", "domain", "area", "goal", "client", "org", "people"].includes(field) && known?.has(field) === true);
   if (!correctable) throw new ItemFailure("FIELD_NOT_CORRECTABLE", `${field} cannot be corrected on a ${note.type}`);
   const current = brainFieldValue(note, field);
-  if (!isDeepStrictEqual(current, p.before)) return staleValue(workspace, field, current, p.before, "the correction");
+  if (!isDeepStrictEqual(current, p.before)) return staleValue(workspace, field, current, p.before, staysEnglish("the correction"));
   const value = V === undefined ? p.after : V;
   const document = workspace.edit(note);
   const a = document.attributes;
@@ -723,8 +726,8 @@ function applyTrackedAnswer(workspace: Workspace, p: Record<string, unknown>, V:
   const question = existing(workspace, String(p.target));
   const document = workspace.edit(question);
   const a = document.attributes;
-  if (!openQuestion(a)) return `${question.id} is no longer open`;
-  if (a.task !== p.page) return `${question.id} is no longer tracked by task ${String(p.page)}`;
+  if (!openQuestion(a)) return staysEnglish(`${question.id} is no longer open`);
+  if (a.task !== p.page) return staysEnglish(`${question.id} is no longer tracked by task ${String(p.page)}`);
   if (typeof V.answer === "string") a.answer = V.answer;
   else { a.lifecycle = "archived"; a.dropped = D; }
   a.updated = today;
@@ -734,8 +737,8 @@ function applyTrackedAnswer(workspace: Workspace, p: Record<string, unknown>, V:
 
 function applyOrphanAnswer(workspace: Workspace, p: Record<string, unknown>, V: Record<string, unknown>, today: string): string | null {
   const note = workspace.get(String(p.target));
-  if (note === undefined) return `${String(p.target)} is gone from the brain`;
-  if (note.attributes.notion !== p.page) return `${note.id} no longer has the page ${String(p.page)}`;
+  if (note === undefined) return staysEnglish(`${String(p.target)} is gone from the brain`);
+  if (note.attributes.notion !== p.page) return staysEnglish(`${note.id} no longer has the page ${String(p.page)}`);
   const document = workspace.edit(note);
   const a = document.attributes;
   if (V.archive === true) {
@@ -775,7 +778,7 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
       const newest = [...evidence].sort((a, b) => compareCodePoints(dateOfInput(workspace, b), dateOfInput(workspace, a)) || compareCodePoints(b, a))[0];
       const passages = list(p.passages).length > 0 ? list(p.passages) : undefined;
       writeProposal(workspace, {
-        kind: "review_notes", title: `Review the Document "${String(staged.note.title ?? (p.note as NoteInput).frontmatter.title)}"`.slice(0, 120), notes: [staged.note.id], links: [],
+        kind: "review_notes", title: noteTexts().proposal.review_document(String(staged.note.title ?? (p.note as NoteInput).frontmatter.title)).slice(0, 120), notes: [staged.note.id], links: [],
         items: [{ item_id: generateItemId(new Set()), kind: "note", ref: staged.note.id, ...(passages === undefined ? {} : { passages }) }],
         why: String(p.why), source: newest ?? String(p.source), fingerprint: p.fingerprint, evidence,
       }, today);
@@ -797,30 +800,30 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
   const current = ofFact ? record(a.facts)[field] : undefined;
   if (ofFact && Array.isArray(p.before)) {
     const asked = shownEntries(target, field, p.before, context!);
-    if (current !== undefined || !isDeepStrictEqual(contested?.entries ?? [], asked)) return `the contested entries of facts.${field} changed after the proposal was written`;
-    if (kind === "contradiction" && asked.length === 0) return `you excluded what facts.${field} held, so there is nothing left to contradict`;
+    if (current !== undefined || !isDeepStrictEqual(contested?.entries ?? [], asked)) return staysEnglish(`the contested entries of facts.${field} changed after the proposal was written`);
+    if (kind === "contradiction" && asked.length === 0) return staysEnglish(`you excluded what facts.${field} held, so there is nothing left to contradict`);
   } else if (ofFact && !isDeepStrictEqual(current, p.before)) {
     const removed = current === undefined && !valueShown(target, field, p.before, context!);
     if (!removed) return staleValue(workspace, `facts.${field}`, current, p.before, "proposal");
-    if (kind === "contradiction") return `you excluded what facts.${field} held, so there is nothing left to contradict`;
+    if (kind === "contradiction") return staysEnglish(`you excluded what facts.${field} held, so there is nothing left to contradict`);
   }
-  if (kind === "update_body" && bodyHash(target.body) !== p.before_hash) return `${target.id}'s body changed after the proposal was written`;
+  if (kind === "update_body" && bodyHash(target.body) !== p.before_hash) return staysEnglish(`${target.id}'s body changed after the proposal was written`);
   if (kind === "replace_line") {
-    if (bodyHash(target.body) !== p.before_hash) return `${target.id}'s body changed after the proposal was written`;
+    if (bodyHash(target.body) !== p.before_hash) return staysEnglish(`${target.id}'s body changed after the proposal was written`);
     const count = target.body.split("\n").filter((line) => line === p.line_before).length;
-    if (count !== 1) return `${target.id}'s body holds the line to replace ${count} times, not once`;
+    if (count !== 1) return staysEnglish(`${target.id}'s body holds the line to replace ${count} times, not once`);
     if (V !== undefined && !isOneLine(V)) throw new ItemFailure("INVALID_RESULT", "a replace_line value is one non-empty line");
   }
   if (kind === "archive_draft") {
-    if (a.lifecycle !== "draft") return `${target.id} is ${String(a.lifecycle)}, no longer a draft`;
+    if (a.lifecycle !== "draft") return staysEnglish(`${target.id} is ${String(a.lifecycle)}, no longer a draft`);
     const linked = workspace.notes.find((note) => note.id !== target.id && note.type !== "view" && (note.type === "proposal" ? ["pending", "approved", "edited"].includes(String(note.attributes.status)) && note.id !== p.id && JSON.stringify(note.attributes).includes(target.id) : JSON.stringify(note.attributes).includes(target.id) || bodyLinks(note, target.path)));
-    if (linked !== undefined) return `${linked.id} now ${linked.type === "proposal" ? "names" : "links"} ${target.id}`;
+    if (linked !== undefined) return staysEnglish(`${linked.id} now ${linked.type === "proposal" ? "names" : "links"} ${target.id}`);
   }
   if (kind === "fix_structure") {
     if (p.tidy === "moved_link") {
-      if (bodyHash(target.body) !== p.before_hash) return `${target.id}'s body changed after the proposal was written`;
+      if (bodyHash(target.body) !== p.before_hash) return staysEnglish(`${target.id}'s body changed after the proposal was written`);
       const count = target.body.split("\n").filter((line) => line === p.line_before).length;
-      if (count !== 1) return `${target.id}'s body holds the line to fix ${count} times, not once`;
+      if (count !== 1) return staysEnglish(`${target.id}'s body holds the line to fix ${count} times, not once`);
     } else if (!isDeepStrictEqual(a[field], p.before)) return staleValue(workspace, field, a[field], p.before, "proposal");
   }
   if (kind === "set_field" && a[field] !== p.before) return staleValue(workspace, field, a[field], p.before, "proposal");
@@ -847,7 +850,7 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
       const content = String(V ?? p.content).replace(/\n+$/, "");
       const head = document.body.replace(/\n+$/, "");
       const theirs = userWording(V, p.content, correctedBy);
-      document.body = `${head === "" ? "" : `${head}\n\n`}${content}\nSource: ${theirs ? `user-correction:${correctedBy!}` : String(p.source)}\n`;
+      document.body = staysEnglish(`${head === "" ? "" : `${head}\n\n`}${content}\nSource: ${theirs ? `user-correction:${correctedBy!}` : String(p.source)}\n`);
       if (!theirs) a.sources = union(list(a.sources), [p.source]);
       break;
     }
@@ -911,17 +914,17 @@ export function applyKind(workspace: Workspace, p: Record<string, unknown>, prop
 
 function applySplit(workspace: Workspace, p: Record<string, unknown>, today: string): string | null {
   const target = existing(workspace, String(p.target));
-  if (`sha256:${createHash("sha256").update(target.raw, "utf8").digest("hex")}` !== p.file_hash) return `${target.id} changed after the split was proposed`;
+  if (`sha256:${createHash("sha256").update(target.raw, "utf8").digest("hex")}` !== p.file_hash) return staysEnglish(`${target.id} changed after the split was proposed`);
   const drafts = list(p.split_into).map((entry) => record(entry));
   const taken = drafts.find((entry) => workspace.get(String(entry.id)) !== undefined);
-  if (taken !== undefined) return `${String(taken.id)} is in use`;
+  if (taken !== undefined) return staysEnglish(`${String(taken.id)} is in use`);
   const start = workspace.checkpoint();
   const items = drafts.map((entry) => ({ id: String(entry.id), type: String(entry.type), title: String(entry.title), file_date: String(entry.file_date), frontmatter: record(entry.frontmatter), body: String(entry.body) }));
   const staged = stageNotes(workspace, items, (index) => `/split_into/${index}`, { now: new Date(`${today}T00:00:00Z`), lifecycle: "draft" });
   const moved = drafts.find((entry) => staged.created.find((note) => note.id === entry.id)?.path !== entry.path);
   if (moved !== undefined) {
     workspace.restore(start);
-    return `${String(moved.path)} is taken, so ${String(moved.id)} can't be written where the hub links it`;
+    return staysEnglish(`${String(moved.path)} is taken, so ${String(moved.id)} can't be written where the hub links it`);
   }
   const document = workspace.edit(target);
   document.body = String(p.hub_body);
@@ -1135,7 +1138,7 @@ function merge(workspace: Workspace, x: Note, y: Note, today: string): void {
 
   const yBody = yDocument.body.replace(/\n+$/, "");
   const xBody = xDocument.body.replace(/^\n+|\n+$/g, "");
-  yDocument.body = `${yBody === "" ? "" : `${yBody}\n\n`}## Merged from ${String(xa.title)}\n${xBody === "" ? "" : `\n${xBody}\n`}`;
+  yDocument.body = `${yBody === "" ? "" : `${yBody}\n\n`}## ${said(NOTE_HEADINGS.merged_from)} ${String(xa.title)}\n${xBody === "" ? "" : `\n${xBody}\n`}`;
 
   supersedePair(ya, y.id, xa, x.id, staysLocal);
   xa.updated = today;
@@ -1238,9 +1241,9 @@ function existing(workspace: Workspace, id: string): Note {
 }
 
 function staleValue(workspace: Workspace, field: string, current: unknown, before: unknown, what: string): string {
-  if (requireSuppressions(workspace.root).suppressions.length > 0) return `${field} changed after ${what === "proposal" ? "the proposal" : what} was written`;
+  if (requireSuppressions(workspace.root).suppressions.length > 0) return staysEnglish(`${field} changed after ${what === "proposal" ? "the proposal" : what} was written`);
   const shown = (value: unknown) => (value === undefined ? "absent" : JSON.stringify(value));
-  return `${field} is ${shown(current)}, ${what} expected ${shown(before)}`;
+  return staysEnglish(`${field} is ${shown(current)}, ${what} expected ${shown(before)}`);
 }
 
 function titleOf(workspace: Workspace, id: string): string {

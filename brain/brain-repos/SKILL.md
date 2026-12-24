@@ -80,7 +80,7 @@ A legacy link (`NO_KIT`: linked before kits) keeps working as it is. When the us
 Ask once, also when the user said "unlink …", and wait for the yes. With Factories on: "Stop reading acme-api? Its row in Factories is archived; its tasks and what the brain learned stay." With it off: "Stop reading acme-api? Its Repo tasks list is removed from Notion; what the brain learned stays." On yes:
 1. `brain repo unlink <name>`; commit `brain.json` and the log in the brain: `repo: unlink <name>`.
 2. Factories on: publish its row (`factory` in the reply; references/linking.md), which ticks Archived. Its tasks and its last overview stay as they are, and nothing refreshes them again. Linked again later, it is the same Factory.
-   With it off: remove the `Repo tasks · <name>` toggle heading and its children from the Project or Area page, with the same yes.
+   With it off: remove the `Repo tasks · <name>` toggle heading (`Tareas del repo · <name>` in a Spanish space: look for both) and its children from the Project or Area page, with the same yes.
 3. Report: the sources kept (`sources`), that `brain-kit.json` and any `.brain` stay in the repo and the user may delete them there, and, when `workflow` isn't null, that its connected workflow isn't ended by this and is ended separately (brain-workflow, "End"); one on its Factory pauses at its next reconcile.
 
 ## Health check
@@ -92,10 +92,10 @@ Ask once, also when the user said "unlink …", and wait for the yes. With Facto
 With Factories on it isn't written: its counts are a line of the overview. "Show the repo's tasks" then answers from `brain repo tasks <name>` in the chat.
 
 1. Markdown source: `brain repo tasks <name>`. GitHub or GitLab: fetch the issues (references/kit.md, "Issues") and pass them with `--input`. If `gh` or `glab` is missing, not logged in or fails, write no rollup, keep the old one, and say why.
-2. Write `toggle.markdown` as the children of the toggle heading `toggle.heading` on the target page (`target.project` when the repo has exactly one, else `target.area`; its page id is that note's `notion` in `brain index --json`): replace the children of the heading found by that exact name, or append it at the end of the page, as brain-ingest's references/notion.md "Writing a section through the MCP" describes, each block call as brain-sync's references/writes.md, "Writing a block", says. On a Project page with no toggle headings at all, first append empty "Brief" and "Decision log" toggle headings.
+2. Write `toggle.markdown` as the children of the toggle heading `toggle.heading` on the target page (`target.project` when the repo has exactly one, else `target.area`; its page id is that note's `notion` in `brain index --json`): replace the children of the heading found by that exact name, else by its name in the other language (`Repo tasks · <name>`, `Tareas del repo · <name>`; rename it to `toggle.heading`), or append it at the end of the page, as brain-ingest's references/notion.md "Writing a section through the MCP" describes, each block call as brain-sync's references/writes.md, "Writing a block", says. On a Project page with no toggle headings at all, first append empty "Brief" and "Decision log" toggle headings.
 3. It is a view: never stored in Git or read back, and changes nothing in the repo. To act on a task, the user works in the repo; to move the tasks into Notion, adoption.
 
-For `--rollup-as-of`, read the toggle's first line ("As of 3 Nov 2026, 14:20 · …") and pass it as `2026-11-03T14:20:00Z`.
+For `--rollup-as-of`, read the toggle's first line ("As of 3 Nov 2026, 14:20 · …", or "Datos del 3 nov 2026, 14:20 · …") and pass it as `2026-11-03T14:20:00Z`.
 
 ## New repo from a starter
 

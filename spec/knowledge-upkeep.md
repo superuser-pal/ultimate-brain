@@ -21,7 +21,7 @@ Use the existing proposal and apply approval path (schema §11), with a `split_n
 
 Rejecting or postponing writes none of the split. Before applying, check the exact base and the eligibility of every passage. A changed target, changed approved wording, or excluded passage leaves the old note whole and creates no child notes; the skill can prepare a fresh proposal. Approval writes the hub and one new `draft` per subject as one guarded write set. Retrying preserves the decided draft IDs and never duplicates them. The drafts then follow the ordinary review and publish rules. A check or report never applies the split itself.
 
-**In the CLI (CC-666).** `brain proposal new` writes the `split_note` ([cli/proposal.md](cli/proposal.md) §5.6): it fixes each draft's path, ends the hub with a `## Split into` list linking every draft, records the old note's file hash, and refuses a write set whose links don't resolve. `brain apply` applies it ([cli/apply.md](cli/apply.md) §5.7; [schema §11.2](schema.md#112-how-each-kind-is-applied-normative)).
+**In the CLI (CC-666).** `brain proposal new` writes the `split_note` ([cli/proposal.md](cli/proposal.md) §5.6): it fixes each draft's path, ends the hub with a `## Split into` list (`## Dividida en` in a Spanish brain, [language.md](language.md) §4) linking every draft, records the old note's file hash, and refuses a write set whose links don't resolve. `brain apply` applies it ([cli/apply.md](cli/apply.md) §5.7; [schema §11.2](schema.md#112-how-each-kind-is-applied-normative)).
 
 ## 2. Checked drafts
 
