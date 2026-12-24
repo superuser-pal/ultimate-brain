@@ -145,6 +145,28 @@ export const NOTION_TEXT = {
   proposed_refresh: word("Proposed refresh · based on Notion", "Actualización propuesta · según Notion"),
   from_the_brain: word("From the brain", "Del cerebro"),
   example: word("Example · ", "Ejemplo · "),
+  done_by_the_brain: word("Done by the brain", `${DONE} por el cerebro`),
+  repo_tasks: word("Repo tasks", "Tareas del repo"),
+} as const satisfies Words;
+
+export const WHAT_CHANGED = {
+  file: word("File", "Archivo"),
+  dropped: word("Dropped", "Descartado"),
+  altered: word("Altered", "Modificado"),
+} as const satisfies Words;
+
+export const NOTE_HEADINGS = {
+  split_into: word("Split into", "Dividida en"),
+  merged_from: word("Merged from", "Texto fusionado de"),
+} as const satisfies Words;
+
+export const TEST_QUESTIONS = {
+  title: word("Test questions", "Preguntas de prueba"),
+  for: word("For", "Para"),
+  written_on: word("Written on", "Escritas el"),
+  written_by: word('by "Audit my knowledge"; the next audit asks them again.', "con «Audita mi conocimiento»; la próxima auditoría las vuelve a hacer."),
+  answer: word("Answer", "Respuesta"),
+  note: word("Note", "Nota"),
 } as const satisfies Words;
 
 export const DEFAULT_TITLES = {
