@@ -1026,7 +1026,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Output:** the 178 texts (840 words) of these files, and the line about scheduled runs in Your week (`run-slot.ts`), which that count leaves out. Since #848 the report's header and the assistant's second line say «Notion not read: brain only» (`weekly-record.ts`, `assistant-report.ts`); no code reads either back. The to-do labels (`A1`, `C2`, `U1`) are never translated. The row's headings, the report's words (`Decided`, `Changed`, …), its months and `Your note:` are read in both languages.
 **Acceptance:** with no language set, every existing test passes and no expected text changes; the English-unchanged check finds each moved text byte for byte; the files are listed in the task's hardcoded-text test, which passes; a text with a length limit fits it in Spanish; no Spanish outside `src/text/`; a row written in one language, ticked and with a note, is applied with the setting in the other; a weekly line stays within 200 characters and the report within 450 words.
 
-### CC-697 · Scheduled runs in Spanish · `todo`
+### CC-697 · Scheduled runs in Spanish · `in progress`
 **Release:** 0.24.0
 **Changelog:** Scheduling, and what a scheduled run says, are in Spanish when you choose it.
 **Output:** the 148 texts (1,466 words) of these files, and the two warnings of `brain log` in a scheduled catch-up (`inputs-log.ts`), which that count leaves out. The log stays English, and `run-retry.ts` reads it: «Notion unreachable», «Notion login» and, since #848, «Notion read», which gets no second try. #848 also changed one text of `run-reply.ts`, and `schedule.ts` takes `UB_LAUNCHCTL` for an emulated schedule: a variable, with no text of its own.

@@ -12,8 +12,11 @@ import { tokenItem, type SecureStore } from "./secure-store.ts";
 import { formatTimestamp } from "./time.ts";
 import { brainLabel } from "./weekly-state.ts";
 import { changedSince, takeBaseline } from "./write-list.ts";
+import { language, staysEnglish } from "../text/language.ts";
+import { scheduleTestTexts } from "../text/schedule.ts";
 
-export const TEST_PROMPT = "test the schedule unattended. This is a read-only test: change nothing in the brain, in Git or in Notion, and save no file. 1. Run brain status --json, then git status --short, then read brain.json with the Read tool; if any of these is refused or blocked, the tools check failed. 2. Read one thing from Notion with your Notion tool, a search for the word Brain; if no Notion tool is there or the call fails, the notion check failed. 3. Run git ls-remote origin HEAD; if it fails or there is no origin, the backup check failed. End with exactly three lines: Check tools: <passed|failed|unknown>. <one sentence>, then Check notion: … and Check backup: …, in that order.";
+export const TEST_PROMPT = staysEnglish("test the schedule unattended. This is a read-only test: change nothing in the brain, in Git or in Notion, and save no file. 1. Run brain status --json, then git status --short, then read brain.json with the Read tool; if any of these is refused or blocked, the tools check failed. 2. Read one thing from Notion with your Notion tool, a search for the word Brain; if no Notion tool is there or the call fails, the notion check failed. 3. Run git ls-remote origin HEAD; if it fails or there is no origin, the backup check failed. End with exactly three lines: Check tools: <passed|failed|unknown>. <one sentence>, then Check notion: … and Check backup: …, in that order.");
+export const CHECKS_IN_ENGLISH = staysEnglish("The program reads these three lines: write the words Check tools, Check notion, Check backup, passed, failed and unknown in English as they are here, and only the sentence after them in the brain's language.");
 export const TEST_AGENT_MS = 5 * 60_000;
 export const TEST_WAIT_MS = 8 * 60_000;
 export const TEST_POLL_MS = 2_000;
@@ -52,6 +55,8 @@ export interface TestRequest {
   id: string;
   asked: string;
 }
+
+export const withEnglishWords = (prompt: string, words: string): string => (language() === "en" ? prompt : `${prompt}${prompt.endsWith(".") ? "" : "."} ${words}`);
 
 const unknown = (why: string | null, says: string | null = null): Check => ({ result: "unknown", why, says });
 
@@ -112,7 +117,10 @@ export async function writeResult(home: string, root: string, result: TestResult
 export async function readResult(home: string, root: string): Promise<TestResult | null> {
   try {
     const value: unknown = JSON.parse(await readFile(resultPath(home, root), "utf8"));
-    return isRecord(value) && value.version === 1 && typeof value.id === "string" ? (value as unknown as TestResult) : null;
+    if (!isRecord(value) || value.version !== 1 || typeof value.id !== "string") return null;
+    const result = value as unknown as TestResult;
+    const { notion } = result.checks;
+    return notion.why === "notion-token" ? { ...result, checks: { ...result.checks, notion: { ...notion, says: scheduleTestTexts().why["notion-token"] } } } : result;
   } catch {
     return null;
   }
@@ -152,7 +160,7 @@ export async function runScheduleTest(input: TestInput): Promise<TestResult> {
 
   const checks = allUnknown(null);
   if (setting.agent === "codex" && (await notionAccess(root, input.config, input.store, input.env)).path === "agent") {
-    checks.notion = { result: "failed", why: "notion-token", says: "A scheduled run in Codex reads Notion with your token, and it isn't usable on this computer." };
+    checks.notion = { result: "failed", why: "notion-token", says: scheduleTestTexts().why["notion-token"] };
   }
   let token: string | null = null;
   if (setting.agent === "claude" && setting.token !== undefined) {
@@ -175,7 +183,7 @@ export async function runScheduleTest(input: TestInput): Promise<TestResult> {
   let ended: AgentResult | null = null;
   try {
     const command = agentCommand({
-      agent: setting.agent, executable: input.executable, model, prompt: TEST_PROMPT, limits: folder.limits, folders: [folder.files],
+      agent: setting.agent, executable: input.executable, model, prompt: withEnglishWords(TEST_PROMPT, CHECKS_IN_ENGLISH), limits: folder.limits, folders: [folder.files],
       ...(setting.agent === "claude" ? { budget: TEST_BUDGET_USD, deny: READ_ONLY_DENY } : {}),
     });
     const running = startAgent({
@@ -210,28 +218,16 @@ export function readChecks(result: AgentResult): Record<CheckName, Check> {
   return checks;
 }
 
-const LABELS: Record<CheckName, string> = { "sign-in": "Signed in", tools: "Tools allowed", notion: "Notion reachable", backup: "Backup reachable" };
-const RESULT_WORDS: Record<CheckResult, string> = { passed: "yes", failed: "no", unknown: "couldn't be checked" };
-const WHY_WORDS: Record<string, string> = {
-  "agent-not-found": "The agent wasn't found on this computer.",
-  "secret-store": "The saved sign-in couldn't be read on this computer.",
-  refused: "The agent couldn't sign in.",
-  "notion-token": "A scheduled run in Codex reads Notion with your token, and it isn't usable on this computer.",
-  "run-folder": "The test couldn't make its working folder on this computer.",
-  timeout: "The test ran out of time.",
-  exit: "The agent stopped with an error.",
-};
-
 export function testLines(result: TestResult): string[] {
-  if (result.state === "none") return ["No schedule test has run on this computer yet."];
-  if (result.state === "busy") return ["A scheduled run is going: test again when it ends."];
-  if (result.state === "waiting") return ['Your computer hasn\'t answered the test yet: say "test my schedule" again in a few minutes.'];
+  const say = scheduleTestTexts();
+  if (result.state === "none" || result.state === "busy" || result.state === "waiting") return [say[result.state]];
+  const reasons: Readonly<Record<string, string>> = say.why;
   const lines = CHECK_NAMES.map((name) => {
     const check = result.checks[name];
-    const why = check.says ?? (check.why === null ? null : WHY_WORDS[check.why] ?? null);
-    return `${LABELS[name]}: ${RESULT_WORDS[check.result]}.${why === null || check.result === "passed" ? "" : ` ${why}`}`;
+    const why = check.says ?? (check.why === null ? null : reasons[check.why] ?? null);
+    return `${say.labels[name]}: ${say.results[check.result]}.${why === null || check.result === "passed" ? "" : ` ${why}`}`;
   });
-  if (result.state === "not-started") lines.unshift(`Your computer's scheduler didn't start the test.${result.checks["sign-in"].says === null ? "" : ` ${result.checks["sign-in"].says}`}`);
-  else lines.push(result.wrote === null ? "What it changed couldn't be checked." : result.wrote.length === 0 ? "Changed nothing." : `It changed files it may not: ${result.wrote.join(", ")}.`);
+  if (result.state === "not-started") lines.unshift(say.not_started(result.checks["sign-in"].says));
+  else lines.push(result.wrote === null ? say.unchecked : result.wrote.length === 0 ? say.nothing : say.outside(result.wrote.join(", ")));
   return lines;
 }
