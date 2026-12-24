@@ -239,6 +239,7 @@ export function lintBrain(input: LintInput): Issue[] {
       reportContext ??= contextFor(input.notes, loadSuppressions(input.root));
       const bodyStart = note.raw.split(/\r?\n/).length - note.body.split(/\r?\n/).length;
       note.body.split(/\r?\n/).forEach((text, index) => {
+        if (!text.includes("](")) return;
         for (const id of reportLinks({ notes: input.notes }, text, true).linked) {
           const target = byId.get(id);
           const restriction = target === undefined ? undefined : restrictionOf(target, reportContext!);

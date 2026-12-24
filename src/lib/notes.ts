@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { parseFrontmatter, type Frontmatter } from "./frontmatter.ts";
+import { readFrontmatter, type Frontmatter } from "./frontmatter.ts";
 
 export const NOTE_FOLDERS = [
   "areas",
@@ -20,6 +20,8 @@ export function isNotePath(path: string): boolean {
   const parts = path.split("/");
   return path.endsWith(".md") && (NOTE_FOLDERS as readonly string[]).includes(parts[0]!) && parts.length > 1 && parts.every((part) => !part.startsWith("."));
 }
+
+const FILES_AT_A_TIME = 16;
 
 export interface Note {
   path: string;
@@ -50,20 +52,32 @@ export async function scanNotes(root: string): Promise<ScanResult> {
   paths.sort(compareCodePoints);
 
   const notes: Note[] = [];
-  for (const path of paths) {
-    let source: string;
-    try {
-      source = await readFile(join(root, path), "utf8");
-    } catch (error) {
-      problems.push({ path, code: "UNREADABLE", message: error instanceof Error ? error.message : String(error) });
-      continue;
-    }
-    const parsed = parseNote(path, source);
+  for (const parsed of await readNotes(root, paths)) {
     if ("code" in parsed) problems.push(parsed);
     else notes.push(parsed);
   }
   problems.sort((a, b) => compareCodePoints(a.path, b.path));
   return { notes, problems };
+}
+
+async function readNotes(root: string, paths: readonly string[]): Promise<(Note | ScanProblem)[]> {
+  const read: (Note | ScanProblem)[] = new Array(paths.length);
+  let next = 0;
+  const reader = async (): Promise<void> => {
+    for (let index = next++; index < paths.length; index = next++) read[index] = await readNote(root, paths[index]!);
+  };
+  await Promise.all(Array.from({ length: FILES_AT_A_TIME }, reader));
+  return read;
+}
+
+async function readNote(root: string, path: string): Promise<Note | ScanProblem> {
+  let source: string;
+  try {
+    source = await readFile(join(root, path), "utf8");
+  } catch (error) {
+    return { path, code: "UNREADABLE", message: error instanceof Error ? error.message : String(error) };
+  }
+  return parseNote(path, source);
 }
 
 export function parseNote(path: string, source: string): Note | ScanProblem {
@@ -72,7 +86,7 @@ export function parseNote(path: string, source: string): Note | ScanProblem {
   let attributes: Frontmatter;
   let body: string;
   try {
-    ({ attributes, body } = parseFrontmatter(source));
+    ({ attributes, body } = readFrontmatter(source));
   } catch (error) {
     return { path, code: "UNPARSEABLE", message: error instanceof Error ? error.message : String(error) };
   }
