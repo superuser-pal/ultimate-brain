@@ -9,6 +9,7 @@ import type { Context } from "./eligibility.ts";
 import { formatDate } from "./time.ts";
 import type { LogEntry } from "./log.ts";
 import type { Workspace } from "./workspace.ts";
+import { spaceTexts } from "../text/space.ts";
 
 export interface PlannedCorrection {
   target: string;
@@ -71,8 +72,8 @@ export function namedTitle(note: Note, context: Context): string {
 }
 
 export function renderedValue(workspace: Workspace, value: unknown, context: Context): string {
-  if (value === null || value === undefined) return "empty";
-  if (Array.isArray(value)) return value.length === 0 ? "empty" : value.map((item) => renderedValue(workspace, item, context)).join(", ");
+  if (value === null || value === undefined) return spaceTexts().value.empty;
+  if (Array.isArray(value)) return value.length === 0 ? spaceTexts().value.empty : value.map((item) => renderedValue(workspace, item, context)).join(", ");
   if (typeof value === "string") { const note = /^[a-z]{2,4}-[0-9a-z]{8}$/.test(value) ? workspace.get(value) : undefined; return note === undefined ? value : namedTitle(note, context); }
   return String(value);
 }
@@ -100,7 +101,7 @@ export function writeCorrections(workspace: Workspace, corrections: readonly Pla
       const { id } = writeProposal(workspace, {
         kind: "notion_correction", title, target: item.target, field: item.field, ...(item.before === undefined ? {} : { before: item.before }), after: item.value ?? null,
         database: item.database, page: item.page_id, property: item.property, notion_value: item.notion_value ?? null, observed_at: item.observed_at,
-        why: `${item.property} edited in Notion`, source: `notion:${item.page_id}`,
+        why: spaceTexts().edited_in_notion(item.property), source: `notion:${item.page_id}`,
       }, today);
       return { result: "written", proposal: id };
     });

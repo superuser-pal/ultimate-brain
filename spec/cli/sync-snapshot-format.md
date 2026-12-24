@@ -85,3 +85,5 @@ The skill writes none of these, and no rows file carries them.
 **Brain → Notion:**
 - A month value (`2027-06`) renders as `{"start": "2027-06-01", "end": null}`. Because the comparison uses the stored published value, a month round-trips without a spurious correction.
 - `lifecycle`, `assessment`, `kind`, proposal `kind` and `status` render as select labels: each word capitalized (`provisional` → `Provisional`, `update_fact` → `Update Fact`). Proposal status maps to State: `pending`/`approved`/`edited`/`rejected` → `Pending`, `applied` → `Applied`, `closed` → `Closed`.
+
+**Names are always the English labels,** whatever the language of the space ([notion-manifest.md](../notion-manifest.md) §7); a Tasks row has the names you mapped.
