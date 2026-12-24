@@ -3,6 +3,8 @@ import { isDeepStrictEqual } from "node:util";
 import { Document, isMap, isScalar, isSeq, parseDocument, visit } from "yaml";
 import type { Node } from "yaml";
 
+import { readPlainYaml } from "./plain-yaml.ts";
+
 export type Frontmatter = Record<string, unknown>;
 
 export interface FrontmatterDocument {
@@ -51,7 +53,7 @@ function keyOrder(type: unknown): ReadonlyMap<string, number> {
   return ranks;
 }
 
-export function parseFrontmatter(source: string): FrontmatterDocument {
+function splitFrontmatter(source: string): { yamlSource: string; body: string } {
   const opening = /^---(?:\r\n|\n)/.exec(source);
   if (opening === null) {
     throw new Error("Markdown file must start with a YAML frontmatter delimiter");
@@ -63,7 +65,17 @@ export function parseFrontmatter(source: string): FrontmatterDocument {
     throw new Error("YAML frontmatter is missing its closing delimiter");
   }
 
-  const yamlSource = afterOpening.slice(0, closing.index);
+  return { yamlSource: afterOpening.slice(0, closing.index), body: afterOpening.slice(closing.index + closing[0].length) };
+}
+
+export function readFrontmatter(source: string): { attributes: Frontmatter; body: string } {
+  const { yamlSource, body } = splitFrontmatter(source);
+  const attributes = readPlainYaml(yamlSource);
+  return attributes === null ? parseFrontmatter(source) : { attributes, body };
+}
+
+export function parseFrontmatter(source: string): FrontmatterDocument {
+  const { yamlSource, body } = splitFrontmatter(source);
   const yamlDocument = parseDocument(yamlSource, {
     schema: "core",
     prettyErrors: true,
@@ -81,7 +93,6 @@ export function parseFrontmatter(source: string): FrontmatterDocument {
     throw new Error("YAML frontmatter must contain a top-level mapping");
   }
 
-  const body = afterOpening.slice(closing.index + closing[0].length);
   const document: FrontmatterDocument = {
     attributes: parsed,
     body,

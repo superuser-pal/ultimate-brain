@@ -191,7 +191,7 @@ function candidateFor(note: Note, tokens: readonly string[], score: number): Que
     date: stringValue(note.attributes.date),
     ...(note.type === "reference" ? { origin: stringValue(note.attributes.origin) ?? "part" } : {}),
     score,
-    snippets: snippets(note, tokens),
+    snippets: tokens.length === 0 ? [] : snippets(note, tokens),
     ...(target === null ? {} : { superseded_by: target }),
     ...(titleWithheld(note) ? { cite: citeLabel(note) } : {}),
   };
@@ -279,18 +279,25 @@ export interface Unresolved {
   more: number;
 }
 
-function bm25Index(docs: readonly (readonly string[])[], exact: (term: string) => boolean, norm: (term: string) => string) {
+function bm25Index(docs: readonly (readonly string[])[], asked: readonly string[], exact: (term: string) => boolean, norm: (term: string) => string) {
   const K1 = 1.5;
   const B = 0.75;
   const n = docs.length;
   const avg = docs.reduce((sum, terms) => sum + terms.length, 0) / (n || 1) || 1;
   const raw = new Map<string, Map<number, number>>();
+  const countsByTerm = new Map<string, Map<number, number> | null>();
+  const countsFor = (term: string): Map<number, number> | null => {
+    const key = norm(term);
+    if (!asked.some((word) => matches([key], word, exact))) return null;
+    let counts = raw.get(key);
+    if (counts === undefined) { counts = new Map(); raw.set(key, counts); }
+    return counts;
+  };
   docs.forEach((terms, doc) => {
     for (const term of terms) {
-      const key = norm(term);
-      let counts = raw.get(key);
-      if (counts === undefined) { counts = new Map(); raw.set(key, counts); }
-      counts.set(doc, (counts.get(doc) ?? 0) + 1);
+      let counts = countsByTerm.get(term);
+      if (counts === undefined) { counts = countsFor(term); countsByTerm.set(term, counts); }
+      if (counts !== null) counts.set(doc, (counts.get(doc) ?? 0) + 1);
     }
   });
   const vocab = [...raw.keys()];
@@ -382,7 +389,7 @@ export function searchCandidates(
     const group = language.groups.find((words) => words.some((word) => norm(word) === own));
     return group === undefined ? [own] : [...new Set([own, ...group.map(norm)])];
   });
-  const sums = bm25Index(searched.map(documentTerms), whole, norm);
+  const sums = bm25Index(searched.map(documentTerms), groups.flat(), whole, norm);
   const scores = sums(groups);
   const byId = new Map(searched.map((note) => [note.id, note]));
 

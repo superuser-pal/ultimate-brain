@@ -283,7 +283,7 @@ Before recording a decision, re-read eligibility and the memory version and rech
 
 - **Opt-in:** `settings.recall` is `off` by default. Setup asks once whether to turn it on (`brain config set settings.recall '"opening"'`). Turning it on or off changes nothing until `brain link` runs again in each repo, which then adds or removes the block's recall paragraph. Nothing is installed globally: no hook, no user-level setting, and no repo the user didn't link (0074 §3). A Claude Code `SessionStart` hook could run the pack without the agent's step; it is left out of 0.12.0 because `brain link` would have to merge the repo's `.claude/settings.json`.
 - **Connected workflows** (connected-workflows.md): a repo running a connected workflow without a `.brain` gets no recall, whatever the setting.
-- **No cache:** `brain recall` reads the files on every call. A change to approval, reach, exclusion, correction or supersession takes effect on the next call, with nothing to invalidate. A later index must be rebuildable from the files and must never return what §2 excludes (0074 §3).
+- **No cache:** `brain recall` reads the files on every call. A change to approval, reach, exclusion, correction or supersession takes effect on the next call, with nothing to invalidate. A later index must be rebuildable from the files and must never return what §2 excludes (0074 §3). The limit of 3 seconds on 10,000 notes is met without one (retrieval.md §7.1, 0181 §11).
 
 ## 8. The evaluation adapter (CC-165)
 
