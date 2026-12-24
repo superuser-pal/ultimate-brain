@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { packTexts } from "../text/access.ts";
 import { dayMonthYear, monthRead } from "../text/dates.ts";
 import { inLanguage, LANGUAGES, type Language } from "../text/language.ts";
+import { viewTexts } from "../text/written.ts";
 import { wholeKeyLayer } from "./answers.ts";
 import type { Brain } from "./brain.ts";
 import type { Warning } from "./command.ts";
@@ -11,6 +12,7 @@ import { BrainError } from "./errors.ts";
 import type { KeyArea, KeyLayer, KeyNote, KeyPerson, KeyProject, KeyRule } from "./key-layer.ts";
 import { scanText, type PrivateTerms, type ScanKind } from "./private-scan.ts";
 import { estimateTokens, memoryLine, type PackMemory } from "./recall.ts";
+import { optionShown, spaceLanguage } from "./space-names.ts";
 import { oneLine } from "./structure.ts";
 import { formatDate } from "./time.ts";
 
@@ -34,7 +36,7 @@ export const DESTINATIONS: Readonly<Record<Destination, { app: string; forms: re
   },
 };
 
-export interface PackContent { rules: KeyRule[]; memories: PackMemory[]; layer: KeyLayer; warnings: Warning[] }
+export interface PackContent { rules: KeyRule[]; memories: PackMemory[]; layer: KeyLayer; warnings: Warning[]; space?: string }
 
 type Origin = { item: "rule"; rule: number } | { item: string; id: string; path: string };
 interface Part { text: string; origin: Origin | null }
@@ -50,7 +52,7 @@ export type UnsafeItem = { kind: ScanKind } & Origin;
 
 export async function readPackContent(brain: Brain): Promise<PackContent> {
   const { data, warnings } = await wholeKeyLayer(brain, { folder: brain.root });
-  return { ...data, warnings };
+  return { ...data, warnings, space: spaceLanguage(brain.config) };
 }
 
 export function buildForms(destination: Destination, content: PackContent, day: string): BuiltForm[] {
@@ -99,13 +101,13 @@ function shortLines(sections: readonly Section[], taken: ReadonlySet<Item>, day:
   return lines;
 }
 
-function fullSections({ rules, memories, layer }: PackContent): Section[] {
+function fullSections({ rules, memories, layer, space = "en" }: PackContent): Section[] {
   const heading = packTexts().full;
   return [
     { heading: heading.rules, spaced: false, items: rules.map(ruleItem) },
     { heading: heading.memories, spaced: false, items: memories.map(memoryItem) },
     { heading: heading.areas, spaced: true, items: layer.areas.map((area) => ({ entry: entryOf("area", area), lines: described("area", area, []) })) },
-    { heading: heading.projects, spaced: true, items: layer.projects.map((project) => ({ entry: entryOf("project", project), lines: described("project", project, projectLines(project)) })) },
+    { heading: heading.projects, spaced: true, items: layer.projects.map((project) => ({ entry: entryOf("project", project), lines: described("project", project, projectLines(project, space)) })) },
     { heading: heading.people, spaced: false, items: layer.people.map(personItem) },
   ];
 }
@@ -144,7 +146,7 @@ function personItem(person: KeyPerson): Item {
 function described(item: "area" | "project", note: KeyArea, first: readonly Line[]): Line[] {
   const listed: Line[] = [
     ...first,
-    ...note.decisions.map((decision) => [plain(packTexts().decision), from("decision", decision, decision.date), plain(": "), named("decision", decision), plain(" ("), from("decision", decision, decision.assessment), plain(")")]),
+    ...note.decisions.map((decision) => [plain(packTexts().decision), from("decision", decision, decision.date), plain(": "), named("decision", decision), plain(" ("), from("decision", decision, assessmentSaid(decision.assessment)), plain(")")]),
     ...[false, true].flatMap((risk) => note.questions.filter((question) => question.risk === risk).map((question) => [plain(risk ? packTexts().openRisk : packTexts().openQuestion), named("question", question)])),
   ];
   return [
@@ -154,9 +156,11 @@ function described(item: "area" | "project", note: KeyArea, first: readonly Line
   ];
 }
 
-function projectLines(project: KeyProject): Line[] {
+const assessmentSaid = (assessment: string): string => (viewTexts().assessment as Readonly<Record<string, string>>)[assessment] ?? assessment;
+
+function projectLines(project: KeyProject, space: string): Line[] {
   const mine = (text: string) => from("project", project, text);
-  const state = [project.status === null ? [] : [packTexts().status(project.status)], project.priority === null ? [] : [packTexts().priority(project.priority)]].flat();
+  const state = [project.status === null ? [] : [packTexts().status(optionShown(space, "projects", "Status", project.status))], project.priority === null ? [] : [packTexts().priority(optionShown(space, "projects", "Priority", project.priority))]].flat();
   return [
     ...(project.area === null ? [] : [[plain(packTexts().area), named("area", project.area)]]),
     ...(project.goal === null ? [] : [[plain(packTexts().goal), named("goal", project.goal)]]),

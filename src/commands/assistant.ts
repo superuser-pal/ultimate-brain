@@ -8,11 +8,12 @@ import { reportText } from "../lib/assistant-report.ts";
 import type { Command } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { atomicWriteFile, ensureDirectory } from "../lib/fs-safe.ts";
-import { assertNoProblems, readJsonInput, type InputProblem } from "../lib/input.ts";
+import { assertNoProblems, isRecord, readJsonInput, type InputProblem } from "../lib/input.ts";
 import { appendLog } from "../lib/log.ts";
 import { modulesOf } from "../lib/modules.ts";
 import { scanNotes } from "../lib/notes.ts";
 import { loadSchemas } from "../lib/schemas.ts";
+import { englishValue, rowInEnglish, spaceLanguage } from "../lib/space-names.ts";
 import { formatTimestamp, normalizeTimestamp } from "../lib/time.ts";
 
 const ID = "[0-9abcdefghjkmnpqrstvwxyz]{8}";
@@ -29,7 +30,21 @@ function unreadable(problems: readonly string[]): never {
   throw new BrainError("DISMISSALS_UNREADABLE", `${problems[0]}; run brain lint to see it`);
 }
 
-export function readSnapshot(value: unknown, tasksOn: boolean): Snapshot {
+const SNAPSHOT_ROWS = { areas: "areas", projects: "projects", goals: "goals", weekly_rows: "inbox", inbox_captures: "inbox", meetings_to_review: "meetings" } as const;
+
+function snapshotInEnglish(value: unknown, config: Record<string, unknown>): unknown {
+  if (spaceLanguage(config) === "en" || !isRecord(value)) return value;
+  const rows = (list: unknown, change: (row: Record<string, unknown>) => Record<string, unknown>): unknown => Array.isArray(list) ? list.map((row) => isRecord(row) ? change(row) : row) : list;
+  const turned = { ...value };
+  for (const [key, database] of Object.entries(SNAPSHOT_ROWS)) if (Object.hasOwn(value, key)) turned[key] = rows(value[key], (row) => rowInEnglish(config, database, row));
+  if (Object.hasOwn(value, "tasks")) turned.tasks = rows(value.tasks, (row) => ({ ...rowInEnglish(config, "tasks", row), ...(Object.hasOwn(row, "status") ? { status: row.status } : {}) }));
+  if (Object.hasOwn(value, "project_statuses")) turned.project_statuses = englishValue(spaceLanguage(config), "projects", "Status", value.project_statuses);
+  return turned;
+}
+
+export function readSnapshot(given: unknown, config: Record<string, unknown>): Snapshot {
+  const tasksOn = modulesOf(config).tasks;
+  const value = snapshotInEnglish(given, config);
   const validate = loadSchemas().assistant("snapshot");
   if (!validate(value)) assertNoProblems(schemaProblems(validate.errors));
   const snapshot = value as Snapshot;
@@ -85,7 +100,7 @@ export const assistantFindingsCommand: Command = {
     const signal = (signalName ?? null) as Signal | null;
     const numberFrom = positiveInteger(args.options["number-from"], "number-from", 1);
     const config = brain!.config;
-    const snapshot = readSnapshot(await readJsonInput(args.options.input as string | undefined, "assistant findings"), modulesOf(config).tasks);
+    const snapshot = readSnapshot(await readJsonInput(args.options.input as string | undefined, "assistant findings"), config);
     const exclude = await readExclude(args.options.exclude as string | undefined);
     const { notes } = await scanNotes(brain!.root);
     const store = readDismissals(brain!.root);

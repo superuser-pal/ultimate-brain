@@ -15,7 +15,7 @@ async function gather({ args, brain, now }: CommandContext, usage: string) {
   const workspace = await Workspace.open(brain!);
   const area = findArea(workspace.notes, reference);
   const path = args.options.snapshot as string | undefined;
-  const snapshot: Snapshot | null = path === undefined ? null : readSnapshot(await readJsonInput(path, "area read"), modulesOf(workspace.config).tasks);
+  const snapshot: Snapshot | null = path === undefined ? null : readSnapshot(await readJsonInput(path, "area read"), workspace.config);
   const week = weekReport(workspace.notes, args.options.week as string | undefined, now);
   return { workspace, area, ...readArea(workspace, area, { snapshot, week, now }) };
 }

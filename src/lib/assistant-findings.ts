@@ -4,6 +4,7 @@ import { isRecord } from "./input.ts";
 import { modulesOf } from "./modules.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { linkedRepos, projectsOf } from "./repos.ts";
+import { optionShown, spaceLanguage, taskOption, taskStatusInEnglish } from "./space-names.ts";
 import { dayMonth as dayMonthOf, type Moment } from "../text/dates.ts";
 import { findingsTexts } from "../text/findings.ts";
 import { staysEnglish } from "../text/language.ts";
@@ -191,9 +192,9 @@ export function taskStateOf(snapshot: Pick<Snapshot, "task_statuses">, config: R
   const statusGroups = new Map((snapshot.task_statuses ?? []).map((option) => [norm(option.name), option.group]));
   return (status) => {
     if (status === null || status.trim() === "") return "open";
-    const key = norm(status);
+    const key = norm(taskStatusInEnglish(config, status));
     if (key === norm(wontDo)) return "dropped";
-    const group = statusGroups.get(key) ?? null;
+    const group = statusGroups.get(norm(status)) ?? null;
     if (group === "complete" || (group === null && key === "done")) return "done";
     if (key === norm(waitingOn)) return "waiting";
     if (key === "someday") return "someday";
@@ -249,15 +250,18 @@ export function computeFindings(input: FindingsInput): FindingsResult {
   const projectRowByPage = new Map(projectRows.map((row) => [row.page_id, row]));
   const titleOf = (id: string | null): string => (id === null ? "" : projects.get(id)?.title ?? areas.get(id)?.title ?? domains.get(id)?.title ?? notes.find((note) => note.id === id)?.attributes.title as string ?? id);
 
+  const space = spaceLanguage(config);
+  const projectStatusShown = (value: string): string => optionShown(space, "projects", "Status", value);
   const optionNames = (snapshot.task_statuses ?? []).map((option) => option.name);
-  const option = (name: string): string | null => optionNames.find((candidate) => norm(candidate) === norm(name)) ?? null;
+  const means = (candidate: string, name: string): boolean => norm(taskStatusInEnglish(config, candidate)) === norm(name);
+  const option = (name: string): string | null => optionNames.find((candidate) => norm(candidate) === norm(taskOption(space, "Status", name)) && means(candidate, name)) ?? optionNames.find((candidate) => means(candidate, name)) ?? null;
   const stateOf = taskStateOf(snapshot, config);
   const tasks: Task[] = live && tasksOn ? (snapshot.tasks ?? []).map((row) => ({
     row, state: stateOf(row.status),
     projects: row.projects.map((pageId) => projectByPage.get(pageId)).filter((project): project is Project => project !== undefined),
   })) : [];
   const tasksOfProject = (project: Project) => (project.page === null ? [] : tasks.filter((task) => task.row.projects.includes(project.page!)));
-  const doneStatus = option("Done") ?? (snapshot.task_statuses ?? []).find((o) => o.group === "complete" && norm(o.name) !== norm(wontDo))?.name ?? null;
+  const doneStatus = option("Done") ?? (snapshot.task_statuses ?? []).find((o) => o.group === "complete" && !means(o.name, wontDo))?.name ?? null;
   const droppedStatus = option(wontDo);
   const waitingStatus = option(waitingOn);
   const somedayStatus = option("Someday");
@@ -328,7 +332,7 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     .filter((draft) => draft.keep !== false && !(draft.notionOwned && !live))
     .map((draft, index) => ({ letter: String.fromCharCode(97 + index), action: draft.action, value: draft.value, label: draft.label }));
   const taskStatus = (value: string | null): Draft => ({ action: "set_task_status", value, label: advice.mark_task(String(value)), notionOwned: true, keep: value !== null });
-  const projectStatus = (project: Project, value: string): Draft => ({ action: "set_project_status", value, label: advice.set_status(value), notionOwned: true, keep: project.page !== null });
+  const projectStatus = (project: Project, value: string): Draft => ({ action: "set_project_status", value, label: advice.set_status(projectStatusShown(value)), notionOwned: true, keep: project.page !== null });
   const hasCancelled = (snapshot.project_statuses ?? []).some((name) => name.trim().toLowerCase() === "cancelled");
   const cancelProject = (project: Project): Draft => ({ ...projectStatus(project, "Cancelled"), keep: project.page !== null && hasCancelled });
   const addTask = (project: Project): Draft => ({ action: "add_task", value: { project: project.id }, label: advice.add_next_step, notionOwned: true, keep: tasksOn });
@@ -446,7 +450,7 @@ export function computeFindings(input: FindingsInput): FindingsResult {
       const done = own.filter((task) => task.state === "done").length;
       const dropped = own.filter((task) => task.state === "dropped").length;
       projectFinding(project, "project_done_but_open", { tasks_done: done, tasks_dropped: dropped },
-        found.all_done(done, dropped, project.status),
+        found.all_done(done, dropped, project.status === null ? null : projectStatusShown(project.status)),
         finish([projectStatus(project, "Done"), addTask(project)]), [], null);
     }
     if (project.live) {

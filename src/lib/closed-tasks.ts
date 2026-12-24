@@ -5,15 +5,16 @@ import { BrainError } from "./errors.ts";
 import { assertNoProblems, isRecord, type InputProblem } from "./input.ts";
 import { modulesOf, taskFactoryProperty } from "./modules.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
+import { rowInEnglish, spaceLanguage, taskOption } from "./space-names.ts";
 import { normalize } from "./sync-snapshot.ts";
 import { formatTimestamp, normalizeTimestamp } from "./time.ts";
 import { findingsTexts } from "../text/findings.ts";
 import { staysEnglish } from "../text/language.ts";
+import { NOTION_TEXT, readPattern } from "../text/words.ts";
 
 export const CLOSED_TASKS_PATH = "_assistant/closed-tasks.json";
 export const READ_CAP = 50;
 export const QUESTION_CAP = 10;
-export const BRAIN_LINE = staysEnglish("Done by the brain, ");
 
 export const ANSWERS = ["waiting", "accepted", "taken", "declined", "skipped"] as const;
 export type Answer = (typeof ANSWERS)[number];
@@ -73,6 +74,7 @@ export function serializeStore(store: { bookmark: Bookmark; offers: readonly Off
 
 export interface ClosedConfig {
   database: string; title: string; status: string; statusType: "status" | "select"; wontDo: string;
+  asked: { done: string; wontDo: string }; rowInEnglish: (properties: Record<string, unknown>) => Record<string, unknown>;
   project: string; area: string; factory: string; documentAsked: string; agent: string;
 }
 
@@ -81,10 +83,14 @@ export function closedConfig(config: Record<string, unknown>): ClosedConfig {
   const tasks = isRecord(notion.tasks) ? notion.tasks : {};
   const properties = isRecord(tasks.properties) ? tasks.properties : {};
   const name = (key: string): string => typeof properties[key] === "string" ? (properties[key] as string) : "";
+  const named = typeof tasks.wont_do_status === "string" && tasks.wont_do_status.trim() !== "" ? tasks.wont_do_status : undefined;
+  const space = spaceLanguage(config);
   return {
     database: typeof tasks.database === "string" ? tasks.database : "",
     title: name("title"), status: name("status"), statusType: tasks.status_type === "status" ? "status" : "select",
-    wontDo: typeof tasks.wont_do_status === "string" && tasks.wont_do_status.trim() !== "" ? tasks.wont_do_status : "Won't Do",
+    wontDo: named ?? "Won't Do",
+    asked: { done: taskOption(space, "Status", "Done"), wontDo: named ?? taskOption(space, "Status", "Won't Do") },
+    rowInEnglish: (row) => rowInEnglish(config, "tasks", row),
     project: name("project"), area: name("area"), factory: modulesOf(config).factories ? taskFactoryProperty(config) : "",
     documentAsked: name("document_asked"), agent: name("agent"),
   };
@@ -93,7 +99,7 @@ export function closedConfig(config: Record<string, unknown>): ClosedConfig {
 export function closedQuery(config: ClosedConfig, at: string): Record<string, unknown> {
   const status = (value: string) => ({ property: config.status, [config.statusType]: { equals: value } });
   return {
-    filter: { and: [{ or: [status("Done"), status(config.wontDo)] }, { timestamp: "last_edited_time", last_edited_time: { on_or_after: at } }] },
+    filter: { and: [{ or: [status(config.asked.done), status(config.asked.wontDo)] }, { timestamp: "last_edited_time", last_edited_time: { on_or_after: at } }] },
     sorts: [{ timestamp: "last_edited_time", direction: "ascending" }],
     page_size: 100,
   };
@@ -198,10 +204,10 @@ export function pageTexts(pageId: string, children: ReadonlyMap<string, unknown[
 function ownerOf(block: Record<string, unknown>, text: string): "yours" | "agents" {
   const author = isRecord(block.created_by) ? block.created_by.type : undefined;
   if (author === "bot") return "agents";
-  return block.type === "paragraph" && text.startsWith(BRAIN_LINE) ? "agents" : "yours";
+  return block.type === "paragraph" && new RegExp(`^${readPattern(NOTION_TEXT.done_by_the_brain)}, `).test(text) ? "agents" : "yours";
 }
 
-interface Row { page_id: string; last_edited: string; properties: Record<string, unknown> }
+interface Row { page_id: string; last_edited: string; status: unknown; properties: Record<string, unknown> }
 
 const BLOCKS_FILE = /^blocks\.([0-9a-fA-F-]{32,36})\.([1-9]\d*)\.json$/;
 
@@ -226,7 +232,7 @@ export function planClosed(inputs: readonly ClosedInput[], context: { config: Cl
     for (const [name, value] of Object.entries(page.properties)) if (isRecord(value)) { const read = normalize(value, () => undefined); if (read !== undefined) properties[name] = read; }
     const key = compactId(page.id);
     const seen = rows.get(key);
-    if (seen === undefined || Date.parse(edited) >= Date.parse(seen.last_edited)) rows.set(key, { page_id: page.id, last_edited: edited, properties, byQuery: byQuery || (seen?.byQuery ?? false) });
+    if (seen === undefined || Date.parse(edited) >= Date.parse(seen.last_edited)) rows.set(key, { page_id: page.id, last_edited: edited, status: config.status === "" ? undefined : properties[config.status], properties: config.rowInEnglish(properties), byQuery: byQuery || (seen?.byQuery ?? false) });
     else if (byQuery) seen.byQuery = true;
   };
 
@@ -293,7 +299,7 @@ export function planClosed(inputs: readonly ClosedInput[], context: { config: Cl
     const projects = [...new Set(pagesOf(row, config.project).map((page) => noteOf("project", page)).filter((id): id is string => id !== undefined))].sort(compareCodePoints);
     const area = pagesOf(row, config.area).map((page) => noteOf("area", page)).find((id): id is string => id !== undefined) ?? null;
     const item: ClosedItem = {
-      page_id: row.page_id, title: typeof title === "string" ? title : "", state, status: String(row.properties[config.status]), last_edited: row.last_edited,
+      page_id: row.page_id, title: typeof title === "string" ? title : "", state, status: String(row.status), last_edited: row.last_edited,
       projects, area, agent: config.agent !== "" && typeof row.properties[config.agent] === "string" && fold(row.properties[config.agent] as string) === "brain",
       offer: unchanged && pending ? (offer.answer as "waiting" | "accepted") : null,
     };

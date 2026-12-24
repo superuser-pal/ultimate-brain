@@ -9,6 +9,7 @@ import { contextFor, requireSuppressions, restrictionOf } from "../lib/suppressi
 import { Workspace } from "../lib/workspace.ts";
 import { readJsonInput } from "../lib/input.ts";
 import { renderCheckedRow } from "../lib/source-check.ts";
+import { rowInEnglish } from "../lib/space-names.ts";
 import { readFile } from "node:fs/promises";
 import { planForget, type ForgetTarget } from "../lib/forget.ts";
 
@@ -130,7 +131,8 @@ export const sourceCheckCommand: Command = {
     if (input === undefined) throw new BrainError("USAGE", "source check needs --input");
     const workspace = await Workspace.open(brain!);
     const data = renderCheckedRow(workspace, await readJsonInput(input, "source check"));
-    return { data, human: `checked row: ${String(data.properties.Name)} (changed from ${String((data.properties["Changed from"] as string[])[0])})\n` };
+    const row = rowInEnglish(workspace.config, data.database, data.properties);
+    return { data, human: `checked row: ${String(row.Name)} (changed from ${String((row["Changed from"] as string[])[0])})\n` };
   },
 };
 

@@ -1,11 +1,13 @@
 import { BrainError } from "./errors.ts";
 import { assertNoProblems, isRecord, unknownKeys, type InputProblem } from "./input.ts";
 import { modulesOf } from "./modules.ts";
-import { CHANGE_LINE, CHECKABLE_KINDS } from "./note-new.ts";
+import { CHANGE_LINE, changesSaid, CHECKABLE_KINDS } from "./note-new.ts";
 import { localNotes, namingLocal } from "./reach.ts";
+import { inSpaceLanguage, rowForSpace } from "./space-names.ts";
 import type { Workspace } from "./workspace.ts";
 import { findingsTexts } from "../text/findings.ts";
 import { staysEnglish } from "../text/language.ts";
+import { said, WHAT_CHANGED } from "../text/words.ts";
 
 export interface CheckedRow {
   database: "inbox";
@@ -66,16 +68,16 @@ export function renderCheckedRow(workspace: Workspace, input: unknown): CheckedR
   return {
     database: "inbox",
     action: "create",
-    properties: {
+    properties: rowForSpace(workspace.config, "inbox", {
       Name: value.title,
       Kind: "Changed",
       "Changed from": [page!],
-      "What changed": [...(file === null ? [] : [staysEnglish(`File: ${file}`)]), ...changes].join("\n"),
+      "What changed": inSpaceLanguage(workspace.config, () => [...(file === null ? [] : [`${said(WHAT_CHANGED.file)}: ${file}`]), ...changesSaid(changes)]).join("\n"),
       "Brain Status": "New",
       "Document asked": value.document_asked,
       Project: publishedPages(projects, workspace),
       Area: publishedPages(area, workspace),
-    },
+    }),
     body: String(value.text),
   };
 }
