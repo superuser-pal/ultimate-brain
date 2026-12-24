@@ -8,6 +8,8 @@ brain apply [--input <file|->] [--record-only] [--dry-run]
 
 Applies **decided** proposals (schema §11.1–11.2), your corrections from Notion among them (`notion_correction`, 0023, 0027, decided in the session since 0.16.0, 0101 §4). Deterministic. Each proposal writes exactly the files in its kind's write set (schema §11.2).
 
+**Language** (0.24.0, [language.md](../language.md)): a title it writes for a new proposal (`Deferred from …`, `Review the Document "…"`) and the heading `## Merged from <title>` of a merge (`## Texto fusionado de <title>`) are in the brain's language. A closed decision's `message` comes with its `reason` code, for the agent, and stays English, as `Source:` in a note does.
+
 **Input** (`decisions`, non-empty):
 ```json
 {
@@ -87,6 +89,7 @@ Other item failures (proposal unchanged):
 
 - `property` is the Notion property name: for `tasks`, the mapping in `notion.tasks.properties` (`status`, `due`, `project`, `area`); for `projects`, `Status` or `Archived`; for `areas`, `Archived`. A mapping emptied since the proposal was written → item `failed`, `NOT_MAPPED`, proposal unchanged.
 - `value` is `value_after`, or the fix's value; `expect` is `value_before`.
+- In a space that isn't in English ([notion-manifest.md](../notion-manifest.md) §7) the property and a project's status go out as the space names them (`Estado`, `En pausa`). A fix takes a project's status in either language and is stored in English; a task's status is kept and written as given.
 - `payload` is `{type, value}` as `sync tasks` types it (§5.14.5): a task status `{ "type": <notion.tasks.status_type, select when absent>, "value": <name> }`, a project status `{ "type": "select", … }`, a due date `{ "type": "date", "value": { "start": "<date>", "end": null } }` or `{ "type": "date", "value": null }`, a relation `{ "type": "relation", "value": [<page ids>] }`, a checkbox `{ "type": "checkbox", "value": <bool> }`.
 - With `--record-only`, the decision is recorded and no entry is returned. `notion_writes` is `[]` when there is none; `sync apply` returns the same array for its decisions (§5.14.3). The skill writes each entry and reports the result with `proposal settle` (§5.6, assistant.md §6.4).
 
@@ -117,7 +120,7 @@ The same table is how a `set_field` and a `review_notes` fix set a field (above,
 { "proposal": "prp-5k9m2q7c", "database": "people", "page_id": "4c2e8a6b-…", "action": "trash", "expect": { "Brain ID": "per-7q2m4k9x" } }
 ```
 
-It is never a blind send. The skill reads the page first: already in the trash, or not found → `proposal settle` `applied`, since the page is gone; a Brain ID other than `expect`'s → `stale`, since the page is no longer the one asked about; otherwise it moves the page to the trash, reads it back, and settles `applied` once it reads it in the trash. A write whose end it can't tell is not settled: the proposal stays `edited`, and the next apply hands the same entry back, to be read first again. The proposal in Git owns the intent and its settling, and the agent sends the trash: staged publication's program (CC-646) moves no page to the trash, and its send list holds no entry for it.
+It is never a blind send. The skill reads the page first: already in the trash, or not found → `proposal settle` `applied`, since the page is gone; no property of `expect`'s name, or an empty or other value in it → `stale`, since the page is not the one asked about, and it stays; `expect` names the property as the space has it (`ID del cerebro` in a Spanish one, [notion-manifest.md](../notion-manifest.md) §7); otherwise it moves the page to the trash, reads it back, and settles `applied` once it reads it in the trash. A write whose end it can't tell is not settled: the proposal stays `edited`, and the next apply hands the same entry back, to be read first again. The proposal in Git owns the intent and its settling, and the agent sends the trash: staged publication's program (CC-646) moves no page to the trash, and its send list holds no entry for it.
 
 ```json
 { "data": {

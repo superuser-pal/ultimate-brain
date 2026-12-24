@@ -141,6 +141,40 @@ test("notion_change: fix writes the fix's value; a value of the wrong shape fail
   assert.deepEqual(recorded.json.data.notion_writes, []);
 });
 
+test("notion_change in a Spanish space: a project's status is taken in either language, kept in English and written as the space's option; a task's stays as given", async (context) => {
+  const dir = await setup(context);
+  const path = join(dir, "brain.json");
+  const config = JSON.parse(await readFile(path, "utf8"));
+  await writeFile(path, `${JSON.stringify({ ...config, notion: { ...config.notion, language: "es" } }, null, 2)}\n`);
+  const status = (value_before: string, value_after: string) => change({ database: "projects", target: PROJECT, page: PROJECT_PAGE, page_title: "Acme website", property: "status", value_before, value_after });
+  const written = { database: "projects", page_id: PROJECT_PAGE, property: "Estado", payload: { type: "select", value: "En pausa" }, expect: "Activo", value: "En pausa" };
+  for (const item of [status("Activo", "En pausa"), status("Active", "On Hold")]) {
+    const created = await run(dir, ["proposal", "new"], { proposals: [item] });
+    assert.equal(created.code, 0, created.stdout);
+    const [{ id, path: file }] = created.json.data.created;
+    const stored = await attributes(dir, file);
+    assert.deepEqual([stored.value_before, stored.value_after], ["Active", "On Hold"]);
+    const twin = await run(dir, ["proposal", "new"], { proposals: [status("Activo", "En pausa")] });
+    assert.deepEqual(twin.json.data.skipped.map((skip: { reason: string }) => skip.reason), ["DUPLICATE_PENDING"]);
+    const applied = await run(dir, ["apply"], approve(id));
+    assert.deepEqual(applied.json.data.notion_writes, [{ proposal: id, ...written }]);
+    await run(dir, ["proposal", "settle"], { settled: [{ proposal: id, result: "applied" }] });
+  }
+  const same = await run(dir, ["proposal", "new"], { proposals: [status("Activo", "Active")] });
+  assert.deepEqual(same.json.data.skipped.map((skip: { reason: string }) => skip.reason), ["NO_CHANGE"]);
+  assert.equal((await run(dir, ["proposal", "new"], { proposals: [status("Activo", "Parado")] })).json.error.code, "INPUT_INVALID");
+
+  const { created: [{ id, path: file }] } = (await run(dir, ["proposal", "new"], { proposals: [status("Activo", "Completado")] })).json.data;
+  const fixed = await run(dir, ["apply"], approve(id, { action: "fix", note: "hold it", fixes: [{ value: "En pausa" }] }));
+  assert.deepEqual(fixed.json.data.notion_writes, [{ proposal: id, ...written }]);
+  assert.deepEqual((await attributes(dir, file)).decision.fixes, [{ value: "On Hold" }]);
+
+  const task = (await run(dir, ["proposal", "new"], { proposals: [taskChange("status", "Por hacer", "Completado")] })).json.data.created[0];
+  assert.equal((await attributes(dir, task.path)).value_after, "Completado");
+  const { expect, value } = (await run(dir, ["apply"], approve(task.id))).json.data.notion_writes[0];
+  assert.deepEqual([expect, value], ["Por hacer", "Completado"], "the names the Tasks database gave");
+});
+
 test("notion_change: a mapping emptied since the proposal fails NOT_MAPPED and leaves it unchanged", async (context) => {
   const dir = await setup(context);
   const created = await run(dir, ["proposal", "new"], { proposals: [taskChange("due", "2026-10-29", "2026-11-13")] });

@@ -134,10 +134,16 @@ The skills hold one text, in English (0181 §6). In a Spanish brain `styleLines(
 |---|---|
 | `--help`, `usage` and `summary` | read by the agent |
 | Errors for the agent: every code that isn't in the list below, and every `{ pointer, message }` problem | the agent says what happened in its own words |
+| A reason that comes with a code: why a decision was closed, why an item was skipped, the notes of an adoption's preview | the same |
+| The findings of `brain lint`, whatever they are about | the same; the same trouble in `brain status` or in a refusal is in your language |
+| `index.md`, the blocks of `AGENTS.md` other than the style line, `USAGE`, `Source:` in a note | read by the agent |
+| The files that `scripts/language-english.json` names with `why` | each has its reason there (§8) |
 | The problem report, commit messages, the log, file names, a factory's own files | read by others, or by the program |
 | `error:` and `warning:` before a line in the terminal | a mark, not a sentence |
 | Lines that are addresses (`ADDRESSES`): `Language:`, `Drop folder:`, `## My rules`, `Template version:`, and the headings of a note (`## Decision`, `## Context` …), except the two of `NOTE_HEADINGS` | the program looks for them |
 | `Status: Active` and every other name or value of Notion inside the brain | names are translated where the brain meets Notion |
+
+**Who a text follows.** What shows in Notion is in the language of the space (`notion.language`): the toggle `Repo tasks · <name>`, and a Document's lines about its PDF and its uncertain links. What you are told, and what is written into a note or a proposal, is in yours (`settings.language`): the headings of `NOTE_HEADINGS`, a proposal's title and reason, `test-questions.md`.
 
 **The errors a person meets,** so their text is in a catalog: `ALREADY_A_BRAIN`, `ALREADY_UNDONE`, `AGENT_NOT_FOUND`, `BRAIN_BUSY`, `BRAIN_CHANGED`, `BRAIN_CLI_NOT_FOUND`, `BRAIN_DIRTY`, `BRAIN_IS_PRODUCT_REPO`, `BRAIN_NOT_CONFIGURED`, `BRAIN_NOT_FOUND`, `BRAIN_NOT_GIT`, `CLEANUP_OFF`, `DIRTY_TREE`, `DROP_FOLDER_NOT_SET`, `GIT_IDENTITY_MISSING`, `GIT_OPERATION_IN_PROGRESS`, `MEMORY_CHANGED`, `MIGRATION_0027_FIRST`, `MODULE_OFF`, `NOT_A_TERMINAL`, `NOT_ACKNOWLEDGEABLE`, `NOTION_READ_INCOMPLETE`, `NOTION_TOKEN_NOT_IN_USE`, `NOTION_TOKEN_REFUSED`, `NOTION_UNREACHABLE`, `PACK_EDITED`, `PACK_NOT_COMMITTED`, `PACK_NOT_SAFE`, `RECOVERY_NEEDED`, `REPORT_NOT_SAFE`, `SCHEDULE_NOT_INSTALLED`, `SCHEDULE_NOT_SET`, `SCHEMA_VERSION_UNSUPPORTED`, `SECRET_FOUND`, `SECRET_STORE_UNAVAILABLE`, `SIGN_IN_NOT_FINISHED`, `SKILL_EDITED`, `SKILL_NOT_COMMITTED`, `SKILL_NOT_FOUND`, `SKILL_TREES_DIFFER`, `SKILL_VERSION_MOVED`, `SKILLS_DOWNGRADE`, `SKILLS_INCOMPATIBLE`, `SKILLS_PIN_INVALID`, `SKILLS_SNAPSHOT_MISSING`, `SWITCH_OFF`, `TARGET_NOT_EMPTY`, `UNDO_STALE`, `UNRELEASED_BUILD`, `UPGRADE_NEEDS_YOU`, `UPGRADE_NOT_COMMITTED`, `WRITE_CONFLICT`, `WRONG_BRAIN`. `scripts/language-check.mjs` reads the list from this paragraph.
 
@@ -147,13 +153,14 @@ The skills hold one text, in English (0181 §6). In a Spanish brain `styleLines(
 |---|---|---|
 | Parity | `npm run typecheck` | every text exists in both languages, with the same placeholders |
 | English unchanged | `node scripts/language-check.mjs moved [<commit>]` | each English text that left a converted file since the commit (absent: where the branch left `main`) is in a catalog, in `words.ts` or elsewhere in `src/`, byte for byte |
-| Nothing hardcoded | `node scripts/language-check.mjs hardcoded` | a file that uses a catalog holds no other text of two words or more |
+| Nothing hardcoded | `node scripts/language-check.mjs hardcoded` | no file of `src/` outside `src/text` holds a text of two words or more, but for those `scripts/language-english.json` names |
 | The word list | `node scripts/words-list.mjs check` | `words-es.md` is what `words.ts` gives |
 
 `npm run language` runs the last three. CI runs all four in the jobs that `merge-ready` reads (`test`, and `test-macos` when it runs), `moved` against the PR's base; on a push to `main` it has nothing to compare.
 
 - **A converted file** is one in `src/` that imports a catalog. `language.ts`, `words.ts` and `dates.ts` are not catalogs, so importing them converts nothing.
-- **`hardcoded` lets through** what §7 keeps in English and can be told from the code: `usage` and `summary`, an error for the agent, a `{ pointer, message }` problem, a plain `Error`, a command's name, a name of the Notion space from the manifest, and what `staysEnglish()` holds. Everything else moves to the catalog.
+- **`hardcoded` reads every file,** also one that imports no catalog, so a file nobody has converted can't pass unseen. `scripts/language-english.json` lists the files that still hold English, each with one reason: `why`, for English that stays, or `waits_for`, the task that will convert it. An entry with no reason, with both, with a file that is gone or named twice fails the check. A listed file that imports a catalog is read all the same, so its entry goes when its first text moves.
+- **`hardcoded` lets through** what §7 keeps in English and can be told from the code: `usage` and `summary`, an error for the agent (any `new …("CODE", …)` whose code isn't in §7's list), a `{ pointer, message }` problem, also one made by a helper of the same file that takes the `message`, a plain `Error`, a command's name, a name of the Notion space from the manifest, and what `staysEnglish()` holds. Everything else moves to the catalog.
 - **`moved` compares shapes:** the fixed parts of a text and the choices inside it, not the names of its variables. A text the PR removes for good, or has to cut differently, is listed in the area's test, `tests/text-<area>.test.ts`, as `const ENGLISH_GONE = ["…"]`, where the reviewer sees it.
 
 ## 9. Going back

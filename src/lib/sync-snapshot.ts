@@ -8,6 +8,7 @@ import { isReadyDatabase, ReadyRows, type SnapshotInputs } from "./ready-inputs.
 import { requireEveryRead, snapshotDigest, type DatabaseRead, type SnapshotBinding } from "./sync-pull.ts";
 import { ENGLISH, propertyLabels } from "./notion-manifest.ts";
 import { englishPage, englishRow, propertyName, taskOption } from "./space-names.ts";
+import { warningTexts } from "../text/remaining.ts";
 import { NOTION_TEXT, spellings } from "../text/words.ts";
 import { DATABASES, parseSnapshot } from "./sync.ts";
 
@@ -230,7 +231,7 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
       let title: string | null = null;
       for (const [name, value] of Object.entries(held)) {
         if (!isRecord(value)) continue;
-        const normalized = normalize(value, () => database !== "meetings" && warnings.push({ code: "RELATION_TRUNCATED", message: `Page ${page.id}: Notion returned only part of ${propertyName(language, database, name)}; it is left out and not compared. Read the property in full to compare it.` }));
+        const normalized = normalize(value, () => database !== "meetings" && warnings.push({ code: "RELATION_TRUNCATED", message: warningTexts().relation_cut(String(page.id), propertyName(language, database, name)) }));
         if (value.type === "title") title = typeof normalized === "string" ? normalized : null;
         if (normalized !== undefined) properties[name] = normalized;
       }

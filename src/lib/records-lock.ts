@@ -6,6 +6,7 @@ import { BrainError } from "./errors.ts";
 import { createExclusive, LEFT_AFTER_MS, oldEnoughToBeLeft, removeIfStill, textAt } from "./file-lock.ts";
 import { isRecord } from "./input.ts";
 import { processAlive, RUNS_DIR } from "./run-log.ts";
+import { warningTexts } from "../text/remaining.ts";
 
 export const RECORDS_LOCK_PATH = `${RUNS_DIR}/records.lock`;
 const WAITS_MS = [10, 20, 40, 80, 160, 320, 480, 640];
@@ -22,11 +23,11 @@ export const PUBLISH_LOCK_PATH = `${RUNS_DIR}/publish.lock`;
 
 export async function withRecordsLock<T>(root: string, record: string, work: () => Promise<T>): Promise<T> {
   await holdBeforeLock?.(record);
-  return withLockFile(root, RECORDS_LOCK_PATH, WAITS_MS, work, `Another brain command is writing ${record}: run the command again`, record);
+  return withLockFile(root, RECORDS_LOCK_PATH, WAITS_MS, work, warningTexts().records_busy(record), record);
 }
 
 export function withPublishLock<T>(root: string, work: () => Promise<T>): Promise<T> {
-  return withLockFile(root, PUBLISH_LOCK_PATH, [], work, "Another brain sync publish is writing to Notion: run the command again once it ends", PUBLISH_LOCK_PATH);
+  return withLockFile(root, PUBLISH_LOCK_PATH, [], work, warningTexts().publish_busy, PUBLISH_LOCK_PATH);
 }
 
 async function withLockFile<T>(root: string, lock: string, waits: readonly number[], work: () => Promise<T>, message: string, record: string): Promise<T> {

@@ -4,6 +4,7 @@ import { databaseId, modulesOf } from "./modules.ts";
 import { label, labelsRead, matching, normalName as normal, notionManifest, type ManifestDatabase, type ManifestPage, type ManifestProperty, type ManifestView, type NotionManifest } from "./notion-manifest.ts";
 import { describeErrors, loadSchemas } from "./schemas.ts";
 import { spaceLanguage } from "./space-names.ts";
+import { checkTexts } from "../text/remaining.ts";
 
 interface SnapshotProperty { id?: string; name: string; type: string; options?: string[] }
 interface SnapshotDatabase { id?: string; title: string; properties: SnapshotProperty[] }
@@ -41,18 +42,12 @@ export interface NotionCheck {
 
 const TASK_ROLE: Readonly<Record<string, string>> = { name: "title", people: "owner" };
 const HELD_ORDER: readonly Held[] = ["publish", "pull", "write"];
-const HELD_WORD: Readonly<Record<Held, string>> = { publish: "publishing", pull: "pulling", write: "writing" };
 
 const sameId = (a: string, b: string) => a.replace(/-/g, "").toLowerCase() === b.replace(/-/g, "").toLowerCase();
 
 function byName<T>(items: readonly T[], nameOf: (item: T) => string, wanted: readonly string[]): T[] {
   const found = matching(items.map(nameOf), wanted);
   return items.filter((item) => found.includes(nameOf(item)));
-}
-
-function heldText(held: readonly Held[], name: string): string {
-  if (held.length === 0) return "nothing is held";
-  return `${held.map((entry) => HELD_WORD[entry]).join(" and ")} ${name} ${held.length === 1 ? "is" : "are"} held`;
 }
 
 function readSnapshot(input: unknown, manifest: NotionManifest, config: Record<string, unknown>): Snapshot & { language: string } {
@@ -288,29 +283,28 @@ function subject(drift: Drift, manifest: NotionManifest, language: string): stri
 }
 
 function describe(entry: NotChecked): string {
-  if (entry.kind === "database") return `the database ${entry.database}`;
-  if (entry.kind === "page") return `the page ${entry.page}`;
-  if (entry.kind === "view_tab") return `the tab of ${entry.key}`;
-  return `the ${entry.kind} of ${entry.page}`;
+  return checkTexts().part(entry.kind, String(entry.kind === "database" ? entry.database : entry.kind === "view_tab" ? entry.key : entry.page));
 }
 
 function linesOf(result: NotionCheck, manifest: NotionManifest, language: string): string[] {
   const lines: string[] = [];
+  const say = checkTexts();
   for (const drift of result.drift) {
-    const where = drift.database ?? drift.page;
-    if (drift.kind === "missing") lines.push(`${where}: ${drift.label} (key ${drift.key}) is missing: ${heldText(drift.held, drift.label)}`);
-    if (drift.kind === "ambiguous") lines.push(`${where}: ${drift.label} (key ${drift.key}) is ambiguous (${drift.names!.join(", ")}): ${heldText(drift.held, drift.label)}`);
-    if (drift.kind === "changed_type") lines.push(`${where}: ${drift.label} (key ${drift.key}) is a ${drift.type}, not what the design has: ${heldText(drift.held, drift.label)}`);
-    if (drift.kind === "missing_option") lines.push(`${where}: ${propertyLabel(drift, manifest, language)} has no option ${drift.label} (key ${drift.key}): ${heldText(drift.held, subject(drift, manifest, language))}`);
-    if (drift.kind === "missing_view") lines.push(`${where}: the view ${drift.label} (key ${drift.key}) is missing`);
-    if (drift.kind === "missing_section") lines.push(`${where}: the section ${drift.label} (key ${drift.key}) is missing: ${heldText(drift.held, drift.label)}`);
+    const where = String(drift.database ?? drift.page);
+    const held = say.held(drift.held, subject(drift, manifest, language));
+    if (drift.kind === "missing") lines.push(say.missing(where, drift.label, drift.key, held));
+    if (drift.kind === "ambiguous") lines.push(say.ambiguous(where, drift.label, drift.key, drift.names!.join(", "), held));
+    if (drift.kind === "changed_type") lines.push(say.changed_type(where, drift.label, drift.key, String(drift.type), held));
+    if (drift.kind === "missing_option") lines.push(say.missing_option(where, propertyLabel(drift, manifest, language), drift.label, drift.key, held));
+    if (drift.kind === "missing_view") lines.push(say.missing_view(where, drift.label, drift.key));
+    if (drift.kind === "missing_section") lines.push(say.missing_section(where, drift.label, drift.key, held));
   }
-  if (result.yours.length > 0) lines.push(`${result.yours.length} of yours: ${result.yours.map((entry) => `${entry.database ?? entry.page ?? "database"} · ${entry.name}`).join(", ")}`);
-  if (result.not_checked.length > 0) lines.push(`Not checked: ${result.not_checked.map(describe).join(", ")}`);
+  if (result.yours.length > 0) lines.push(say.yours(result.yours.length, result.yours.map((entry) => `${entry.database ?? entry.page ?? say.database} · ${entry.name}`).join(", ")));
+  if (result.not_checked.length > 0) lines.push(say.not_checked(result.not_checked.map(describe).join(", ")));
   for (const removal of result.removal) {
-    if (removal.yours.length > 0) lines.push(`Removing ${removal.remove}: ask first, it holds your view${removal.yours.length === 1 ? "" : "s"} ${removal.yours.join(", ")}`);
-    else if (removal.not_checked) lines.push(`Removing ${removal.remove}: ask first, what it holds couldn't be read`);
-    else lines.push(`Removing ${removal.remove}: nothing of yours`);
+    if (removal.yours.length > 0) lines.push(say.removing_views(removal.remove, removal.yours.length, removal.yours.join(", ")));
+    else if (removal.not_checked) lines.push(say.removing_unread(removal.remove));
+    else lines.push(say.removing_nothing(removal.remove));
   }
   return lines;
 }
@@ -352,7 +346,7 @@ export function checkNotionSpace(input: unknown, config: Record<string, unknown>
   }
   result.removal = targets.map((target) => checkRemoval(target, snapshot, claimedByPage, context));
   result.held = [...new Set(result.drift.filter((drift) => drift.held.length > 0)
-    .map((drift) => `${HELD_ORDER.filter((entry) => drift.held.includes(entry)).map((entry) => HELD_WORD[entry]).join(" and ")} ${subject(drift, manifest, language)}`))];
+    .map((drift) => checkTexts().work(HELD_ORDER.filter((entry) => drift.held.includes(entry)), subject(drift, manifest, language))))];
   result.binding = binding;
   result.binding_changed = JSON.stringify(stored) !== JSON.stringify(binding);
   result.lines = linesOf(result, manifest, language);

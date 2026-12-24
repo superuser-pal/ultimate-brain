@@ -6,6 +6,8 @@ import { BrainError } from "./errors.ts";
 import { ID_PREFIXES } from "./ids.ts";
 import { parseLogLine, type ParsedLogLine } from "./log.ts";
 import { samePage } from "./minutes-check.ts";
+import { staysEnglish } from "../text/language.ts";
+import { warningTexts } from "../text/remaining.ts";
 
 const BRAIN_ID = new RegExp(`^(?:${ID_PREFIXES.join("|")}|fac)-[0-9a-hjkmnp-tv-z]{8}$`);
 const PAGE_ID = /^[0-9a-f]{8}(-?)[0-9a-f]{4}\1[0-9a-f]{4}\1[0-9a-f]{4}\1[0-9a-f]{12}$/i;
@@ -25,12 +27,12 @@ const isCodeOrCount: Form = (value) => CODES.test(value) || COUNT.test(value);
 const keysOf = (keys: string, form: Form): Array<[string, Form]> => keys.split(" ").map((key) => [key, form]);
 
 export const SHOWN_KEYS: ReadonlyMap<string, Form> = new Map([
-  ...keysOf("page target area factory", isId),
-  ...keysOf("hash commit sha", isHash),
+  ...keysOf(staysEnglish("page target area factory"), isId),
+  ...keysOf(staysEnglish("hash commit sha"), isHash),
   ...keysOf("slot", (value) => TIMESTAMP.test(value)),
   ...keysOf("week", (value) => WEEK.test(value)),
-  ...keysOf("step result reason mode kind status state by tidy coverage published outcome action refused credits meetings notion_ai custom_agents agent mentions tidy_capture write_up refresh_report report organised answer tasks complete", isCodeOrCount),
-  ...keysOf("items passing pages created proposals notes documents examples inputs left skipped waiting failed notes_read seconds actions doubtful cleaned targets queued changes applied declined open stale undone restored finished clusters findings shown drafted converted dropped files listed taken duplicate passed left_out repeated untagged", isCount),
+  ...keysOf(staysEnglish("step result reason mode kind status state by tidy coverage published outcome action refused credits meetings notion_ai custom_agents agent mentions tidy_capture write_up refresh_report report organised answer tasks complete"), isCodeOrCount),
+  ...keysOf(staysEnglish("items passing pages created proposals notes documents examples inputs left skipped waiting failed notes_read seconds actions doubtful cleaned targets queued changes applied declined open stale undone restored finished clusters findings shown drafted converted dropped files listed taken duplicate passed left_out repeated untagged"), isCount),
 ]);
 
 export interface FoundLine {
@@ -50,7 +52,7 @@ export async function findLogLines(root: string, op: string, filters: ReadonlyAr
       if (OP_WHATEVER_THE_SPACING.exec(raw)?.[1] !== op) continue;
       const parsed = parseLogLine(raw);
       if (parsed === null || !TIMESTAMP.test(parsed.timestamp)) {
-        warnings.push({ code: "LOG_LINE_UNREADABLE", message: `${path} line ${index + 1} can't be read as a log line and was left out`, path });
+        warnings.push({ code: "LOG_LINE_UNREADABLE", message: warningTexts().log_line(path, index + 1), path });
         continue;
       }
       const line = shown(parsed);

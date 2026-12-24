@@ -22,9 +22,11 @@ import { assertAncestor, expandPath, isAbsoluteOrHome, fileAtHead, fileDirty, fi
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { guardPin, PIN_EXEMPT } from "../lib/skills-pin.ts";
 import { installedProduct } from "../lib/skills.ts";
+import { spaceLanguage } from "../lib/space-names.ts";
 import { openWorkflowForRepo } from "../lib/workflow-store.ts";
-import { inLanguage, languageOf, staysEnglish } from "../text/language.ts";
+import { inLanguage, languageOf, staysEnglish, type Language } from "../text/language.ts";
 import { repoTexts } from "../text/upgrade.ts";
+import { NOTION_TEXT, said } from "../text/words.ts";
 
 const exec = promisify(execFile);
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -446,7 +448,8 @@ export const repoTasksCommand: Command = {
       asOf = new Date(input.fetched_at);
     } else throw new BrainError("MODE_CONNECTED", `${name}'s tasks are in Notion: it has no rollup`);
     const counts = countItems(items);
-    const heading = staysEnglish(`Repo tasks · ${name}`);
+    const rollup = () => ({ heading: `${said(NOTION_TEXT.repo_tasks)} · ${name}`, markdown: rollupMarkdown(name, source, asOf, items) });
+    const printed = rollup();
     return {
       data: {
         name,
@@ -456,10 +459,10 @@ export const repoTasksCommand: Command = {
         percent: percentOf(counts.done, items.length, counts.dropped),
         items,
         unmapped: unmappedOf(items),
-        toggle: { heading, markdown: rollupMarkdown(name, source, asOf, items) },
+        toggle: inLanguage(spaceLanguage(brain!.config) as Language, rollup),
       },
       warnings,
-      human: `${heading}\n${rollupMarkdown(name, source, asOf, items)}`,
+      human: `${printed.heading}\n${printed.markdown}`,
     };
   },
 };

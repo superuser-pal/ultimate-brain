@@ -9,6 +9,8 @@ brain problem-report --check <file|->
 
 Builds the report the user sends on "report this problem", redacts it by code, and refuses it when anything private is still in it. It makes no network call and writes nothing; the skill shows the text whole and sends it only after a yes.
 
+**Language** (0.24.0, [language.md](../language.md)): the report and its title are English in every brain, because the project reads them. `Nothing private found.` and the message of `REPORT_NOT_SAFE` are in the brain's language; its `details` are the same in both.
+
 **The fields** (normative; every value is a count, a version, a code, a name from the product, or a timestamp):
 
 ```text
