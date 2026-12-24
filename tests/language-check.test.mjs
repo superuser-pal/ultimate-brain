@@ -10,6 +10,9 @@ import { hardcoded, moved, personCodes } from "../scripts/language-check.mjs";
 import { READ_BACK, SAID_ANYWAY, WORDS_LIST, wordsList } from "../scripts/words-list.mjs";
 import { EXIT_CODES } from "../src/lib/errors.ts";
 import * as words from "../src/text/words.ts";
+import { disableGitAutoMaintenance } from "./git-env.ts";
+
+disableGitAutoMaintenance();
 
 const REPO = join(import.meta.dirname, "..");
 const LANGUAGE = readFileSync(join(REPO, "src/text/language.ts"), "utf8");
@@ -19,7 +22,7 @@ const BEFORE = [
   "export const title = () => `**Focus first**`;",
   "",
 ].join("\n");
-const catalog = (line, say) => `import { texts } from "./language.ts";\nimport { PHRASES } from "./words.ts";\nexport const backupTexts = texts({ line: (n: number, who: string) => ${line}, say: ${say} }, { line: (n) => \`\${n}\`, say: \`di \${PHRASES.fix_my_backup.es}\` });\n`;
+const catalog = (line, say) => `import { texts } from ${JSON.stringify("./language.ts")};\nimport { PHRASES } from ${JSON.stringify("./words.ts")};\nexport const backupTexts = texts({ line: (n: number, who: string) => ${line}, say: ${say} }, { line: (n) => \`\${n}\`, say: \`di \${PHRASES.fix_my_backup.es}\` });\n`;
 const LINE = '`${n} change${n === 1 ? "" : "s"} not backed up by ${who}`';
 const SAY = '`Say "${PHRASES.fix_my_backup.en}" to repair it.`';
 const CONVERTED = 'import { backupTexts } from "../text/backup.ts";\nimport { said, WEEKLY } from "../text/words.ts";\nexport const line = (n: number, who: string) => backupTexts().line(n, who);\nexport const say = () => backupTexts().say;\nexport const title = () => `**${said(WEEKLY.focus_first)}**`;\n';
