@@ -94,7 +94,7 @@ You say so. `notion.shared` in `brain.json` is `true` or `false`, from one quest
 | §5.1 a Spanish template | U-40, from CC-703's list |
 | §5.1 the skills' fixed texts | CC-688 (the line the agent follows), as §6 changes it |
 | §5.1 the program's messages, all of them | CC-702, which proves the whole; CC-689 to CC-693, CC-696, CC-697 and CC-701 write them |
-| §5.2 names, through a map | CC-694 |
+| §5.2 names, through a map | CC-694, and CC-710 for the rows the agent hands to a command |
 | §5.3 the setting switches replies and messages at once; the space's language is recorded | CC-688 |
 | §5.3 the setting chooses the template link | CC-698 |
 | §5.3 the setting chooses the guide | CC-700 |
@@ -106,7 +106,7 @@ You say so. `notion.shared` in `brain.json` is `true` or `false`, from one quest
 | §5.6 the contract first, then the author's template | CC-688, then U-40 |
 
 ## Consequences
-- `build/TASKS.md` holds CC-688 to CC-709; CC-598 and U-40 are rewritten; CC-565 is in `1.next`; CC-615 gains the setup page's Spanish.
+- `build/TASKS.md` holds CC-688 to CC-710; CC-598 and U-40 are rewritten; CC-565 is in `1.next`; CC-615 gains the setup page's Spanish.
 - A Spanish space can't go back to a version before 0.24.0, which looks for English names. A brain with Spanish replies or an answer about sharing goes back by removing the key first. The guide says so.
 - A sentence of a skill may be worded a little differently from one day to the next.
 - **The live test** keeps the two hours of decision 0180 (CC-686). A new scenario says its minutes or what it replaces.
