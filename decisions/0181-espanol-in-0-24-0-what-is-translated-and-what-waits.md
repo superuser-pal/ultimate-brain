@@ -56,6 +56,11 @@ From the language study's list. The author has not answered these one by one, th
 | Notion Brain Assistant's prompts in that mix | The space's language, with one line to answer in the language you write in |
 | After you change the setting | Generated briefs change at their next rebuild. Saved reports, decided rows and notes are not rewritten |
 | What stays English | `--help`, errors meant for the agent, the problem report, commit messages, the log, a factory's own files |
+| `brain lint`'s findings, and a reason that comes with a code (why minutes can't be read, why a decision was closed) | English: the agent says them in Spanish itself, under §6. A phrase to say inside a finding («that change is mine») works in both languages |
+| Marks and files the program or the agent reads | English: `Source:`, which is an address as in §8; `[key removed: …]`; `index.md`; the blocks the brain writes into `AGENTS.md` |
+| A `USAGE` error | English, also the one a skill shows as printed |
+| Marks the brain writes in your Notion pages: «File:», «Dropped:», «Altered:», «Done by the brain, 3 Dec», «Repo tasks» | The space's language; read in both |
+| The headings «Split into» and «Merged from», which the brain adds to a note | Your language, and read in both. A note's other headings stay English (§8) |
 | What you write to keep something out of the brain | «Solo la reunión», and «Usar en el cerebro» to put it in; the English words always work too. **A mistake here shares private text, so read this row yourself** |
 | The Spanish names | [docs/names-es.md](../docs/names-es.md), with Ready as «Listo». **Approved by the author on 2026-12-24**, choice by choice in its part 1 |
 
@@ -93,7 +98,7 @@ You say so. `notion.shared` in `brain.json` is `true` or `false`, from one quest
 | §5.1 the README and `docs/setup.md` | CC-615, in 0.25.0 (§1) |
 | §5.1 a Spanish template | U-40, from CC-703's list |
 | §5.1 the skills' fixed texts | CC-688 (the line the agent follows), as §6 changes it |
-| §5.1 the program's messages, all of them | CC-702, which proves the whole; CC-689 to CC-693, CC-696, CC-697 and CC-701 write them |
+| §5.1 the program's messages, all of them | CC-702, which proves the whole; CC-689 to CC-693, CC-696, CC-697, CC-701, CC-711 and CC-712 write them |
 | §5.2 names, through a map | CC-694, and CC-710 for the rows the agent hands to a command |
 | §5.3 the setting switches replies and messages at once; the space's language is recorded | CC-688 |
 | §5.3 the setting chooses the template link | CC-698 |
@@ -106,7 +111,7 @@ You say so. `notion.shared` in `brain.json` is `true` or `false`, from one quest
 | §5.6 the contract first, then the author's template | CC-688, then U-40 |
 
 ## Consequences
-- `build/TASKS.md` holds CC-688 to CC-710; CC-598 and U-40 are rewritten; CC-565 is in `1.next`; CC-615 gains the setup page's Spanish.
+- `build/TASKS.md` holds CC-688 to CC-712; CC-598 and U-40 are rewritten; CC-565 is in `1.next`; CC-615 gains the setup page's Spanish.
 - A Spanish space can't go back to a version before 0.24.0, which looks for English names. A brain with Spanish replies or an answer about sharing goes back by removing the key first. The guide says so.
 - A sentence of a skill may be worded a little differently from one day to the next.
 - **The live test** keeps the two hours of decision 0180 (CC-686). A new scenario says its minutes or what it replaces.
