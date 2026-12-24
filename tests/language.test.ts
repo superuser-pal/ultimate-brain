@@ -7,6 +7,7 @@ import { test } from "node:test";
 
 import ts from "typescript";
 
+import { notionManifest } from "../src/lib/notion-manifest.ts";
 import { atClock, clock, dayMonth, dayMonthYear, dayRange, DAY_MONTH, monthRead, utc, weekdayDay } from "../src/text/dates.ts";
 import { inLanguage, language, LANGUAGES, languageOf, staysEnglish, texts } from "../src/text/language.ts";
 import * as words from "../src/text/words.ts";
@@ -91,6 +92,22 @@ test("a word is read without its accents, in any case and spacing, and a near on
   const token = new RegExp(`^${readPattern(SELECTION.meeting_only, SELECTION.use_in_brain)}\\s*:`, "i");
   for (const text of ["Meeting only: [s1.i1]", "Sólo la reunion: [s1.i1]", "usar en el cerebro: [s1.i1]"]) assert.match(text, token);
   assert.doesNotMatch("Solo la reunión del lunes: x", token);
+});
+
+test("Listo in the minutes' notice is never the status, and the status is never the notice", () => {
+  const notice = inLanguage("es", () => said(SELECTION.notice));
+  assert.match(notice, /Listo para confirmar\.$/);
+  const manifest = notionManifest();
+  const statuses = manifest.databases.flatMap(({ properties }) => properties).flatMap(({ options }) => options ?? []).flatMap(({ labels }) => Object.values(labels));
+  assert.ok(statuses.includes("Ready"));
+  for (const status of ["Listo", "Ready"]) for (const [name, group] of GROUPS) {
+    assert.equal(wordRead(group, status), undefined, `${name} reads ${status}`);
+    for (const word of Object.values(group)) assert.doesNotMatch(status, new RegExp(`^${readPattern(word)}$`, "i"));
+  }
+  for (const text of [notice, SELECTION.notice.en, "Listo para confirmar", "Márcala como Listo para confirmar."]) assert.ok(!statuses.includes(text), text);
+  assert.equal(wordRead(SELECTION, notice), "notice");
+  assert.equal(wordRead(SELECTION, "Listo para confirmar"), undefined);
+  assert.equal(notice.replace(new RegExp(readPattern(SELECTION.notice), "i"), ""), "", "a reader takes the whole sentence out, the words of its choice included");
 });
 
 test("a pattern takes the longest spelling first and escapes what a word holds", () => {

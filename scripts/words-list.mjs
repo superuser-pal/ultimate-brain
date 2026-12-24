@@ -13,41 +13,38 @@ const USAGE = `Usage: node --experimental-strip-types scripts/words-list.mjs <bu
   build   write ${WORDS_LIST} from src/text/words.ts
   check   fail when it differs`;
 
-const READ_BACK = [
-  ["Selection", SELECTION], ["Minutes", MINUTES], ["Prefixes in the minutes", MINUTES_PREFIXES], ["A task's Scope", SCOPE],
-  ["Weekly row", WEEKLY], ["Labels of its highlights", WEEKLY_LABELS],
-  ["Report", REPORT], ["Report on a person or an organisation", ORG_REPORT],
-  ["Clean-up, to do", CLEANUP_VERBS], ["Clean-up, done", CLEANUP_VERBS_DONE], ["In Notion", NOTION_TEXT], ["Untitled pages", DEFAULT_TITLES],
+export const READ_BACK = [
+  ["Keeping text out", SELECTION], ["Minutes", { ...MINUTES, ...MINUTES_PREFIXES }], ["A task's Scope", SCOPE],
+  ["Weekly row", WEEKLY], ["Its highlights", WEEKLY_LABELS], ["Reports", { ...REPORT, ...Object.fromEntries(Object.entries(ORG_REPORT).map(([key, word]) => [`someone_${key}`, word])) }],
+  ["Clean-up items", Object.fromEntries(Object.entries({ to_do: CLEANUP_VERBS, done: CLEANUP_VERBS_DONE }).flatMap(([state, verbs]) => Object.entries(verbs).map(([key, word]) => [`${key}_${state}`, word])))],
+  ["In Notion", { ...NOTION_TEXT, ...DEFAULT_TITLES }],
 ];
 
-const pair = ({ en, es }) => `"${en}" → «${es}»`;
+export const SAID_ANYWAY = new Set([
+  "you", "transcript", "proposal", "note", "source", "publish", "folder", "file", "email", "checkbox", "open question", "task / question / risk", "set it Ready",
+  "weekly review", "clean-up", "refresh a report", "summary", "sync", "click / tick / untick", "page, database, property, view, template", "mobile phone", "catch-up",
+  "capture, quick capture", "decision, decision log", "clean context / compacted context", "timeline, board, gallery", "credits, Tools and access",
+]);
+
+const pair = ({ en, es }) => `${en.trim()} → ${es.trim()}`;
+const pairs = (words) => [...new Set(words.map(pair))].join("; ");
 const phraseOf = (phrase) => (typeof phrase === "function" ? phrase("…") : phrase);
 
 export function wordsList() {
   return [
     "# The product's words in Spanish",
     "",
-    "For a brain whose `AGENTS.md` says to answer in Spanish. Generated from `src/text/words.ts` by `npm run words`; never edited.",
+    "Generated from `src/text/words.ts` by `npm run words`; never edited.",
     "",
-    `Never translate a command, a key, a file name, what you write to a file for \`brain\`, or these: ${Object.values(ADDRESSES).map((line) => `\`${line}\``).join(", ")}.`,
+    `Always English: ${Object.values(ADDRESSES).map((line) => `\`${line}\``).join(", ")}.`,
     "",
-    "## Words the brain reads back",
+    "**Read back by the brain or a skill,** in either language. Write them exactly:",
     "",
-    "Write them exactly so. It reads the English ones too.",
+    ...READ_BACK.map(([title, group]) => `- **${title}:** ${pairs(Object.values(group))}`),
     "",
-    ...READ_BACK.map(([title, group]) => `- **${title}:** ${Object.values(group).map(pair).join("; ")}`),
+    `**What you tell the user to say** (either works): ${pairs(Object.values(PHRASES).map(phraseOf))}`,
     "",
-    "## What you tell the user to say",
-    "",
-    "The user may say either.",
-    "",
-    ...Object.values(PHRASES).map((phrase) => `- ${pair(phraseOf(phrase))}`),
-    "",
-    "## The other words",
-    "",
-    "| English | Say | Not |",
-    "|---|---|---|",
-    ...GLOSSARY.map(({ en, es, not }) => `| ${en} | ${es} | ${not ?? ""} |`),
+    `**The other words:** ${pairs(GLOSSARY.filter(({ en }) => !SAID_ANYWAY.has(en)))}`,
     "",
   ].join("\n");
 }
