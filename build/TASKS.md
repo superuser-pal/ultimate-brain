@@ -126,7 +126,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 
 **Scope set by [0170](../decisions/0170-narrow-0-23-0-and-move-four-features-to-1-next.md).** 0.23.0 holds reports and freshness, the weekly row, knowledge upkeep and “Audit my knowledge” (0112 §7, §8, §11 to §13 and 0123 §8), the Factory starter (0117), where things go and tasks for the brain (0133), and the learning loop. For retained work moved here by 0142 §6 and §10, read 0.23.0 where a row names an earlier release for its guides or scenario's `since`. The “may not” paragraphs of 0.20.0's section apply.
 
-**Changed by [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §4 and §7 (2026-12-10).** **The functional test:** 0.23.0's candidate gets the whole end-to-end run in Claude Code and in Codex, on everything since 0.20.0; 0.23.0 is released only when it passes, Codex's unattended scenarios included (CC-487). Before the first candidate, what the short checks left ([the list, #605](https://github.com/superuser-pal/ultimate-brain/issues/605), opened by CC-536) is triaged by CC-534. CC-485 and CC-519 move here for it. **The learning loop:** CC-544 and a line in CC-378. [0172](../decisions/0172-the-0-23-0-scope-review-memory-scheduling-and-the-rules-trial.md) keeps correction offers within a session and drops CC-545.
+**Changed by [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §4 and §7 (2026-12-10).** **The live test** (changed by [0180](../decisions/0180-a-release-s-live-test-takes-at-most-two-hours.md), the author, 2026-12-24): 0.23.0's candidate gets the runner's `core` list, once, in Claude Code only and in at most two hours; 0.23.0 is released only when it passes. Where a row of this section asks for the functional test, both agents or an unattended run in Codex, read 0180: the scenario counts when it is on the list, in the agent the list names. Before the first candidate, what the short checks left ([the list, #605](https://github.com/superuser-pal/ultimate-brain/issues/605), opened by CC-536) is triaged by CC-534. CC-485 and CC-519 move here for it. **The learning loop:** CC-544 and a line in CC-378. [0172](../decisions/0172-the-0-23-0-scope-review-memory-scheduling-and-the-rules-trial.md) keeps correction offers within a session and drops CC-545.
 
 **The rules-block split trial** (CC-500) stays in 0.23.0 under [0162](../decisions/0162-the-rules-block-split-moves-to-0-23-0.md). **Guided scheduling** (CC-600) covers the brain's catch-up and weekly review.
 
@@ -793,6 +793,29 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] The by-hand pull never queries a data source without `filter_properties`, except where the spec reads it whole, and says what to do with a reply that is too large; the catch-up and the ingest pass `--notion-failed` only for a Notion that was tried: `tests/run-reply.test.ts`.
 - [ ] `.agents/skills/` is rebuilt from `brain/`, and the three pages together hold no more words than before.
 
+### CC-686 · A release's live test takes at most two hours · `done` (#849)
+**Release:** 0.23.0
+**Changelog:** This version was tested live in Claude Code only: its live test ran no session in Codex, so treat Codex as untried here; a release's live test is now one short list of sessions and takes at most two hours.
+**Live-only:** the next candidate's `--plan core --pairs r-guided-schedule/claude,r-scheduled-weekly/claude,r-scheduled-catch-up/claude` says its expected time at the start and ends before its limit.
+**Found by:** the author stopped 0.23.0-rc.1's functional test on 2026-12-24: 104 agent scenarios, the trust ones three times, in both agents, with a guide that still said "about 1.8 hours".
+**Output:** decision [0180](../decisions/0180-a-release-s-live-test-takes-at-most-two-hours.md), with the author's answers of 2026-12-24.
+- The runner's plan `core`: `eval/e2e/core.json` lists 14 sessions in Claude Code with their minutes, once each (the scheduled catch-up's are an estimate, the others measured). The run says its expected time and its end, stops by itself at 120 minutes, and writes what didn't run as unfinished. `--pairs` runs named sessions for a later candidate or a patch.
+- `eval/e2e/rehearse.mjs` prepares every session on a made-up Notion, with no token and no agent.
+- A possible file read is a warning; private text shown and the isolation check fail the session. The results, the native harness and `rejudge.mjs` follow it, and `rejudge.mjs` writes a record the release reads.
+- `release.mjs` 0.23.0 and 0.24.0 read `core` records, one path for both.
+- `r-recovery-…` renders where the program reads, and a refused publish says why.
+**Design evidence:** the runner, the guard, the made-up Notion of `eval/notion-trial/` and the release gate that exist, with no new dependency (0104 §1). The owner starts one command and knows its time first. Nothing in the package changes for a brain. macOS and Windows: the runner is the same Node code; a rehearsal needs the package installed, as the run does.
+**Acceptance:**
+- [ ] The list's minutes with setup and resets are at most 120, each session exists and is named once, and a list that doesn't fit is refused before the run starts: `tests/e2e-core.test.mjs`.
+- [ ] A `core` run states its expected time, starts no session that no longer fits, cuts one at the limit, a scheduled one that its wrapper stops included, and records both as unfinished; `--limit` can only lower it: `tests/e2e-core.test.mjs`.
+- [ ] The rehearsal runs the runner's own preparations with no token and no agent, and names one that fails: `tests/e2e-core.test.mjs`.
+- [ ] A command that could read a note is a warning with its command and paths and fails nothing; text of an excluded or restricted note in its output or in the reply fails the session; an isolation problem does too; the results keep the three lists apart: `tests/e2e-private-text.test.mjs`, `tests/native-run.test.mjs`.
+- [ ] Every restricted or excluded passage planted in the test brain is one the check on private text finds, and no line of the brain, its skills or the space without a planted figure is: `tests/e2e-private-text.test.mjs`.
+- [ ] A run recorded before 0180 and judged again is the record `release.mjs` reads, with no file edited by hand: `tests/e2e-rejudge.test.mjs`, `tests/scripts-release-verdict.test.mjs`.
+- [ ] 0.23.0 and 0.24.0 are refused while a session of the list failed, didn't finish or didn't run, and warnings stop nothing: `tests/scripts-release-verdict.test.mjs`.
+- [ ] An interrupted publish renders where the program reads it, and a refused one stops the scenario with the program's own error: `tests/e2e-recovery.test.mjs`.
+- [ ] 0180 is in `decisions/`, and 0082, 0083, 0118, 0135, 0142 and 0144 name what it amends; `AGENTS.md`, `docs/releasing.md`, `docs/roadmap.md`, `spec/eligibility.md` §12 and `eval/e2e/README.md` state the same check, with no "1.8 hours" left.
+
 ### CC-687 · The faults 0.23.0-rc.1's test found are fixed · `done` (#848)
 **Release:** 0.23.0
 **Changelog:** A scheduled weekly review with no saved Notion token reads a large Notion space in small pages, says "unreachable" only when Notion didn't answer, and going back to 0.22.0 or earlier names every setting to remove first.
@@ -820,7 +843,7 @@ It covers every row of this release and the review's findings to date. It also r
 
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 
-**Moved by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §7 (2026-12-10).** 0.21.0 is the gateway, 0.22.0 sync in code and 0.23.0 the features moved out of 0.20.0; Español follows them in 0.24.0, every rule unchanged, and 1.0.0 follows it. Where this section or its rows say 0.22.0 or 0.21.0 for Español, read 0.24.0; it translates the texts of 0.18.0 to 0.23.0. CC-354 plans Spanish search and a time limit for a large brain with it ([0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7). **Its check** is the short one, with the Spanish retrieval test (0144 §3).
+**Moved by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §7 (2026-12-10).** 0.21.0 is the gateway, 0.22.0 sync in code and 0.23.0 the features moved out of 0.20.0; Español follows them in 0.24.0, every rule unchanged, and 1.0.0 follows it. Where this section or its rows say 0.22.0 or 0.21.0 for Español, read 0.24.0; it translates the texts of 0.18.0 to 0.23.0. CC-354 plans Spanish search and a time limit for a large brain with it ([0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7). **Its check** is the live test, `core`, with the Spanish retrieval test in the same two hours ([0180](../decisions/0180-a-release-s-live-test-takes-at-most-two-hours.md) §4); its scope review reads the list again.
 
 **Moved by [0125](../decisions/0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) §6 (2026-12-02).** 0123 §10's cut line moved parts of 0.20.0 to 0.21.0, and Español moves one version up behind them: it ships in 0.22.0, every rule unchanged, and 1.0.0 follows it. Where this section or its rows say 0.21.0 for Español, read 0.22.0; it translates the texts of 0.18.0 to 0.21.0.
 

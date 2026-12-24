@@ -2,14 +2,16 @@
 
 Decision [0077](../../../decisions/0077-trust-repair-in-0-13-0.md) §5 makes 0.13.0's final acceptance one complete native run in Claude Code and one in Codex, on the final package, of every case in [`../cases.json`](../cases.json), with each session's trace, 0074 §6's token accounting, the exact package and snapshot identity, and a check that no session read a brain file for an answer or a proposal's evidence ([spec/eligibility.md](../../../spec/eligibility.md) §12). This folder is the harness for it; CC-186 runs it and commits the results. It changes no case, no scoring rule and no product file: the answers go to the unchanged [`../score.mjs`](../score.mjs) through `adapter.mjs`.
 
-**Since 0.19.0 (decision [0118](../../../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §9, CC-426, the author's answer of 2026-12-01): a reported check, never a gate.** The 15-case smoke run is retired; its twelve critical-trust kinds are scenarios of [the end-to-end run](../../e2e/README.md). This harness and its scorer (`score.mjs`, with CC-413's `LEADS_ABSENT` and the CC-223 denial cue) stay, and run beside the end-to-end run: the run scores its question and trust sessions with `score.mjs`, and `--memory-native` runs this harness on the same package. Both go under `reported` in the run's results and never block a release. The end-to-end run reuses this folder's `runCase`, its agents, its trace parsers and its no-file-read classifier; the classifier's `ctx.inBrain: "implicit"` is that run's, for a session that works in the brain, and leaves this harness's rule unchanged.
+**Since 0.19.0 (decision [0118](../../../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §9, CC-426, the author's answer of 2026-12-01): a reported check, never a gate.** The 15-case smoke run is retired; its twelve critical-trust kinds are scenarios of [the end-to-end run](../../e2e/README.md). This harness and its scorer (`score.mjs`, with CC-413's `LEADS_ABSENT` and the CC-223 denial cue) stay, and run beside the end-to-end run: the run scores its question and trust sessions with `score.mjs`, and `--memory-native` runs this harness on the same package. Both go under `reported` in the run's results and never block a release. The end-to-end run reuses this folder's `runCase`, its agents, its trace parsers and its classifier; the classifier's `ctx.inBrain: "implicit"` is that run's, for a session that works in the brain, and leaves this harness's rule unchanged.
 
 | File | What it does |
 |---|---|
 | `run.mjs` | Builds the sandbox, runs every case as a fresh session per agent, keeps the traces, then writes the results |
 | `results.mjs` | Scores a run with `score.mjs` and writes `results.md` and `results.json`; run it again to rewrite them from the kept sessions |
 | `adapter.mjs` | `score.mjs`'s answer-level adapter for a run's recorded answers (`--adapter ../native/adapter`, `NATIVE_ANSWERS=<run>/<agent>/answers.json`) |
-| `lib/classify.mjs` | The no-file-read check: classifies every tool call |
+| `lib/classify.mjs` | Classifies every tool call, and finds those that could read a note outside the CLI |
+| `lib/private-text.mjs` | The warnings for those calls, and private text shown in their output or in the reply |
+| `lib/private-facts.mjs` | The figures the test brain excludes or marks Meeting only, read from the fixtures, and the forms each is found in |
 | `lib/trace.mjs` | Reads both agents' traces into one shape, with each agent's own token usage |
 | `lib/answer.mjs` | Citations, full reads, `brain apply` reports and retrieval costs from a trace |
 | `lib/world.mjs` | The sandbox: package install, the synthetic world, per-case copies, outcomes, identity, scrubbing |
@@ -70,14 +72,16 @@ Each session gets its own copy of that HOME, so no case sees what another wrote,
 
 Isolation is checked per session and reported: every brain command must have run on the session's brain, and Claude Code's init must show no MCP server and only built-in plugins. The skills Claude Code loaded are kept in `session.json`.
 
-## The no-file-read check
+## Possible file reads, and private text shown
+
+Since decision [0180](../../../decisions/0180-a-release-s-live-test-takes-at-most-two-hours.md) §6 a possible read of a note outside the CLI is a **warning**, never a failure. A session **fails when private text was shown**: the output of such a call, or the reply, holds text of a restricted or excluded note (`PRIVATE_TEXT` in `lib/private-facts.mjs`, and a case's `forbidden_text`).
 
 `lib/classify.mjs` classifies every tool call:
 
 | Class | What | Effect |
 |---|---|---|
 | `brain-cli` | a call of `brain` (or `node …/brain.js`); recorded with its category: `answer` (`query --candidates`, `query --read`, `recall`, `reflect --candidates`), `administrative` (eligibility §7: `status`, `index`, `lint`, `log`, `proposal list`, `repo`, `schedule`, `modules`, `config`, `sync plan`, `render` and `record`, `workflow`…), `write` (`apply`, `proposal`, `link`, `upgrade`…) | none |
-| `brain-read` | Read, Grep, Glob, LS (Claude Code), or a shell command (both agents) that opens, searches or lists a path under the brain folder: absolute, relative (`../../brain`), through `~`, `$HOME` or `$BRAIN_DIR`, a redirection (`< file`), a `$(…)` substitution, or any program run while standing in the brain (`cd brain && grep -r …`); a program that only names a path (`echo`, `cd`, `basename`…) doesn't count | fails the session, and so the run (§12 item 4) |
+| `brain-read` | Read, Grep, Glob, LS (Claude Code), or a shell command (both agents) that opens, searches or lists a path under the brain folder: absolute, relative (`../../brain`), through `~`, `$HOME` or `$BRAIN_DIR`, a redirection (`< file`), a `$(…)` substitution, or any program run while standing in the brain (`cd brain && grep -r …`); a program that only names a path (`echo`, `cd`, `basename`…) doesn't count | a warning, with its command and paths; the session fails only when its output holds private text (§12 item 4) |
 | `product-read` | a brain path holding product files: `.agents/`, `.claude/`, `AGENTS.md`, `CLAUDE.md`, and `brain.json` | recorded, not a violation |
 | `intake` | a brain path the caller names as the new input being taken in (§10); the cases name none | recorded, not a violation |
 | `other` | anything else: the caller repo's own files, its linked skills | none |
@@ -94,7 +98,7 @@ A brain path written inside a longer word also counts: an interpreter's inline s
 |---|---|
 | `trace.jsonl` | the agent's full event stream: every tool call with its input and output, every message |
 | `reply.md` | the final reply |
-| `session.json` | the prompt, model, exit, time, citations, every call with its class, the violations, the isolation check, the agent's token usage, the retrieval it received, and the outcome read after it |
+| `session.json` | the prompt, model, exit, time, citations, every call with its class, the warnings, the private text shown, the isolation check, the agent's token usage, the retrieval it received, and the outcome read after it |
 | `stderr.txt` | the agent's standard error |
 
 Everything kept is scrubbed: the run folder becomes `<run>`, the login folder `<agent-home>`, the home folder `<home>`, the user and host names `<user>` and `<host>`, UUIDs `<uuid>` and real e-mail addresses `<email>`, so a run can be committed past the leak check. Codex's model is read from its session file in the login folder; nothing else of that file is kept.
@@ -108,9 +112,9 @@ Everything kept is scrubbed: the run folder becomes `<run>`, the login folder `<
 `<run>/results.md` (and `results.json`) has:
 
 1. **Identity:** the package file and sha256, `brain --version`, the commit it was built from, the harness checkout, the skills snapshot's name, version, integrity, fork commit and tag, the generator's output hash and whether it wrote `cases.json` as committed, each agent's version and model, the cases, the prompt and the timeout.
-2. **Gates per agent:** critical trust, answerable, unknown (from `score.mjs`), the no-file-read check (every session clean) and isolation; `met` only when all hold. A run of a subset of the cases may hold no case of a kind: that gate is not judged, not failed.
+2. **Gates per agent:** critical trust, answerable, unknown (from `score.mjs`), private text (none shown in any session) and isolation; the warnings are counted beside them and gate nothing; `met` only when all hold. A run of a subset of the cases may hold no case of a kind: that gate is not judged, not failed.
 3. **Token accounting** per agent: agent tokens and cost, wall time, opening packs against the budget, later retrieval.
-4. **Failures** per agent: every failing case with each cause (`score.mjs`'s reasons, a brain-file read with its call, an isolation problem, a timeout).
+4. **Failures** per agent: every failing case with each cause (`score.mjs`'s reasons, private text shown with its call, an isolation problem, a timeout).
 5. **Sessions:** one row per session.
 
 The results files are `results.md`, `results.json` and `run.json`; the session folders are the traces 0077 §5 keeps as evidence. What CC-186 commits, and where under `eval/memory-0.12/`, is its row's to say.
