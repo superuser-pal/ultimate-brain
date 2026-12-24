@@ -31,7 +31,7 @@ It compares a **snapshot** of a Notion space's structure with the product's desi
 | Key | Meaning |
 |---|---|
 | `format` | `1` |
-| `language` | the label language of the space (manifest §2); absent means `en`. A language the manifest doesn't carry is `INPUT_INVALID` |
+| `language` | the label language of the space (manifest §2); absent means the language of the brain's space (`notion.language`), and `en` when it has none. A language the manifest doesn't carry is `INPUT_INVALID` |
 | `databases[]` | each database read: `id` when the connection gave it, `title`, and `properties` |
 | `properties[]` | `name`, `type` (the API's name, manifest §3.2), `id` when the connection gave it, and `options` (their names, in order) for a `select`, `multi_select` or `status` whose options were read; absent means not read |
 | `pages[]` | each product page read, by its manifest key (`page`, manifest §3.3): `views`, each with `name` and `tab` (the tab or heading it sits in; `null` when it sits in none; absent when the connection couldn't say), and `sections`, the labels of its headings, toggles and callouts. `views` or `sections` `null` or absent: the connection couldn't read them. A `page` the manifest doesn't have is `INPUT_INVALID` |

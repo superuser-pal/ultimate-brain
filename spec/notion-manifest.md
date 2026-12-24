@@ -23,7 +23,7 @@ Every database, property, option, page, view and section has a **key**: lower ca
 - **Property keys** are unique within their database; **option keys** within their property; **view and section keys** within their page. A view key is `<block>.<view>` when the view sits in a tab or under a heading, else `<view>`, each part the snake case of its English label when the key was made.
 - A property is named elsewhere by `<database>.<property>` (`projects.key_facts`), an option by `<database>.<property>.<option>`, a view by `<page>.<view>`.
 
-**Labels** are per language: `labels` maps a language code to the text Notion shows, `{ "en": "Key Facts" }`. `languages` at the top lists the codes every entry carries; today `["en"]`. **A second language is a second label** (0144 §7): Español (CC-354) adds `"es"` to `languages` and an `es` label to every entry, and changes no key, type, owner, writer or option list. A reader asks for a label in one language; English output never changes when another language is added (§6, the label test). Which language a space uses is CC-354's setting (0106 §5.3); until then every reader uses `en`.
+**Labels** are per language: `labels` maps a language code to the text Notion shows, `{ "en": "Key Facts" }`. `languages` at the top lists the codes every entry carries: `["en", "es"]` (0.24.0, CC-694). **A second language is a second label** (0144 §7): Español added `"es"` to `languages` and an `es` label to every entry, and changed no key, type, owner, writer or option list. A reader asks for a label in one language; English output never changes when another language is added (§6). Which language a space uses is `notion.language` ([language.md](language.md) §1), English when absent; §7 says how the program reads and writes a space that isn't in English.
 
 **Former labels.** `former` maps a language to the labels an entry had before a migration renamed it, newest first: `{ "en": ["Refresh"] }` on Documents · Refresh asked (its name before migration 0010). A reader that looks a property up by label also accepts a former one, so a renamed field keeps its key and its owner. A former label is never shown and never written.
 
@@ -32,14 +32,14 @@ Every database, property, option, page, view and section has a **key**: lower ca
 `notion/manifest.json`, JSON with 2-space indent and a trailing newline, validated by [spec/schemas/notion-manifest.schema.json](schemas/notion-manifest.schema.json):
 
 ```json
-{ "format": 1, "template_version": "0033", "languages": ["en"],
-  "databases": [ { "key": "areas", "labels": { "en": "Areas" }, "module": "core", "mirrors": "area", "snapshot": true,
+{ "format": 1, "template_version": "0033", "languages": ["en", "es"],
+  "databases": [ { "key": "areas", "labels": { "en": "Areas", "es": "Áreas" }, "module": "core", "mirrors": "area", "snapshot": true,
     "pull": ["name", "summary", "brain_id", "domain", "archived"],
-    "properties": [ { "key": "domain", "labels": { "en": "Domain" }, "type": "relation", "target": "domains",
+    "properties": [ { "key": "domain", "labels": { "en": "Domain", "es": "Dominio" }, "type": "relation", "target": "domains",
       "owner": "brain", "writers": ["brain"], "module": "domains", "compare": "domain" } ] } ],
-  "pages": [ { "key": "home", "labels": { "en": "Home" }, "kind": "space",
-    "views": [ { "key": "areas.areas", "labels": { "en": "Areas" }, "block": { "en": "Areas" } } ],
-    "sections": [ { "key": "what_did_the_brain_take_in", "labels": { "en": "What did the brain take in?" }, "kind": "heading", "owner": "you" } ] } ] }
+  "pages": [ { "key": "home", "labels": { "en": "Home", "es": "Inicio" }, "kind": "space",
+    "views": [ { "key": "areas.areas", "labels": { "en": "Areas", "es": "Áreas" }, "block": { "en": "Areas", "es": "Áreas" } } ],
+    "sections": [ { "key": "what_did_the_brain_take_in", "labels": { "en": "What did the brain take in?", "es": "¿Qué ha procesado el cerebro?" }, "kind": "heading", "owner": "you" } ] } ] }
 ```
 
 | Top-level key | Meaning |
@@ -126,3 +126,22 @@ A property added to the manifest reaches all three with one `npm run manifest`. 
 - **The CLI agrees:** `brain sync properties` gives the lists of spec/cli/sync-properties.md for a synthetic brain; `src/lib/modules.ts`'s databases of each module equal the manifest's.
 - **The generated tables are current:** `npm run manifest -- --check` passes. **The fork's table:** brain-sync step 2's table in `.agents/skills/` lists a row for every database the manifest says a snapshot carries; once a fork release carries the generated table (its header `| Database | Key | Read when |`), it must equal [notion/generated/brain-sync-read.md](../notion/generated/brain-sync-read.md) byte for byte.
 - **A second language changes nothing in English** (0144 §7): on a synthetic manifest, one property given an `es` label, every reader's English output is the same, its Spanish output uses the label, and no key, owner or writer changed.
+- **The Spanish labels are whole:** every entry has one, and within a database's properties, and within a property's options, no two are equal once case, spaces and Unicode form are set aside, nor is one equal to the English label of another entry.
+
+## 7. A space that isn't in English (0.24.0, CC-694, decision [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §8)
+
+**Inside the brain every name is the English label:** notes, `notion_published`, proposals, the snapshot, the record of writes and all the code. `src/lib/space-names.ts` translates where the brain meets Notion, by the manifest, and nowhere else. A space in English goes through none of it: the same objects, the same bytes.
+
+**The map is per database and per property:** `Tipo` is Kind in two databases, and one Spanish word may stand for two English ones. **Tasks is outside it:** you map its properties and three of its statuses in `notion.tasks`, in whatever language they are, so its names and values pass as they are.
+
+**Coming in** (a schema, a page of a reply):
+- A name in the space is a property's when it is its label in the space's language. When none is it exactly, one equal once case, spaces and Unicode form are set aside counts (the rule of `brain notion check`, spec/cli/notion-check.md).
+- **Two such names stand for neither,** so the property is as if the space had none.
+- **A name equal to an English label, and to no label of the space's language, is yours,** and is left out: a `Status` you added to a Spanish space is never read as the product's. Any other name passes as it is.
+- An option of a `select`, `status` or `multi_select` follows the same rules within its property. A value that is left out leaves its property out of the row, so it is not compared.
+
+**Going out** (a filter, a write, a render, a plan, a message's property name): the English label becomes the name the space's schema has or, where no schema is at hand, the label. `Key Facts/<key>` changes only before the slash. A template's section that the brain writes takes its label too.
+
+**What stops when a name is missing or matches twice:** only what needs it. A property is `ABSENT` in `sync publish` and the rest of the page is written; a missing option holds its property (`NO_OPTION`, spec/cli/sync-publish.md), where Notion would otherwise add an English option; a property the pull asks for is absent from the snapshot and isn't compared.
+
+**Files an agent hands back** (a rows file, a render, a plan, `sync record`'s input) are read with the names of either language.
