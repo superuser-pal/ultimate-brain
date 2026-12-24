@@ -78,6 +78,8 @@ const shape = (line: string) => {
   const mark = /^(\s*)(#+|-|\d+\.|\+|```\w*|---|\|)?/.exec(line)!;
   return `${mark[1]!.length}${mark[2] ?? (line === "" ? "" : "text")}${line.startsWith("|") ? line.split("|").length : ""}`;
 };
+const slug = (heading: string) => heading.trim().toLowerCase().replace(/[^\p{L}\p{N} -]/gu, "").replace(/ /g, "-");
+const placeOf = (text: string[], link: string) => (link.startsWith("#") ? `line ${text.findIndex((line) => /^#+ /.test(line) && slug(line.replace(/^#+ /, "")) === link.slice(1)) + 1}` : link);
 const located = (file: string, problems: string[]) => assert.deepEqual(problems, [], `${file}: English → Spanish`);
 
 for (const file of FILES) {
@@ -89,14 +91,14 @@ for (const file of FILES) {
 
   test(`${file} keeps every figure, link and piece of code in Spanish`, async () => {
     const { en, es } = await lines(file);
-    const kept = (line: string) => [...spans(line, /(\d+)/g), ...spans(line, /\]\(([^)]+)\)/g)].sort();
+    const kept = (line: string, text: string[]) => [...spans(line, /(\d+)/g), ...spans(line, /\]\(([^)]+)\)/g).map((link) => placeOf(text, link))].sort();
     const said = (text: string) => Object.values({ ...words.SELECTION, ...words.MINUTES_PREFIXES, ...words.WEEKLY }).reduce((all, each) => all.replaceAll(each.en, each.es), EXAMPLES[text] ?? text);
     located(file, en.flatMap((line, i) => {
       const other = es[i] ?? "";
-      const same = JSON.stringify(kept(line)) === JSON.stringify(kept(other));
+      const same = JSON.stringify(kept(line, en)) === JSON.stringify(kept(other, es)) && !kept(other, es).includes("line 0");
       const plain = (text: string) => text.replace(/<[^>]*>/g, "<>").replace(/"[^"]*"|«[^»]*»/g, "<>");
       const codes = JSON.stringify(code(line).map((text) => plain(said(text))).sort()) === JSON.stringify(code(other).map(plain).sort());
-      return same && codes ? [] : [`${i + 1}: ${[...kept(line), ...code(line)].join(" ")} → ${[...kept(other), ...code(other)].join(" ")}`];
+      return same && codes ? [] : [`${i + 1}: ${[...kept(line, en), ...code(line)].join(" ")} → ${[...kept(other, es), ...code(other)].join(" ")}`];
     }));
   });
 
@@ -132,3 +134,48 @@ for (const file of FILES) {
     assert.ok(checked > 30, `${checked} phrases`);
   });
 }
+
+test("the table of names in both languages is the manifest's", async () => {
+  const known = await names();
+  for (const file of ["guide.md", "es/guide.md"]) {
+    const text = await read(`${GUIDES}/${file}`);
+    const start = text.search(/^\| (In an English space|En un espacio en inglés) \|/m);
+    const rows = text.slice(start).split("\n\n")[0]!.split("\n").slice(2).map((row) => row.split("|").slice(1, 3).map((cell) => cell.trim().replace(/^Task status: /, "").split(/[:,] /)));
+    assert.equal(rows.length, 8, file);
+    for (const row of rows) {
+      const [en, es] = row as [string[], string[]];
+      assert.equal(es.length, en.length, en.join(", "));
+      en.forEach((name, i) => assert.ok(known.get(name)?.has(es[i]!), `${file}: ${name} → ${es[i]}`));
+    }
+  }
+});
+
+test("both guides say how to change the language, that a space keeps its own, how to go back, and that a tick is trusted, not proven", async () => {
+  const [en, es] = await Promise.all([`${GUIDES}/guide.md`, `${GUIDES}/es/guide.md`].map(read)) as [string, string];
+  const section = (text: string, title: string) => text.slice(text.indexOf(`\n## ${title}\n`)).split(/\n## /)[1]!;
+  for (const [text, title, words] of [
+    [en, "Your language", ["talk to me in Spanish", "No: a space keeps its own", "A space made in Spanish can't go back before 0.24.0"]],
+    [es, "Tu idioma", ["háblame en español", "No: cada espacio conserva el suyo", "Un espacio hecho en español no puede volver a una versión anterior a la 0.24.0"]],
+  ] as const) {
+    const part = section(text, title);
+    for (const word of words) assert.ok(part.includes(word), word);
+    const steps = ["brain config set settings.language es", "brain config unset settings.language", "brain config get notion", "brain config unset notion.language"].map((step) => part.indexOf(step));
+    assert.ok(steps.every((at, i) => at >= 0 && (i === 0 || at > steps[i - 1]!)), steps.join(", "));
+  }
+  assert.match(en, /\*\*A tick is trusted, not proven\.\*\*/);
+  assert.match(es, /\*\*Una casilla marcada merece confianza, pero no es una prueba\.\*\*/);
+});
+
+test("a link to the README or the setup guide says that page is in English until 0.25.0", async () => {
+  for (const [file, says] of [["guide.md", "in English"], ["es/guide.md", "en inglés"], ["everyday-guide.md", "in English"], ["es/everyday-guide.md", "en inglés"]] as const) {
+    const linked = (await read(`${GUIDES}/${file}`)).split("\n").filter((line) => /\]\([^)]*(#readme|README\.md|docs\/setup\.md)[^)]*\)/.test(line));
+    assert.equal(linked.length, file.endsWith("everyday-guide.md") ? 0 : 1, file);
+    for (const line of linked) assert.ok(line.includes(says) && line.includes("0.25.0"), line);
+  }
+});
+
+test("brain-howto reads the Spanish guides when settings.language is es, and links all four files", async () => {
+  const skill = await read("brain/brain-howto/SKILL.md");
+  for (const file of FILES) for (const path of [`references/${file}`, `references/es/${file}`]) assert.ok(skill.includes(`](${path})`), path);
+  assert.match(skill, /when `settings\.language` is `es`[^\n]*references\/es\/everyday-guide\.md[^\n]*references\/es\/guide\.md/);
+});
