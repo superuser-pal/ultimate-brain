@@ -1,7 +1,7 @@
 import { MINUTES, MINUTES_PREFIXES, readPattern, wordRead } from "../text/words.ts";
 import {
-  CONTROL, controlLike, DEPENDS, foldLine, holdsControl, LIST, looksLikeToken, mixedScript, nearDependsOn, nearSelectionLine, normalize, parseSummary, QUICK, QUOTE,
-  ScopeToggles, SCOPE_FIELD, SECTION, SELECTION_LABEL, SELECTION_LINE, selectionOf, summaryLines, TICKED, TODO, TOKEN, TRACK, withoutQuotes,
+  anchorsOf, CONTROL, controlLike, DEPENDS, foldLine, holdsControl, LIST, looksLikeToken, mixedScript, nearDependsOn, nearSelectionLine, normalize, parseSummary, QUICK, QUOTE, quotesControl,
+  ScopeToggles, SCOPE_FIELD, SECTION, SELECTION_LABEL, SELECTION_LINE, selectionOf, summaryLines, TICKED, TODO, TOKEN, TRACK, unreadQuote, withoutQuotes,
   type Item, type LeanItem, type Problem, type Quick, type Scope, type Selection, type Subject, type Summary, type Unnumbered,
 } from "./selection.ts";
 
@@ -72,7 +72,8 @@ export function readSummary(markdown: string): Summary {
   return isLean(markdown) ? parseLean(markdown) : parseSummary(markdown);
 }
 
-interface QuoteEntry { explicit: Selection | null; anchors: string[]; depends_on: string[] }
+interface QuoteEntry { explicit: Selection | null; anchors: string[]; unread?: string; depends_on: string[] }
+const unreadOf = (entry: QuoteEntry | undefined): { unread?: string } => (entry?.unread === undefined ? {} : { unread: entry.unread });
 
 export function parseLean(markdown: string): Summary {
   const subjects: Subject[] = [];
@@ -246,10 +247,10 @@ export function parseLean(markdown: string): Summary {
     if (depends !== null) rest = rest.slice(0, depends.index).trim();
     const other = normalize(rest.replace(QUOTE, " "));
     if (entry[1] !== undefined && after !== null) unreadable(id, "a selection token both before and after the id of a quote entry");
-    else if ((after === null && looksLikeToken(rest)) || controlLike(other) || mixedScript(rest) || holdsControl(withoutQuotes(rest)) || nearDependsOn(rest)) unreadable(id, `unreadable item token in a quote entry: ${rest.slice(0, 40)}`);
+    else if ((after === null && looksLikeToken(rest)) || controlLike(other) || mixedScript(rest) || quotesControl(rest) || holdsControl(withoutQuotes(rest)) || nearDependsOn(rest)) unreadable(id, `unreadable item token in a quote entry: ${rest.slice(0, 40)}`);
     if (entries.has(id)) { problems.push({ code: "SELECTION_UNMAPPABLE", id, reason: "duplicate quote entry" }); return; }
     const token = entry[1] ?? after?.[1];
-    entries.set(id, { explicit: token === undefined ? null : selectionOf(token), anchors: [...rest.matchAll(QUOTE)].map((match) => normalize(match[1] ?? "")), depends_on: dependsOn });
+    entries.set(id, { explicit: token === undefined ? null : selectionOf(token), anchors: anchorsOf(rest), ...unreadQuote(rest), depends_on: dependsOn });
   }
 
   const subjectIds = new Set(subjects.map((entry) => entry.id));
@@ -271,19 +272,19 @@ export function parseLean(markdown: string): Summary {
     joined.add(item.id);
     if (entry === undefined) problems.push({ code: "NO_QUOTE_ENTRY", id: item.id, reason: "a readable line with no quote entry" });
     else { item.anchors = entry.anchors; item.depends_on = entry.depends_on; }
-    return { id: item.id, subject: item.subject, explicit: entry?.explicit ?? null, waiting_on: item.track, text: item.text, anchors: item.anchors, depends_on: item.depends_on, line: item.line };
+    return { id: item.id, subject: item.subject, explicit: entry?.explicit ?? null, waiting_on: item.track, text: item.text, anchors: item.anchors, ...unreadOf(entry), depends_on: item.depends_on, line: item.line };
   });
   for (const item of quickItems) {
     const entry = entries.get(item.id);
     joined.add(item.id);
-    if (entry !== undefined) Object.assign(item, { explicit: entry.explicit, anchors: entry.anchors, depends_on: entry.depends_on });
+    if (entry !== undefined) Object.assign(item, { explicit: entry.explicit, anchors: entry.anchors, ...unreadOf(entry), depends_on: entry.depends_on });
   }
   const orphans: Item[] = [];
   for (const [id, entry] of entries) {
     if (joined.has(id)) continue;
     problems.push({ code: "ORPHAN_QUOTE_ENTRY", id, reason: "a quote entry with no readable line" });
     const named = subjectOfId(id);
-    orphans.push({ id, subject: named === "s0" ? null : named, explicit: entry.explicit, waiting_on: false, text: "", anchors: entry.anchors, depends_on: entry.depends_on, line: "" });
+    orphans.push({ id, subject: named === "s0" ? null : named, explicit: entry.explicit, waiting_on: false, text: "", anchors: entry.anchors, ...unreadOf(entry), depends_on: entry.depends_on, line: "" });
   }
 
   const seen = new Set<string>();
