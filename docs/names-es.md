@@ -1,6 +1,6 @@
 # Spanish names for Notion
 
-**Approved by the author on 2026-12-24, with one row pending (row 36).** They answered part 1 by striking out, in each row, the option they didn't want. The other names in this file follow from those choices. It covers all 513 labels of `notion/manifest.json` at template 0034. CC-694 puts the names in the manifest, CC-688 the glossary's words in `src/text/words.ts`, and CC-703 part 4 in the template's list. CC-702 then deletes this file.
+**Approved by the author on 2026-12-24.** They answered part 1 by striking out, in each row, the option they didn't want. The other names in this file follow from those choices. It covers all 513 labels of `notion/manifest.json` at template 0034. CC-694 puts the names in the manifest, CC-688 the glossary's words in `src/text/words.ts`, and CC-703 part 4 in the template's list. CC-702 then deletes this file.
 
 ## 1. The 36 choices that matter most
 
