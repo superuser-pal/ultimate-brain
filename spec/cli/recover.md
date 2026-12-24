@@ -6,6 +6,8 @@ Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4
 brain recover
 ```
 
+**Language** ([language.md](../language.md)): the result and every `RECOVERY_NEEDED` message are in the brain's language; `outcome` and each path's `reason` stay English. A place in Git that has no path (the staging area, the last commit) is named in the brain's language, in `details.paths` too.
+
 Finishes or rolls back each interrupted journaled write, oldest first, and puts back what a failed write couldn't (§5.24.1). **It undoes only what it can prove the interrupted write left, it checks everything before it changes anything, and it says `restored` only after it has read the result back.** Anything else stays as it is, with the journal, and the answer is `RECOVERY_NEEDED`.
 
 **The journal.** `_journal/<op>.json` is `{ op, written, entries }`, written before the first file. Each entry is `{ path, hash, new, removed }`:
