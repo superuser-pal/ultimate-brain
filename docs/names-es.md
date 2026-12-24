@@ -41,7 +41,7 @@
 | 33 | Gone quiet | **Sin movimiento** | Estancados | Neutral: the project may be fine. |
 | 34 | Which minutes need review? | **¿Qué reuniones faltan por revisar?** | ¿Qué minutas faltan por revisar? | "Minuta" is Latin American and "acta" is formal. Naming the meeting avoids both. |
 | 35 | What am I working toward? | **¿Hacia dónde voy?** | ¿Qué objetivos persigo? | Short and natural. |
-| 36 | What did the brain take in? | **PENDING:** ¿Qué ha procesado el cerebro? | ¿Qué incorporó el cerebro? | The author chose "¿Qué ha incorporado el cerebro?" here and "procesar" in row 9. Until they say which verb wins, this uses row 9's verb with this row's tense. The answer also decides ¿Qué ha procesado el cerebro esta semana? |
+| 36 | What did the brain take in? | **¿Qué ha procesado el cerebro?** | ¿Qué incorporó el cerebro? | The author chose "¿Qué ha incorporado el cerebro?" here and "procesar" in row 9. Asked which verb wins, they answered "procesado is ok" (2026-12-24). ¿Qué ha procesado el cerebro esta semana? follows it. |
 
 ## 2. Glossary for every translator
 

@@ -74,7 +74,7 @@ You say so. `notion.shared` in `brain.json` is `true` or `false`, from one quest
 ### 10. Spanish search
 - **The question decides the language,** not the notes or a setting. An English question gives exactly today's results.
 - **What 90% counts (0144 §7):** the Spanish cases mirrored from the English ones, the same gate English has. A set written blind is reported beside it and gates nothing. The prototype reached 58 of 60 on the first and 34 of 40 on the second, where today's code also finds 34. CC-706 works on distant synonyms first, and nothing claims 90% for questions in general.
-- **PENDING the author's answer:** an English question doesn't look for Spanish words in 0.24.0. Example: "What discount did Harlow get?" misses a note that says "descuento".
+- **An English question doesn't look for Spanish words in 0.24.0** (the author, 2026-12-24: "leave english search out"). Example: "What discount did Harlow get?" misses a note that says "descuento".
 
 ## Where each rule of 0106 §5 went
 
