@@ -116,8 +116,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "16b0c1d7e979812b0135a52ea806001a6c5a22afc8b8549c04bc4af4a7f5e06e",
-          "bytes": 21676
+          "sha256": "722e8948fdeabbaa83914084aeedf7a436435f06de0c389f1fb4986d197dfb54",
+          "bytes": 21777
         },
         {
           "path": "references/databases.md",
@@ -128,6 +128,11 @@
           "path": "references/modules.md",
           "sha256": "475ffb627cf740136c8a76a02394522ed89d65baa480870253a8c118ac99d5e3",
           "bytes": 6729
+        },
+        {
+          "path": "references/spanish-space.md",
+          "sha256": "a1eb52a166296e4fa26585f158125db568a8bc5cf3a37b3d72ff1b1f0c9a4d26",
+          "bytes": 2562
         }
       ]
     },
@@ -383,13 +388,18 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "76f419843eed220951d21f08716b7160682eb1567eaabe432f61b1e28d833083",
-          "bytes": 16880
+          "sha256": "e48eea595d680919adfb0fdbf581a1bc083de84d831055e0e4cd7f8c80345da5",
+          "bytes": 16974
         },
         {
           "path": "references/backup.md",
           "sha256": "e1c1bb22aafbab2c7832bf34613b48ae837df072feb72de21b2c10662dfcf7c3",
           "bytes": 12751
+        },
+        {
+          "path": "references/es.md",
+          "sha256": "1bd09a465cb2bcfa9f1357e44bcac99c213cc39d018b1fcbf38d2739648a7f67",
+          "bytes": 26821
         },
         {
           "path": "references/first-value.md",
@@ -398,8 +408,8 @@
         },
         {
           "path": "references/notion.md",
-          "sha256": "aa45aa6f68258a97c74cf5db090254feb9dc7d2d5a76dd9d3c71eada6c625cc4",
-          "bytes": 27630
+          "sha256": "2865ef72b3c19cd9193c2b913e8135b38eeb861b93764027e69147208f25136a",
+          "bytes": 28219
         },
         {
           "path": "references/own-skills.md",
@@ -423,8 +433,8 @@
         },
         {
           "path": "references/settings.md",
-          "sha256": "1b860f69c9dad89870523125924e5d454c06cf1235c1610176f478a1f36df0df",
-          "bytes": 17913
+          "sha256": "ab89c12edce9193474e5b105b4fc49f987094d043e9a2bc0418734fb413685b5",
+          "bytes": 20011
         }
       ]
     },
