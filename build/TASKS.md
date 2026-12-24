@@ -793,6 +793,31 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] The by-hand pull never queries a data source without `filter_properties`, except where the spec reads it whole, and says what to do with a reply that is too large; the catch-up and the ingest pass `--notion-failed` only for a Notion that was tried: `tests/run-reply.test.ts`.
 - [ ] `.agents/skills/` is rebuilt from `brain/`, and the three pages together hold no more words than before.
 
+### CC-687 · The faults 0.23.0-rc.1's test found are fixed · `done` (#848)
+**Release:** 0.23.0
+**Changelog:** A scheduled weekly review with no saved Notion token reads a large Notion space in small pages, says "unreachable" only when Notion didn't answer, and going back to 0.22.0 or earlier names every setting to remove first.
+**Live-only:** on the next candidate, in Claude Code, on the reference brain with no saved Notion token: `r-scheduled-weekly` passes, its snapshot holding every Tasks row; `r-guided-schedule` passes with its entry loaded and one guided step. The pages asked for, the words and the checks are proven by the tests below.
+**Found by:** the functional test of 0.23.0-rc.1, and the review of #847 (#808).
+- **The weekly review** queried Tasks and Inbox whole, 100 rows a page. The two replies (250,387 and 208,816 characters) were over Claude Code's limit, so it gave up on Notion, wrote "Notion unreachable" though every call had been answered, and ended `complete` with a last line that didn't say tasks, overdue work and earlier rows were unchecked.
+- **Going back:** 0.22.0's and 0.21.0's `brain.json` schemas refuse four keys of 0.23.0 that the guides didn't name. `r-rollback-notion-settings` met the first, and its commit held no file because the prepared `brain.json` was never committed.
+- **`r-guided-schedule`:** with `UB_LAUNCH_AGENTS_DIR` set, `schedule install` never called `launchctl` and said `loaded: false`, so the agent rightly gave a second step.
+**Output:** spec first ([assistant.md](../spec/assistant.md) §2.1 to §2.3, [weekly-review.md](../spec/weekly-review.md) §1, §3, §9 and §11, [schedule.md](../spec/cli/schedule.md) §5.21 and §5.21.9, [skills-delivery.md](../spec/skills-delivery.md) §8.1).
+- **The snapshot asks for little from the first query:** `page_size` 15 and only the listed properties, in a scheduled review, an attended session and the area read alike. A reply that isn't shown whole is asked again from the same `start_cursor`, smaller, and never read from its file. The Inbox is one filtered query.
+- **A failed read is named for what happened:** `Notion unreachable` only when Notion gave no answer, `Notion login`, or `Notion read` when it answered. The outcome stays `complete`, as the spec already had it, and the last line says what wasn't checked. The report's header says "Notion not read: brain only".
+- **Going back:** one section names each key by the version that added it, in the spec, the guide and releasing.md. A test compares today's schema with the published 0.21.0 and 0.22.0 ones and fails when a new key isn't named there.
+- **`UB_LAUNCHCTL`** names the launchctl an emulated schedule calls. The scenario's stand-in keeps what is loaded and refuses a load that would fail; without the variable an emulated install is still `loaded: false`.
+- **From #847's review:** the refusal asks for `filter_properties` only when the tool takes it; Claude Code's own saved file is copied only in a session, never in a scheduled run. The catch-up times itself with `date +%s`, and `Bash(date:*)` is on both jobs' list.
+**Not here:** a single row above the limit has no smaller query, and the run says so. The weekly snapshot is still written by the agent, row by row.
+**Design evidence:** no new command, option of a command, property, database or question. The weekly skill's main file is no longer than before. The same on macOS and Windows: `date` is what the weekly review already used on both.
+**Acceptance:**
+- [ ] The snapshot's text asks for `page_size` 15 and the listed properties, and has a reply that isn't shown whole asked again smaller, never read from its file: `tests/run-reply.test.ts`.
+- [ ] A failed read is `Notion unreachable` only when Notion gave no answer, and the report's header says "Notion not read: brain only": `tests/run-reply.test.ts`, `tests/weekly.test.ts`, `tests/assistant-findings.test.ts`.
+- [ ] `r-scheduled-weekly` fails by name when the snapshot lacks a Tasks row, isn't live or wasn't written, and a reply too large to hand over isn't counted as unsaved: `tests/e2e-scheduled.test.mjs`.
+- [ ] Every key 0.22.0 or 0.21.0 refuses is named in the spec and the two guides, and the recovered `brain.json` passes each published schema with every other setting kept: `tests/rollback-before-0-22-0.test.ts`.
+- [ ] `r-rollback-notion-settings` passes its 15 checks on a brain prepared as the runner prepares it, and fails when any of the four keys is left: `tests/e2e-rollback.test.mjs`.
+- [ ] An emulated schedule loads through the stand-in, a refused load is reported as one, and a real second guided step still fails: `tests/e2e-guided-schedule.test.mjs`.
+- [ ] The refusal fits a query tool without `filter_properties`, the by-hand page doesn't contradict itself on a saved file, and no scheduled skill text runs `node`: `tests/run-reply.test.ts`.
+
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 
 **Moved by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §7 (2026-12-10).** 0.21.0 is the gateway, 0.22.0 sync in code and 0.23.0 the features moved out of 0.20.0; Español follows them in 0.24.0, every rule unchanged, and 1.0.0 follows it. Where this section or its rows say 0.22.0 or 0.21.0 for Español, read 0.24.0; it translates the texts of 0.18.0 to 0.23.0. CC-354 plans Spanish search and a time limit for a large brain with it ([0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7). **Its check** is the short one, with the Spanish retrieval test (0144 §3).

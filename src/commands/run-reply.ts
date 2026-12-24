@@ -16,7 +16,7 @@ const REPLY_NAME = /^[a-z_]+(?:\.[a-z0-9-]+)?\.[1-9]\d*\.json$/;
 
 const REPLACED_AS_TOO_LARGE = /^[^\n]*\bexceeds maximum allowed tokens\b/;
 const SAVE_OR_STOP = "Save it as brain-sync step 3 says, or stop the pull and say so in the run's report.";
-const ASK_FOR_LESS = "Send the same query again with filter_properties (none on a Ready query), the same start_cursor and a smaller page_size (15, then fewer), and follow next_cursor. If one row alone is too large, stop the pull and say so in the run's report.";
+const ASK_FOR_LESS = "Send the same query again with the same start_cursor and a smaller page_size (15, then fewer), and with filter_properties when the tool takes it (none on a Ready query), then follow next_cursor. If one row alone is too large, stop the pull and say so in the run's report.";
 
 function notSaved(reason: string, next = SAVE_OR_STOP): BrainError {
   return new BrainError("REPLY_NOT_SAVED", `This Notion reply was not saved: ${reason}. ${next}`);

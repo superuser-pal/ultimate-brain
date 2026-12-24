@@ -497,7 +497,7 @@ test("brain only: Notion signals are skipped, statuses come from notion_fields, 
   assert.deepEqual(data.findings[0].recommendations, []);
   assert.deepEqual(data.findings[0].status_offers, []);
   assert.deepEqual(data.findings[1].recommendations.map((r: { action: string }) => r.action), ["set_area_domain"]);
-  assert.equal(data.report.split("\n")[1], "Notion unreachable: brain only. Statuses as of 20 Oct 2026; tasks not checked. Repo site not read: gh is not logged in.");
+  assert.equal(data.report.split("\n")[1], "Notion not read: brain only. Statuses as of 20 Oct 2026; tasks not checked. Repo site not read: gh is not logged in.");
   assert.match(data.report, /1\. Stalled · Signage \(project\) · nothing done or mentioned for 30 days \(last: project note Signage, 7 Oct\)\n {3}no change I can make here: skip it, or say what to do\n/);
 });
 
