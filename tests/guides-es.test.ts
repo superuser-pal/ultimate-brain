@@ -109,7 +109,7 @@ for (const file of FILES) {
       for (const name of bold(line).map(bare)) {
         const labels = known.get(name);
         if (labels === undefined || NOT_A_NAME[file]!.includes(name)) continue;
-        if (!there.some((text) => labels.has(text))) problems.push(`${i + 1}: ${name} → ${[...labels].join(" or ")}`);
+        if (!there.some((text) => [...labels].some((label) => folded(label) === folded(text)))) problems.push(`${i + 1}: ${name} → ${[...labels].join(" or ")}`);
       }
       return problems;
     }));

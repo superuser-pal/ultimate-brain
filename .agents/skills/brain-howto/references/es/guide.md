@@ -182,7 +182,7 @@ Un cambio que rechazaste puede volver si una reunión posterior dice otra vez lo
 
 **Un reporte desactualizado** lo dice en su primera línea, en Notion y cuando tu agente lo abre: «Desactualizado: … Actualiza este reporte». Significa que ha cambiado una nota que cita. «No se sabe si está al día; actualiza el reporte para saberlo.» aparece en un reporte anterior a esta comprobación. En los dos casos, actualízalo.
 
-**Un reporte sobre una persona o una organización:** «todo sobre María López», «haz un reporte sobre Acme». Dice quién es, qué acordaron, qué está abierto, qué dijo y cuándo, su último contacto contigo y qué no sabe el cerebro.
+**Un reporte sobre una persona o una organización:** «todo sobre María López», «haz un reporte sobre Acme». Dice quién es, qué quedó acordado, qué está abierto, qué dijo y cuándo, su último contacto contigo y qué no sabe el cerebro.
 
 **¿Qué pasa cuando acepto?** El texto de Notion Brain Assistant vive en Notion hasta que lo aceptas. Haz clic en **Aceptar** cuando el texto sea definitivo. El próximo Ponte al día compara la página con el cerebro, te enseña exactamente qué sustituirá a la versión del cerebro y lo procesa cuando dices que sí. No entra nada mientras siga en la página un desplegable «Revisión propuesta» o «Actualización propuesta», y si editas la página después de hacer clic en Aceptar, vuelve a hacer clic: un cambio hecho en un minuto posterior cancela la aceptación. (Un cambio en el mismo minuto que tu clic, antes de que el Ponte al día lea la página por primera vez, no se puede detectar, así que no toques la página durante ese minuto). Una ejecución programada solo procesa una aceptación que tenga al menos dos minutos. El Ponte al día también puede proponer para un Documento una lista de «Conocimiento relacionado», que se pregunta junto con lo que necesita tu decisión; en un reporte, solo te dice lo que el cerebro sabe y la actualización no recoge.
 
@@ -372,5 +372,234 @@ Responde «sí 2, 3», «1a» para el valor que vale, «más tarde 4», «salta 
 - **«ya está»** termina la sesión: publica lo que cambió y lo dice: «Terminado: 3 cambiados, 1 en espera, 1 saltado, 1 en borrador».
 
 Solo se ejecuta cuando lo pides. Si no hay nada que ordenar, dice «No hay nada que ordenar.» y no escribe nada. El subagente de Ultimate Assistant también lo hace: `claude --agent ultimate-assistant`, y después «ordena el cerebro».
+
+---
+
+## La revisión semanal
+
+Una vez por semana, una fila de la bandeja de entrada sobre tu trabajo y tus notas, **Semana del 9 nov 2026** (Tipo Semanal), con dos partes: **Tu semana** y **Limpieza**. Dile a tu agente «revisión semanal», o haz que se ejecute todos los lunes a las 08:00 (más abajo). Lee en Notion, en ese momento, tus Tareas, Proyectos y Áreas, y también las notas de tu cerebro, y guarda la revisión de cada semana en tu cerebro, en `reports/`, un archivo por semana:
+
+```text
+Semana del 9 nov 2026 · cambios desde el lun 2 nov 08:04 · Notion leído ahora
+Incluye: 14 cambios de 6 reuniones y 3 fuentes.
+
+## Tu semana
+En pocas palabras: el lanzamiento de Harbor pasó a marzo y el presupuesto de Quarry subió a 18 mil; Propuesta de charla no tiene próximo paso.
+
+Lo más importante
+- Decidido: lanzar la aplicación de Harbor en marzo, no en enero (Lanzar la aplicación de Harbor en marzo, 4 nov).
+- Cambiado: el presupuesto de la web de Quarry es de 18 mil, antes 12 mil (Arranque de Quarry, 5 nov) (sin revisar).
+
+Completado esta semana
+- «Enviar las propuestas de logotipo» (Aplicación de Harbor), completada el 6 nov.
+
+Acciones
+- [ ] A1 · Añadir a Propuesta de charla el próximo paso «Escribir el guion de la charla» (sin próximo paso desde el 30 oct)
+- [ ] A2 · Poner en En pausa Reforma de Riverside (nada hecho ni mencionado desde hace 40 días)
+
+Empieza por esto
+1. Enviar el presupuesto de Quarry: la reunión del jueves con el cliente depende de él.
+
+Te espera a ti: 3 decisiones esperan en la sesión: di «qué necesita mi decisión» en Claude Code o Codex.
+
+## Limpieza
+Ya limpio
+- [ ] U1 · Hecho: archivar el borrador «Antigua lista de proveedores» (nunca se revisó, nada lo enlaza, tiene 74 días) · marca para deshacer
+
+Para que marques
+- [ ] C1 · Fusionar «Acme Corp» con «Acme» · recomendado: sí · Ver el cambio
+- [ ] C2 · Mover Web de Quarry a Clientes · recomendado: sí · Ver el cambio
+```
+
+**Tu semana** dice qué pasó (En pocas palabras, como mucho 6 puntos en Lo más importante, cada uno con la nota en la que se apoya y su fecha), qué terminaste, como mucho **5 Acciones** que el cerebro puede hacer por ti (un próximo paso para un proyecto que no lo tiene, el estado de un proyecto, un Documento sobre un tema del que tus reuniones no paran de hablar), qué mirar primero y cuántas decisiones esperan en la sesión.
+
+**Limpieza** tiene dos tipos de puntos:
+- **Ya limpio:** arreglos pequeños y mecánicos que la ejecución hizo por su cuenta, cada uno en su propio cambio, que puedes deshacer: la mitad que faltaba de un enlace que el cerebro mantiene en los dos lados, un enlace a un archivo que se movió, un valor repetido en una lista, dos notas que son copias exactas (nunca dos personas ni dos organizaciones con el mismo nombre) y un borrador que nadie revisó ni enlazó en 60 días, archivado (no se borra nada). «No limpies por tu cuenta» lo desactiva: entonces estos arreglos llegan como puntos para marcar.
+- **Para que marques:** como mucho **10** cambios que el cerebro no tiene tan claros como para hacerlos solo: un dato que parece desactualizado, una regla que convendría añadir a un proyecto, dos notas que parecen duplicadas, un proyecto en un área que no es la suya, una fila sin área que pasaría a la única área a la que apuntan sus proyectos o notas relacionadas. Las filas sin área y sin una única área que sugerir se cuentan en una línea **Por organizar**: dile «dales un lugar» a tu agente, o ponles el área en el espacio **Por organizar**. Cada punto lleva la recomendación del cerebro, un desplegable **Ver el cambio** con el antes y el después, y una línea **Tu nota:**.
+
+**Decides en la fila: marca y después ponla en Listo.** Marca cada Acción y cada punto de la limpieza con el que estés de acuerdo y pon el Estado del cerebro de la fila en **Listo**. El próximo Ponte al día (tuyo o programado) aplica lo marcado. Antes de aplicar cada cosa, comprueba que lo que toca no ha cambiado desde la revisión; si cambió, no la aplica y te lo dice. Lo que dejas sin marcar queda rechazado por ahora, y solo vuelve si algo nuevo lo respalda. Para deshacer algo que limpió la ejecución, marca su línea `U` antes de poner la fila en Listo, o dile a tu agente «deshaz la limpieza U1».
+- **Para cambiar algo antes,** escribe en su línea **Tu nota:** («llama a la tarea “Preparar el guion”», «solo si el cliente firma»). Ese punto espera entonces a un Ponte al día en Claude Code o Codex, que te enseña cómo entiende tu nota y pregunta antes de aplicarlo. Una ejecución programada nunca actúa según lo que escribiste.
+- **¿No te da tiempo a marcar?** Una fila que nunca pones en Listo pasa sus puntos abiertos a la fila de la semana siguiente, una sola vez; la antigua dice dónde fueron.
+- La fila pasa a **Completado** cuando ya no hay nada en ella que espere.
+- **Una casilla marcada merece confianza, pero no es una prueba.** Notion puede decirle al cerebro qué cuenta cambió una fila, no quién estaba detrás: cualquiera que pueda editar tu espacio, la IA de Notion o una aplicación que conectaste podría marcar una casilla o poner la fila en Listo. Si otras personas pueden editar tu espacio, mira qué está marcado antes de poner la fila en Listo, y decide lo que más importa en el chat de tu agente.
+
+**Las demás líneas** de Tu semana son información; ninguna se marca. **Cabos sueltos** cuenta las capturas que siguen en Nuevo y las reuniones sin área que llevan una semana esperando. **Objetivo sin movimiento** nombra un objetivo en el que nada se movió en tres semanas. **Bases de datos en tu espacio** nombra una que el cerebro no conoce, o una que está fuera de un área. **Cuidado del conocimiento** nombra datos a punto de caducar, notas que citan una versión anterior de un documento y notas largas. **Memorias por revisar** es un recuento: di «revisa mis memorias». **Sin mostrar** cuenta las líneas que no cabían. Pregúntale a tu agente por cualquiera de ellas («¿qué más hay en la revisión de esta semana?»).
+
+**«¿Pasó esto antes del …?»** es una Acción sobre algo que pediste al cerebro que siguiera. Marcarla solo hace que tu agente te lo pregunte en el próximo Ponte al día de una sesión: la respuesta son tus palabras.
+
+**Lo que se queda en la sesión.** Una contradicción entre dos notas, la corrección de notas que siguen diciendo un valor antiguo y las preguntas de algo que se procesó se deciden con tu agente («qué necesita mi decisión»): la fila las cuenta en Te espera a ti. La fecha o el estado de una tarea, Descartada incluido, se cambian en la propia tarea, en Notion. En Notion, «Ejecuta Revisión semanal» hace que Notion Brain Assistant lea la fila contigo y te explique cada punto y lo que hay en Ver el cambio, y no decide nada en la fila: nunca marca, ni escribe tus notas, ni la pone en Listo. Para cada tarea que nombra Empieza por esto te ofrece a) Fecha límite → el día que digas, b) Completado, c) Descartada o d) dejarla como está, sin señalar ninguna como sugerencia de la revisión, y aplica lo que elijas solo después de tu respuesta.
+
+**Como mucho 5 Acciones y 10 puntos para marcar, y sin insistir.** El resto espera a la semana siguiente («más de la revisión semanal» lo enseña ahora). Algo que ya se mostró vuelve solo si cambió aquello en lo que se apoya, si pasó su fecha límite, si se retrasó mucho más, o si es una contradicción que sigue abierta en una nota revisada. Lo que rechazaste o saltaste sigue rechazado. Una semana sin nada nuevo no escribe nada: no hay filas vacías.
+
+**Correcciones.** Cuando apruebas un dato corregido (un presupuesto, una fecha, un proyecto que cambió de nombre), la siguiente revisión encuentra las notas que aún dicen el valor antiguo y propone corregirlas juntas, en una sola pregunta en la sesión, con cambios que eliges uno por uno. Las reuniones, las decisiones y las fuentes nunca se cambian: son el registro de lo que pasó. Una línea que no puede resolver se señala para que la aclares, sin cambiarla. «correcciones de la revisión semanal» repasa de una vez todas las comprobaciones que esperan.
+
+**Todos los lunes.** La configuración pregunta si quieres que la revisión semanal se ejecute sola todos los lunes a las 08:00 (y un Ponte al día cada mañana); «revisa mi semana todos los lunes» lo activa más tarde («El cerebro según un horario», más abajo). La fila de cada semana aparece en Notion (si se publica automáticamente; si no, en tu próxima sesión), y tu próxima sesión te avisa: «La revisión de esta semana está preparada: 2 acciones y 2 puntos de limpieza por marcar, 1 ya limpio». Con Claude Code, cada ejecución tiene un tope (3 USD con Sonnet); si se queda sin tiempo, dice qué no comprobó y lo comprueba lo primero la semana siguiente. «Detén la revisión semanal» la quita.
+
+---
+
+## El cerebro según un horario
+
+Hay dos tareas que se pueden ejecutar solas: **Ponte al día**, cada día (a las 07:30 si no eliges otra hora), y la **revisión semanal**, todos los lunes a las 08:00. La configuración pregunta por las dos cuando sale bien tu primera comprobación; más tarde, di «programa mi cerebro» (o «ejecuta Ponte al día todas las mañanas», «dos veces al día», «de lunes a viernes», «revisa mi semana todos los lunes»). Antes de que digas que sí, tu agente te enseña qué lee cada tarea, qué puede escribir, qué no hace nunca, qué puede costar y cómo desactivarla, con las líneas de **Mis reglas** que va a seguir. Pregunta las horas y fija el modelo que usan (Sonnet, si no eliges otro). Las horas se guardan en tu cerebro, así que al instalarlas en otro equipo tienes el mismo horario.
+
+**Usa Claude Code para el horario.** Una ejecución programada en Codex todavía no está lista. Si trabajas con Codex, puedes dejar que Claude Code se ocupe del horario. Un horario que ya tenías con Codex se deja como está.
+
+Desde la versión 0.22.0, una ejecución programada en Codex no empieza si el cerebro no tiene tu token de Notion en ese equipo (**Tu token de Notion**, más abajo): dice «no empezó: en Codex, una ejecución programada lee Notion con tu token», y no deja nada a medias.
+
+**En un Mac y en Windows,** tu equipo las ejecuta mientras tienes la sesión iniciada; la que faltó porque estaba en reposo o apagado se ejecuta unos 15 minutos después de que vuelvas, como mucho. Nada despierta tu equipo. **En otros sistemas** recibes una línea para añadirla con `crontab -e`. El horario funciona en un solo equipo a la vez: para cambiarlo de equipo, di «programa mi cerebro» en el nuevo y «deja de programar el cerebro aquí» en el anterior. Con Claude Code, abre Claude Code una vez en la carpeta de tu cerebro y acepta su pregunta de confianza antes de la primera ejecución.
+
+**Qué hace un Ponte al día programado.** Procesa lo que espera, hasta 10 entradas por ejecución, primero las más antiguas (cámbialo con «sube a 20 el límite por ejecución»), y el resto espera a la siguiente. Aplica lo que marcaste en una fila semanal en Listo; lo que lleva una nota te espera a ti. No decide nada más: lo que procesa espera a que digas que sí, y también tus cambios en Notion a los valores del cerebro. Tu próximo «ponte al día» (o «qué necesita mi decisión») te lo pregunta, con una pregunta por fuente. Lo que escribiste en Qué corregir de un reporte también espera a tu próximo «ponte al día», porque convertir palabras en cambios es un juicio que nadie revisaría. Una reunión o captura que necesita una respuesta se queda donde está (en Listo). Una ejecución sin nada pendiente no escribe nada.
+
+**Qué no puede cambiar una ejecución programada.** Mientras se ejecuta, el cerebro rechaza las órdenes que cambian cómo funciona: sus ajustes, lo que está activado, sus módulos, el horario, sus carpetas enlazadas y su versión. Tampoco escribe memorias ni reglas. Si se encuentra con algo así, te lo deja a ti y lo nombra en su reporte. Antes de empezar guarda lo que cambiaste y no habías guardado, en un commit aparte (con el título en inglés, «Your changes, saved before the catch-up»). Si no puede hacerlo de forma segura, o no puede leer el estado de tu cerebro, no empieza, y dice por qué. Se comprueba después de cada intento, también si se quedó sin tiempo o se detuvo por un error. Mientras sigan sin guardar los archivos que cambió fuera de su lista, no empieza ninguna otra: míralos y después deshaz los cambios, haz commit o di «sáltalo». Al terminar, los archivos que cambió se comparan con la lista que viste cuando dijiste que sí, y cualquier otro archivo aparece en un aviso. Estas comprobaciones frenan errores; no son un candado.
+
+**Una ejecución que faltó** se nombra en tu próxima sesión: «La revisión semanal no se ejecutó el lun 7 dic a las 08:00: di “revisión semanal” para hacerlo ahora, o “sáltalo”». Si faltó varias veces, se ejecuta una sola vez, no una por cada una. Una ejecución que no encontró nada que hacer no cuenta como faltada.
+
+**Una ejecución que se cortó** (se quedó sin tiempo, se detuvo por un error o la detuvieron, no pudo conectar con Notion o dejó sin confirmar un cambio en Notion) se intenta una vez más, más o menos una hora después, si antes no le toca otra vez a esa misma tarea. No se repite la que te necesita a ti, como una que no pudo iniciar sesión. Si el segundo intento también falla, espera a su próxima hora.
+
+**Páusalo** cuando no estés: «pausa mi horario hasta el 5 de enero», y después «reanuda mi horario» si vuelves antes. Lo que tocaba durante la pausa no se recupera más tarde.
+
+**Que no se cierre la sesión.** El inicio de sesión de Claude caduca al cabo de un tiempo, y una ejecución programada no puede renovarlo. Tu agente te ofrece uno que dura un año, en un solo paso: en una terminal tuya, no en el chat, ve a la carpeta de tu cerebro y ejecuta `brain schedule sign-in`. Se abre tu navegador; aprueba el acceso, y no hay nada que copiar. Se guarda en el almacén de contraseñas de tu equipo (el Llavero en un Mac, el Administrador de credenciales en Windows). Nunca lo pegues en un chat. Cuando pase el año, ejecútalo otra vez. `brain schedule token remove` lo quita.
+
+**Comprueba que funciona.** Después de cada instalación, tu agente hace una prueba con el programador de tareas de tu equipo: la sesión iniciada, las herramientas permitidas, Notion y la copia de seguridad accesibles, sin cambiar nada. Luego te enseña una lista: este equipo, el inicio de sesión, Notion y el día y la hora de la próxima ejecución, cada cosa hecha o por hacer. Di «prueba mi horario» cuando quieras.
+
+**Ten tu cerebro en una carpeta normal,** como `~/brain`, no en una temporal: ahí, Claude Code puede no cargar tus reglas.
+
+**Dónde ver lo que hizo.**
+- Tu próximo **«ponte al día»** empieza con una línea: «Desde la última vez: 4 ejecuciones programadas, 6 entradas procesadas, 1 saltada, 3 decisiones te esperan, 1 falló: inicio de sesión en Notion». También avisa «Se acumulan entradas sin procesar» cuando tres ejecuciones seguidas dejaron entradas pendientes: ejecútalo más a menudo o sube el límite.
+- Con **Reportes** activado y la publicación en **automática**, una ejecución que te necesita o que falló añade además una fila a la bandeja de entrada, de Tipo Ponte al día («Ponte al día 29 oct: 2 procesadas, 1 te necesita»). Una que salió bien no añade nada.
+- Con la publicación en **preguntar** (lo habitual), una ejecución programada guarda tu cerebro y hace la copia de seguridad (o te lo recuerda), pero no publica nada en Notion, así que la fila semanal también espera a tu próxima sesión; publica tu próximo Ponte al día. Di «publica automáticamente» para cambiarlo.
+- Lo que escribe cada ejecución se guarda en tu equipo: en un Mac, en `~/Library/Logs/ultimate-brain/`; en Windows, en `%LOCALAPPDATA%\ultimate-brain\logs\`.
+
+**¿Qué cambió la última ejecución?** Pregúntalo, o nombra una ejecución. Tu agente enumera las notas que cambió la ejecución programada, las páginas de Notion que escribió, las preguntas que dejó, lo que no procesó y por qué, y cómo deshacer cada cambio, cosa que hace si dices que sí. Si una nota volvió a cambiar después, te toca mirarla a ti; el cerebro no deshace una página de Notion (el historial de la página tiene la versión anterior). De una nota que excluiste solo se muestran su tipo y su identificador. No escribe nada.
+
+**Consultarlo o detenerlo:** «¿qué está programado?» o «¿qué se ejecuta solo?» enumera las tareas y lo que puede hacer cada una, «detén el Ponte al día programado» o «detén la revisión semanal» quita una, y si las pides otra vez con otras horas, se sustituyen. Si caduca el inicio de sesión de tu agente en Notion, las ejecuciones programadas no pueden leer Notion: aparece como un fallo en el resumen, y se arregla iniciando sesión otra vez.
+
+---
+
+## Fábricas
+
+Una **fábrica** es una carpeta de trabajo donde los agentes construyen: un repo que enlazaste o cualquier otra carpeta que conectaste. Con el módulo **Fábricas** activado, cada una es una fila en Notion con su Área, los Proyectos a los que sirve, las tareas que quieres que se hagan ahí y una vista general de lo que se está construyendo. El módulo está desactivado hasta que enlazas tu primer repo o conectas tu primera carpeta, y entonces se ofrece una vez. Más tarde, di «activa las fábricas»: cada repo que ya estaba enlazado recibe su fila.
+
+**Enlazar un repo.** «enlaza el repo de ~/code/acme-api». Debajo del contenido completo del kit, el agente te hace una sola pregunta, y respondes por partes:
+
+```text
+1. Enlazar acme-api: el cerebro lee los archivos nombrados arriba y escribe ahí brain-kit.json.
+2. Mostrarlo en Notion: activar Fábricas. Cada carpeta enlazada recibe una fila con tus tareas para ella y una vista general de lo que se está construyendo.
+3. Conectar su trabajo: las sesiones en acme-api empiezan por las tareas que escribes para él. Nivel: Solo tareas. Tipo de trabajo: Software. Estados: Por hacer, En curso, En espera, Completado, Descartada. También escribe ahí .brain, un bloque en AGENTS.md y las habilidades del cerebro.
+Responde: todo / 1 / 1, 2 / no
+```
+
+La parte 2 solo se pregunta la primera vez, y la parte 3 la necesita. Un repo que ya enlazaste se puede conectar más tarde: di «conecta acme-api» en la carpeta de tu cerebro. Para conectar hace falta el módulo Tareas, con una propiedad Fábrica en tus tareas (el agente se ofrece a añadirla si usas una base de datos de tareas propia).
+
+**Conectar cualquier otra carpeta.** En una sesión en esa carpeta, «conecta este trabajo con Notion». El agente pregunta por su Área, los Proyectos a los que sirve y sus archivos de plan, y la conecta cuando dices que sí. Nada se conecta solo, y la carpeta del propio cerebro nunca es una fábrica.
+
+**La fila.** Su nombre, su Área y sus Proyectos se cambian desde el enlace, en una sesión («cambia lo que el cerebro lee en acme-api»); lo que edites en la fila nunca se lee, y una fila que crees a mano nunca se procesa. Una fábrica tiene una sola Área y los Proyectos que hagan falta, y un proyecto puede tener varias fábricas. **Flujo de trabajo** es tuyo: Estándar pausa el trabajo de sus sesiones con Notion, y Conectado lo reanuda. El tipo de trabajo y el nivel de registro se eligen en la sesión: «registra también los planes». «muestra mis fábricas» las enumera.
+
+**Lo que quieres que se haga.** Añade una **Tarea** y elige su **Fábrica**, y también un Proyecto si quieres: *Acelerar el inicio de sesión*, Fábrica *acme-api*. Que sean pocas y generales. Algún día y Por hacer son lo pendiente; después vienen En curso y Completado, y todo se ve en el tablero de la página de la fábrica. Solo está en tus listas de Hoy si le pones fecha límite. **El plan detallado se queda en la carpeta:** sus puntos nunca se copian a Notion, y su estado no se sincroniza.
+
+**Cómo empieza una sesión.** Abre Claude Code o Codex en la carpeta de una fábrica conectada:
+- **Sin una petición,** el agente enumera las tareas de la fábrica que están en En curso y Por hacer y pregunta a cuál te refieres, antes de planificar nada.
+- **Con una petición,** solo se detiene si podría ser una de esas tareas: «Esto se parece a tu tarea *Acelerar el inicio de sesión*. ¿Es esa?» Si no, hace lo que pediste.
+- **Una tarea:** propone cómo la haría y la construye cuando dices que sí. Lo acordado se guarda, así que una sesión posterior sigue desde ahí, y dos sesiones no pueden tomar la misma tarea. La tarea aparece en En curso y después en Completado, cuando la aceptas o cuando su PR está fusionado y se cumple todo lo acordado. Si pones tú un estado en Notion, manda el tuyo.
+- **Trabajo sin tarea:** se hace, y al cerrar el agente te ofrece crear una tarea para que aparezca en la fábrica. También te ofrece el trabajo que descubrió por el camino, y solo lo añade si dices que sí.
+- **Sin conexión con Notion:** lo dice y trabaja con lo que pediste; la siguiente sesión pone Notion al día.
+
+**La vista general** abre la página de la fábrica:
+
+```text
+Datos del 23 nov 2026, 18:40 · de la última sesión
+Plan: Acelerar el inicio de sesión y después abrir la API a los socios. Está en TASKS.md, docs/roadmap.md.
+En curso ahora: Acelerar el inicio de sesión
+Siguiente: Claves para socios; Límites de uso; Registro de auditoría; Sitio de documentación
+Completado hace poco: Páginas de error (20 nov)
+12 completadas · 5 abiertas (1 en curso, 4 por hacer) · 71%
+```
+
+**Está tan al día como la última sesión o el último Ponte al día,** y «Datos del» dice cuál fue. Una sesión la escribe al cerrar; un Ponte al día la escribe cuando cambian la carpeta o las tareas, así que una sesión que terminó sin cerrar la deja, como mucho, un Ponte al día por detrás. Uno programado solo la escribe si se publica automáticamente. De un repo lee el último commit, nunca los cambios sin confirmar; de otra carpeta, los archivos de plan que nombraste y ninguno más. No la edites: el cerebro nunca la lee de vuelta. Cuando dice «Plan: no encontrado», di dónde está el plan en una sesión en esa carpeta. Con Fábricas activado, sustituye al desplegable **Tareas del repo · acme-api**.
+
+**Desenlazar, terminar, desactivar.** «desenlaza acme-api» deja de leer el repo y archiva su fila; sus tareas, su última vista general y lo que aprendió el cerebro se quedan. «termina el flujo de trabajo» acaba con la conexión; si la carpeta no es un repo enlazado, se archiva también. «desactiva las fábricas» no borra nada: las filas, las tareas y las vistas generales se quedan como están, las sesiones trabajan solo en tu equipo y los desplegables Tareas del repo vuelven en el próximo Ponte al día.
+
+**El trabajo que ya estaba conectado a un proyecto o un área** sigue ahí, con el Flujo de trabajo de la fábrica vacío, hasta que digas «mueve el trabajo de acme-api a su fábrica». Nada vuelve atrás.
+
+**En Codex,** su entorno aislado puede negarse a guardar en el cerebro desde otra carpeta: aprueba el comando, o añade la carpeta del cerebro a las carpetas en las que Codex puede escribir. Todo lo demás es igual en Claude Code y en Codex, en un Mac y en Windows.
+
+---
+
+## Proyectos en otras carpetas
+
+Tu trabajo suele estar fuera del cerebro: un repo de software, o una carpeta con los documentos de un taller. Hay dos maneras de unirlo al cerebro, y eliges cada una por separado: enlazar permite que el cerebro lea un repo, y conectar lleva a Notion el trabajo de una carpeta. Con el módulo Fábricas activado, cada una de esas carpetas es una fábrica (arriba).
+
+**Los repos enlazados** dan al cerebro lo que sabe un repo. Di «enlaza el repo de ~/code/acme-api». El agente lee el repo y propone un **kit de enlace**, un archivo pequeño, `brain-kit.json`, que queda en el repo y dice:
+- qué lee el cerebro (registros de decisiones, documentación) y qué no lee nunca (los archivos `.env`, los secretos, las carpetas de clientes), aunque coincidan con un patrón;
+- dónde están las tareas del repo: **en el repo** (una lista en `TASKS.md`, o las incidencias de GitHub o GitLab) o **en Notion**, mediante un flujo de trabajo conectado;
+- cómo se trabaja ahí, en una o dos frases;
+- sus archivos de plan, que lee la vista general de una fábrica;
+- su Área, y los Proyectos a los que sirve, en esa área o en otra.
+
+Ves el archivo completo antes de que se escriba, y el agente lo escribe solo si dices que sí, y otra vez en cada cambio posterior. El kit es el único archivo que el cerebro escribe en un repo enlazado, aparte del enlace de vuelta, si lo aceptas, y de `.brain-workflow.json`, cuando su trabajo está conectado; el commit de esos archivos lo haces tú. El enlace de vuelta permite que el repo lea el cerebro: añade `.brain`, un bloque en AGENTS.md y las habilidades brain-query, brain-workflow y brain-workflow-adopt. Viene al conectar el trabajo (el mensaje de «Fábricas»); si no quisiste las fábricas, el agente lo pregunta una vez aparte. Pide solo eso cuando quieras: «deja que acme-api lea también el cerebro».
+
+Con Fábricas desactivado, y las tareas en el repo, la página del proyecto o del área recibe un desplegable **Tareas del repo · acme-api**: un recuento de solo lectura de las tareas completadas, abiertas y en espera, con la lista de las abiertas. No cambia nada en el repo. «revisa mis repos enlazados» encuentra un repo que se movió, un kit que cambió, un patrón que no coincide con nada o un recuento desactualizado, cada uno con su arreglo. «desenlaza acme-api» deja de leerlo; lo que el cerebro ya aprendió de él se queda. «crea un repo nuevo para <proyecto>» hace uno a partir de una base sencilla (README, AGENTS.md, decisions/, docs/, `TASKS.md`), con su kit, cuando dices que sí.
+
+**El trabajo conectado** lleva a Notion las tareas de una carpeta. Nada se conecta solo: el seguimiento es **estándar** (las incidencias o la lista de la propia carpeta, sin necesidad de cerebro ni de Notion) hasta que dices «conecta este trabajo con Notion» en esa carpeta. El agente pregunta solo lo que falta:
+- la **Fábrica** de la carpeta, que se ofrece primero («Fábricas», arriba), o, con Fábricas desactivado, si dices que no o si lo pides así, el **Proyecto o Área** que ya existe y al que pertenece el trabajo;
+- el **tipo de trabajo**: Software (está para revisar cuando pasan las comprobaciones y hay un PR abierto; está completado cuando se fusiona y se cumplen sus criterios) o General (está para aprobar cuando se cumplen sus criterios; está completado cuando lo aceptas);
+- el **nivel de registro**, que dice qué llega a Notion además de las tareas: **Solo tareas**, **Tareas + resultados finales** (lo que se sugiere: los resultados finales cuando los apruebas), **Registro completo** (también briefs, planes, especificaciones y decisiones) o **Personalizado**. Los borradores y los registros se quedan en tu equipo si no dices «publica esto»; «deja esto solo en mi equipo» retiene uno concreto.
+
+Estos ajustes son las propiedades **Flujo de trabajo**, **Tipo de trabajo**, **Nivel de registro** y **Qué registrar** del proyecto o del área: cámbialas ahí cuando quieras, y se aplican al trabajo que venga. En la fila de una fábrica solo está Flujo de trabajo; lo demás dilo en una sesión. Poner **Flujo de trabajo** en Estándar pausa la conexión; en Conectado la reanuda.
+
+Un proyecto que ya tiene un plan, incidencias o tareas en Notion se **adopta**: di «adopta este proyecto». El agente te enseña una sola vista previa (qué va a crear, qué se queda donde está, a qué estado corresponde cada uno, qué pasa con los originales y qué reglas del proyecto chocan) y la aplica solo si dices que sí. El trabajo terminado se queda en el plan si no pides otra cosa. El archivo del plan nunca se edita, las incidencias se conservan salvo que elijas marcarlas como transferidas, y si vuelves a adoptar el proyecto, no se crea nada dos veces. En una fábrica solo se adoptan las tareas de Notion: su plan y sus incidencias se quedan en su carpeta.
+
+Mientras trabajas, el estado de cada tarea es el de Notion: manda lo que pongas ahí. Cada página de tarea tiene un desplegable **Registro de trabajo** (alcance, criterios de aceptación, avances recientes), y la página del proyecto o del área, un desplegable **Flujo de trabajo** con un resumen con fecha: lo completado, lo abierto y lo que espera, lo que aún no está en Notion y lo que te necesita (una fábrica tiene en su lugar la vista general, y el resto lo dice el reporte de su sesión). Si Notion no funciona o falla una escritura, el trabajo se conserva y se reintenta en la siguiente sesión sin crear otra tarea; hasta entonces, el resumen dice «aún sin pasar a Notion». «termina el flujo de trabajo» lo detiene para siempre; el historial se queda en el cerebro.
+
+---
+
+## Cómo te habla el cerebro
+
+Tu agente sigue el **estilo de respuesta** que elijas: cuánto explica, qué largo tienen sus respuestas y qué va primero. La configuración lo pregunta una vez, en la pantalla de ajustes («Cómo te habla el cerebro»), y lo cambias cuando quieras con solo decirlo.
+
+- **Estándar** (lo habitual) es como habla el agente de fábrica: explica una vez cada término nuevo, da respuestas de longitud normal y pone el contexto antes de la respuesta.
+- **Sencillo:** palabras corrientes, sin jerga (si hace falta un término, viene con un ejemplo corto), respuestas breves (como mucho cinco puntos cada vez; di «más» para ver el resto) y, en la primera línea, la respuesta o la siguiente acción, con el punto en el que estás («paso 3 de 5») si el trabajo tiene varios pasos.
+- **Personalizado:** eliges cada una de las tres cosas por separado. «Respuestas más cortas» sobre Sencillo conserva el resto de Sencillo.
+
+Di «háblame más sencillo», «respuestas más cortas», «más detalle», «sin jerga», «ve al grano» o «vuelve a lo normal» para Estándar. El agente lo guarda en los ajustes de tu cerebro, dice en una línea qué cambió y responde así desde la siguiente respuesta. Las carpetas que enlazaste lo siguen la próxima vez que ejecutas `brain link` en ellas; un proyecto enlazado que está registrado en el cerebro también lo sigue en el próximo `brain upgrade`. Pídelo en una sesión en la carpeta de tu cerebro: una carpeta enlazada lee el cerebro, pero no lo cambia.
+
+El estilo afecta a lo que el agente te dice con sus propias palabras. Los reportes y resúmenes que produce un comando se muestran como son. Hay reglas que valen con cualquier estilo: nada de «¡Qué buena pregunta!» ni «Avísame si…», un error viene con su causa y su arreglo, y una respuesta que deja algo pendiente termina con la única acción que sigue.
+
+---
+
+## Tu idioma
+
+El cerebro habla inglés o español: lo que te dice tu agente, los mensajes del programa, los reportes y los resúmenes. Hay tres idiomas, y cada uno va por su lado:
+
+| Idioma | De dónde sale | ¿Se puede cambiar? |
+|---|---|---|
+| **El idioma en el que se te habla** | Inglés, si no eliges español | Cuando quieras: «háblame en español», «háblame en inglés» |
+| **Los nombres de tu espacio de Notion** (bases de datos, propiedades, opciones, vistas) | El idioma en el que se hizo el espacio | No: cada espacio conserva el suyo |
+| **El idioma en el que se escriben tus notas** | La línea `Language:` del `AGENTS.md` de tu cerebro, desde la configuración | Cuando quieras: díselo a tu agente. Las notas que ya tienes se quedan como están |
+
+**Después de cambiar el primero,** cada resumen cambia la próxima vez que se escribe. Los reportes guardados, las filas semanales que ya decidiste y tus notas se quedan como estaban. El ajuste es un solo comando, `brain config set settings.language es` (o `en`), que también puedes ejecutar tú en la carpeta de tu cerebro. Una carpeta enlazada lo sigue la próxima vez que ejecutas `brain link` en ella.
+
+**Puedes escribir en cualquiera de los dos.** Tu agente entiende una petición en ambos idiomas, y las palabras que dejan algo fuera del cerebro funcionan en los dos, hayas elegido el que hayas elegido: **Solo la reunión** y **Meeting only**.
+
+**Un espacio en inglés con respuestas en español funciona,** y también al revés: se te habla en un idioma, y los nombres de Notion siguen en el otro. Esta guía usa los nombres de un espacio hecho en español. Si el tuyo se hizo en inglés, estos son los que más vas a encontrar:
+
+| En un espacio en inglés | En un espacio en español |
+|---|---|
+| Brain Status: New, Ready, Done, Skipped | Estado del cerebro: Nuevo, Listo, Completado, Omitido |
+| Home, Inbox, Sort | Inicio, Bandeja de entrada, Por organizar |
+| Meetings, Projects, Areas, Domains | Reuniones, Proyectos, Áreas, Dominios |
+| Goals, Key Results, Tasks | Objetivos, Resultados clave, Tareas |
+| Documents, People, Orgs, Factories | Documentos, Personas, Organizaciones, Fábricas |
+| Task status: To Do, Doing, Waiting On, Someday, Done, Won't Do | Por hacer, En curso, En espera, Algún día, Completado, Descartada |
+| Lifecycle: Draft, Reviewed, Disputed, Archived | Ciclo de vida: Borrador, Revisado, En duda, Archivado |
+| Project brief, Area brain brief, Decision log | Resumen del proyecto, Resumen del área, Registro de decisiones |
+
+**Lo que solo está en inglés:** el [README](https://github.com/superuser-pal/ultimate-brain#readme) del proyecto y su [guía de instalación](https://github.com/superuser-pal/ultimate-brain/blob/main/docs/setup.md), hasta la versión 0.25.0; y los comandos, su ayuda y sus errores técnicos, que tu agente te explica.
+
+**Volver a una versión anterior a la 0.24.0.** Las versiones más antiguas no pueden leer estos ajustes, así que quítalos antes, con la versión que tienes ahora, en la carpeta de tu cerebro:
+1. Ejecuta `brain config unset settings.language`.
+2. Ejecuta `brain config get notion`. Si muestra `"language": "en"`, ejecuta `brain config unset notion.language`.
+3. Di «guarda mis cambios», y solo entonces instala la versión anterior.
+
+**Un espacio hecho en español no puede volver a una versión anterior a la 0.24.0:** una versión más antigua busca los nombres en inglés y no los encontraría. Quédate en la 0.24.0 o una posterior, o conecta un espacio hecho en inglés.
 
 ---
