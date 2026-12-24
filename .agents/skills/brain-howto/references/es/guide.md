@@ -435,7 +435,7 @@ Para que marques
 
 **Correcciones.** Cuando apruebas un dato corregido (un presupuesto, una fecha, un proyecto que cambió de nombre), la siguiente revisión encuentra las notas que aún dicen el valor antiguo y propone corregirlas juntas, en una sola pregunta en la sesión, con cambios que eliges uno por uno. Las reuniones, las decisiones y las fuentes nunca se cambian: son el registro de lo que pasó. Una línea que no puede resolver se señala para que la aclares, sin cambiarla. «correcciones de la revisión semanal» repasa de una vez todas las comprobaciones que esperan.
 
-**Todos los lunes.** La configuración pregunta si quieres que la revisión semanal se ejecute sola todos los lunes a las 08:00 (y un Ponte al día cada mañana); «revisa mi semana todos los lunes» lo activa más tarde («El cerebro según un horario», más abajo). La fila de cada semana aparece en Notion (si se publica automáticamente; si no, en tu próxima sesión), y tu próxima sesión te avisa: «La revisión de esta semana está preparada: 2 acciones y 2 puntos de limpieza por marcar, 1 ya limpio». Con Claude Code, cada ejecución tiene un tope (3 USD con Sonnet); si se queda sin tiempo, dice qué no comprobó y lo comprueba lo primero la semana siguiente. «Detén la revisión semanal» la quita.
+**Todos los lunes.** La configuración pregunta si quieres que la revisión semanal se ejecute sola todos los lunes a las 08:00 (y un Ponte al día cada mañana); «revisa mi semana todos los lunes» lo activa más tarde («El cerebro según un horario», más abajo). La fila de cada semana aparece en Notion (si se publica automáticamente; si no, en tu próxima sesión), y tu próxima sesión te avisa: «La revisión de esta semana está preparada: 2 acciones y 2 puntos de limpieza por marcar, 1 ya limpio». Con Claude Code, cada ejecución tiene un tope (3 USD con Sonnet); si se queda sin tiempo, dice qué no comprobó y lo comprueba lo primero la semana siguiente. «Quita la revisión semanal del horario» la quita.
 
 ---
 
@@ -473,7 +473,7 @@ Desde la versión 0.22.0, una ejecución programada en Codex no empieza si el ce
 
 **¿Qué cambió la última ejecución?** Pregúntalo, o nombra una ejecución. Tu agente enumera las notas que cambió la ejecución programada, las páginas de Notion que escribió, las preguntas que dejó, lo que no procesó y por qué, y cómo deshacer cada cambio, cosa que hace si dices que sí. Si una nota volvió a cambiar después, te toca mirarla a ti; el cerebro no deshace una página de Notion (el historial de la página tiene la versión anterior). De una nota que excluiste solo se muestran su tipo y su identificador. No escribe nada.
 
-**Consultarlo o detenerlo:** «¿qué está programado?» o «¿qué se ejecuta solo?» enumera las tareas y lo que puede hacer cada una, «detén el Ponte al día programado» o «detén la revisión semanal» quita una, y si las pides otra vez con otras horas, se sustituyen. Si caduca el inicio de sesión de tu agente en Notion, las ejecuciones programadas no pueden leer Notion: aparece como un fallo en el resumen, y se arregla iniciando sesión otra vez.
+**Consultarlo o detenerlo:** «¿qué está programado?» o «¿qué se ejecuta solo?» enumera las tareas y lo que puede hacer cada una, «quita Ponte al día del horario» o «quita la revisión semanal del horario» quita una, y si las pides otra vez con otras horas, se sustituyen. Si caduca el inicio de sesión de tu agente en Notion, las ejecuciones programadas no pueden leer Notion: aparece como un fallo en el resumen, y se arregla iniciando sesión otra vez.
 
 ---
 
@@ -893,7 +893,7 @@ Dilo en Claude Code o Codex, desde la carpeta de tu cerebro.
 | Quieres | Di |
 |---|---|
 | Hacer todo lo que espera: reuniones revisadas, capturas nuevas, la carpeta de entrada, tus cambios en Notion | «ponte al día». Pregunta primero lo que bloquea, después los temas de cada entrada y al final lo pendiente |
-| Que se ejecute solo, en un Mac o en Windows | «programa mi cerebro»; «ejecuta Ponte al día todas las mañanas» (o «dos veces al día», «de lunes a viernes»); «¿qué está programado?»; «detén el Ponte al día programado»; «deja de programar el cerebro aquí» |
+| Que se ejecute solo, en un Mac o en Windows | «programa mi cerebro»; «ejecuta Ponte al día todas las mañanas» (o «dos veces al día», «de lunes a viernes»); «¿qué está programado?»; «quita Ponte al día del horario»; «deja de programar el cerebro aquí» |
 | Ver, pausar o recuperar lo que se ejecuta solo | «¿qué se ejecuta solo?», «pausa mi horario hasta el lunes», «reanuda mi horario»; si faltó una ejecución, «ponte al día», «revisión semanal» o «sáltalo» |
 | Llevar al cerebro las reuniones revisadas | «procesa mis reuniones revisadas» |
 | Tener las notas de una reunión que solo tiene transcripción | «ponte al día» (te las ofrece), o «escribe las notas de <reunión>» |
@@ -932,7 +932,7 @@ Dilo en Claude Code o Codex, desde la carpeta de tu cerebro.
 | Encontrar contradicciones, datos desactualizados, notas duplicadas y temas que se repiten, y decidir qué hacer | «ordena el cerebro», «¿hay duplicados?», y después «sí 2», «1a», «más tarde 4», «salta 5 porque …», «ya está» |
 | Comprobar que tu cerebro está preparado para algo | «audita mi conocimiento», «¿está mi cerebro preparado para el relanzamiento de Acme?» |
 | Dividir una nota que abarca demasiado | «divide la nota del piloto de Harbour» |
-| Una revisión corta de tu semana, con Acciones y una limpieza para marcar | «revisión semanal»; «más de la revisión semanal» para ver el resto; «correcciones de la revisión semanal»; «deshaz la limpieza U1»; «revisa mi semana todos los lunes», «detén la revisión semanal»; «no limpies por tu cuenta» |
+| Una revisión corta de tu semana, con Acciones y una limpieza para marcar | «revisión semanal»; «más de la revisión semanal» para ver el resto; «correcciones de la revisión semanal»; «deshaz la limpieza U1»; «revisa mi semana todos los lunes», «quita la revisión semanal del horario»; «no limpies por tu cuenta» |
 | Preguntar cómo funciona el sistema | «¿cómo hago para …?», «¿por qué no …?» (o pregúntale a Notion Brain Assistant) |
 | Cambiar cómo te habla el agente | «háblame más sencillo», «respuestas más cortas», «más detalle», «ve al grano», «vuelve a lo normal» |
 | Cambiar el idioma en el que te habla el cerebro | «háblame en español», «háblame en inglés» |

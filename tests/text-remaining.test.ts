@@ -242,8 +242,14 @@ test("what config, index and problem-report print is in your language, and the r
   await writeFile(not, "Setup report\nmail x@example.invalid\n");
   assert.equal((await say("problem-report", "--check", clean)).stdout, "No se encontró nada privado.\n");
   assert.match((await say("problem-report", "--check", not)).stderr, /El texto todavía contiene algo privado, así que no se ofrece enviarlo: línea 2 \(correo\)/);
-  const { text, title } = await done(dir, ["problem-report", "--agent", "claude", "--code", "INPUT_INVALID"]);
-  const english = await (async () => { await speak(dir, "en"); return done(dir, ["problem-report", "--agent", "claude", "--code", "INPUT_INVALID"]); })();
+  const reported = async (chosen: Language) => {
+    const its = await realpath(await fixtureClone(context));
+    await speak(its, chosen);
+    await done(its, ["views"]);
+    return done(its, ["problem-report", "--agent", "claude", "--code", "INPUT_INVALID"]);
+  };
+  const [{ text, title }, english] = [await reported("es"), await reported("en")];
+  assert.match(text, / · views stale 0 · /);
   assert.match(text, /^Ultimate Brain problem report\n/);
   assert.equal(text, english.text);
   assert.equal(title, english.title);

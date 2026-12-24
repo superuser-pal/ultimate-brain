@@ -61,7 +61,7 @@ Used as `backupTexts().ahead(3)`. `src/lib/setup.ts` with `src/text/setup.ts` is
 - **Call the catalog when the text is made,** never in a constant of the module: at import no command is running, so a constant would be English for ever.
 - **Inside a catalog** another word is taken with its language written out, `PHRASES.fix_my_backup.es`, for the same reason.
 - **Spanish** uses «tú», present or simple past, sentence case, «» as quotation marks, and no word that belongs to one country. The glossary is in `src/text/words.ts` (§4).
-- **A Spanish word is written only in `src/text/`,** `notion/` and `brain/`.
+- **A Spanish word is written only in `src/text/`,** `notion/` and `brain/`. The words the search matches, which nobody is shown, are in `src/lib/spanish.ts` (cli/query.md).
 - **A text with a length limit** (the status line's 60 characters, a weekly line's 200) is tested with its real Spanish.
 
 ## 4. The words that are read back
@@ -138,7 +138,7 @@ The skills hold one text, in English (0181 §6). In a Spanish brain `styleLines(
 | The findings of `brain lint`, whatever they are about | the same; the same trouble in `brain status` or in a refusal is in your language |
 | `index.md`, the blocks of `AGENTS.md` other than the style line, `USAGE`, `Source:` in a note | read by the agent |
 | The files that `scripts/language-english.json` names with `why` | each has its reason there (§8) |
-| The problem report, commit messages, the log, file names, a factory's own files | read by others, or by the program |
+| The problem report (its count of stale views is made in your language, or a Spanish brain's would all count), commit messages, the log, file names, a factory's own files | read by others, or by the program |
 | `error:` and `warning:` before a line in the terminal | a mark, not a sentence |
 | Lines that are addresses (`ADDRESSES`): `Language:`, `Drop folder:`, `## My rules`, `Template version:`, and the headings of a note (`## Decision`, `## Context` …), except the two of `NOTE_HEADINGS` | the program looks for them |
 | `Status: Active` and every other name or value of Notion inside the brain | names are translated where the brain meets Notion |

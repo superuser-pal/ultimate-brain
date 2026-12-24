@@ -124,7 +124,7 @@ La revisión semanal la escribe tu agente («revisión semanal», o todos los lu
 | Quiero… | Dile a tu agente… |
 |---|---|
 | Programar el cerebro, en un Mac o en Windows | **«Programa mi cerebro».** / **«Ejecuta Ponte al día todas las mañanas».** |
-| Consultar o detener el horario | **«¿Qué está programado?»** / **«¿Qué se ejecuta solo?»** / **«Detén el Ponte al día programado».** / **«Detén la revisión semanal».** |
+| Consultar o detener el horario | **«¿Qué está programado?»** / **«¿Qué se ejecuta solo?»** / **«Quita Ponte al día del horario».** / **«Quita la revisión semanal del horario».** |
 | Pausar el horario mientras no estás | **«Pausa mi horario hasta el lunes».** / **«Reanuda mi horario».** |
 | Resolver una ejecución que faltó | **«Ponte al día»** o **«Revisión semanal»** para hacerla ahora, o **«Sáltalo».** |
 | Ver debajo del prompt lo que te espera | **«Muestra mi cerebro en la línea de estado».** / **«Quítala».** |
