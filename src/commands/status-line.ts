@@ -16,6 +16,7 @@ import { logLinesOf } from "../lib/runs.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { noStore } from "../lib/secure-store.ts";
 import { Workspace } from "../lib/workspace.ts";
+import { inLanguage, languageOf } from "../text/language.ts";
 
 export const LINE_CHARS = 60;
 const SETTINGS = ".claude/settings.json";
@@ -64,7 +65,7 @@ export const statusLineCommand: Command = {
     const brain = await findBrain(context);
     const empty: StatusLine = { line: null, items: [], left_out: 0 };
     if (brain === null || showOf(brain.config) !== "on") return { data: empty, resolvedBrain: brain?.root ?? null, human: "" };
-    const result = fitLine(await itemsOf(context, brain));
+    const result = await inLanguage(languageOf(brain.config), async () => fitLine(await itemsOf(context, brain)));
     return { data: result, resolvedBrain: brain.root, human: result.line === null ? "" : `${result.line}\n` };
   },
 };

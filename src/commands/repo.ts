@@ -23,6 +23,7 @@ import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { guardPin, PIN_EXEMPT } from "../lib/skills-pin.ts";
 import { installedProduct } from "../lib/skills.ts";
 import { openWorkflowForRepo } from "../lib/workflow-store.ts";
+import { inLanguage, languageOf } from "../text/language.ts";
 
 const exec = promisify(execFile);
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -179,9 +180,11 @@ async function optionalBrain(args: { options: Record<string, unknown> }, environ
     if (error instanceof BrainError && (error.code === "BRAIN_NOT_CONFIGURED" || error.code === "BRAIN_NOT_FOUND")) return null;
     throw error;
   }
-  refuseInterruptedWrite(brain.root);
-  if (!PIN_EXEMPT.has("repo kit check")) guardPin(brain.root, () => installedProduct().version);
-  return brain;
+  return inLanguage(languageOf(brain.config), () => {
+    refuseInterruptedWrite(brain.root);
+    if (!PIN_EXEMPT.has("repo kit check")) guardPin(brain.root, () => installedProduct().version);
+    return brain;
+  });
 }
 
 export const repoKitCheckCommand: Command = {

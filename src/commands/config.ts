@@ -51,11 +51,12 @@ export const configSetCommand: Command = {
     const next = structuredClone(brain!.config);
     const previous = setPath(next, segments, value);
     refuseSwitchChange(brain!.config, next);
+    refuseConnectedSpaceLanguage(brain!.config, next);
     const schemas = loadSchemas();
     if (!schemas.brain(next)) {
       throw new BrainError("INPUT_INVALID", `brain.json would be invalid: ${describeErrors(schemas.brain.errors).join("; ")}`);
     }
-    const style = segments[0] === "settings" && (segments.length === 1 || segments[1] === "style");
+    const style = reachesStyleBlock(segments);
     if (style) await assertPlainPath(brain!.root, "AGENTS.md");
     await atomicWriteFile(brain!.root, "brain.json", `${JSON.stringify(next, null, 2)}\n`);
     const warnings: Warning[] = [];
@@ -77,6 +78,19 @@ function refuseSwitchChange(before: Record<string, unknown>, after: Record<strin
   const sorted = (config: Record<string, unknown>) => JSON.stringify(Object.entries(storedSwitches(config)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
   if (sorted(before) === sorted(after)) return;
   throw new BrainError("INPUT_INVALID", "settings.switches is written only by brain switch on and off: a switch is turned on only by the user's yes");
+}
+
+function reachesStyleBlock([first, second]: readonly string[]): boolean {
+  return first === "settings" && (second === undefined || second === "style" || second === "language");
+}
+
+function refuseConnectedSpaceLanguage(before: Record<string, unknown>, after: Record<string, unknown>): void {
+  const notionOf = (config: Record<string, unknown>) => (isRecord(config.notion) ? config.notion : {});
+  const spanish = (config: Record<string, unknown>) => notionOf(config).language === "es";
+  if (spanish(before) === spanish(after)) return;
+  const { databases } = notionOf(before);
+  if (!isRecord(databases) || !Object.values(databases).some((id) => typeof id === "string" && id !== "")) return;
+  throw new BrainError("INPUT_INVALID", "notion.language can't change while the space is connected: a Notion space keeps the language it was made in");
 }
 
 async function writeStyleBlock(root: string, config: Record<string, unknown>, warnings: Warning[]): Promise<string> {
@@ -120,11 +134,12 @@ export const configUnsetCommand: Command = {
     const previous = parent[final];
     delete parent[final];
     refuseSwitchChange(brain!.config, next);
+    refuseConnectedSpaceLanguage(brain!.config, next);
     const schemas = loadSchemas();
     if (!schemas.brain(next)) {
       throw new BrainError("INPUT_INVALID", `brain.json would be invalid: ${describeErrors(schemas.brain.errors).join("; ")}`);
     }
-    const style = segments[0] === "settings" && (segments.length === 1 || segments[1] === "style");
+    const style = reachesStyleBlock(segments);
     if (style) await assertPlainPath(brain!.root, "AGENTS.md");
     await atomicWriteFile(brain!.root, "brain.json", `${JSON.stringify(next, null, 2)}\n`);
     const warnings: Warning[] = [];

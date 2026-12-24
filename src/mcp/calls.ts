@@ -4,6 +4,7 @@ import { countDeliveries, guardAnswers, type DeliveredItem } from "../lib/answer
 import { openBrain, type Brain } from "../lib/brain.ts";
 import { BrainError } from "../lib/errors.ts";
 import { requireSwitch } from "../lib/switches.ts";
+import { inLanguage, languageOf } from "../text/language.ts";
 import { capture } from "./capture.ts";
 import { getCurrentState, listCurrentWork, readNote, searchBrain, type Reply } from "./reads.ts";
 import { scanFor, type Scan } from "./scan.ts";
@@ -21,11 +22,13 @@ export async function callTool(tool: Tool, given: unknown, brainFolder: string):
   const args = checkedArguments(tool, given);
   if (!isAbsolute(brainFolder)) throw new BrainError("BRAIN_NOT_FOUND", "no brain folder was chosen");
   const brain = await openBrain({ brainFlag: brainFolder, env: {} });
-  requireSwitch(brain.config, "claude-desktop");
-  guardAnswers(brain);
-  const reply = await JOBS[tool.name](brain, args, scanFor(brain));
-  await countDeliveries(brain, "searches", sentNotes(reply), new Date());
-  return reply;
+  return inLanguage(languageOf(brain.config), async () => {
+    requireSwitch(brain.config, "claude-desktop");
+    guardAnswers(brain);
+    const reply = await JOBS[tool.name](brain, args, scanFor(brain));
+    await countDeliveries(brain, "searches", sentNotes(reply), new Date());
+    return reply;
+  });
 }
 
 interface SentNote { note_id?: string; title?: string; summary?: string; text?: string; matches?: readonly string[] }
