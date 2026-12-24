@@ -1,6 +1,6 @@
 # 0181 — Español in 0.24.0: what is translated, what waits, and ticks in a shared space
 
-**Status:** Accepted (by the author merging CC-354's PR; §1 to §6 are the author's answers, §7 to §11 what the merge settles)
+**Status:** Accepted (by the author merging CC-354's PR; §1 to §6 are the author's answers, §7 to §11 what the merge settles, except §11's limit, which is the author's answer too)
 **Date:** 2026-12-24
 **Release:** 0.24.0 (CC-354)
 **Amends:** [0106](0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) §5.1 (the README and `docs/setup.md` wait for 0.25.0), §5.3 (no conversion of a space; two settings, not one) and §5.4 (the skills' texts have no Spanish copy, setup's screens aside); [0116](0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) §8 (0106 §5 is no longer followed word for word); [0118](0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §7 (one more copy, for the Spanish template); [0110](0110-the-weekly-row-scheduling-on-mac-and-windows-and-0-16-x-folded-into-0-17-0.md) §4 (a tick on a fact, in a space others can edit); [0163](0163-from-github-to-your-first-answer-in-0-25-0-and-the-beta-opens-on-it.md) §2 (the Spanish of `docs/setup.md` joins the README's); [0170](0170-narrow-0-23-0-and-move-four-features-to-1-next.md) (1.next holds two more candidates)
@@ -77,7 +77,7 @@ You say so. `notion.shared` in `brain.json` is `true` or `false`, from one quest
 - **An English question doesn't look for Spanish words in 0.24.0** (the author, 2026-12-24: "leave english search out"). Example: "What discount did Harlow get?" misses a note that says "descuento".
 
 ### 11. Search on a large brain
-- **The limit · PENDING the author's answer:** 3 seconds for one cold search on 10,000 notes, as the p95 on a quiet computer. Today a query takes about 8 and the prototype 1.7, on a fast Mac. Windows is unmeasured, and CC-708 says how it gets its number.
+- **The limit:** 3 seconds for one cold search on 10,000 notes, as the p95 on a quiet computer. The author accepted it on 2026-12-24, on Claude Code's recommendation: "if you say so, yes". On an M4 Pro a query took 7.9 seconds before and 1.7 in the trial. Windows isn't measured: CC-708 measures it, and a miss there goes back to the author; the limit is never changed quietly.
 - **Defaults, settled by the merge:**
   - A small frontmatter reader of our own, about 90 lines. It hands anything unusual to `yaml` and is compared with it on every fixture. Without it the query takes 4 seconds.
   - `status` is made faster, with no limit promised.
