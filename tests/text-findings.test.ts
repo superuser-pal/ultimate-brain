@@ -101,7 +101,7 @@ test("a finding is said in Spanish, and its key, evidence, order and values stay
   assert.deepEqual(data(spanish), data(english));
   const of = (result: typeof english, signal: string) => { const found = result.findings.find((each) => each.signal === signal); assert.ok(found, signal); return found; };
   assert.deepEqual([of(english, "task_overdue"), of(spanish, "task_overdue")].map(({ text }) => `${text.subject} · ${text.evidence}`), ['"Send the quote" (task in Acme website) · due 3 Nov, 3 days late', "«Send the quote» (tarea de Acme website) · fecha límite 3 nov, 3 días de atraso"]);
-  assert.deepEqual(of(spanish, "task_overdue").recommendations.map(({ label }) => label).slice(0, 2), ["ponle una nueva fecha límite", "márcala como Done"]);
+  assert.deepEqual(of(spanish, "task_overdue").recommendations.map(({ label }) => label).slice(0, 2), ["ponle una nueva fecha límite", "cambia su estado a Done"]);
   assert.match(of(spanish, "project_duplicate").text.subject, /^(Acme website y Website Acme|Website Acme y Acme website) \(proyectos\)$/);
   assert.equal(of(spanish, "area_no_domain").text.evidence, "sin dominio");
   for (const [index, finding] of spanish.findings.entries()) assert.notEqual(finding.text.evidence, english.findings[index]!.text.evidence);

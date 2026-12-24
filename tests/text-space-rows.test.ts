@@ -13,6 +13,8 @@ import { brain } from "./pull-fixture.ts";
 import { configure, plan, withDatabases } from "./weekly-world.ts";
 import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { ReadyRows } from "../src/lib/ready-inputs.ts";
+import { buildForms } from "../src/lib/pack.ts";
+import { memoryLine, type PackMemory } from "../src/lib/recall.ts";
 import { pageTexts } from "../src/lib/closed-tasks.ts";
 import { sectionName } from "../src/lib/space-names.ts";
 import { untickedNote } from "../src/commands/cleanup.ts";
@@ -151,9 +153,9 @@ test("advice names a status and a property as your space does, in whichever lang
   }
   assert.deepEqual(said, {
     "en reply, en space": ["mark it Done", "set Status to Done", "Status still Active"],
-    "es reply, en space": ["márcala como Done", "cambia el estado a Done", "pero el estado sigue en Active"],
+    "es reply, en space": ["cambia su estado a Done", "cambia el estado a Done", "pero el estado sigue en Active"],
     "en reply, es space": ["mark it Completado", "set Estado to Completado", "Estado still Activo"],
-    "es reply, es space": ["márcala como Completado", "cambia el estado a Completado", "pero el estado sigue en Activo"],
+    "es reply, es space": ["cambia su estado a Completado", "cambia el estado a Completado", "pero el estado sigue en Activo"],
   });
 });
 
@@ -403,6 +405,29 @@ const NO_ROWS = new Set(["apply", "area brief", "assistant dismiss", "audit ques
 
 const CALL = /\b(?:readJsonInput|inputObject)\((?!path: |args: )/g;
 const NAMED_BY_THE_CALLER = ["commands/sync-closed.ts", "commands/sync.ts", "commands/workflow.ts"];
+
+test("a memory you aren't sure of is labelled in a pack's language, and in English for the agent", () => {
+  const memory = (confidence: string): PackMemory => ({ id: "mem-aaaa0001", text: "Viaja en tren", scope: "general", confidence, updated: "2026-12-01", path: null });
+  const packed = (reply: "en" | "es", confidence: string) => inLanguage(reply, () => {
+    const layer = { areas: [], projects: [], people: [] } as never;
+    return buildForms("chatgpt", { rules: [], memories: [memory(confidence)], layer, warnings: [] }, "2026-12-24").map((form) => form.text.split("\n").find((line) => line.startsWith("- Viaja")));
+  });
+  assert.deepEqual(packed("es", "inferred"), ["- Viaja en tren (inferida)", "- Viaja en tren (inferida)"]);
+  assert.deepEqual(packed("es", "unverified"), ["- Viaja en tren (sin verificar)", "- Viaja en tren (sin verificar)"]);
+  assert.deepEqual(packed("es", "verified"), ["- Viaja en tren", "- Viaja en tren"]);
+  assert.deepEqual(packed("en", "inferred"), ["- Viaja en tren (inferred)", "- Viaja en tren (inferred)"]);
+  assert.equal(inLanguage("es", () => memoryLine(memory("inferred"))), "- Viaja en tren (inferred)");
+});
+
+test("the skills name the Spanish toggles and lines as the program does", async () => {
+  const skill = (path: string) => readFile(new URL(`../brain/${path}`, import.meta.url), "utf8");
+  const es = { notion: { language: "es" } };
+  const [workflow, overview, factory, tasks, wording] = await Promise.all(["brain-workflow/references/notion.md", "brain-workflow/references/overview.md", "brain-workflow/references/factory.md", "ultimate-assistant/references/tasks-for-the-brain.md", "brain-sync/references/accepted-wording.md"].map(skill));
+  for (const name of [sectionName(es, "tasks", "Work record"), sectionName(es, "projects", "Workflow"), sectionName(es, "projects", "Project brief"), sectionName(es, "projects", "Decision log")]) assert.ok(workflow!.includes(name), name);
+  assert.ok(overview!.includes(sectionName(es, "factories", "Overview")) && factory!.includes(sectionName(es, "projects", "Workflow")));
+  for (const line of [`${NOTION_TEXT.done_by_the_brain.en}, <YYYY-MM-DD>`, `${NOTION_TEXT.done_by_the_brain.es}, <YYYY-MM-DD>`, TASK_STATUS.Doing!, TASK_STATUS.Done!]) assert.ok(tasks!.includes(line), line);
+  for (const { en, es: spanish } of [NOTION_TEXT.proposed_revision, NOTION_TEXT.proposed_refresh]) assert.ok(wording!.includes(`"${en}" or "${spanish}"`), spanish);
+});
 
 test("a command that starts to take an input is named here, and one that takes rows turns them where it reads them", async () => {
   const calls: Array<{ command: string | null; path: string; around: string }> = [];

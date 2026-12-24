@@ -82,7 +82,7 @@ Progress lines, item titles, scopes and acceptance criteria are read in Notion: 
 
 **End** (also when no item was worked on)
 8. **Offer what was settled** in one question (references/where-things-go.md). Then **reconcile again** (a fresh snapshot, no `--start`), and run the new `ops`.
-9. **Summary.** `brain workflow summary <wf>`. When `changed` is true, write its markdown into the **Workflow** toggle on the destination page, then `summary <wf> --written <sha256>`. If the Notion write fails, record nothing; the next run writes it. A Factory has no summary: [its overview](references/overview.md) instead.
+9. **Summary.** `brain workflow summary <wf>`. When `changed` is true, write its markdown into the `heading` toggle on the destination page, then `summary <wf> --written <sha256>`. If the Notion write fails, record nothing; the next run writes it. A Factory has no summary: [its overview](references/overview.md) instead.
 10. **Report** (section 6).
 
 ## 5. Pause, resume, end

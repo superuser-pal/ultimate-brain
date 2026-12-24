@@ -261,7 +261,7 @@ export const findingsTexts = texts({
     notes_unclear: "sin área; sus notas relacionadas no apuntan a ninguna con claridad",
   },
   advice: {
-    mark_task: (status) => `márcala como ${status}`,
+    mark_task: (status) => `cambia su estado a ${status}`,
     set_status: (status) => `cambia el estado a ${status}`,
     add_next_step: "añade un próximo paso",
     new_due_date: "ponle una nueva fecha límite",
