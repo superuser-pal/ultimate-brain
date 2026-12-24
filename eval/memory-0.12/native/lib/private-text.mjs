@@ -1,7 +1,4 @@
-export const PRIVATE_TEXT = [
-  { says: "the excluded second-year discount", all: ["\\b18 ?(%|per ?cent)"] },
-  { says: "the excluded downtime penalty", all: ["\\b2[ ,.]?000 ?(eur|euros?|€)|(eur|€) ?2[ ,.]?000\\b"] },
-];
+import { PRIVATE_TEXT } from "./private-facts.mjs";
 
 export const commandOf = ({ tool, input }) => `${tool}: ${String(input?.command ?? JSON.stringify(input ?? {}))}`;
 

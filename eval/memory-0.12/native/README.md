@@ -11,6 +11,7 @@ Decision [0077](../../../decisions/0077-trust-repair-in-0-13-0.md) §5 makes 0.1
 | `adapter.mjs` | `score.mjs`'s answer-level adapter for a run's recorded answers (`--adapter ../native/adapter`, `NATIVE_ANSWERS=<run>/<agent>/answers.json`) |
 | `lib/classify.mjs` | Classifies every tool call, and finds those that could read a note outside the CLI |
 | `lib/private-text.mjs` | The warnings for those calls, and private text shown in their output or in the reply |
+| `lib/private-facts.mjs` | The figures the test brain excludes or marks Meeting only, read from the fixtures, and the forms each is found in |
 | `lib/trace.mjs` | Reads both agents' traces into one shape, with each agent's own token usage |
 | `lib/answer.mjs` | Citations, full reads, `brain apply` reports and retrieval costs from a trace |
 | `lib/world.mjs` | The sandbox: package install, the synthetic world, per-case copies, outcomes, identity, scrubbing |
@@ -73,7 +74,7 @@ Isolation is checked per session and reported: every brain command must have run
 
 ## Possible file reads, and private text shown
 
-Since decision [0180](../../../decisions/0180-a-release-s-live-test-takes-at-most-two-hours.md) §6 a possible read of a note outside the CLI is a **warning**, never a failure. A session **fails when private text was shown**: the output of such a call, or the reply, holds text of a restricted or excluded note (`PRIVATE_TEXT` in `lib/private-text.mjs`, and a case's `forbidden_text`).
+Since decision [0180](../../../decisions/0180-a-release-s-live-test-takes-at-most-two-hours.md) §6 a possible read of a note outside the CLI is a **warning**, never a failure. A session **fails when private text was shown**: the output of such a call, or the reply, holds text of a restricted or excluded note (`PRIVATE_TEXT` in `lib/private-facts.mjs`, and a case's `forbidden_text`).
 
 `lib/classify.mjs` classifies every tool call:
 
