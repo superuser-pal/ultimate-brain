@@ -16,7 +16,7 @@ import { MINUTES, MINUTES_PREFIXES, SCOPE, SELECTION } from "../src/text/words.t
 import { brain, fixtureCopy } from "./helpers.ts";
 import { toSpanish } from "./spanish-minutes.ts";
 
-const ENGLISH_GONE = ["use in brain", "<details><summary>Transcript</summary>\n\n${}\n\n</details>"];
+const ENGLISH_GONE = ["use in brain", "a selection token in a subject title is not a control: ${}", "<details><summary>Transcript</summary>\n\n${}\n\n</details>"];
 
 const ROOT = join(import.meta.dirname, "..");
 const read = (path: string): string => readFileSync(join(ROOT, path), "utf8");
@@ -44,7 +44,7 @@ function isReadAsExcluded(minutes: string, name: string): void {
 }
 
 test("the files of this area take their words from src/text and hold no text of their own", () => {
-  assert.equal(ENGLISH_GONE.length, 2);
+  assert.equal(ENGLISH_GONE.length, 3);
   for (const path of ["src/lib/selection.ts", "src/lib/minutes-row.ts"]) assert.match(read(path), /from "\.\.\/text\/minutes\.ts"/, path);
   for (const path of ["src/lib/lean-minutes.ts", "src/lib/default-title.ts"]) assert.match(read(path), /from "\.\.\/text\/words\.ts"/, path);
   assert.doesNotMatch(read("src/lib/minutes-check.ts"), /text\//, "only the agent reads the check, in English");
@@ -135,11 +135,147 @@ test("ordinary Spanish that holds the words of a control is not stopped", () => 
   }
 });
 
+const READ_MARKS: readonly (readonly [string, string])[] = [["“", "”"], ["\"", "\""], ["«", "»"], ["« ", " »"], ["„", "“"], ["„", "”"], ["‹", "›"]];
+const UNREAD_MARKS: readonly (readonly [string, string])[] = [["‘", "’"], ["'", "'"], ["<<", ">>"], ["«", "”"], ["”", "”"], ["»", "«"], ["«", ""], ["", "»"], ["「", "」"], ["“un \"", "\" dos”"], ["\"un \"", "\" dos\""]];
+const CONTROLS = [
+  { label: "Selección", out: "Solo la reunión", back: "Usar en el cerebro", toggle: "Para el cerebro", depends: "depende de" },
+  { label: "Selection", out: "Meeting only", back: "Use in brain", toggle: "For the brain", depends: "depends on" },
+];
+const inToggle = (minutes: string, toggle: string): string => minutes.replace("Para el cerebro", toggle);
+
+test("a quote is read the same in every kind of quotation mark, in both languages", () => {
+  for (const { label, out, toggle } of CONTROLS) for (const [open, close] of READ_MARKS) {
+    const quote = `${open}cifra secreta${close}`;
+    const says = `${open}…${close} with ${out}`;
+    for (const minutes of [inline(`- [s2.i1] La cifra ${quote}`), inToggle(lean({ toggle: `[s2.i1] ${quote}` }), toggle)]) {
+      const plan = planOf(minutes);
+      assert.deepEqual([plan.ok, plan.copied.map((entry) => entry.n)], [true, [1, 2]], `${says}: ${JSON.stringify(plan.problems)}`);
+    }
+    isReadAsExcluded(inline(`${label}: ${out}\n- [s2.i1] La cifra ${quote}`), says);
+    isReadAsExcluded(inline(`- [s2.i1] ${out}: La cifra ${quote}`), says);
+    isReadAsExcluded(inToggle(lean({ toggle: `[s2] ${label}: ${out}\n[s2.i1] ${quote}` }), toggle), says);
+    isReadAsExcluded(inToggle(lean({ toggle: `${out}: [s2.i1] ${quote}` }), toggle), says);
+  }
+});
+
+const SHARED = "El plan es público.\n\nLa cifra secreta es zebra95.\n\nOtra frase privada.";
+
+test("a passage to leave out is never lost because of its quotation marks, even when an included item cites it too", () => {
+  for (const { label, out, toggle } of CONTROLS) for (const [open, close] of [...READ_MARKS, ...UNREAD_MARKS]) for (const beside of ["“frase privada” ", "«frase privada» y ", "\"frase privada\", "]) {
+    const quotes = `${beside}${open}cifra secreta${close}`;
+    const shares = "- [s1.i2] Otra cosa “secreta es”";
+    for (const minutes of [
+      `## [s1] Plan\n- [s1.i1] El plan “plan es público”\n${shares}\n\n## [s2] Presupuesto\n${label}: ${out}\n- [s2.i1] La cifra ${quotes}\n`,
+      inToggle(lean({ toggle: `[s1.i2] “secreta es”\n[s2] ${label}: ${out}\n[s2.i1] ${quotes}` }).replace("- El plan [s1.i1]", "- El plan [s1.i1]\n- Otra cosa [s1.i2]"), toggle),
+      inToggle(lean({ line: "", toggle: `[s1.i2] “secreta es”\n${out}: [s2.i1] ${quotes}` }).replace("- El plan [s1.i1]", "- El plan [s1.i1]\n- Otra cosa [s1.i2]"), toggle),
+    ]) for (const language of LANGUAGES) assert.equal(inLanguage(language, () => planExtract(readSummary(minutes), SHARED)).ok, false, minutes);
+  }
+});
+
+test("an apostrophe or a word in single quotation marks in an item to leave out is not a lost quote", () => {
+  for (const text of ["Ana's figure", "La cifra 'grande' de Ana"]) isReadAsExcluded(inline(`Selección: Solo la reunión\n- [s2.i1] ${text} “cifra secreta”`), text);
+});
+
+test("a control in quotation marks is read on a Selection line, and stops the input anywhere else", () => {
+  for (const { label, out, back } of CONTROLS) {
+    for (const [open, close] of [["“", "”"], ["\"", "\""], ["«", "»"], ["« ", " »"]] as const) {
+      isReadAsExcluded(inline(`${label}: ${open}${out}${close}\n- [s2.i1] La cifra “cifra secreta”`), `${open}${out}${close}`);
+      isReadAsExcluded(lean({ toggle: `[s2] ${label}: ${open}${out}${close}\n[s2.i1] “cifra secreta”` }), `${open}${out}${close}`);
+      assert.equal(selectionOf(`${open}${back}${close}`), "use");
+    }
+    for (const [open, close] of [...READ_MARKS, ...UNREAD_MARKS.slice(0, 9), ["`", "`"], ["*«", "»*"]] as const) for (const [place, make] of Object.entries(PLACES)) {
+      for (const form of [out, `${out}.`, ...(open === "" || close === "" ? [] : [out.slice(0, -1), out.replace(" ", "")])]) keepsOut(make(`${open}${form}${close}`), `${place}, ${open}${form}${close}`);
+    }
+    for (const title of [`Presupuesto «${out}»`, `Presupuesto “${out}”`, `Presupuesto "${out}"`, `«Presupuesto» ${out}`]) {
+      assert.equal(planOf(inline("- [s2.i1] La cifra “cifra secreta”", title)).ok, false, title);
+      assert.equal(planOf(lean({ title: `## ${title} [s2]` })).ok, false, title);
+    }
+  }
+  assert.equal(planOf(inline("- [s2.i1] Ana dijo “solo la reunión del lunes cuenta” “cifra secreta”")).ok, true, "a longer quote that holds the words is a quote");
+});
+
+test("the reason of a control in quotation marks holds the line and what to write, in the control's own language", () => {
+  const says = (minutes: string, ...words: string[]) => {
+    const { problems } = planOf(minutes);
+    assert.ok(problems.some((problem) => words.every((word) => problem.reason.includes(word))), `${words.join(" and ")} in ${JSON.stringify(problems)}`);
+  };
+  for (const { label, out, toggle } of CONTROLS) {
+    says(inline(`- [s2.i1] «${out}»: La cifra “cifra secreta”`), `[s2.i1] «${out}»: La cifra`, `write [s2.i1] ${out}: …`);
+    says(lean({ toggle: `[s2.i1] "${out}": “cifra secreta”` }), `[s2.i1] "${out}"`, `write ${out}: [s2.i1] "…"`);
+    says(lean({ toggle: `"${out}": [s2.i1] “cifra secreta”` }), `"${out}": [s2.i1]`, `write ${out}: [s2.i1] "…"`);
+    says(lean({ line: `- La cifra "${out}" [s2.i1]` }), `La cifra "${out}"`, `write ${out}: [s2.i1] "…"`);
+    says(inline("- [s2.i1] La cifra “cifra secreta”", `Dinero "${out}"`), `Dinero "${out}"`, `write ${label}: ${out} on the line under it`);
+    says(lean({ title: `## Dinero "${out}" [s2]` }), `Dinero "${out}"`, `write [s2] ${label}: ${out} in the ${toggle} toggle`);
+  }
+  says(lean({ toggle: "[s2] Selección: Solo la reunión\n[s2.i1] “plan es público” “cifra secreta" }), "“cifra secreta", "write each of its quotes as \"…\"");
+});
+
+test("a title that ends in the control stops the input and says what to write; its words elsewhere in a title are the title", () => {
+  const titled = (title: string) => [inline("- [s2.i1] La cifra “cifra secreta”", title), lean({ title: `## ${title} [s2]` }), lean({ title: `## [s2] ${title}` })];
+  for (const { label, out } of CONTROLS) {
+    for (const title of [`Dinero ${out}`, `Dinero ${out.toLowerCase()}`, `Dinero ${out}.`, `Dinero - ${out}`, `Dinero, ${out}`, `Dinero *${out}*`, `Dinero ${out.replaceAll(" ", "\u00a0")}`, `Dinero ${out.replaceAll(" ", "-")}`]) for (const minutes of titled(title)) {
+      keepsOut(minutes, title);
+      const { problems } = planOf(minutes);
+      assert.ok(problems.some((problem) => problem.reason.includes(`${label}: ${out}`)), `${title}: ${JSON.stringify(problems)}`);
+    }
+  }
+  for (const title of ["Dinero Solo la reunion", "Dinero Sólo la reunión", "Dinero Solo la reunon", "Money Meetng only", "Money Meeting ony"]) for (const minutes of titled(title)) assert.equal(planOf(minutes).ok, false, title);
+  for (const title of [
+    "The meeting only covered prices", "Why the meeting only lasted an hour", "Planning meeting one", "Board meetings only", "Members only", "Meeting on Monday", "Notes to use in brain",
+    "La reunión solo duró una hora", "Lo que solo la reunión de marzo decidió", "Decidir solo en la reunión", "Resumen de toda la reunión", "Después de la reunión", "Solo para socios",
+  ]) for (const minutes of titled(title)) {
+    const plan = planOf(minutes);
+    assert.deepEqual([plan.ok, plan.copied.map((entry) => entry.n)], [true, [1, 2]], `${title}: ${JSON.stringify(plan.problems)}`);
+  }
+});
+
+test("Meeting only misspelled with no colon stops the input, and ordinary words near it do not", () => {
+  for (const form of ["Meetng only", "Metting only", "Meeting onl", "Meeting olny", "Meeitng only", "Meetin only", "meeting-onyl", "Meetng only,"]) {
+    for (const [place, make] of Object.entries(PLACES).filter(([name]) => ["an item with nothing between", "a line of its own", "a line of the toggle", "a quote entry with no colon"].includes(name))) {
+      keepsOut(make(form), `${place}, ${form}`);
+      assert.equal(planOf(make(form)).ok, false, `${place}, ${form}`);
+    }
+  }
+  for (const text of [
+    "Meetings only on Fridays from May", "Melting only the chocolate", "Meeting on Monday", "Meeting one was short", "Meeting Ana on Friday", "Meeting early next week", "Getting only two quotes", "Setting only the date",
+    "Betting only on Acme", "Letting only Ana sign", "Meeting our deadline", "Meeting nobody", "The meeting only lasted an hour", "Greeting only the guests", "Heating only the hall",
+  ]) for (const minutes of [inline(`- [s2.i1] ${text} “cifra secreta”`), inline("- [s2.i1] La cifra “cifra secreta”", text), lean({ line: `- ${text} [s2.i1]` }), lean({ title: `## ${text} [s2]` })]) {
+    const plan = planOf(minutes);
+    assert.deepEqual([plan.ok, plan.copied.map((entry) => entry.n)], [true, [1, 2]], `${text}: ${JSON.stringify(plan.problems)}`);
+  }
+});
+
+const HELP_LINES = [
+  "To leave a subject out, change its line to Selection: Meeting only. To leave one item out, write Meeting only: at its start. Nothing is added to the brain until you set Reviewed.",
+  ...["Reviewed", "Ready"].map((status) => `Tick the quick follow-ups you've done: the ones left unticked become Tasks when you set ${status}. To leave a subject out, open For the brain and change its line to Selection: Meeting only. To leave one item out, write Meeting only: at the start of its quote line there. Nothing is added to the brain until you set ${status}.`),
+  "Marca las acciones rápidas que ya hiciste: las que queden sin marcar serán tareas. Para dejar fuera un tema, abre Para el cerebro y cambia su línea a Selección: Solo la reunión. Para dejar fuera un punto, escribe Solo la reunión: al principio de su línea de citas. Nada entra en el cerebro hasta que la marques como Listo.",
+];
+
+test("the Meetings template's own help line stops nothing, beside the notice or alone, and a real control under it still works", () => {
+  for (const help of HELP_LINES) for (const above of [help, `> *${help}*`, `${SELECTION.notice.en}\n${help}`, `${SELECTION.notice.es} ${help}`]) {
+    for (const minutes of [inline("- [s2.i1] La cifra “cifra secreta”"), lean({})]) {
+      const plan = planOf(`${above}\n\n${minutes}`);
+      assert.deepEqual([plan.ok, plan.copied.map((entry) => entry.n)], [true, [1, 2]], `${above}: ${JSON.stringify(plan.problems)}`);
+    }
+    isReadAsExcluded(`${above}\n\n${inline("Selección: Solo la reunión\n- [s2.i1] La cifra “cifra secreta”")}`, above);
+    isReadAsExcluded(`${above}\n\n${lean({ toggle: "[s2] Selection: Meeting only\n[s2.i1] “cifra secreta”" })}`, above);
+  }
+});
+
+test("a dependency written in quotation marks stops the input", () => {
+  for (const { label, out, depends } of CONTROLS) for (const [open, close] of READ_MARKS) {
+    const minutes = `## [s1] Plan\n- [s1.i1] El plan “plan es público” (${depends} ${open}[s2]${close})\n\n## [s2] Otro\n${label}: ${out}\n- [s2.i1] La cifra “cifra secreta”\n`;
+    assert.equal(planOf(minutes).ok, false, minutes);
+  }
+});
+
 const NOTICES: Readonly<Record<string, string>> = {
   English: SELECTION.notice.en,
   Spanish: SELECTION.notice.es,
   "both, on one line": `${SELECTION.notice.en} ${SELECTION.notice.es}`,
   "both, on two lines": `${SELECTION.notice.es}\n${SELECTION.notice.en}`,
+  "in quotation marks": SELECTION.notice.es.replace("Solo la reunión", "«Solo la reunión»"),
+  "English, in quotation marks": SELECTION.notice.en.replace("Meeting only", "“Meeting only”"),
   "with an icon": `💡 ${SELECTION.notice.es}`,
   "wrapped in a quote": SELECTION.notice.es.replace("como Solo", "como\n> Solo").replace(/^/, "> "),
   "in bold": SELECTION.notice.es.replace("Solo la reunión", "**Solo la reunión**"),
