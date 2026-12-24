@@ -229,6 +229,22 @@ test("a title that ends in the control stops the input and says what to write; i
   }
 });
 
+test("Meeting only misspelled with no colon stops the input, and ordinary words near it do not", () => {
+  for (const form of ["Meetng only", "Metting only", "Meeting onl", "Meeting olny", "Meeitng only", "Meetin only", "meeting-onyl", "Meetng only,"]) {
+    for (const [place, make] of Object.entries(PLACES).filter(([name]) => ["an item with nothing between", "a line of its own", "a line of the toggle", "a quote entry with no colon"].includes(name))) {
+      keepsOut(make(form), `${place}, ${form}`);
+      assert.equal(planOf(make(form)).ok, false, `${place}, ${form}`);
+    }
+  }
+  for (const text of [
+    "Meetings only on Fridays from May", "Melting only the chocolate", "Meeting on Monday", "Meeting one was short", "Meeting Ana on Friday", "Meeting early next week", "Getting only two quotes", "Setting only the date",
+    "Betting only on Acme", "Letting only Ana sign", "Meeting our deadline", "Meeting nobody", "The meeting only lasted an hour", "Greeting only the guests", "Heating only the hall",
+  ]) for (const minutes of [inline(`- [s2.i1] ${text} “cifra secreta”`), inline("- [s2.i1] La cifra “cifra secreta”", text), lean({ line: `- ${text} [s2.i1]` }), lean({ title: `## ${text} [s2]` })]) {
+    const plan = planOf(minutes);
+    assert.deepEqual([plan.ok, plan.copied.map((entry) => entry.n)], [true, [1, 2]], `${text}: ${JSON.stringify(plan.problems)}`);
+  }
+});
+
 test("a dependency written in quotation marks stops the input", () => {
   for (const { label, out, depends } of CONTROLS) for (const [open, close] of READ_MARKS) {
     const minutes = `## [s1] Plan\n- [s1.i1] El plan “plan es público” (${depends} ${open}[s2]${close})\n\n## [s2] Otro\n${label}: ${out}\n- [s2.i1] La cifra “cifra secreta”\n`;

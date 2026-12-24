@@ -145,7 +145,9 @@ export function controlInMarks(text: string): boolean {
 
 const ORDINARY_NEAR_MEETING_ONLY = /^(?:meetings|melting) only$/;
 const SPANISH_ONLY = folded(SELECTION.meeting_only.es);
-const nearMeetingOnly = (words: string): boolean => near(words, [TOKENS[0]!], 1) && !ORDINARY_NEAR_MEETING_ONLY.test(words);
+const letters = (words: string): string => [...words].sort().join("");
+const swapsLetters = (words: string): boolean => letters(words) === letters(TOKENS[0]!) && distance(words, TOKENS[0]!) <= 2;
+const nearMeetingOnly = (words: string): boolean => (near(words, [TOKENS[0]!], 1) || swapsLetters(words)) && !ORDINARY_NEAR_MEETING_ONLY.test(words);
 
 export function endsInControl(title: string): boolean {
   const words = folded(title).split(" ");
@@ -169,7 +171,7 @@ export function titleControl(line: string, id: string, lean: boolean): string {
 
 export function holdsControl(text: string): boolean {
   const body = folded(text);
-  if (quotesControl(text)) return true;
+  if (quotesControl(text) || nearMeetingOnly(body.split(" ").slice(0, 2).join(" ").replace(/[^\p{L}]+$/u, ""))) return true;
   if (startsNearSpanishToken(body) || nearSelectionLine(text) || PHRASE_START.test(text.replace(/^[^\p{L}\p{N}]+/u, ""))) return true;
   if (!ID_IN_LINE.test(text) && text.split(BETWEEN_PARTS).some((part) => folded(part) === TOKENS[0])) return true;
   if (body.startsWith(NOTICE_OPENING) && SPANISH_PHRASE.test(body)) return true;
