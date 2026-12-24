@@ -436,8 +436,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "97133514e6a23e9d8dbb61631211ea87cdbe41b14e658d250e7e989fd592de37",
-          "bytes": 16545
+          "sha256": "1d82dee21b4b34c2d52a7dc79997a439e43ba1329a09297d3a10f9758fbc6ef0",
+          "bytes": 16422
         },
         {
           "path": "references/accepted-wording.md",
@@ -446,8 +446,8 @@
         },
         {
           "path": "references/by-hand.md",
-          "sha256": "59e839fb8cdaf71ce88d7c80f2f779452103024f4d4b9dc850409f6770a6b133",
-          "bytes": 7523
+          "sha256": "ebd02a35262153cc45e813cd02aa57601da37eff502d50244f71c281ae0b00ea",
+          "bytes": 7363
         },
         {
           "path": "references/formats.md",
@@ -458,11 +458,6 @@
           "path": "references/notion-markdown.md",
           "sha256": "abc15056874588c74e5f5bd4010cc444f24133b29dfb1177b67598ad36766991",
           "bytes": 6779
-        },
-        {
-          "path": "references/prepared-edits.md",
-          "sha256": "a34bfc2542275ba081e9a36ec073b3bf05c6da5f878ea06432f4b64e543d9ef1",
-          "bytes": 1518
         },
         {
           "path": "references/publishing.md",

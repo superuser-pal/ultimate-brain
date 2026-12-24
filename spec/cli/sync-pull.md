@@ -22,7 +22,6 @@ With the brain's Notion token in use (§5.57), the program makes Brain-sync's Pu
 |---|---|---|---|
 | `<database>.<n>` | each database `sync properties` lists (§5.14.12) other than `inbox` and `tasks` | none | `sync properties`' list |
 | `inbox.ids.<n>` | always (Inbox is expected) | `Brain ID` is not empty | `sync properties`' list |
-| `inbox.receipts.<n>` | `sync properties` and the Inbox's data source both list `Submission ID` | `Submission ID` is not empty | all |
 | `tasks.asked.<n>` | Tasks and Documents are on and `notion.tasks.properties.document_asked` is mapped | that checkbox is ticked | `sync properties`' `tasks` list |
 | `tasks.no-area.<n>` | `--catch-up`, Tasks is on, `area` is mapped, and `project` or (Factories on) `factory` is mapped | Area is empty, and Project or Factory is not, and the status is no option of the status property's complete group (a select: `Done`) and not `notion.tasks.wont_do_status`, each only when the data source has that option; no status mapped: no status condition | `sync properties`' `tasks` list |
 | `inbox.asked.<n>`, `documents.asked.<n>` | that database is read since a cut-off (below) | any of Document asked, Refresh asked and Refresh is ticked, or What to fix is not empty: an `or` of those the data source has; with none of them the query isn't made | `sync properties`' list |
