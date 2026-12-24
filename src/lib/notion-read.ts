@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { BrainError } from "./errors.ts";
 import { isRecord } from "./input.ts";
 import { databaseId, modulesOf } from "./modules.ts";
-import { databaseName, isProductOption, propertyName, propertyValue, spaceLanguage } from "./space-names.ts";
+import { databaseName, isProductOption, propertyName, propertyValue, spaceLanguage, taskOption } from "./space-names.ts";
 import { staysEnglish } from "../text/language.ts";
 import { spaceTexts } from "../text/space.ts";
 
@@ -89,7 +89,7 @@ function equalsAny(name: string, wanted: readonly string[]): FilterOf {
   };
 }
 
-function finishedOptions(property: Schema[string] | undefined, wontDo: string): string[] {
+function finishedOptions(property: Schema[string] | undefined, wontDo: string, done: readonly string[]): string[] {
   if (property === undefined) return [];
   const options = optionNames(property);
   const complete = new Set<string>();
@@ -100,7 +100,7 @@ function finishedOptions(property: Schema[string] | undefined, wontDo: string): 
       if (GROUP[text(group.name).toLowerCase()] !== "complete" || !Array.isArray(group.option_ids)) continue;
       for (const id of group.option_ids) { const name = nameOf.get(text(id)); if (name !== undefined) complete.add(name); }
     }
-  } else if (options.includes("Done")) complete.add("Done");
+  } else for (const name of done) if (options.includes(name)) complete.add(name);
   if (options.includes(wontDo)) complete.add(wontDo);
   return [...complete];
 }
@@ -119,13 +119,14 @@ function taskQueries(config: Record<string, unknown>, catchUp: boolean): Query[]
   }
   const linked = [name("project"), modules.factories ? name("factory") : ""].filter((role) => role !== "");
   if (catchUp && name("area") !== "" && linked.length > 0) {
-    const wontDo = text(tasks.wont_do_status).trim() === "" ? "Won't Do" : text(tasks.wont_do_status);
+    const wontDo = text(tasks.wont_do_status).trim() === "" ? taskOption(spaceLanguage(config), "Status", "Won't Do") : text(tasks.wont_do_status);
+    const done = ["Done", taskOption(spaceLanguage(config), "Status", "Done")];
     out.push({
       database: "tasks", query: "no-area", asked: [], filter: (schema) => {
         const missing = [name("area"), ...linked].find((property) => schema[property]?.type !== "relation");
         if (missing !== undefined) return { missing: { property: missing } };
         const status = name("status") === "" ? undefined : schema[name("status")];
-        const open = finishedOptions(status, wontDo).map((option) => ({ property: name("status"), [status!.type!]: { does_not_equal: option } }));
+        const open = finishedOptions(status, wontDo, done).map((option) => ({ property: name("status"), [status!.type!]: { does_not_equal: option } }));
         const anyLinked = linked.map((property) => ({ property, relation: { is_not_empty: true } }));
         return { filter: { and: [{ property: name("area"), relation: { is_empty: true } }, anyLinked.length === 1 ? anyLinked[0] : { or: anyLinked }, ...open] } };
       },
