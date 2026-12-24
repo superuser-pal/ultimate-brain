@@ -104,8 +104,15 @@ exit 1
 - **macOS and Windows:** the same file. On Windows, Git for Windows runs hooks with its own `sh`, which finds npm's `brain` shell launcher on `PATH` and has the `date` and `git` the hook uses, so it stops, passes and records alike; the mode bit isn't needed there, and the LF bytes are written as they are (Git never checks a hook out). A brain cloned on another computer gets the hook at its first `brain upgrade` there, as it gets its skills.
 - `git commit --no-verify` skips every hook; the brain's skills never pass it.
 
+- **The hook in a Spanish brain** (0.24.0, [language.md](../language.md)). `upgrade` writes the hook in the language `settings.language` gives: the two causes, the two fixes and the four `echo` sentences come from `src/text/access.ts`, and every other line is the one above. `init` runs before a language is set, so it writes the English one. An English brain's hook keeps its bytes.
+  - The hook in the other language is the product's own, never one changed by the user: the next `upgrade` replaces it (`updated`), and `brain status` says nothing about it.
+  - What reads a commit's error looks for the stop sentence in both languages. The cause in `ultimate-brain-scan-passes.log` is in the hook's language.
+  - **Going back below 0.24.0:** an older CLI takes the Spanish hook for one changed by the user and leaves it, and it keeps working. After skills-delivery §8.3 step 1, `brain upgrade` with the newer CLI puts the English one back.
+
 #### 5.45.4 `secrets allow`
 
 `allow <fingerprint> --reason "<why>"` adds `{ "fingerprint", "reason", "at": <now> }` to `brain.json` `secret_scan.allowed` (replacing an entry with the same fingerprint), validated against brain.schema.json; it writes nothing else, and the skill commits `brain.json`. The skill runs it only after the user says the finding is not a key, with the user's reason. `fingerprint` must be `sha256:` and 64 lowercase hex digits, and `reason` 1 to 200 characters (`USAGE` otherwise). `data` = `{ "fingerprint", "reason", "at" }`.
+
+**Language** (0.24.0, [language.md](../language.md)): the finding, the warnings of the hook and the lines of this section that a person reads are in the brain's language; the rule's id, the path, the fingerprint and the command are the same in both.
 
 Errors: `USAGE`, `SECRET_FOUND` (`scan`), `BRAIN_NOT_GIT` (`scan`), `BRAIN_CONFIG_INVALID` (`allow`).
