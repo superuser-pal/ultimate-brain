@@ -11,6 +11,7 @@ const COMMANDS = {
   "recall --search": ["recall", "--search", "budget for the website migration", "--json"],
   "recall --pack": ["recall", "--pack", "--json"],
   status: ["status", "--json"],
+  "status-line": ["status-line", "--json"],
 };
 
 const { values, positionals: brains } = parseArgs({
