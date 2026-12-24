@@ -17,6 +17,7 @@ import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { noStore } from "../lib/secure-store.ts";
 import { Workspace } from "../lib/workspace.ts";
 import { inLanguage, languageOf } from "../text/language.ts";
+import { statusLineTexts } from "../text/status.ts";
 
 export const LINE_CHARS = 60;
 const SETTINGS = ".claude/settings.json";
@@ -24,19 +25,17 @@ const STDIN_MS = 200;
 const STDIN_BYTES = 64 * 1024;
 const OURS = { type: "command", command: "brain status-line" };
 
-const TRUST_ITEMS: Record<string, string> = {
-  "off-working-branch": "not on its branch",
-  "suppressions-unreadable": "restricted notes unreadable",
-  "skills-invalid": "skills broken",
-};
-const RUN_ITEMS: Array<[RegExp, (job: string) => string]> = [
-  [/^agent-sign-in$/, () => "can't sign in"],
-  [/^run-problem:(.+)$/, (job) => `${short(job)} failed`],
-  [/^run-missed:(.+)$/, (job) => `${short(job)} missed`],
-  [/^run-waiting:(.+)$/, (job) => `${short(job)} needs you`],
+const RUN_ITEMS: ReadonlyArray<[RegExp, (job: string) => string]> = [
+  [/^agent-sign-in$/, () => statusLineTexts().cannot_sign_in],
+  [/^run-problem:(.+)$/, (job) => statusLineTexts().failed(short(job))],
+  [/^run-missed:(.+)$/, (job) => statusLineTexts().missed(short(job))],
+  [/^run-waiting:(.+)$/, (job) => statusLineTexts().needs_you(short(job))],
 ];
 
-const short = (job: string) => (job === "weekly-review" ? "weekly" : job);
+function short(job: string): string {
+  const jobs: Readonly<Record<string, string>> = statusLineTexts().jobs;
+  return jobs[job] ?? job;
+}
 
 export interface StatusLine {
   line: string | null;
@@ -48,10 +47,10 @@ export function fitLine(items: readonly string[]): StatusLine {
   if (items.length === 0) return { line: null, items: [], left_out: 0 };
   for (let kept = items.length; kept >= 1; kept -= 1) {
     const left = items.length - kept;
-    const line = `Brain: ${items.slice(0, kept).join(" · ")}${left > 0 ? ` · +${left}` : ""}`;
+    const line = statusLineTexts().line(items.slice(0, kept).join(" · "), left);
     if (line.length <= LINE_CHARS) return { line, items: [...items], left_out: left };
   }
-  return { line: `Brain: +${items.length}`, items: [...items], left_out: items.length };
+  return { line: statusLineTexts().only_count(items.length), items: [...items], left_out: items.length };
 }
 
 export const statusLineCommand: Command = {
@@ -97,7 +96,7 @@ export const statusLineOnCommand: Command = {
     if (written || current.show !== "on") await writeConfig(root, brain!.config, next);
     return {
       data: { show: "on", agent, settings_written: written, replaced: next.replaced ?? null },
-      human: agent === "claude" ? "The status line is on in Claude Code sessions in this brain.\n" : "Codex sessions in this brain start with the status line.\n",
+      human: agent === "claude" ? statusLineTexts().on_claude : statusLineTexts().on_codex,
     };
   },
 };
@@ -125,11 +124,11 @@ export const statusLineOffCommand: Command = {
         await writeSettings(root, next);
         restored = true;
       } else if (current.show === "on" && file.statusLine !== undefined) {
-        warnings.push({ code: "STATUS_LINE_CHANGED", message: `${SETTINGS} has another status line now, so it is left as it is.`, path: SETTINGS });
+        warnings.push({ code: "STATUS_LINE_CHANGED", message: statusLineTexts().changed(SETTINGS), path: SETTINGS });
       }
     }
     await writeConfig(root, brain!.config, { show: "off" });
-    return { data: { show: "off", settings_written: restored }, warnings, human: "The status line is off.\n" };
+    return { data: { show: "off", settings_written: restored }, warnings, human: statusLineTexts().off };
   },
 };
 
@@ -215,10 +214,11 @@ async function itemsOf(context: CommandContext, brain: Brain): Promise<string[]>
     root, config: brain.config, env, home: context.environment.homeDirectory ?? homedir(), now: context.now, store: noStore(),
     ...(context.environment.hostname === undefined ? {} : { host: context.environment.hostname }),
   });
+  const said = statusLineTexts();
   const keys = attention.warnings.map((warning) => warning.key);
   const trust = [
-    ...(interruptedWrite(root) !== "none" ? ["recovery needed"] : []),
-    ...Object.entries(TRUST_ITEMS).filter(([key]) => keys.includes(key)).map(([, item]) => item),
+    ...(interruptedWrite(root) !== "none" ? [said.recovery] : []),
+    ...Object.entries(said.trust).filter(([key]) => keys.includes(key)).map(([, item]) => item),
     ...backupItem(input.backup, attention.warnings),
   ];
   const runs: string[] = [];
@@ -230,19 +230,19 @@ async function itemsOf(context: CommandContext, brain: Brain): Promise<string[]>
   }
   const workspace = await Workspace.open(brain);
   const waiting = waitingProposals(workspace, undefined).counts.waiting;
-  const decisions = waiting === 0 ? [] : [`${waiting} decision${waiting === 1 ? "" : "s"} waiting`];
+  const decisions = waiting === 0 ? [] : [said.decisions(waiting)];
   const week = await weekToTick(root, workspace);
   return [...trust, ...runs, ...decisions, ...(week === null ? [] : [week])];
 }
 
 function backupItem(backup: BackupFacts | null, warnings: ReadonlyArray<{ key: string }>): string[] {
-  const counted = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  const said = statusLineTexts();
   switch (worstBackup(warnings)) {
-    case "backup-push-failed": return ["backup failed"];
-    case "backup-unreadable": return ["backup unreadable"];
-    case "backup-none": return ["no backup"];
-    case "backup-ahead": return [`${counted(backup!.ahead!, "change")} not backed up`];
-    case "backup-uncommitted": return [`${counted(backup!.uncommitted!, "note")} not saved`];
+    case "backup-push-failed": return [said.backup.failed];
+    case "backup-unreadable": return [said.backup.unreadable];
+    case "backup-none": return [said.backup.none];
+    case "backup-ahead": return [said.ahead(backup!.ahead!)];
+    case "backup-uncommitted": return [said.uncommitted(backup!.uncommitted!)];
     case null: return [];
   }
 }
@@ -259,7 +259,7 @@ async function weekToTick(root: string, workspace: Workspace): Promise<string | 
   const open = (typeof counts.actions === "number" ? counts.actions : 0) + (typeof counts.doubtful === "number" ? counts.doubtful : 0);
   if (open <= 0) return null;
   const read = (await logLinesOf(root, "weekly-ticks")).some((line) => line.pairs.week === latest.attributes.week);
-  return read ? null : `week: ${open} to tick`;
+  return read ? null : statusLineTexts().week(open);
 }
 
 async function readSettings(root: string): Promise<Record<string, unknown>> {

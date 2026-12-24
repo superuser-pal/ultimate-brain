@@ -4,16 +4,17 @@ import { reportLinks } from "./report-body.ts";
 import { PASSAGE_REF } from "./selection.ts";
 import { contextFor, viewDependencies, withheldView, type Loaded } from "./suppressions.ts";
 import { hashOf } from "./weekly-state.ts";
+import { LANGUAGES } from "../text/language.ts";
+import { freshnessTexts } from "../text/status.ts";
 
 export type Fingerprints = Record<string, string>;
 export type ReportInputs = Record<string, Fingerprints>;
-export interface ChangedEvidence { id: string; type: string; groups: string[] }
+export interface ChangedEvidence { id: string; type: string; groups: Group[] }
 export interface Freshness { status: "fresh" | "stale" | "unknown"; message: string | null; changed: ChangedEvidence[] }
 
-export const UNKNOWN_FRESHNESS = "Can't tell; refresh to track.";
 const CITE_LABEL = /\b([a-z_]+) ([a-z]+-[0-9a-z]{8}), title withheld: awaiting cleanup\b/g;
-const GROUP_WORDS: Readonly<Record<string, string>> = { facts: "has changed facts", timeline: "has a changed timeline", version: "has a newer source version or other cited passages" };
-const GROUP_ORDER = ["supersession", "facts", "timeline", "version"];
+const GROUP_ORDER = ["supersession", "facts", "timeline", "version"] as const;
+type Group = (typeof GROUP_ORDER)[number];
 
 const held = (value: unknown): { present: boolean; value: unknown } => (value === undefined ? { present: false, value: null } : { present: true, value });
 
@@ -72,10 +73,11 @@ function completeRecord(value: unknown): value is ReportInputs {
 
 export function reportFreshness(report: Note, notes: readonly Note[]): Freshness {
   const recorded = report.attributes.report_inputs;
-  if (!completeRecord(recorded)) return { status: "unknown", message: UNKNOWN_FRESHNESS, changed: [] };
+  const said = freshnessTexts();
+  if (!completeRecord(recorded)) return { status: "unknown", message: said.unknown, changed: [] };
   const subject = typeof report.attributes.subject === "string" ? report.attributes.subject : undefined;
   const cited = citedEvidence(notes, report.body, subject);
-  if (cited.some((id) => recorded[id] === undefined)) return { status: "unknown", message: UNKNOWN_FRESHNESS, changed: [] };
+  if (cited.some((id) => recorded[id] === undefined)) return { status: "unknown", message: said.unknown, changed: [] };
   const byId = new Map(notes.map((note) => [note.id, note]));
   const current = reportInputs(notes, report.body, subject);
   const changed: ChangedEvidence[] = [];
@@ -88,16 +90,21 @@ export function reportFreshness(report: Note, notes: readonly Note[]): Freshness
     if (groups.length > 0) changed.push({ id, type: note.type, groups });
   }
   if (changed.length === 0) return { status: "fresh", message: null, changed };
-  const words = (id: string, group: string) => group !== "supersession" ? GROUP_WORDS[group]! : relationTarget(byId.get(id)!, "superseded_by") === undefined ? "has a changed supersession" : "was superseded";
-  const parts = changed.map(({ id, type, groups }) => `${type} ${id} ${groups.map((group) => words(id, group)).join(" and ")}`);
-  return { status: "stale", message: `Stale: ${parts.join("; ")}. Refresh this report.`, changed };
+  const words = (id: string, group: Group) => group !== "supersession" ? said.groups[group] : relationTarget(byId.get(id)!, "superseded_by") === undefined ? said.changed_supersession : said.superseded;
+  const types: Readonly<Record<string, string>> = said.types;
+  const parts = changed.map(({ id, type, groups }) => `${types[type] ?? type} ${id} ${groups.map((group) => words(id, group)).join(said.and)}`);
+  return { status: "stale", message: said.stale(parts.join("; ")), changed };
 }
 
 export function freshnessLabel(freshness: Freshness): string | null {
   return freshness.status === "fresh" ? null : freshness.message;
 }
 
-const LABEL_LINE = /^(?:Stale: [^\n]*Refresh this report\.|Can't tell; refresh to track\.)\n+/;
+const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const LABEL_LINE = new RegExp(`^(?:${LANGUAGES.flatMap((each) => {
+  const { stale, unknown } = freshnessTexts.all[each];
+  return [stale("\n").split("\n").map(literal).join("[^\\n]*"), literal(unknown)];
+}).join("|")})\\n+`);
 
 export function withoutFreshnessLine(markdown: string): string {
   return markdown.replace(LABEL_LINE, "");

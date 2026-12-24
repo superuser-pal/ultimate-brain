@@ -8,6 +8,7 @@ import type { LogEntry } from "./log.ts";
 import type { Workspace } from "./workspace.ts";
 import { taskProperty } from "./notion-change.ts";
 import { atomically, namedTitle, updatePending, type Withdrawn } from "./notion-corrections.ts";
+import { trackedTexts } from "../text/status.ts";
 
 export interface TaskRow {
   database: "tasks";
@@ -143,9 +144,9 @@ export function planTaskRows(workspace: Workspace, rows: readonly TaskRow[], out
 }
 
 function stateWords(state: TaskState, status: string | null): { title: string; why: string } {
-  if (state === "gone") return { title: "in the trash", why: "is in Notion's trash" };
-  if (state === "unreadable") return { title: "unreadable", why: "can't be read in Notion" };
-  return { title: String(status), why: `is ${String(status)} in Notion` };
+  const said = trackedTexts();
+  if (state === "gone" || state === "unreadable") return said[state];
+  return { title: said.status.title(String(status)), why: said.status.why(String(status)) };
 }
 
 export function writeTrackedTasks(workspace: Workspace, items: readonly PlannedTrackedTask[], now: Date, log: LogEntry[]): Array<Record<string, unknown>> {
@@ -159,8 +160,8 @@ export function writeTrackedTasks(workspace: Workspace, items: readonly PlannedT
     const questionTitle = namedTitle(question, context);
     const pageTitle = item.page_title ?? questionTitle;
     const words = stateWords(item.state, item.status);
-    const title = cut(`${questionTitle}: its task is ${words.title}`);
-    const state = { page_title: pageTitle, task_state: item.state, task_status: item.status, task_edited: item.observed_at, title, why: `${pageTitle} ${words.why}` };
+    const title = cut(trackedTexts().title(questionTitle, words.title));
+    const state = { page_title: pageTitle, task_state: item.state, task_status: item.status, task_edited: item.observed_at, title, why: trackedTexts().why(pageTitle, words.why) };
     const written = atomically(workspace, () => {
       if (item.proposal !== undefined) return updatePending(workspace, item.proposal, state, today);
       const { id } = writeProposal(workspace, { kind: "tracked_task", target: question.id, page: item.page_id, ...state, source: `notion:${item.page_id}` }, today);
