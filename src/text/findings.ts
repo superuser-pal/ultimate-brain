@@ -46,7 +46,7 @@ export const findingsTexts = texts({
     names_project: (gap: string, project: string) => `${gap}; the task names ${project}`,
     project_idle: (idle: number, kind: string, title: string, date: string) => `nothing done or mentioned for ${count(idle, "day")} (last: ${kind} ${title}, ${date})`,
     no_next_step: "Active with no next step",
-    all_done: (done: number, dropped: number, status: string | null) => `every task done (${done} done${dropped > 0 ? `, ${dropped} dropped` : ""}), Status still ${status ?? "empty"}`,
+    all_done: (done: number, dropped: number, status: string | null, property: string) => `every task done (${done} done${dropped > 0 ? `, ${dropped} dropped` : ""}), ${property} still ${status ?? "empty"}`,
     misplaced: (own: string, n: number, total: number, suggested: string) => `in ${own}, but ${n} of its ${total} notes are in ${suggested}`,
     same_project: "look like the same project",
     no_domain: "no Domain",
@@ -60,7 +60,7 @@ export const findingsTexts = texts({
   },
   advice: {
     mark_task: (status: string) => `mark it ${status}`,
-    set_status: (status: string) => `set Status to ${status}`,
+    set_status: (status: string, property: string) => `set ${property} to ${status}`,
     add_next_step: "add a next step",
     new_due_date: "give it a new due date",
     put_in: (place: string) => `put it in ${place}`,
@@ -99,7 +99,7 @@ export const findingsTexts = texts({
     already_undone: (id: string) => `${id} was undone already`,
     stale: (id: string, paths: string) => `${id} can't be undone alone: ${paths} changed since the clean-up`,
     undone: (title: string, files: number) => `Undone: ${title} (${files} file${files === 1 ? "" : "s"} restored)\n`,
-    unticked: "unticked when the row was set Ready",
+    unticked: (ready: string) => `unticked when the row was set ${ready}`,
     ticks: (lines: string, done: boolean) => `${lines}${done ? "\nThe row is done." : ""}\n`,
   },
   layer: {
@@ -197,7 +197,7 @@ export const findingsTexts = texts({
     progress: "Progress:",
     dropped: (operation: string) => `Dropped: ${operation}`,
     claim_taken: (holder: string) => `Claim taken over from ${holder}`,
-    done_in_notion: "Set to Done in Notion",
+    done_in_notion: (done: string) => `Set to ${done} in Notion`,
   },
   question: {
     deleted: (title: string) => `"${title}" was deleted in Notion: drop it, or create it again?`,
@@ -301,7 +301,7 @@ export const findingsTexts = texts({
     already_undone: (id) => `${id} ya estaba deshecho`,
     stale: (id, paths) => `${id} no se puede deshacer por separado; esto cambió desde la limpieza: ${paths}`,
     undone: (title, files) => `Deshecho: ${title} (${count(files, "archivo restaurado", "archivos restaurados")})\n`,
-    unticked: "sin marcar cuando la fila pasó a Listo",
+    unticked: (ready) => `sin marcar cuando la fila pasó a ${ready}`,
     ticks: (lines, done) => `${lines}${done ? "\nLa fila está completa." : ""}\n`,
   },
   layer: {
@@ -399,7 +399,7 @@ export const findingsTexts = texts({
     progress: "Avance:",
     dropped: (operation) => `Descartado: ${operation}`,
     claim_taken: (holder) => `Se retomó el trabajo que tenía ${holder}`,
-    done_in_notion: "Marcada como completada en Notion",
+    done_in_notion: () => "Marcada como completada en Notion",
   },
   question: {
     deleted: (title) => `«${title}» se borró en Notion: ¿la descarto o la creo otra vez?`,

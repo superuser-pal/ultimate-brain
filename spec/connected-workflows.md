@@ -459,7 +459,7 @@ Reconciliation runs at the start of every run, before publishing, and at complet
 | Title | Adopt N (routine `title_adopted`) | `update_task` | Needs you `BOTH_CHANGED` |
 
 **Adopting a Notion status:**
-- A `done` meaning with no `accepted` sets `accepted: { at: <task edited>, statement: "Set to Done in Notion" }`.
+- A `done` meaning with no `accepted` sets `accepted: { at: <task edited>, statement: "Set to Done in Notion" }`, with the name of Done in the space (`Completado` in a Spanish one, 0.24.0).
 - `dropped` and `done` clear the claim.
 - An option in neither map is Needs you `STATUS_UNMAPPED`, and the item keeps its status until it is answered.
 

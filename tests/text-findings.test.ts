@@ -146,7 +146,7 @@ test("a workflow asks, sums up and records its work in both languages", () => {
   const empty = { read_at: STAMP, destination: { workflow: "Connected", work_type: "general", logging_level: "Tasks only", log_artifacts: [] }, tasks: [] } as Json;
   const told = both(() => {
     const records = connected();
-    reconcile(records, empty, new Map(), NOW, false);
+    reconcile(records, empty, new Map(), NOW, false, {});
     const [head, ...summary] = summaryOf(records, NOW).markdown.split("\n");
     return { question: records.workflow.needs_you[0].question, head, at: formatAsOf(NOW), day: formatDay(new Date(STAMP)), summary, record: workRecord(records, records.items.get("wi-1")!, new Map()) };
   });

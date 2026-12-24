@@ -15,13 +15,16 @@ import { parseFrontmatter } from "../src/lib/frontmatter.ts";
 import { ReadyRows } from "../src/lib/ready-inputs.ts";
 import { pageTexts } from "../src/lib/closed-tasks.ts";
 import { sectionName } from "../src/lib/space-names.ts";
+import { untickedNote } from "../src/commands/cleanup.ts";
+import { findingsTexts } from "../src/text/findings.ts";
+import { inLanguage, LANGUAGES } from "../src/text/language.ts";
 import { taskState } from "../src/lib/tracked-tasks.ts";
 import { NOTION_TEXT, WHAT_CHANGED } from "../src/text/words.ts";
 
 const exec = promisify(execFile);
 type Json = Record<string, any>;
 
-const ENGLISH_GONE = ["Work record\n${}", "Done by the brain, ", "File: ${}"];
+const ENGLISH_GONE = ["Work record\n${}", "Done by the brain, ", "File: ${}", "set Status to ${}", "every task done (${} done${, ${} dropped|}), Status still ${}", "unticked when the row was set Ready", "Set to Done in Notion"];
 
 const NOW = "2026-11-09T08:00:00Z";
 const LATER = "2026-12-10T09:00:00Z";
@@ -105,7 +108,7 @@ function taskWordsInSpanish(value: any, key = "", inTask = false): any {
 }
 
 const labelsInSpanish = (text: string): string => Object.entries(SHOWN).sort(([a], [b]) => b.length - a.length)
-  .reduce((out, [english, spanish]) => out.replaceAll(`mark it ${english}`, `mark it ${TASK_STATUS[english] ?? spanish}`).replaceAll(`set Status to ${english}`, `set Status to ${spanish}`).replaceAll(`status ${english}`, `status ${spanish}`).replaceAll(`still ${english}`, `still ${spanish}`), text);
+  .reduce((out, [english, spanish]) => out.replaceAll(`mark it ${english}`, `mark it ${TASK_STATUS[english] ?? spanish}`).replaceAll(`set Status to ${english}`, `set Estado to ${spanish}`).replaceAll(`status ${english}`, `status ${spanish}`).replaceAll(`Status still ${english}`, `Estado still ${spanish}`), text);
 
 const withoutTexts = (value: any): any => Array.isArray(value) ? value.map(withoutTexts) : value === null || typeof value !== "object" ? value
   : Object.fromEntries(Object.entries(value).filter(([key]) => !["label", "text", "report", "input_hash", "evidence_hash"].includes(key)).map(([key, item]) => [key, withoutTexts(item)]));
@@ -122,9 +125,9 @@ test("assistant findings: the same rows in Spanish and in English give the same 
   assert.deepEqual(overdue.recommendations.slice(1).map((item: Json) => [item.value, item.label]), [["Completado", "mark it Completado"], ["Descartada", "mark it Descartada"]]);
   assert.deepEqual(overdue.status_offers.map((item: Json) => item.value), ["En espera", "Algún día"]);
   const report: string = es.json.data.report;
-  assert.match(report, /set Status to En pausa/);
-  assert.match(report, /set Status to Cancelado/);
-  assert.doesNotMatch(report, /Status to (?:Done|On Hold|Cancelled)|mark it (?:Done|Won't Do)|\bActive\b|To Do|Doing/);
+  assert.match(report, /set Estado to En pausa/);
+  assert.match(report, /set Estado to Cancelado/);
+  assert.doesNotMatch(report, /Status to|Status still|mark it (?:Done|Won't Do)|\bActive\b|To Do|Doing/);
   assert.equal(report, labelsInSpanish(en.json.data.report).replace(/not edited for (\d+) days?, status Doing/g, "not edited for $1 days, status En curso"));
 });
 
@@ -133,6 +136,34 @@ test("a project change keeps the English name inside the brain, which the write 
   const run = await findings(spanish, inSpanish(ROWS()));
   const values = run.json.data.findings.flatMap((finding: Json) => finding.recommendations).filter((item: Json) => item.action === "set_project_status").map((item: Json) => item.value);
   assert.ok(values.includes("On Hold") && values.every((value: string) => value in PROJECT_STATUS), values.join());
+});
+
+test("advice names a status and a property as your space does, in whichever language you are spoken to", async (context) => {
+  const { english, spanish } = await both(context);
+  const said: Record<string, string[]> = {};
+  for (const [space, root, rows] of [["en", english, ROWS()], ["es", spanish, inSpanish(ROWS())]] as const) for (const reply of LANGUAGES) {
+    await configure(root, (config) => { config.settings = { ...config.settings, language: reply }; });
+    const run = await findings(root, rows, ["--limit", "50"]);
+    assert.equal(run.code, 0, run.stdout);
+    const of = (signal: string): Json => run.json.data.findings.find((finding: Json) => finding.signal === signal);
+    const line = String(run.json.data.report).split("\n").find((entry) => entry.includes("Kiln repair") && /every task done|todas las tareas/.test(entry))!;
+    said[`${reply} reply, ${space} space`] = [of("task_overdue").recommendations.find((item: Json) => item.action === "set_task_status").label, of("project_done_but_open").recommendations[0].label, line.slice(line.lastIndexOf(", ") + 2)];
+  }
+  assert.deepEqual(said, {
+    "en reply, en space": ["mark it Done", "set Status to Done", "Status still Active"],
+    "es reply, en space": ["márcala como Done", "cambia el estado a Done", "pero el estado sigue en Active"],
+    "en reply, es space": ["mark it Completado", "set Estado to Completado", "Estado still Activo"],
+    "es reply, es space": ["márcala como Completado", "cambia el estado a Completado", "pero el estado sigue en Activo"],
+  });
+});
+
+test("the note of an unticked item names the space's Ready, and a finished task's record its Done", () => {
+  const note = (reply: "en" | "es", language: string) => inLanguage(reply, () => untickedNote({ notion: { language } }));
+  assert.deepEqual([note("en", "en"), note("en", "es"), note("es", "en"), note("es", "es")], [
+    "unticked when the row was set Ready", "unticked when the row was set Listo", "sin marcar cuando la fila pasó a Ready", "sin marcar cuando la fila pasó a Listo",
+  ]);
+  const { done_in_notion } = findingsTexts.all.en.record;
+  assert.deepEqual([done_in_notion("Done"), done_in_notion("Completado")], ["Set to Done in Notion", "Set to Completado in Notion"]);
 });
 
 test("area read: the same rows in Spanish and in English give the same read", async (context) => {
