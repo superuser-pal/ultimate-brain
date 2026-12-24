@@ -143,6 +143,15 @@ export function controlInMarks(text: string): boolean {
   return parts.some(isControl);
 }
 
+const ORDINARY_NEAR_MEETING_ONLY = /^(?:meetings|melting) only$/;
+const SPANISH_ONLY = folded(SELECTION.meeting_only.es);
+const nearMeetingOnly = (words: string): boolean => near(words, [TOKENS[0]!], 1) && !ORDINARY_NEAR_MEETING_ONLY.test(words);
+
+export function endsInControl(title: string): boolean {
+  const words = folded(title).split(" ");
+  return nearMeetingOnly(words.slice(-2).join(" ")) || near(words.slice(-3).join(" "), [SPANISH_ONLY], 1);
+}
+
 const SPANISH_LAST_WORDS = SPANISH_TOKENS.map((token) => token.split(" ").at(-1)!);
 const languageOf = (text: string): Language => (folded(text).split(/[^\p{L}]+/u).some((word) => near(word, SPANISH_LAST_WORDS, 2)) ? "es" : "en");
 const TOGGLE = MINUTES.for_the_brain;
@@ -397,7 +406,7 @@ export function parseSummary(markdown: string): Summary {
       group = null;
       lastItem = null;
       subjects.push(current);
-      if (controlLike(current.title) || mixedScript(current.title)) problems.push({ code: "SELECTION_UNREADABLE", id: current.id, reason: titleControl(line, current.id, false) });
+      if (controlLike(current.title) || endsInControl(current.title) || mixedScript(current.title)) problems.push({ code: "SELECTION_UNREADABLE", id: current.id, reason: titleControl(line, current.id, false) });
     } else if (choice !== null && current !== null) {
       lines.push(line);
       const value = selectionOf(choice[1] ?? "");

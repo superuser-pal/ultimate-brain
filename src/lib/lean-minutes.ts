@@ -1,6 +1,6 @@
 import { MINUTES, MINUTES_PREFIXES, readPattern, wordRead } from "../text/words.ts";
 import {
-  anchorsOf, CONTROL, controlInMarks, controlLike, DEPENDS, foldLine, holdsControl, LIST, looksLikeToken, markedOnItem, mixedScript, nearDependsOn, nearSelectionLine, normalize, parseSummary, QUICK, QUOTE, quotesControl,
+  anchorsOf, CONTROL, controlInMarks, controlLike, DEPENDS, endsInControl, foldLine, holdsControl, LIST, looksLikeToken, markedOnItem, mixedScript, nearDependsOn, nearSelectionLine, normalize, parseSummary, QUICK, QUOTE, quotesControl,
   ScopeToggles, SCOPE_FIELD, SECTION, SELECTION_LABEL, SELECTION_LINE, selectionOf, summaryLines, TICKED, titleControl, TODO, TOKEN, TRACK, unreadQuote, withoutQuotes,
   type Item, type LeanItem, type Problem, type Quick, type Scope, type Selection, type Subject, type Summary, type Unnumbered,
 } from "./selection.ts";
@@ -145,7 +145,7 @@ export function parseLean(markdown: string): Summary {
       group = null;
       lastItem = null;
       oneLine = false;
-      if (controlLike(block.title) || mixedScript(block.title)) unreadable(block.id, titleControl(line, block.id, true));
+      if (controlLike(block.title) || endsInControl(block.title) || mixedScript(block.title)) unreadable(block.id, titleControl(line, block.id, true));
       continue;
     }
     if (line.startsWith("#") || SECTION.test(bare)) { group = null; lastItem = null; oneLine = false; }

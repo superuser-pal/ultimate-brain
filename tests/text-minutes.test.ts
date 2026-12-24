@@ -210,6 +210,25 @@ test("the reason of a control in quotation marks holds the line and what to writ
   says(lean({ toggle: "[s2] Selección: Solo la reunión\n[s2.i1] “plan es público” “cifra secreta" }), "“cifra secreta", "write each of its quotes as \"…\"");
 });
 
+test("a title that ends in the control stops the input and says what to write; its words elsewhere in a title are the title", () => {
+  const titled = (title: string) => [inline("- [s2.i1] La cifra “cifra secreta”", title), lean({ title: `## ${title} [s2]` }), lean({ title: `## [s2] ${title}` })];
+  for (const { label, out } of CONTROLS) {
+    for (const title of [`Dinero ${out}`, `Dinero ${out.toLowerCase()}`, `Dinero ${out}.`, `Dinero - ${out}`, `Dinero, ${out}`, `Dinero *${out}*`, `Dinero ${out.replaceAll(" ", "\u00a0")}`, `Dinero ${out.replaceAll(" ", "-")}`]) for (const minutes of titled(title)) {
+      keepsOut(minutes, title);
+      const { problems } = planOf(minutes);
+      assert.ok(problems.some((problem) => problem.reason.includes(`${label}: ${out}`)), `${title}: ${JSON.stringify(problems)}`);
+    }
+  }
+  for (const title of ["Dinero Solo la reunion", "Dinero Sólo la reunión", "Dinero Solo la reunon", "Money Meetng only", "Money Meeting ony"]) for (const minutes of titled(title)) assert.equal(planOf(minutes).ok, false, title);
+  for (const title of [
+    "The meeting only covered prices", "Why the meeting only lasted an hour", "Planning meeting one", "Board meetings only", "Members only", "Meeting on Monday", "Notes to use in brain",
+    "La reunión solo duró una hora", "Lo que solo la reunión de marzo decidió", "Decidir solo en la reunión", "Resumen de toda la reunión", "Después de la reunión", "Solo para socios",
+  ]) for (const minutes of titled(title)) {
+    const plan = planOf(minutes);
+    assert.deepEqual([plan.ok, plan.copied.map((entry) => entry.n)], [true, [1, 2]], `${title}: ${JSON.stringify(plan.problems)}`);
+  }
+});
+
 test("a dependency written in quotation marks stops the input", () => {
   for (const { label, out, depends } of CONTROLS) for (const [open, close] of READ_MARKS) {
     const minutes = `## [s1] Plan\n- [s1.i1] El plan “plan es público” (${depends} ${open}[s2]${close})\n\n## [s2] Otro\n${label}: ${out}\n- [s2.i1] La cifra “cifra secreta”\n`;
