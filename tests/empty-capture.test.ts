@@ -51,7 +51,7 @@ async function files(dir: string): Promise<string[]> {
 test("a capture whose text is only a default name is refused, in any case and between any spaces", async (context) => {
   const dir = await fixtureCopy(context);
   const before = await files(dir);
-  assert.deepEqual(DEFAULT_TITLES, ["Untitled", "Untitled capture", "New page"]);
+  assert.deepEqual(DEFAULT_TITLES, ["Untitled", "Untitled capture", "New page", "Sin título", "Captura sin título", "Página nueva", "Nueva página"]);
   const bodies = DEFAULT_TITLES.flatMap((name) => [name, `${name}\n`, name.toUpperCase(), `\n  ${name}\t\n\n`, ` ${name}​\n`, `﻿${name.replace(" ", " ")}`, `${name}\u0085`]);
   refusedAsEmpty(await noteNew(dir, ...bodies.map((body, index) => capture(index, body))), bodies.map((_, index) => index));
   assert.deepEqual(await files(dir), before);
