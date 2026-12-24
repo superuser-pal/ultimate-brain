@@ -186,6 +186,48 @@ test("the hook command refuses a folder that isn't a run's, a link that leads ou
   for (const folder of [replies, other.replies, join(root, "elsewhere")]) assert.deepEqual(await readdir(folder), [], folder);
 });
 
+const savedByClaude = "/Users/sam/.claude/projects/-Users-sam-brain/0a1b/tool-results/mcp-notion-API-query-data-source-abcdefghijkl.txt";
+const TOO_LARGE = `Error: result (117,494 characters across 1 line) exceeds maximum allowed tokens. Output has been saved to ${savedByClaude}.
+Format: Plain text
+Search within the file for specific content, and use jq if the content is JSON.
+REQUIREMENTS FOR SUMMARIZATION/ANALYSIS/REVIEW:
+- To find, filter or count, query the file and do not read it whole. To summarize, analyze or review any other text, you MUST read 100% of the content: make one Read call on ${savedByClaude} with allow_large: true and no offset or limit, which returns the whole file.
+`;
+const ASK_FOR_LESS = "error: This Notion reply was not saved: it was too large for your agent. Send the same query again with filter_properties (none on a Ready query), the same start_cursor and a smaller page_size (15, then fewer), and follow next_cursor. If one row alone is too large, stop the pull and say so in the run's report.\n";
+
+test("a query's reply that Claude Code replaced as too large is refused with the smaller query to send, takes no number, and the smaller reply is saved (CC-685)", async (context) => {
+  const { replies } = await runFolder(context);
+  const refused = await reply(replies, hookInput({ tool_response: TOO_LARGE }));
+  assert.deepEqual(refused, { code: 2, stdout: "", stderr: ASK_FOR_LESS });
+  assert.deepEqual(await readdir(replies), []);
+  const smaller = await reply(replies, hookInput({ tool_input: { data_source_id: "d", filter_properties: ["title"], page_size: 15 } }));
+  assert.equal(smaller.code, 0, smaller.stderr);
+  assert.deepEqual(await readdir(replies), ["0001.API-query-data-source.json"]);
+});
+
+test("another tool's reply that was too large says so and keeps the usual next step, any other error text keeps today's refusal, and a page that quotes the words is saved (CC-685)", async (context) => {
+  const { replies } = await runFolder(context);
+  const page = await reply(replies, hookInput({ tool_name: "mcp__notion__API-retrieve-page-markdown", tool_response: TOO_LARGE }));
+  assert.deepEqual(page, { code: 2, stdout: "", stderr: "error: This Notion reply was not saved: it was too large for your agent. Save it as brain-sync step 3 says, or stop the pull and say so in the run's report.\n" });
+  for (const text of ["Error: rate limited", "Error: validation_error\nA row says: result exceeds maximum allowed tokens"]) {
+    const other = await reply(replies, hookInput({ tool_response: text }));
+    assert.deepEqual(other, { code: 2, stdout: "", stderr: "error: This Notion reply was not saved: the reply is not one text block. Save it as brain-sync step 3 says, or stop the pull and say so in the run's report.\n" }, text);
+  }
+  assert.deepEqual(await readdir(replies), []);
+  const quoted = REPLY.replace("Acme", "Error: result (9 characters) exceeds maximum allowed tokens");
+  assert.equal((await reply(replies, hookInput({ tool_response: [{ type: "text", text: quoted }] }))).code, 0);
+  assert.equal(await readFile(join(replies, "0001.API-query-data-source.json"), "utf8"), quoted);
+});
+
+test("the by-hand pull asks for the listed properties by default and sends the refusal's smaller page, and a failed Notion is only one that was tried (CC-685)", async () => {
+  const skill = (path: string) => readFile(join(import.meta.dirname, "..", "brain", ...path.split("/")), "utf8");
+  const byHand = await skill("brain-sync/references/by-hand.md");
+  assert.match(byHand, /never query it without `filter_properties`, the ids of the listed properties it has \(only pages read by id, Ready queries and a tool without it are read whole\)/);
+  assert.match(byHand, /One too large isn't saved: send that query again from the same `start_cursor`, `page_size` 15, then fewer; the page numbers go on\./);
+  assert.match(await skill("brain-catch-up/references/read-only-pass.md"), /Only when step 1\.2 tried Notion and got a login error or no answer, `--notion-failed login` or `unreachable` in place of the snapshot; without one for any other reason, neither\./);
+  assert.match(await skill("brain-ingest/references/ledger.md"), /When Notion was tried and didn't answer, pass `--notion-failed login` or `unreachable`/);
+});
+
 test("as the process the hook starts, the command reads the hook's input on stdin and writes the reply, also a long one (CC-636)", async (context) => {
   const { replies } = await runFolder(context);
   const long = JSON.stringify({ object: "list", results: Array.from({ length: 900 }, (_, i) => ({ object: "page", id: `p${i}`, note: "x".repeat(90) })), has_more: false });

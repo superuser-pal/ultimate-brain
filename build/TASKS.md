@@ -775,6 +775,24 @@ It covers every row of this release and the review's findings to date. It also r
 **Acceptance:**
 - [ ] `tests/scripts-macos-tests.test.mjs` passes on `main`'s files, and fails without the two lines.
 
+### CC-685 · A scheduled catch-up reads a large Notion space through the agent's connection · `done` (#847)
+**Release:** 0.23.0
+**Changelog:** A scheduled catch-up in Claude Code with no saved Notion token no longer gives up on a large database: it asks for only the properties it needs, and in smaller pages when a reply is too large.
+**Live-only:** `r-scheduled-catch-up` passes in Claude Code on the next candidate, on the reference brain with no saved Notion token: the pull is finished, what was taken in has its Inbox row, and the ledger holds no Notion failure. The refusal, the page numbers and the skill's words are proven by `tests/run-reply.test.ts` and `tests/sync-snapshot.test.ts`.
+**Found by:** `r-scheduled-catch-up` on 0.23.0-rc.1. The run queried whole rows, Claude Code replaced two replies of 112,743 and 117,494 characters with a message, and the hook refused them as "not one text block", so nothing was planned or published. Before that, it had passed `--notion-failed unreachable` without trying Notion.
+**Output:** spec first ([schedule.md](../spec/cli/schedule.md) §5.21.9, sync-properties.md, sync-snapshot.md, inputs.md §5.50.2).
+- **The hook's refusal:** a query's reply that was too large says so, and says to send the same query again with `filter_properties`, the same `start_cursor` and `page_size` 15, then fewer. Another tool's says that it was too large and keeps the usual next step; any other malformed reply keeps its refusal.
+- **The by-hand pull:** each data source is retrieved first and never queried without `filter_properties`, except for the Ready queries. The page numbers go on when `page_size` changes.
+- **A failed Notion:** `--notion-failed` is only for a run that tried Notion. The sentence offered it "in place of the snapshot", which a run that had no snapshot yet took for its own case.
+**Not here:** a single row above the limit has no smaller query: the run stops the pull and says so.
+**Design evidence:** no new command, option, property, database or question. The skill pages a scheduled catch-up reads are no longer than before. The same on macOS and Windows; Codex reads nothing this way on a schedule.
+**Acceptance:**
+- [ ] The message Claude Code puts in place of a query's reply that is too large, in its exact form, gives the refusal that names the smaller query, saves nothing and takes no number; the smaller reply is then saved as the first: `tests/run-reply.test.ts`.
+- [ ] Another tool's reply that was too large says so and keeps the usual next step, any other error text or malformed reply keeps today's refusal, and a page that quotes the message is saved: `tests/run-reply.test.ts`.
+- [ ] A query whose `page_size` got smaller part way is a finished read with its replies numbered on: `tests/sync-snapshot.test.ts`.
+- [ ] The by-hand pull never queries a data source without `filter_properties`, except where the spec reads it whole, and says what to do with a reply that is too large; the catch-up and the ingest pass `--notion-failed` only for a Notion that was tried: `tests/run-reply.test.ts`.
+- [ ] `.agents/skills/` is rebuilt from `brain/`, and the three pages together hold no more words than before.
+
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 
 **Moved by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §7 (2026-12-10).** 0.21.0 is the gateway, 0.22.0 sync in code and 0.23.0 the features moved out of 0.20.0; Español follows them in 0.24.0, every rule unchanged, and 1.0.0 follows it. Where this section or its rows say 0.22.0 or 0.21.0 for Español, read 0.24.0; it translates the texts of 0.18.0 to 0.23.0. CC-354 plans Spanish search and a time limit for a large brain with it ([0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7). **Its check** is the short one, with the Spanish retrieval test (0144 §3).
