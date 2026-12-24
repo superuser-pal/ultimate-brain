@@ -1,0 +1,40 @@
+name: speed
+
+# Run by hand, before a release: a person reads the numbers and no PR waits for them (decision 0143 §4).
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: Notes in the made-up brain
+        default: "10000"
+      runs:
+        description: Runs of each command
+        default: "10"
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      NOTES: ${{ inputs.notes }}
+      RUNS: ${{ inputs.runs }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node eval/speed/make-brain.mjs "$RUNNER_TEMP/speed-brain" "$NOTES"
+      - run: node eval/speed/measure.mjs "$RUNNER_TEMP/speed-brain" --runs "$RUNS" | tee -a "$GITHUB_STEP_SUMMARY"
