@@ -21,7 +21,7 @@ if (!out || before === undefined) {
 const trying = args.includes("--try");
 const LIMIT_RATIO = 1.25;
 const WIDEST = 0.1;
-const MOST_PASSES = 5;
+const MOST_PASSES = 3;
 const require = createRequire(join(product, "eval/retrieval-0.12/package.json"));
 const { countTokens } = await import(pathToFileURL(require.resolve("gpt-tokenizer/encoding/o200k_base")).href);
 const sides = { before: resolve(before), after: product };
@@ -50,7 +50,7 @@ function runPair(item, order) {
   const cold = {};
   const rank = {};
   for (const side of order) {
-    const { ms, result } = timed(() => execFileSync("node", [join(sides[side], "src/cli.ts"), "query", "--candidates", item.question, "--repo", item.repo, "--json"], { env: { ...process.env, BRAIN_DIR: item.root }, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }));
+    const { ms, result } = timed(() => execFileSync("node", [join(sides[side], "src/cli.ts"), "query", "--candidates", item.question, "--repo", item.repo, "--brain", item.root, "--json"], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }));
     cold[side] = ms;
     item.tokens[side] = countTokens(result);
   }
