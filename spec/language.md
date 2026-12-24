@@ -155,12 +155,14 @@ The skills hold one text, in English (0181 §6). In a Spanish brain `styleLines(
 | English unchanged | `node scripts/language-check.mjs moved [<commit>]` | each English text that left a converted file since the commit (absent: where the branch left `main`) is in a catalog, in `words.ts` or elsewhere in `src/`, byte for byte |
 | Nothing hardcoded | `node scripts/language-check.mjs hardcoded` | no file of `src/` outside `src/text` holds a text of two words or more, but for those `scripts/language-english.json` names |
 | The word list | `node scripts/words-list.mjs check` | `words-es.md` is what `words.ts` gives |
+| The made-up language | `tests/made-up-language.test.ts` | what the main commands print, and the brief and the weekly row they write, come from the catalogs |
 
-`npm run language` runs the last three. CI runs all four in the jobs that `merge-ready` reads (`test`, and `test-macos` when it runs), `moved` against the PR's base; on a push to `main` it has nothing to compare.
+`npm run language` runs `moved`, `hardcoded` and the word list. CI runs all five in the jobs that `merge-ready` reads (`test`, and `test-macos` when it runs), `moved` against the PR's base; on a push to `main` it has nothing to compare.
 
 - **A converted file** is one in `src/` that imports a catalog. `language.ts`, `words.ts` and `dates.ts` are not catalogs, so importing them converts nothing.
 - **`hardcoded` reads every file,** also one that imports no catalog, so a file nobody has converted can't pass unseen. `scripts/language-english.json` lists the files that still hold English, each with one reason: `why`, for English that stays, or `waits_for`, the task that will convert it. An entry with no reason, with both, with a file that is gone or named twice fails the check. A listed file that imports a catalog is read all the same, so its entry goes when its first text moves.
 - **`hardcoded` lets through** what §7 keeps in English and can be told from the code: `usage` and `summary`, an error for the agent (any `new …("CODE", …)` whose code isn't in §7's list), a `{ pointer, message }` problem, also one made by a helper of the same file that takes the `message`, a plain `Error`, a command's name, a name of the Notion space from the manifest, and what `staysEnglish()` holds. Everything else moves to the catalog.
+- **The made-up language** (0.24.0, CC-702) marks each Spanish text of every catalog with `⟦⟧`, runs the main commands on a made-up brain, and fails on any words outside the marks that aren't the brain's own content, a word of `words.ts` or what §7 keeps in English. It reads what is printed, not the code, so it finds a file that no area's test knows. Each command is run there or has its reason why not, so a new command can't pass unseen.
 - **`moved` compares shapes:** the fixed parts of a text and the choices inside it, not the names of its variables. A text the PR removes for good, or has to cut differently, is listed in the area's test, `tests/text-<area>.test.ts`, as `const ENGLISH_GONE = ["…"]`, where the reviewer sees it.
 
 ## 9. Going back

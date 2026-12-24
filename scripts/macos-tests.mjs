@@ -96,6 +96,7 @@ export const MACOS_FILES = [
   "tests/guides-0-22-0.test.ts",
   "tests/init.test.ts",
   "tests/inputs.test.ts",
+  "tests/made-up-language.test.ts",
   "tests/notion-token.test.ts",
   "tests/notion-weekly-row.test.ts",
   "tests/problem-report.test.ts",
