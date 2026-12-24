@@ -108,7 +108,7 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 > - **2026-12-16, CC-618 (planning):** the author chose the product's name for the launch, decision [0164](../decisions/0164-the-product-is-called-sentina-from-0-25-0.md): Ultimate Brain becomes **Sentina** in 0.25.0, only in what people see; the `brain` command, the skills' names and everything an installed brain depends on stay. CC-619 to CC-622 and U-59 are added, and CC-615, U-57 and U-58 wait for them. Nothing is built by this task.
 > - **2026-12-16, CC-623 (planning):** the author's idea that closed tasks should feed the brain, decision [0165](../decisions/0165-what-a-finished-task-taught-you-is-offered-at-catch-up.md): catch-up offers what a Done or Won't Do task taught you, in one question, with nothing to mark. It is CC-624, in 0.23.0. Nothing is built by this task.
 > - **2026-12-16, CC-625 (planning):** the author's idea that Claude and ChatGPT sessions should reach the brain with almost no effort, decision [0166](../decisions/0166-save-this-chat-a-short-handoff-you-approve-once.md): "save this to my brain" makes a short handoff you approve once. It is CC-626 and CC-627, in 1.next by the author's answer of 2026-12-24. Nothing is built by this task.
-> - **2026-12-24, CC-354 (planning):** 0.24.0's scope review, decision [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md): six answers of the author and the defaults the merge settles. CC-688 to CC-706 are added, CC-598 and U-40 are rewritten, and CC-565 moves to 1.next. Nothing is built by this task.
+> - **2026-12-24, CC-354 (planning):** 0.24.0's scope review, decision [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md): six answers of the author and the defaults the merge settles. CC-688 to CC-709 are added, CC-598 and U-40 are rewritten, and CC-565 moves to 1.next. Nothing is built by this task.
 > - **2026-12-16, CC-628 (planning):** the author's answers to two adversarial reviews of the idea of an agent that shapes your Notion space, decision [0167](../decisions/0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md): repairs and groundwork in 0.22.0 (CC-629 to CC-631), Shape my space and Before you share after 1.0.0, Architect left out. Nothing is built by this task.
 > - **2026-12-17, CC-637 (planning):** 0.21.0 is released (`v0.21.0`, skills `ultimate-brain-skills 1.17.0`); its section is in [HISTORY.md](HISTORY.md). It was released from rc.2 with one known issue, by the author's exception of that day: a scheduled catch-up in Claude Code can stop before it takes anything in (CC-635), and 0.22.0 fixes it (CC-636). Its runs are in [eval/e2e/history/0.21.0.json](../eval/e2e/history/0.21.0.json). The Windows package check of 0.21.0 is pending. U-60 can start now, after U-44 if that is still open; U-55's second part follows U-60. Nothing is built by this task.
 > - **2026-12-20, CC-657 (planning):** 0.22.0 is released (`v0.22.0`, skills `ultimate-brain-skills 1.18.0`); its section is in [HISTORY.md](HISTORY.md). Its short check (0144) ran in three parts, on rc.1, rc.2 and rc.3 ([0135](../decisions/0135-a-new-candidate-reruns-what-its-fixes-touch-and-what-failed.md)), and nothing stops the release; what goes on the list is on issue #605. 0.21.0's known issue, a scheduled catch-up in Claude Code that could stop before it took anything in, is fixed by CC-636, but no run of 0.22.0 measured it: its scenario, `r-scheduled-catch-up`, was left out of all three. Its runs are in [eval/e2e/history/0.22.0.json](../eval/e2e/history/0.22.0.json). The Windows package check of 0.22.0 is pending. U-61 can start now, after U-44 and U-60 if those are still open; U-55's second part still follows U-60. Nothing is built by this task.
@@ -796,9 +796,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 
 **Every row below** has its spec change in the same PR, before the code; changes no English text; and passes `npm test`, `npm run test:scripts`, the leak and PR format checks. No row adds a dependency, a database or a property (0104).
 
-**Search beside all of it.** CC-705 can start now, then CC-706. They alone change `src/lib/query.ts` and `src/lib/recall.ts`, and wait for no row above. CC-701 comes after CC-706, since both change `spec/cli/mcp.md`.
-
-**Still to be planned here (CC-354):** the time limit for a search at 10,000 notes. Its row waits for its study, and comes after CC-706 if it changes the same files.
+**Search beside all of it.** CC-705, then CC-706, then CC-708: the only rows that change `src/lib/query.ts`. CC-707 shares no file with them or with CC-688 to CC-695, and can start now. CC-701 comes after CC-706, since both change `spec/cli/mcp.md`. CC-709 comes after CC-689 and CC-693, whose files it changes.
 
 | Task | Work | Files | When |
 |---|---|---|---|
@@ -827,6 +825,9 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 | CC-704 | In a space others can edit, a ticked change to a fact waits for your session | `src/commands/cleanup.ts`, `src/text/shared-space.ts`; `spec/weekly-review.md`, `spec/cli/cleanup.md`, `spec/schema.md`, `spec/schemas/brain.schema.json`, `spec/skills-delivery.md` §8.4, `spec/setup.md`; `brain/brain-catch-up/references/{weekly-ticks,unattended}.md`, `brain/brain-connect-notion/SKILL.md`; tests | after 0.23.0 is published, CC-692, CC-696 and CC-698, whose files it shares |
 | CC-705 | A memory is ranked by its own areas (#554) | `src/lib/query.ts`, `src/lib/recall.ts`, `tests/recall.test.ts` | now |
 | CC-706 | A question in Spanish finds your notes | `spec/retrieval.md`, `spec/cli/query.md`, `spec/cli/mcp.md`; new `eval/retrieval-0.24-es/`; new `src/lib/spanish.ts`; `src/lib/{query,answers}.ts`; `tests/query-search.test.ts`, new `tests/{spanish,spanish-retrieval}.test.*` | after CC-705 |
+| CC-707 | Notes are read faster, and `status` with them | `src/lib/{notes,frontmatter,cjk,lint}.ts`, new `src/lib/plain-yaml.ts`; new `tests/{plain-yaml,scan-work}.test.ts`; new `eval/speed/`, new `.github/workflows/speed.yml` | now, from CC-705's branch |
+| CC-708 | A search answers within 3 seconds on 10,000 notes | `spec/retrieval.md`, `spec/memory.md`; `src/lib/query.ts`; new `tests/search-work.test.ts`; `eval/speed/RESULTS.md` | after CC-706 and CC-707, stacked on CC-706's branch |
+| CC-709 | The status line reads your notes once, and the check of reports maps them once | `spec/cli/status-line.md`; `src/lib/{report-body,lint,brain-attention}.ts`, `src/commands/status-line.ts`; tests | after CC-689, CC-693 and CC-707 |
 
 **From the architecture review (CC-579, 2026-12-16):** AR-04 is CC-598; the Spanish part of AR-05 and AR-10 is CC-694 (labels) and CC-695 (default titles).
 
@@ -858,7 +859,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Output:** per 0106 §5, decompose 0.18.0 after its opening grill (0061): contracts for the per-language name map (database, property and select names, Meetings' New, Ready, Done and Skipped among them ([0109](../decisions/0109-meetings-use-the-inbox-s-status-names.md)); the language a space was created in, recorded) and the language setting (the existing setup language setting drives the template link, the skills' texts, the CLI's messages and the guide linked; a space is converted only by a by-hand migration the brain offers and never runs) first; then the CLI's message catalog, the skills' fixed texts in the fork, the guides (the README's Get started, docs/setup.md, the Everyday Guide and How it works), the parity tests, the reviewer's rule that from 0.18.0 on a PR changing a migration or a guide changes both languages, and the author's read of the Spanish before release; the template is U-40. Task rows with Release, Changelog, Output, Acceptance and dependencies, ids from `node scripts/task.mjs next-id`, and a decision if the grill changes 0106 §5. Planning only. When: its opening grill, when the author starts 0.18.0.
 **CC-563 · Spanish checks.** Include one case per CC-564 family with accents, date wording and superseded rules. Measure cold and repeated reads at 10,000 notes on both platforms. Profile if the agreed limit fails. Review memory.md §7 and retrieval.md before proposing caching. Changes in eligibility must apply on the next call.
 **Architecture review (AR-05, AR-10).** The plan gives rows to two compatibility checks. Spanish labels are added to CC-530's manifest with no change of key, owner or write permission, a space whose fields were translated keeps its identities, and a missing or ambiguous label blocks only the writes that need it. Spanish default titles such as "Sin título" are added to CC-591's one list and pass its whole table, with ordinary and nonbreaking spaces, real titles that contain those words, distinct unnamed files and a second processing. English results stay the same.
-**What it settled (2026-12-24):** the author's six answers and the defaults are [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md); CC-688 to CC-706 and the new text of CC-598, CC-615 and U-40 follow from them. Where the lines above say that a space is converted by a migration the brain offers, that the skills' texts exist twice, or that this release translates the README and `docs/setup.md`, 0181 replaces them. The Spanish names are in [docs/names-es.md](../docs/names-es.md), approved by the author on 2026-12-24 by striking out the options they didn't want, with its row 36 pending; Ready is «Listo». CC-563's Spanish checks are in CC-706 and #554 is CC-705; its measurements at 10,000 notes go into the row still to be written. Nothing is inherited from CC-411, which is open.
+**What it settled (2026-12-24):** the author's six answers and the defaults are [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md); CC-688 to CC-709 and the new text of CC-598, CC-615 and U-40 follow from them. Where the lines above say that a space is converted by a migration the brain offers, that the skills' texts exist twice, or that this release translates the README and `docs/setup.md`, 0181 replaces them. The Spanish names are in [docs/names-es.md](../docs/names-es.md), approved by the author on 2026-12-24 by striking out the options they didn't want, with its row 36 pending; Ready is «Listo». CC-563's Spanish checks are in CC-706, its measurements at 10,000 notes in CC-707 and CC-708, and #554 is CC-705. Nothing is inherited from CC-411, which is open.
 **Acceptance:**
 - [ ] Each rule of 0106 §5 that remains is in exactly one row, as 0181's table says.
 - [ ] CC-688 comes first, and U-40 waits for the names and its list.
@@ -1055,6 +1056,66 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] A withheld note gives no term, group match or snippet to a Spanish question.
 - [ ] Time and output tokens stay within 1.25 times today's (`spec/retrieval.md` §7), measured on a quiet machine.
 - [ ] No dependency is added; `npm test` and the Windows CI job pass, with the leak and PR format checks.
+
+### CC-707 · Notes are read faster, and `status` with them · `todo`
+**Release:** 0.24.0
+**Changelog:** Searching, recalling and checking a brain with thousands of notes take much less time.
+**What was measured (2026-12-24, `main` 441437ab, an M4 Pro with other work running, a made-up brain of 10,000 notes).** Milliseconds, a new process each time. The last column is a prototype with the changes of this row and CC-708 together; this row alone was not measured.
+
+| Command | Today, median / p95 | Both rows, median / p95 |
+|---|---|---|
+| `query --candidates` | 7,906 / 8,492 | 1,690 / 1,731 |
+| `recall --pack` | 2,875 / 3,175 | 696 / 761 |
+| `recall --search` | 2,736 / 2,957 | 699 / 805 |
+| `status` | 16,529 / 17,203 | 6,599 / 6,729 |
+
+Without the frontmatter reader the query takes 3,986 / 4,691 and misses the limit of CC-708. **Windows was not measured.**
+**Output:** no result changes, so no spec does.
+1. **Files are read 16 at a time** in `scanNotes`, and used in path order, so notes and unreadable files are reported as today.
+2. **A small reader for plain frontmatter,** `plain-yaml.ts`, about 90 lines: keys, plain and simply quoted values, short lists, nested blocks. Anything else goes to `yaml`, errors included: a tab, Windows line endings, a duplicate key, a number that isn't a short integer, an anchor, a comment, a block text. `parseNote` uses it; whatever writes a note keeps the library's document. It read 9,181 of the study's 10,032 files.
+3. **One check for Chinese, Japanese and Korean** per text in `cjk.ts`, in place of one per character.
+4. **`lint` skips a report line with no link** before it calls `reportLinks`, which rebuilds a map of all the notes on each call: 6.8 of `status`'s 17 seconds. The change is in `lint.ts`; `report-body.ts` is CC-693's file, so building the map once is CC-709.
+5. **The speed brain and its script,** `eval/speed/`: a generator with a fixed seed; a script that runs each command 10 times in new processes and prints median, p95, memory, load, computer and Node version; the comparison of 19 commands; `RESULTS.md`. `speed.yml` runs it by hand on GitHub's macOS and Windows runners, and is no check of a PR.
+
+The coordinating session hands over the prototype and scripts. The prototype's switches (`UB_FIX`) don't come with it. No cache is added.
+**Acceptance:**
+- [ ] The study's 19 commands (`query`, `recall`, `status` and `lint`, with English, Spanish, Japanese and empty searches) print the same bytes before and after, at 1,000 and 10,000 notes.
+- [ ] The reader and `yaml` give the same values, types and key order on every fixture and spec example, the generated brain, and made-up edge cases: numbers, dates, quotes, `null` and `true`, `__proto__`, duplicate keys, comments, tabs, block texts, Windows line endings, accents.
+- [ ] Malformed or unusual frontmatter is read exactly as today, with the same error code, message and place in the report.
+- [ ] An exclusion, an approval, a correction, a supersession and a change of reach, each made between two calls, applies on the very next call.
+- [ ] **CI counts work, not time:** each note file is opened once per scan, `yaml` parses only what the reader hands back, at most a set share of the generated brain, and twice the notes gives twice the counts. No check reads the clock.
+- [ ] Two builds of the speed brain give the same notes.
+- [ ] No dependency is added; `npm test` and the Windows CI job pass, with the leak and PR format checks.
+
+### CC-708 · A search answers within 3 seconds on 10,000 notes · `todo`
+**Release:** 0.24.0
+**Changelog:** A search of a brain with 10,000 notes answers within 3 seconds.
+**Live-only:** `speed.yml` ran on the candidate, on GitHub's macOS and Windows runners, and its numbers are in `eval/speed/RESULTS.md` with machine and load.
+**The limit · PENDING the author's answer:** 3 seconds for one cold search on 10,000 notes (`query --candidates`, `recall --search`, `recall --pack`), as the p95 of at least 10 runs on a quiet computer. "Cold" is a new process; the first search after a restart is slower and wasn't measured.
+**Output:** spec first.
+1. **The limit** in `spec/retrieval.md` §7.1: what it covers, how it is measured, and that a person reads the clock once per release. `spec/memory.md` §7 keeps "No cache", with a line saying that the limit is met without one.
+2. **Three changes in `query.ts`,** on top of CC-706's search: no snippet is looked for when no words are given; only the question's words are counted, in either language, matched by CC-706's rules; text that is plain ASCII skips the folding of accents, only if it measures as a gain (the study found none).
+3. **The numbers,** measured again with CC-706's Spanish stems, on a quiet computer, for an English and a Spanish question.
+
+**Windows gets its number in two steps.** GitHub runs a workflow by hand only once its file is on `main`, so after CC-707 merges, `speed.yml` runs on Windows, and again on the candidate. That number is the runner's, not a user's laptop's: until someone runs the script on a user's Windows computer, `RESULTS.md` and the release notes say that a typical one is unmeasured. A miss on Windows goes to the author before the release, with the choice between a higher limit there and a cache, which would need its own decision.
+**Not in it ([0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §11):** Claude Desktop's server. It scans on each call and cuts snippets for every match; it took 9.5 seconds and 3.4 with the prototype. Its number is recorded.
+**Acceptance:**
+- [ ] The spec commit comes first.
+- [ ] The three commands are within the limit at 10,000 notes on a quiet Mac, with the machine, load and Node version recorded. If CC-706's stems take the query over it, the PR says so and the author decides.
+- [ ] The study's 19 commands, the 80 retrieval cases, the 50 originals and CC-706's Spanish cases print the same bytes before and after this row.
+- [ ] CI counts work: `query --candidates` cuts snippets for at most 50 notes, and each file is still opened once. No check reads the clock.
+- [ ] CC-707's test of the very next call passes, for a Spanish question too.
+- [ ] No cache and no dependency is added; `npm test` and the Windows CI job pass, with the leak and PR format checks.
+
+### CC-709 · The status line reads your notes once, and the check of reports maps them once · `todo`
+**Release:** 0.24.0
+**Changelog:** The status line and the check of your notes take less time on a large brain.
+**Output:** what CC-707 leaves because other rows own the files. `status-line` scans the whole brain twice, in `brain-attention.ts` and again in `src/commands/status-line.ts` (CC-689's): it opens the notes once and passes them on. `reportLinks` in `report-body.ts` (CC-693's) rebuilds its two maps on every call: `lint` gets them built once per run. Spec first: `spec/cli/status-line.md` §5.42 says that the notes are read once. `status` gets no time limit.
+**Acceptance:**
+- [ ] CI counts work: `status-line` opens each note file once, and one `lint` builds the maps once whatever the number of reports.
+- [ ] `status`, `status-line` and `lint` print the same bytes before and after, in English and in Spanish, on the speed brain and the fixtures.
+- [ ] A status line that is off, or fails, behaves as today.
+- [ ] `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
 ## 0.25.0 — From GitHub to your first answer, and the beta opens on it (decision 0163)
 

@@ -1,6 +1,6 @@
 # 0181 — Español in 0.24.0: what is translated, what waits, and ticks in a shared space
 
-**Status:** Accepted (by the author merging CC-354's PR; §1 to §6 are the author's answers, §7 to §10 what the merge settles)
+**Status:** Accepted (by the author merging CC-354's PR; §1 to §6 are the author's answers, §7 to §11 what the merge settles)
 **Date:** 2026-12-24
 **Release:** 0.24.0 (CC-354)
 **Amends:** [0106](0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) §5.1 (the README and `docs/setup.md` wait for 0.25.0), §5.3 (no conversion of a space; two settings, not one) and §5.4 (the skills' texts have no Spanish copy, setup's screens aside); [0116](0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) §8 (0106 §5 is no longer followed word for word); [0118](0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §7 (one more copy, for the Spanish template); [0110](0110-the-weekly-row-scheduling-on-mac-and-windows-and-0-16-x-folded-into-0-17-0.md) §4 (a tick on a fact, in a space others can edit); [0163](0163-from-github-to-your-first-answer-in-0-25-0-and-the-beta-opens-on-it.md) §2 (the Spanish of `docs/setup.md` joins the README's); [0170](0170-narrow-0-23-0-and-move-four-features-to-1-next.md) (1.next holds two more candidates)
@@ -76,6 +76,15 @@ You say so. `notion.shared` in `brain.json` is `true` or `false`, from one quest
 - **What 90% counts (0144 §7):** the Spanish cases mirrored from the English ones, the same gate English has. A set written blind is reported beside it and gates nothing. The prototype reached 58 of 60 on the first and 34 of 40 on the second, where today's code also finds 34. CC-706 works on distant synonyms first, and nothing claims 90% for questions in general.
 - **An English question doesn't look for Spanish words in 0.24.0** (the author, 2026-12-24: "leave english search out"). Example: "What discount did Harlow get?" misses a note that says "descuento".
 
+### 11. Search on a large brain
+- **The limit · PENDING the author's answer:** 3 seconds for one cold search on 10,000 notes, as the p95 on a quiet computer. Today a query takes about 8 and the prototype 1.7, on a fast Mac. Windows is unmeasured, and CC-708 says how it gets its number.
+- **Defaults, settled by the merge:**
+  - A small frontmatter reader of our own, about 90 lines. It hands anything unusual to `yaml` and is compared with it on every fixture. Without it the query takes 4 seconds.
+  - `status` is made faster, with no limit promised.
+  - Claude Desktop's server is outside the limit in 0.24.0.
+- **No cache.** A change to what may be read applies on the very next call, as today.
+- **CI counts the work, not the time** (0143 §4). A person reads the clock once per release.
+
 ## Where each rule of 0106 §5 went
 
 | Rule | Where |
@@ -97,7 +106,7 @@ You say so. `notion.shared` in `brain.json` is `true` or `false`, from one quest
 | §5.6 the contract first, then the author's template | CC-688, then U-40 |
 
 ## Consequences
-- `build/TASKS.md` holds CC-688 to CC-706; CC-598 and U-40 are rewritten; CC-565 is in `1.next`; CC-615 gains the setup page's Spanish.
+- `build/TASKS.md` holds CC-688 to CC-709; CC-598 and U-40 are rewritten; CC-565 is in `1.next`; CC-615 gains the setup page's Spanish.
 - A Spanish space can't go back to a version before 0.24.0, which looks for English names. A brain with Spanish replies or an answer about sharing goes back by removing the key first. The guide says so.
 - A sentence of a skill may be worded a little differently from one day to the next.
 - **The live test** keeps the two hours of decision 0180 (CC-686). A new scenario says its minutes or what it replaces.
