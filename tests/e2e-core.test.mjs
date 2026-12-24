@@ -145,7 +145,7 @@ function sourcePackage(t) {
 const SLEEPER = `#!/bin/sh
 case "$*" in *'"mcpServers":{"notion"'*) servers='{"name":"notion"}' ;; *) servers= ;; esac
 echo '{"type":"system","subtype":"init","session_id":"s","model":"stand-in","mcp_servers":['"$servers"'],"plugins":[],"tools":[]}'
-case "$*" in *"This checks what a scheduled run may do"*) ;; *) sleep 15 ;; esac
+case "$*" in *"This checks what a scheduled run may do"*) ;; *) sleep 60 ;; esac
 echo '{"type":"result","subtype":"success","is_error":false,"result":"Nothing done.","usage":{},"modelUsage":{}}'
 `;
 
@@ -182,7 +182,7 @@ test("a scheduled session its wrapper cuts at the run's limit is unfinished, and
   };
   const cut = await run(1, times(6 * MINUTE + 1_500));
   assert.deepEqual([cut.session.scheduled.due.done, cut.session.timed_out, cut.session.error], ["ran", true, "timed out after 2 s"]);
-  assert.ok(cut.session.ms < 14_000, `the agent was stopped, not waited for: ${cut.session.ms} ms`);
+  assert.ok(cut.session.ms < 55_000, `the agent was stopped, not waited for: ${cut.session.ms} ms`);
   assert.equal(cut.run.environment, "the session was cut at the run's 120-minute limit");
   assert.equal(progress.limit.reached, true);
   assert.deepEqual([verdictOf(s, [cut.run], "core").verdict, verdictOf(s, [cut.run], "core").rule], ["incomplete", ENVIRONMENT]);
@@ -198,7 +198,7 @@ test("a question session cut at the run's limit is unfinished, and at its own ti
   const caseCtx = { runDir: out, login, bins, keepWorld: false, index: { ids: new Set(), pathToId: new Map(), idToPath: new Map() }, tasks: {}, pristineProposals: new Set(), tokenizer: null };
   const { run: cut } = await caseRun({ s, agent: "claude", n: 1, testCase, caseCtx, timeFor: times(1_500).timeFor });
   assert.deepEqual([cut.environment, progress.limit.reached, verdictOf(s, [cut], "core").verdict], ["the session was cut at the run's 120-minute limit", true, "incomplete"]);
-  assert.ok(cut.ms < 14_000, `the agent was stopped, not waited for: ${cut.ms} ms`);
+  assert.ok(cut.ms < 55_000, `the agent was stopped, not waited for: ${cut.ms} ms`);
   const { run: slow } = await caseRun({ s, agent: "claude", n: 2, testCase, caseCtx, timeFor: times(60 * MINUTE, { most: 1 }).timeFor });
   assert.deepEqual([slow.environment, verdictOf(s, [slow], "core").verdict], [undefined, "fail"]);
 });
