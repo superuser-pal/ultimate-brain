@@ -100,6 +100,7 @@ test("no shipped text outside earlier migrations, history and read-before-0.16.2
   }
   const allowed = [
     /Lifecycle/,
+    /^\| (?:Personas|Documentos) \| Ciclo de vida \|/,
     /arrives Reviewed|and is Reviewed/,
     /0\.16\.2|0109|migration 0029/,
     /\*\*History \(retired/,
