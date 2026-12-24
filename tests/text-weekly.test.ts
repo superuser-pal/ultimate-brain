@@ -5,7 +5,7 @@ import { writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 
-import { area, areaRow, note, project, projectRow, snapshot, task, world } from "./assistant-world.ts";
+import { area, areaRow, findings, note, project, projectRow, snapshot, task, world } from "./assistant-world.ts";
 import { brain } from "./pull-fixture.ts";
 import { bodies, configure, readText, runWeek, withDatabases, type Week } from "./weekly-world.ts";
 import { runProblemLine } from "../src/lib/run-slot.ts";
@@ -254,6 +254,21 @@ test("one and many, and what a line says when Notion or a run failed, in Spanish
     assert.equal(review.not_mapped("due", ["Atrasado"]), "Las tareas no tienen una fecha límite asignada: no se revisaron Atrasado.");
     assert.equal(pageTexts().digest("Email", "Ana", "4 nov", 1, null), "*Correo · Ana · 4 nov · 1 palabra*");
   });
+});
+
+test("the assistant's report names what it didn't check in the reply language", async (context) => {
+  const lines = {
+    en: "Notion read live: 1 task, 1 project, 1 area. Tasks has no due mapped: overdue tasks not checked.",
+    es: "Notion leído ahora: 1 tarea, 1 proyecto, 1 área. Las tareas no tienen una fecha límite asignada: no se revisaron tareas atrasadas.",
+  };
+  for (const replies of LANGUAGES) {
+    const root = await made(context, replies, "en");
+    await configure(root, (config) => { config.notion.tasks.properties = { ...config.notion.tasks.properties, due: "" }; });
+    const run = await findings(root, rows("en"));
+    assert.equal(run.code, 0, run.stdout);
+    assert.deepEqual(run.json.data.skipped_signals, [{ signal: "task_overdue", reason: "NOT_MAPPED", property: "due" }]);
+    assert.equal(run.json.data.report.split("\n")[1], lines[replies]);
+  }
 });
 
 test("the files that write the weekly review take their texts from the catalog and hold none of their own", () => {

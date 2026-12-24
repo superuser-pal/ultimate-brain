@@ -1,6 +1,5 @@
-import { dayMonthYear, type FindingsResult, type SkippedSignal } from "./assistant-findings.ts";
+import { dayMonthYear, signalLabel, type FindingsResult, type SkippedSignal } from "./assistant-findings.ts";
 import type { Note } from "./notes.ts";
-import { findingsTexts } from "../text/findings.ts";
 import { assistantTexts } from "../text/weekly.ts";
 
 export function reportText(result: FindingsResult, asOf: string, scope: Note | null): string {
@@ -42,13 +41,12 @@ function secondLine(result: FindingsResult): string {
 
 function skippedSentences(skipped: readonly SkippedSignal[]): string[] {
   const say = assistantTexts();
-  const signals = findingsTexts().signals;
   const sentences: string[] = [];
   const off = skipped.filter((entry) => entry.reason === "MODULE_OFF");
   if (off.some((entry) => entry.signal !== "area_no_domain")) sentences.push(say.tasks_off);
   if (off.some((entry) => entry.signal === "area_no_domain")) sentences.push(say.domains_off);
   for (const property of ["status", "due", "project"] as const) {
-    const labels = skipped.filter((entry) => entry.reason === "NOT_MAPPED" && entry.property === property).map((entry) => signals[entry.signal]);
+    const labels = skipped.filter((entry) => entry.reason === "NOT_MAPPED" && entry.property === property).map((entry) => signalLabel(entry.signal));
     if (labels.length > 0) sentences.push(say.not_mapped(property, labels));
   }
   return sentences;
