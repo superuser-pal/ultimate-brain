@@ -275,3 +275,11 @@ test("what a read or a publication left unsure, and a task's Scope still to writ
 function settledLinesIn(each: Language): string {
   return inLanguage(each, () => settledLines([{ write: "w-1", id: "per-3h8w2n6c", result: "left", reason: "NOT_READ" }]));
 }
+
+test("brain-repos names a Project page's first two toggles as the space does, in both languages", async () => {
+  const read = (path: string) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
+  const { pages } = JSON.parse(await read("notion/manifest.json")) as { pages: { kind: string; database?: string; sections?: { labels: Record<Language, string> }[] }[] };
+  const [brief, decisions] = pages.find(({ kind, database }) => kind === "template" && database === "projects")!.sections!.map(({ labels }) => labels);
+  const skill = await read("brain/brain-repos/SKILL.md");
+  assert.ok(skill.includes(`first append empty "${brief!.en}" and "${decisions!.en}" toggle headings ("${brief!.es}" and "${decisions!.es}" when`));
+});
