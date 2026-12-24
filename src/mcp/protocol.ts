@@ -1,5 +1,6 @@
 import type { Refusal } from "./refusals.ts";
 import type { Reply } from "./reads.ts";
+import type { Titles } from "./titles.ts";
 import { INSTRUCTIONS, listedTool, TOOLS, type Tool } from "./tools.ts";
 
 export const PROTOCOL = "2026-07-28";
@@ -10,7 +11,7 @@ const ONE_HOUR = 3_600_000;
 type Id = string | number;
 type Message = Readonly<Record<string, unknown>>;
 export type Answered = { reply: Reply } | { refusal: Refusal };
-export interface Server { version: string; call: (tool: Tool, args: unknown) => Promise<Answered> }
+export interface Server { version: string; titles: () => Promise<Titles>; call: (tool: Tool, args: unknown) => Promise<Answered> }
 
 class ProtocolError extends Error {
   readonly code: number;
@@ -66,7 +67,10 @@ async function resultOf(method: string, params: Message, server: Server): Promis
   switch (method) {
     case "server/discover": return complete({ supportedVersions: [PROTOCOL], capabilities: { tools: {} }, instructions: INSTRUCTIONS, ...cacheable });
     case "ping": return complete({});
-    case "tools/list": return complete({ tools: TOOLS.map(listedTool), ...cacheable });
+    case "tools/list": {
+      const titles = await server.titles();
+      return complete({ tools: TOOLS.map((tool) => listedTool(tool, titles[tool.name])), ...cacheable });
+    }
     case "tools/call": return complete(toolResult(await server.call(toolNamed(params.name), params.arguments)));
     default: throw new ProtocolError(-32601, "Method not found");
   }

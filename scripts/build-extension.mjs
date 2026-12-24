@@ -6,35 +6,46 @@ import { crc32, deflateRawSync } from "node:zlib";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENTRY = "dist/mcp/main.js";
+const SPANISH_LOCALES = ["es-419", "es-ES"];
 const USAGE = "Usage: node scripts/build-extension.mjs [--out <folder>]   (after npm run build)";
 
 export async function buildExtension(outFolder, root = ROOT) {
   const product = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-  const { TOOLS } = await import(pathToFileURL(join(root, "dist", "mcp", "tools.js")).href);
+  const built = (path) => import(pathToFileURL(join(root, "dist", ...path.split("/"))).href);
+  const { TOOLS } = await built("mcp/tools.js");
+  const { desktopTexts, TOOLS_FOR_A_SPANISH_READER } = await built("text/desktop.js");
   const files = [
     ...modulesFrom(root, ENTRY),
     ...filesUnder(root, "spec/schemas"),
     ...dependenciesOf(root, product).flatMap((name) => filesUnder(root, `node_modules/${name}`)),
     "package.json", "LICENSE",
   ].map((path) => ({ path, content: readFileSync(join(root, path)) }));
-  const manifest = { path: "manifest.json", content: Buffer.from(`${JSON.stringify(manifestOf(product, TOOLS), null, 2)}\n`) };
+  const english = manifestOf(product, TOOLS, desktopTexts.all.en.extension);
+  const spanish = {
+    display_name: english.display_name,
+    description: desktopTexts.all.es.extension,
+    tools: TOOLS.map(({ name }) => ({ name, description: TOOLS_FOR_A_SPANISH_READER[name] })),
+  };
+  const jsonFile = (path, value) => ({ path, content: Buffer.from(`${JSON.stringify(value, null, 2)}\n`) });
+  const texts = [jsonFile("manifest.json", english), ...SPANISH_LOCALES.map((locale) => jsonFile(english.localization.resources.replace("${locale}", locale), spanish))];
   mkdirSync(outFolder, { recursive: true });
   const file = join(outFolder, `ultimate-brain-${product.version}.mcpb`);
-  writeFileSync(file, zipOf([manifest, ...files]));
+  writeFileSync(file, zipOf([...texts, ...files]));
   return file;
 }
 
-function manifestOf(product, tools) {
+function manifestOf(product, tools, description) {
   return {
     manifest_version: "0.3",
     name: product.name,
     display_name: "Ultimate Brain",
     version: product.version,
-    description: "Claude Desktop reads your brain on this computer, and saves a thought for your next session.",
+    description,
     author: { name: product.author },
     repository: { type: "git", url: product.repository.url.replace(/^git\+/, "") },
     homepage: product.homepage,
     license: product.license,
+    localization: { resources: "mcpb-resources/${locale}.json", default_locale: "en-US" },
     server: {
       type: "node",
       entry_point: ENTRY,
