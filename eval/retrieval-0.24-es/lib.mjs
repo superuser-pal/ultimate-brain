@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { median } from "../retrieval-0.13/lib.mjs";
+
 export const LIMIT = 10;
 export const GATES = { fact: 18, paraphrase: 18 };
 export const EVERYTHING = (note) => note;
@@ -48,4 +50,13 @@ export function auditCase(c, notes, ids) {
 export function tally(rows) {
   const ranked = rows.filter(({ rank }) => rank !== null);
   return { found: rows.filter(({ ok }) => ok).length, of: rows.length, first: ranked.filter(({ rank }) => rank === 1).length, mrr: ranked.reduce((sum, { rank }) => sum + 1 / rank, 0) / (rows.length || 1) };
+}
+
+export function pairedRatios(pairs) {
+  const ratios = pairs.map(({ before, after }) => after / before).sort((a, b) => a - b);
+  const n = ratios.length;
+  const reach = 0.98 * Math.sqrt(n);
+  const low = ratios[Math.max(0, Math.floor(n / 2 - reach))];
+  const high = ratios[Math.min(n - 1, Math.ceil(n / 2 + reach))];
+  return { median: median(ratios), low, high, width: high - low };
 }

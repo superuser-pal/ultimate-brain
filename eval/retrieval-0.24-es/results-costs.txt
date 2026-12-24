@@ -1,0 +1,14 @@
+Time and output tokens, before (da6d5969) against after (the search of 2803d70f), 2026-12-24 20:35, other work on the machine.
+node eval/retrieval-0.24-es/costs.mjs <out> --before <da6d5969>
+
+Apple M4 Pro, 12 cores, 24 GB, Darwin 25.6.0, node v26.5.0
+load 10.2 8.2 7.3 before, 6.7 8.7 7.9 after; passes: 1; gpt-tokenizer 4.1.0, o200k_base
+
+| questions | measure | pairs | median, before and after | median ratio (95% interval) | ratio of the 95th percentiles | at most 1.25 |
+|---|---|---|---|---|---|---|
+| Spanish | cold command | 60 | 873.2, 871.2 | 1.005 (0.996 to 1.019) | 0.977 | met |
+| Spanish | ranking in process | 60 | 81.7, 82.3 | 1.004 (0.993 to 1.020) | 1.020 | met |
+| Spanish | output tokens | 60 | 1339.0, 1381.5 | 1.009 (0.998 to 1.037) | 1.048 | met |
+| English | cold command | 65 | 841.8, 839.5 | 1.007 (0.998 to 1.021) | 1.022 | met |
+| English | ranking in process | 65 | 71.5, 72.5 | 0.990 (0.976 to 1.014) | 0.969 | met |
+| English | output tokens | 65 | 1160.0, 1160.0 | 1.000 (1.000 to 1.000) | 1.000 | met |
