@@ -3,6 +3,8 @@ import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { setupTexts } from "../src/text/setup.ts";
+
 const root = join(import.meta.dirname, "..");
 const read = (path: string) => readFile(join(root, path), "utf8");
 const MIGRATION = "notion/migrations/0030-your-fields-after-your-yes-the-path-without-notion-ai-and-the-weekly-row.md";
@@ -79,7 +81,7 @@ test("the button messages name no agent: Send message to selects it", async () =
 
 test("setup's status line says set up Notion Brain Assistant, in the spec and the CLI", async () => {
   assert.match(await read("spec/cli/status.md"), /`set up Notion Brain Assistant`/);
-  assert.match(await read("src/lib/setup.ts"), /\["brain-assistant", "set up Notion Brain Assistant"\]/);
+  assert.equal(setupTexts.all.en.next["brain-assistant"], "set up Notion Brain Assistant");
 });
 
 test("migration 0030's part B renames the agent by hand and replaces its name, each step checked first and read back", async () => {
