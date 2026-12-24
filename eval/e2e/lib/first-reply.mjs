@@ -3,6 +3,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 
+import { sessionHolds } from "./verdict.mjs";
+
 export const TIMES_FILE = "trace-times.json";
 export const FIRST_REPLY_FILE = "first-reply.json";
 export const TIMING = { on: "r-brain-tasks-timing", off: "r-brain-tasks-timing-off" };
@@ -64,7 +66,7 @@ const textAt = (file) => { try { return readFileSync(file, "utf8"); } catch { re
 
 export function recordFirstReply({ dir, session, checks, answer = KESSEL_ANSWER }) {
   const first = firstReplyOf({ agent: session?.agent, trace: textAt(join(dir, "trace.jsonl")), times: jsonAt(join(dir, TIMES_FILE)), answer });
-  const passed = checks.every((c) => c.ok) && !session?.error && !session?.unavailable && !session?.violations?.length && !session?.isolation?.problems?.length;
+  const passed = checks.every((c) => c.ok) && sessionHolds(session);
   writeFileSync(join(dir, FIRST_REPLY_FILE), `${JSON.stringify({ ...first, passed, session_ms: session?.ms ?? null }, null, 2)}\n`);
   return first;
 }

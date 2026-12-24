@@ -16,6 +16,7 @@ const GROUP = { Someday: "To-do", "To Do": "To-do", "Waiting On": "In progress",
 function schemaOf(prop, p) {
   const type = p.type.split(":")[0] === "text" ? "rich_text" : p.type.split(":")[0];
   const out = { id: `id-${prop.replace(/\W/g, "")}`, name: prop, type };
+  if (type === "select") out.select = { options: (p.options ?? []).map((o, i) => ({ id: `o${i}`, name: o })) };
   if (type === "status") {
     const options = (p.options ?? []).map((o, i) => ({ id: `o${i}`, name: o }));
     out.status = { options, groups: ["To-do", "In progress", "Complete"].map((g) => ({ name: g, option_ids: options.filter((o) => (GROUP[o.name] ?? "To-do") === g).map((o) => o.id) })) };
@@ -23,7 +24,7 @@ function schemaOf(prop, p) {
   return out;
 }
 
-export function madeUpNotion({ records, databases, edited, root = placeholderPage("root"), dropReplyOnce = null }) {
+export function madeUpNotion({ records, databases, edited, root = placeholderPage("root"), dropReplyOnce = null, added = {} }) {
   const objects = new Map();
   const put = (id, o) => objects.set(bare(id), o);
   put(root, { object: "page", id: root, parent: { type: "workspace", workspace: true }, properties: {} });
@@ -35,7 +36,7 @@ export function madeUpNotion({ records, databases, edited, root = placeholderPag
     const source = placeholderPage(`source:${key}`);
     sourceOf[key] = source;
     put(database, { object: "database", id: database, parent: { type: "page_id", page_id: root }, data_sources: [{ id: source, name }], title: [{ plain_text: name }] });
-    const properties = Object.fromEntries(Object.entries(DATABASES[name].properties).map(([prop, p]) => [prop, schemaOf(prop, p)]));
+    const properties = Object.fromEntries(Object.entries({ ...DATABASES[name].properties, ...added[key] }).map(([prop, p]) => [prop, schemaOf(prop, p)]));
     put(source, { object: "data_source", id: source, parent: { type: "database_id", database_id: database }, properties, database: key });
   }
   let tick = 0;

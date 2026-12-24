@@ -198,7 +198,7 @@ export async function prepareRecovery({ fault, brain, cli, guard, git, serve, no
   return { ...interrupted, items: render.items.length };
 }
 
-export async function interruptPublish({ fault, brain, people, created, serve, guard, render = RECOVERY_RENDER, now = Date.now() }) {
+export async function interruptPublish({ fault, brain, people, created, serve, guard, render = join(brain, RECOVERY_RENDER), now = Date.now() }) {
   const roles = ROLES[fault];
   let wrapped = null;
   const faulty = await serve({ fault: (inner) => (wrapped = faultGuard(inner, { writes: faultPlan(fault, people, created) })) });
@@ -209,6 +209,7 @@ export async function interruptPublish({ fault, brain, people, created, serve, g
     await faulty.close();
   }
   if (!published.json) throw new Error(`the interrupted publish gave no reply: ${published.stderr?.slice(-300) ?? ""}`);
+  if (!published.json.ok) throw new Error(`the interrupted publish was refused: ${JSON.stringify(published.json.error)}`);
   expectServed(fault, wrapped?.served ?? [], people, created);
 
   const lines = writeLines(brain);

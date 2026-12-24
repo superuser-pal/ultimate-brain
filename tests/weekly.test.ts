@@ -331,13 +331,13 @@ test("record checks the shape: a highlight without its label, a dead link, too m
   assert.deepEqual(brainJson(await tree(root)), brainJson(before), "nothing written");
 });
 
-test("Notion unreachable: the header says brain only, and the run is not quiet", async (context) => {
+test("Notion not read: the header says brain only, and the run is not quiet", async (context) => {
   const root = await busy(context);
   const snap = { as_of: NOW, notion: "unreachable", repos: [] };
   const week = await runWeek(root, snap, NOW, { judge });
   assert.equal(week.plan.json.data.quiet, false);
   assert.equal(week.record!.code, 0, week.record!.stdout);
-  assert.match(await readText(root, REPORT), /\nWeek of 9 Nov 2026 · first review, last 7 days · Notion unreachable: brain only\n/);
+  assert.match(await readText(root, REPORT), /\nWeek of 9 Nov 2026 · first review, last 7 days · Notion not read: brain only\n/);
 });
 
 test("a failed scheduled run is the header's line 3", async (context) => {

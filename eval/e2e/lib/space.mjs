@@ -91,11 +91,11 @@ export async function readRows(guard, { databases, map }) {
   return { rows, sources };
 }
 
-export function runReset({ anchor, token, state, extra = [] }) {
-  const r = spawnSync(process.execPath, [RESET, "--anchor", anchor, ...(state ? ["--state", state] : []), ...extra], { encoding: "utf8", env: { ...process.env, NOTION_TOKEN: token }, maxBuffer: 1 << 26 });
+export function runReset({ anchor, token, state, extra = [], timeout = Infinity }) {
+  const r = spawnSync(process.execPath, [RESET, "--anchor", anchor, ...(state ? ["--state", state] : []), ...extra], { encoding: "utf8", env: { ...process.env, NOTION_TOKEN: token }, maxBuffer: 1 << 26, ...(Number.isFinite(timeout) ? { timeout: Math.max(1_000, timeout) } : {}) });
   const last = r.stdout.trim().split("\n").pop() ?? "";
   const counts = Object.fromEntries([...last.matchAll(/(created|updated|unchanged|trashed) (\d+)/g)].map((m) => [m[1], Number(m[2])]));
-  return { exit: r.status, line: last, counts, stderr: r.stderr.slice(-800) };
+  return { exit: r.status, line: last, counts, stderr: r.error?.code === "ETIMEDOUT" ? "stopped at the run's time limit" : r.stderr.slice(-800) };
 }
 
 export function loadState(state) {
