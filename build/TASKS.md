@@ -793,7 +793,7 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] The by-hand pull never queries a data source without `filter_properties`, except where the spec reads it whole, and says what to do with a reply that is too large; the catch-up and the ingest pass `--notion-failed` only for a Notion that was tried: `tests/run-reply.test.ts`.
 - [ ] `.agents/skills/` is rebuilt from `brain/`, and the three pages together hold no more words than before.
 
-### CC-687 · The faults 0.23.0-rc.1's test found are fixed · `in progress`
+### CC-687 · The faults 0.23.0-rc.1's test found are fixed · `done` (#848)
 **Release:** 0.23.0
 **Changelog:** A scheduled weekly review with no saved Notion token reads a large Notion space in small pages, says "unreachable" only when Notion didn't answer, and going back to 0.22.0 or earlier names every setting to remove first.
 **Live-only:** on the next candidate, in Claude Code, on the reference brain with no saved Notion token: `r-scheduled-weekly` passes, its snapshot holding every Tasks row; `r-guided-schedule` passes with its entry loaded and one guided step. The pages asked for, the words and the checks are proven by the tests below.
