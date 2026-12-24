@@ -72,7 +72,7 @@ export function scheduledResult(dir) {
   return {
     due: json("run-due.json")?.data ?? null, command: record?.command ?? null, wrote: record?.wrote ?? null,
     calls: existsSync(trace) ? parseClaude(readFileSync(trace, "utf8")).calls.map(({ tool, input, error }) => ({ tool, input, error })) : [],
-    folder: record?.folder ?? null, left: record?.folder ? existsSync(record.folder) : null, replies: record?.replies ?? null,
+    folder: record?.folder ?? null, left: record?.folder ? existsSync(record.folder) : null, replies: record?.replies ?? null, timed_out: record?.timed_out === true,
   };
 }
 

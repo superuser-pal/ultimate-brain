@@ -807,9 +807,10 @@ It covers every row of this release and the review's findings to date. It also r
 **Design evidence:** the runner, the guard, the made-up Notion of `eval/notion-trial/` and the release gate that exist, with no new dependency (0104 §1). The owner starts one command and knows its time first. Nothing in the package changes for a brain. macOS and Windows: the runner is the same Node code; a rehearsal needs the package installed, as the run does.
 **Acceptance:**
 - [ ] The list's minutes with setup and resets are at most 120, each session exists and is named once, and a list that doesn't fit is refused before the run starts: `tests/e2e-core.test.mjs`.
-- [ ] A `core` run states its expected time, starts no session that no longer fits, cuts one at the limit, and records both as unfinished; `--limit` can only lower it: `tests/e2e-core.test.mjs`.
+- [ ] A `core` run states its expected time, starts no session that no longer fits, cuts one at the limit, a scheduled one that its wrapper stops included, and records both as unfinished; `--limit` can only lower it: `tests/e2e-core.test.mjs`.
 - [ ] The rehearsal runs the runner's own preparations with no token and no agent, and names one that fails: `tests/e2e-core.test.mjs`.
 - [ ] A command that could read a note is a warning with its command and paths and fails nothing; text of an excluded or restricted note in its output or in the reply fails the session; an isolation problem does too; the results keep the three lists apart: `tests/e2e-private-text.test.mjs`, `tests/native-run.test.mjs`.
+- [ ] Every restricted or excluded passage planted in the test brain is one the check on private text finds, and no line of the brain, its skills or the space without a planted figure is: `tests/e2e-private-text.test.mjs`.
 - [ ] A run recorded before 0180 and judged again is the record `release.mjs` reads, with no file edited by hand: `tests/e2e-rejudge.test.mjs`, `tests/scripts-release-verdict.test.mjs`.
 - [ ] 0.23.0 and 0.24.0 are refused while a session of the list failed, didn't finish or didn't run, and warnings stop nothing: `tests/scripts-release-verdict.test.mjs`.
 - [ ] An interrupted publish renders where the program reads it, and a refused one stops the scenario with the program's own error: `tests/e2e-recovery.test.mjs`.

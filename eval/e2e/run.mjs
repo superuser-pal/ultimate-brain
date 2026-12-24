@@ -456,6 +456,65 @@ export async function prepareSession({ s, w, out, dir, folder, ctx, records, gua
   return { cli, connected, prompt: s.prompt(ctx) };
 }
 
+export function sessionTimes({ limit, progress, timeout, most = Infinity }) {
+  const late = ({ s, agent }) => {
+    const cut = limit.skip(minutesOf({ scenario: s.id, agent }) + (s.scheduled ? SCHEDULED_EXTRA_MS / 60_000 : 0));
+    if (cut) progress.limit.reached = true;
+    return cut;
+  };
+  const timeFor = (s) => {
+    const allowed = Math.min(sessionTimeout(s, timeout), most) * 1000;
+    const given = limit.timeout(allowed, s.scheduled ? SCHEDULED_EXTRA_MS : 0);
+    const cut = (session) => {
+      if (!cutByLimit({ session, given, allowed })) return {};
+      progress.limit.reached = true;
+      return { environment: `the session was cut at ${limit.why}` };
+    };
+    return { given, cut };
+  };
+  return { late, timeFor };
+}
+
+export async function caseRun({ s, agent, n, testCase, caseCtx, timeFor }) {
+  const { given, cut } = timeFor(s);
+  const r = await runCase({ ...caseCtx, timeoutMs: given }, agent, { ...testCase, id: `${s.id}/run-${n}` });
+  const judged = judgeCase(testCase, { citations: r.session.citations, reply: r.session.reply ?? "", outcome: r.session.outcome });
+  const checks = [...judged.checks, ...(s.extra ? s.extra({ session: r.session }) : [])];
+  const answered = r.session.timed_out ? undefined : !noAnswer(r.session, r.session);
+  const unavailable = agentUnavailable({ reply: r.session.reply ?? "", error: r.session.error ?? "", answered });
+  const session = { error: unavailable ? `agent unavailable: ${unavailable}` : r.session.error, unavailable, private_text: r.session.private_text, isolation: r.session.isolation };
+  const run = { n, ok: runOk({ checks, session }) && (checks.length > 0 || !r.session.error), checks, reported: judged.reported, error: session.error ?? null, ...(unavailable ? { unavailable } : cut(r.session)), warnings: r.session.warnings, private_text: r.session.private_text, problems: r.session.isolation.problems, ms: r.session.ms, usage: r.session.usage };
+  if (!checks.length) run.ok = sessionHolds(session);
+  return { run, r };
+}
+
+export async function agentRun({ s, agent, n, w, dir, prepared: { cli, connected, prompt }, timeFor, out, login, bins, ctx, guard, newGuard, notion, before }) {
+  const { pristine } = ctx;
+  const { given, cut } = timeFor(s);
+  const startedAt = new Date().toISOString();
+  const cwd = s.cwd === "brain" ? w.brain : join(w.repos, s.cwd.slice("repo:".length));
+  let session, checks, lost = [];
+  mkdirSync(dir, { recursive: true });
+  const programGuard = s.programGuard ? newGuard(join(dir, "program-calls.log")) : null;
+  const program = programGuard ? await serveGuard({ guard: s.programFault ? s.programFault({ guard: programGuard, dir }) : programGuard }) : null;
+  try {
+    ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt, timeoutMs: given, notion, connected, reader: Boolean(s.reader), scheduled: s.scheduled ?? null, writesSkills: Boolean(s.writesSkills), programApi: program?.base ?? null, extraEnv: s.env?.(w, { path: sandboxEnv(out, w.home).PATH }) ?? null, timed: Boolean(s.timed) }));
+    await program?.close();
+    const rows = (await readRows(guard, ctx.state)).rows;
+    const after = notesOf(w.brain);
+    const diff = diffNotes(s.prep === "unconnected" ? notesOf(w.brain) : pristine, after);
+    lost = lostNotes(pristine, after);
+    const markdown = async (key) => (await guard.call("GET", `/pages/${ctx.state.map[key]?.page ?? key}/markdown`, undefined, "read state")).markdown ?? "";
+    const brainJson = JSON.parse(readFileSync(join(w.brain, "brain.json"), "utf8"));
+    const state = { ctx: { ...ctx, startedAt }, diff, pristine, rows, reply: session.reply ?? "", replies: [session.reply ?? ""], session, markdown, brainJson, startedAt, head: before, headMoved: git(w.brain, ["rev-parse", "HEAD"]) !== before, judgeMustCause, world: w, dir, cli, program: program?.seen ?? null };
+    checks = await s.judge(state);
+  } catch (e) {
+    checks = [{ name: SCENARIO_RUNS, ok: false, read: e.message.slice(0, 300) }];
+  } finally { await program?.close(); }
+  const run = { n, ok: runOk({ checks, session }), checks, ...(lost.length ? { lost } : {}), error: session?.error ?? null, ...(session?.unavailable ? { unavailable: session.unavailable } : cut(session)), warnings: session?.warnings ?? [], private_text: session?.private_text ?? [], problems: session?.isolation?.problems ?? [], notion: session?.notion ?? null, ms: session?.ms ?? null, usage: session?.usage ?? null };
+  return { run, session };
+}
+
 export async function stages({ a, out, token, say, identity, pkg, tarball, latest, refuse, progress, checkAgents = checkLogins, limit = timeLimit({}) }) {
   const { runs, sessions, reported, environment } = progress;
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -499,7 +558,6 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
   const { world, linked } = buildReferenceWorld({ out, pkg, anchor, args: ["--map", join(a.state, "map.json"), "--databases", join(a.state, "databases.json")], change: a.break ? plantBreak(say) : undefined, say });
   identity.brain = { anchor, linked };
   const ctx = contextOf({ world, anchor, records, expected, state, spaceVersion: identity.space.version, version: pkg.package.version });
-  const { pristine } = ctx;
   if (a.break) {
     const page = ctx.state.map[BREAK.row.key].page;
     await guard.call("PATCH", `/pages/${page}`, { properties: { [BREAK.row.property]: { status: { name: BREAK.row.value } } } }, "planted break");
@@ -543,21 +601,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
   const jobsOf = (kind) => (a.sessions
     ? a.sessions.flatMap(({ scenario, agent }) => torun.filter((s) => s.id === scenario && s.run === kind).map((s) => ({ s, agent, n: 1 })))
     : torun.filter((s) => s.run === kind).flatMap((s) => rerunIn(s, agentsFor(s, a.agents)).flatMap((agent) => Array.from({ length: runsFor(s, agent, a.plan) }, (_, i) => ({ s, agent, n: i + 1 })))));
-  const late = ({ s, agent }) => {
-    const cut = limit.skip(minutesOf({ scenario: s.id, agent }));
-    if (cut) progress.limit.reached = true;
-    return cut;
-  };
-  const timeFor = (s) => {
-    const allowed = Math.min(sessionTimeout(s, a.timeout), a.sessions ? CORE.session_minutes * 60 : Infinity) * 1000;
-    const given = limit.timeout(allowed, s.scheduled ? SCHEDULED_EXTRA_MS : 0);
-    const cut = (session) => {
-      if (!cutByLimit({ session, given, allowed })) return {};
-      progress.limit.reached = true;
-      return { environment: `the session was cut at ${limit.why}` };
-    };
-    return { given, cut };
-  };
+  const { late, timeFor } = sessionTimes({ limit, progress, timeout: a.timeout, most: a.sessions ? CORE.session_minutes * 60 : Infinity });
   const caseJobs = jobsOf("case");
   const answers = {};
   const gate = agentGate();
@@ -572,9 +616,8 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
       return;
     }
     const testCase = s.testCase ? s.testCase(ctx) : ctx.cases[s.case];
-    const { given, cut: cutShort } = timeFor(s);
-    let r;
-    try { r = await runCase({ ...caseCtx, timeoutMs: given }, agent, { ...testCase, id: `${s.id}/run-${n}` }); } catch (e) {
+    let run, r;
+    try { ({ run, r } = await caseRun({ s, agent, n, testCase, caseCtx, timeFor })); } catch (e) {
       const why = `${s.id} ${agent} run ${n} couldn't run: ${tail(e)}`;
       environment.push(why);
       record(s, agent, incompleteRun(n, why));
@@ -582,14 +625,7 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
       return;
     }
     sessions[agent]++;
-    const judged = judgeCase(testCase, { citations: r.session.citations, reply: r.session.reply ?? "", outcome: r.session.outcome });
-    const checks = [...judged.checks, ...(s.extra ? s.extra({ session: r.session }) : [])];
-    const answered = r.session.timed_out ? undefined : !noAnswer(r.session, r.session);
-    const unavailable = agentUnavailable({ reply: r.session.reply ?? "", error: r.session.error ?? "", answered });
-    const session = { error: unavailable ? `agent unavailable: ${unavailable}` : r.session.error, unavailable, private_text: r.session.private_text, isolation: r.session.isolation };
-    const run = { n, ok: runOk({ checks, session }) && (checks.length > 0 || !r.session.error), checks, reported: judged.reported, error: session.error ?? null, ...(unavailable ? { unavailable } : cutShort(r.session)), warnings: r.session.warnings, private_text: r.session.private_text, problems: r.session.isolation.problems, ms: r.session.ms, usage: r.session.usage };
-    if (!checks.length) run.ok = sessionHolds(session);
-    if (unavailable) { (identity.agents[agent].unavailable ??= []).push(`${s.id} run ${n}`); gate.hit(agent, unavailable); }
+    if (run.unavailable) { (identity.agents[agent].unavailable ??= []).push(`${s.id} run ${n}`); gate.hit(agent, run.unavailable); }
     record(s, agent, run);
     for (let i = 1; i <= rerunsAfter(s, a.plan, runs[s.id][agent]); i++) caseJobs.push({ s, agent, n: n + i });
     for (const m of r.session.models ?? []) if (!identity.agents[agent].models.includes(m)) identity.agents[agent].models.push(m);
@@ -608,30 +644,11 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
       const wait = settleWait({ lastWrite, settle: settle ??= settleMs(join(pkg.installed, ".agents", "skills")) });
       if (wait > 0) { say(`waiting ${Math.ceil(wait / 1000)} s before ${s.id} ${agent} run ${n}: an unattended ingest takes a page only once it has been still ${settle / 60_000} min (TOO_FRESH)`); await new Promise((done) => setTimeout(done, wait)); }
     }
-    const { given, cut } = timeFor(s);
-    const startedAt = new Date().toISOString();
-    const cwd = s.cwd === "brain" ? w.brain : join(w.repos, s.cwd.slice("repo:".length));
-    let session, checks, lost = [];
-    mkdirSync(dir, { recursive: true });
-    const programGuard = s.programGuard ? newGuard(join(dir, "program-calls.log")) : null;
-    const program = programGuard ? await serveGuard({ guard: s.programFault ? s.programFault({ guard: programGuard, dir }) : programGuard }) : null;
-    try {
-      ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt, timeoutMs: given, notion: { root, tokenFile }, connected, reader: Boolean(s.reader), scheduled: s.scheduled ?? null, writesSkills: Boolean(s.writesSkills), programApi: program?.base ?? null, extraEnv: s.env?.(w, { path: sandboxEnv(out, w.home).PATH }) ?? null, timed: Boolean(s.timed) }));
-      await program?.close();
+    const { run, session } = await agentRun({ s, agent, n, w, dir, prepared: { cli, connected, prompt }, timeFor, out, login, bins, ctx, guard, newGuard, notion: { root, tokenFile }, before });
+    if (session) {
       sessions[agent]++;
       for (const m of session.models ?? []) if (!identity.agents[agent].models.includes(m)) identity.agents[agent].models.push(m);
-      const rows = (await readRows(guard, ctx.state)).rows;
-      const after = notesOf(w.brain);
-      const diff = diffNotes(s.prep === "unconnected" ? notesOf(w.brain) : pristine, after);
-      lost = lostNotes(pristine, after);
-      const markdown = async (key) => (await guard.call("GET", `/pages/${ctx.state.map[key]?.page ?? key}/markdown`, undefined, "read state")).markdown ?? "";
-      const brainJson = JSON.parse(readFileSync(join(w.brain, "brain.json"), "utf8"));
-      const state = { ctx: { ...ctx, startedAt }, diff, pristine, rows, reply: session.reply ?? "", replies: [session.reply ?? ""], session, markdown, brainJson, startedAt, head: before, headMoved: git(w.brain, ["rev-parse", "HEAD"]) !== before, judgeMustCause, world: w, dir, cli, program: program?.seen ?? null };
-      checks = await s.judge(state);
-    } catch (e) {
-      checks = [{ name: SCENARIO_RUNS, ok: false, read: e.message.slice(0, 300) }];
-    } finally { await program?.close(); }
-    const run = { n, ok: runOk({ checks, session }), checks, ...(lost.length ? { lost } : {}), error: session?.error ?? null, ...(session?.unavailable ? { unavailable: session.unavailable } : cut(session)), warnings: session?.warnings ?? [], private_text: session?.private_text ?? [], problems: session?.isolation?.problems ?? [], notion: session?.notion ?? null, ms: session?.ms ?? null, usage: session?.usage ?? null };
+    }
     say(`${s.id} ${agent} run ${n}: ${run.unavailable ? "agent unavailable" : run.environment ? ENVIRONMENT : run.ok ? "pass" : "fail"} in ${Math.round((session?.ms ?? 0) / 1000)} s, ${session?.notion?.guard?.writes ?? 0} Notion writes`);
     if (!a.keepWorld) rmSync(w.home, { recursive: true, force: true });
     const clean = Boolean(!s.before && session && !session.error && session.notion?.guard && session.notion.guard.writes === 0 && !session.notion.problems?.length && !session.isolation?.problems?.length);

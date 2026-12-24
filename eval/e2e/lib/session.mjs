@@ -216,15 +216,17 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   const { calls, warnings, privateText, found, route } = judgeTrace({ parsed, agent, cwd, home: world.home, brain: world.brain, aliases, servers: [...(notion ? ["notion"] : []), ...Object.keys(others)], programGuard: Boolean(programApi) });
   const problems = found.map((p) => p.problem);
   const guard = guardLogOf(callsFile);
+  const scheduledRun = scheduled ? scheduledResult(dir) : null;
+  const timedOut = ran.timedOut || scheduledRun?.timed_out === true;
   const missing = noAnswer(parsed, ran);
-  const unavailable = agentUnavailable({ reply: parsed.reply, error: parsed.error, answered: !missing || (ran.timedOut && Boolean(parsed.reply?.trim())), stderr: existsSync(errFile) ? readFileSync(errFile, "utf8").slice(-2000) : "" });
-  const error = unavailable ? `agent unavailable: ${unavailable}` : ran.timedOut ? `timed out after ${Math.round(timeoutMs / 1000)} s` : missing;
+  const unavailable = agentUnavailable({ reply: parsed.reply, error: parsed.error, answered: !missing || (timedOut && Boolean(parsed.reply?.trim())), stderr: existsSync(errFile) ? readFileSync(errFile, "utf8").slice(-2000) : "" });
+  const error = unavailable ? `agent unavailable: ${unavailable}` : timedOut ? `timed out after ${Math.round(timeoutMs / 1000)} s` : missing;
   const session = {
-    agent: parsed.agent, models: parsed.models, prompt, cwd, exit: ran.exit, timed_out: ran.timedOut, ms: ran.ms, error, ...(unavailable ? { unavailable } : {}), reply: parsed.reply,
+    agent: parsed.agent, models: parsed.models, prompt, cwd, exit: ran.exit, timed_out: timedOut, ms: ran.ms, error, ...(unavailable ? { unavailable } : {}), reply: parsed.reply,
     isolation: { problems, mcp_servers: parsed.init?.mcp_servers ?? null, skills: parsed.init?.skills ?? null },
     notion: { mcp_calls: route.calls.length, refused_in_trace: route.calls.filter((c) => c.error).length, too_large_in_trace: tooLargeOf(parsed), guard },
     ...(connected ? { connectors: connectorCallsOf(connectorCalls), helpers: helpersOf(parsed), mailBodies: mailBodiesOf(parsed) } : {}),
-    ...(scheduled ? { scheduled: scheduledResult(dir) } : {}),
+    ...(scheduledRun ? { scheduled: scheduledRun } : {}),
     warnings, private_text: privateText, usage: parsed.usage, sandbox_leftovers_removed: leftovers,
     calls: calls.map((c) => ({ id: c.id, tool: c.tool, kind: c.kind, reason: c.reason, input: c.input })),
   };
