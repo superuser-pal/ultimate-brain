@@ -93,13 +93,13 @@
         },
         {
           "path": "references/schedule.md",
-          "sha256": "24e2031221be62c860c1c14ea5aa1b1618b204394bb0ccdc89ca91992973a9e1",
+          "sha256": "47236c24d800a3b3b0df060a1dd669b5667e6f4be9cd74b6fff0285efbc95d0c",
           "bytes": 16834
         },
         {
           "path": "references/unattended.md",
-          "sha256": "250a6aea422a46f47655e2dd163ae3917d39c5e02543de20fc6cac5c28e7a64b",
-          "bytes": 25637
+          "sha256": "69e828668669fbd2c5f02e332757e79fc6c3e4924ae9d6a25a3fc3b5dd12e685",
+          "bytes": 25606
         },
         {
           "path": "references/weekly-ticks.md",
@@ -441,8 +441,8 @@
         },
         {
           "path": "references/by-hand.md",
-          "sha256": "fdca54b7739692612436a1474e9684ed0db9312d4d04b2f1035bd4bfbe4a649b",
-          "bytes": 7469
+          "sha256": "59e839fb8cdaf71ce88d7c80f2f779452103024f4d4b9dc850409f6770a6b133",
+          "bytes": 7523
         },
         {
           "path": "references/formats.md",
@@ -479,13 +479,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "7e8801d8c13a1ee02e6fb21a13a13d5f36f92d6b7af2e35c356207c7b6a60e21",
-          "bytes": 24477
+          "sha256": "f1dafeeae98346aff09bef2dc626d24a02d97cbb4b2fa04888c813c7b571acac",
+          "bytes": 24496
         },
         {
           "path": "references/additions.md",
-          "sha256": "c7da78bf7becc8777f5fe83bc3a59872355eb0ad6f192b724236c66fc0e82c18",
-          "bytes": 5515
+          "sha256": "854494d7fa3c4dc6f4b7ee8ef6b05e739427647f475baee7786c63673e587f8d",
+          "bytes": 5845
         },
         {
           "path": "references/area-read.md",
@@ -519,8 +519,8 @@
         },
         {
           "path": "references/schedule.md",
-          "sha256": "f3d6257c9262f950e29fac7453173b905fc46a085629353c1f7f38f8cf996d61",
-          "bytes": 2504
+          "sha256": "e5c13e22a2832277ac4210c00d7a7220cdca38174ade5b298c613cd834aea5fe",
+          "bytes": 2488
         }
       ]
     },
@@ -620,8 +620,8 @@
         },
         {
           "path": "references/snapshot.md",
-          "sha256": "2519a7a6a64c1c9122877d1f53cc51c42168386d9cc415da3768a73421e59480",
-          "bytes": 7076
+          "sha256": "5274ad1b5a6619c80f6c6ce35a63f3c0ee4a7947737a251e5b65319138c22132",
+          "bytes": 8078
         },
         {
           "path": "references/tasks-for-the-brain.md",
