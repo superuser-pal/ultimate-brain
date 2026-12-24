@@ -222,10 +222,10 @@ Elige un nivel para cada cosa, o di «déjalo así» para quedarte con el primer
 - "Write the minutes on this page" →
 
 ```text
-Escribe las notas de la reunión en esta página, debajo de la transcripción, y nada más.
+Escribe las notas en esta página, debajo de la transcripción, y nada más.
 ```
 
-- "Notion AI replaced the transcript." → Notion AI ha sustituido la transcripción. Vuelve a ponerla en la página, encima de las notas: restaura una versión anterior desde el historial de versiones de Notion (••• arriba a la derecha) o pega otra vez el ejemplo. Conserva las notas. La próxima vez, ejecuta el prompt en el chat de Notion AI de la página y añade: Escribe las notas de la reunión en esta página, debajo de la transcripción, y nada más.
+- "Notion AI replaced the transcript." → Notion AI ha sustituido la transcripción. Vuelve a ponerla en la página, encima de las notas: restaura una versión anterior desde el historial de versiones de Notion (••• arriba a la derecha) o pega otra vez el ejemplo. Conserva las notas. La próxima vez, ejecuta el prompt en el chat de Notion AI de la página y añade: Escribe las notas en esta página, debajo de la transcripción, y nada más.
 - "no `Selection:` line" → falta la línea `Selección:` en el tema 2
 - "the quote in [s1.i2]" → la cita de [s1.i2] no está en el ejemplo
 

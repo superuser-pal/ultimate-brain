@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -194,6 +194,15 @@ test("a phrase the user is told to say is words.ts's, and no English one is left
     }
     assert.ok(!/"(?!\n)[a-z][^"\n\]]* [^"\n]*"/.test(entry.text), `${entry.file} · ${entry.opening}: Spanish quotes`);
   }
+});
+
+test("the line after the minutes prompt is the one of the Spanish prompt's own file, word for word", () => {
+  const line = "Escribe las notas en esta página, debajo de la transcripción, y nada más.";
+  const said = spanish.filter(({ text }) => text.includes("Escribe las notas"));
+  assert.equal(said.length, 2);
+  for (const { text } of said) assert.ok(text.endsWith(line), text);
+  const prompt = "notion/es/minutes-format.md";
+  if (existsSync(join(root, prompt))) assert.ok(read(prompt).includes(line), `${prompt} has another line`);
 });
 
 test("a button, page or option in a Spanish text has its Spanish name", () => {
