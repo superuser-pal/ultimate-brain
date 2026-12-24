@@ -354,6 +354,22 @@ Each step is idempotent and a no-op for a key that is absent (`removed: false`, 
 
 0.23.0 added `expires` to a fact's timeline entry and to the proposal that carries it (schema §5, §11). Nothing is converted: a brain without the key is valid as it is, and `brain upgrade` writes none. A CLI before 0.23.0 still reads such a note and applies changes to it (checked with 0.22.0), but its `brain lint` reports a `schema` error on it (`must NOT have additional properties`), and its `note new` and `proposal new` refuse an input with the key (`INPUT_INVALID`). The way out is to upgrade again. To stay on the older version, take out the `expires` line of each file its lint names, in one ordinary commit, after the user's yes: the value, its source and its dates stay, and only the weekly notice is lost. No older version is patched (§8.1).
 
+### 8.3 The language settings a version before 0.24.0 can't read (CC-688)
+
+0.24.0 added `settings.language` and `notion.language` ([language.md](language.md) §1). As in §8.1, a CLI before 0.24.0 refuses a `brain.json` with either key and is never patched to accept it. An English brain has neither key and needs none of this.
+
+**Before step 1 of §8,** with the newer CLI:
+
+1. `brain config unset settings.language`. It removes the key and the line for the agent in `AGENTS.md` in one step; the older version speaks English.
+2. `brain config unset notion.language`, only when `brain config get notion` shows `"language": "en"`.
+3. Commit and push the change, as in §8.1. A linked repository keeps the line until its block is written again: `brain link` there, or `brain upgrade` with the older version.
+
+Each step does nothing when its key is absent. Every other setting stays, and the file then passes 0.23.0's schema; to go further back, §8.1 too.
+
+**A Spanish space can't go back below 0.24.0:** an older version looks for English names. `brain config unset notion.language` refuses it while the space is connected (language.md §1). Stay on 0.24.0 or later, or connect an English space.
+
+**Its test** (`tests/language-settings.test.ts`) keeps 0.23.0's `brain.schema.json` byte for byte and proves both on synthetic brains.
+
 ## 9. Transition: today's delivery keeps working
 
 | Phase | Package snapshot | Brain |
