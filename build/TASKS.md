@@ -927,7 +927,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Output:** the 251 texts (1,358 words) of these files. Clean-up titles are saved in Git and read again ("Merge X" becomes "Merged X"), so both languages' verbs are read for good. The headings of a note stay English.
 **Acceptance:** with no language set, every existing test passes and no expected text changes; the English-unchanged check finds each moved text byte for byte; the files are listed in the task's hardcoded-text test, which passes; a text with a length limit fits it in Spanish; no Spanish outside `src/text/`; a clean-up title saved in either language is shown as done in both.
 
-### CC-693 · Reports, briefs and other files the brain writes in Spanish · `todo`
+### CC-693 · Reports, briefs and other files the brain writes in Spanish · `in progress`
 **Release:** 0.24.0
 **Changelog:** Reports and briefs are written in Spanish when you choose it.
 **Output:** the 97 texts (387 words) of these files. A report's headings are one full set, English or Spanish, never a mix. Saved reports are not rewritten; generated briefs change at their next rebuild.

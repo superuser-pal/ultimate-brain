@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
 
+import { clock, dayMonth, dayMonthYear, utc } from "../text/dates.ts";
+import { staysEnglish } from "../text/language.ts";
+import { repoTaskTexts } from "../text/written.ts";
 import { BrainError } from "./errors.ts";
 import { assertNoProblems, isRecord, type InputProblem } from "./input.ts";
 import type { Kit, Meaning, TaskSource } from "./link-kit.ts";
@@ -144,15 +147,12 @@ export function unmappedOf(items: readonly TaskItem[]): Array<{ raw: string; cou
   return [...groups.values()];
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const pad = (value: number): string => String(value).padStart(2, "0");
-
 export function formatAsOf(date: Date): string {
-  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}, ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
+  return `${dayMonthYear(utc(date))}, ${clock(utc(date))}`;
 }
 
 export function formatDay(date: Date): string {
-  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+  return dayMonth(utc(date));
 }
 
 export function countParts(parts: ReadonlyArray<readonly [number, string]>, separator: string): string {
@@ -161,30 +161,31 @@ export function countParts(parts: ReadonlyArray<readonly [number, string]>, sepa
 
 export function sourceLabel(source: TaskSource): string {
   if (source.kind === "markdown") return source.path;
-  if (source.kind === "github") return `GitHub ${source.repo}`;
-  if (source.kind === "gitlab") return `GitLab ${source.project}`;
+  if (source.kind === "github") return staysEnglish(`GitHub ${source.repo}`);
+  if (source.kind === "gitlab") return staysEnglish(`GitLab ${source.project}`);
   return "Notion";
 }
 
-const LISTED: ReadonlyArray<readonly [Meaning, string]> = [["in_progress", "In progress"], ["review", "In review"], ["waiting", "Waiting"], ["todo", "To do"]];
-
 export function countsLine(counts: Counts): string {
+  const say = repoTaskTexts().counts;
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
   const open = counts.todo + counts.in_progress + counts.waiting + counts.review + counts.unmapped;
-  const detail = countParts([[counts.in_progress, "in progress"], [counts.review, "in review"], [counts.waiting, "waiting"], [counts.todo, "to do"]], ", ");
+  const detail = countParts([[counts.in_progress, say.inProgress], [counts.review, say.review], [counts.waiting, say.waiting], [counts.todo, say.todo]], ", ");
   const percent = percentOf(counts.done, total, counts.dropped);
-  return [countParts([[counts.done, "completed"], [counts.dropped, "dropped"]], " · "), open > 0 ? `${open} open${detail === "" ? "" : ` (${detail})`}` : "", percent === null ? "" : `${percent}%`].filter((part) => part !== "").join(" · ");
+  return [countParts([[counts.done, say.completed(counts.done)], [counts.dropped, say.dropped(counts.dropped)]], " · "), open > 0 ? say.open(open, detail) : "", percent === null ? "" : `${percent}%`].filter((part) => part !== "").join(" · ");
 }
 
 export function rollupMarkdown(name: string, source: TaskSource, asOf: Date, items: readonly TaskItem[]): string {
-  const first = `As of ${formatAsOf(asOf)} · from ${name} (${sourceLabel(source)})`;
-  const capped = source.kind !== "markdown" && items.length >= 1000 ? " · first 1000 issues" : "";
-  if (items.length === 0) return `${first} · no tasks found${capped}\n`;
-  const lines = [`${first} · read-only${capped}`, countsLine(countItems(items))];
-  const ordered = LISTED.flatMap(([meaning, label]) => items.filter((item) => item.meaning === meaning).map((item) => ({ item, label })));
+  const say = repoTaskTexts();
+  const first = say.asOf(formatAsOf(asOf), name, sourceLabel(source));
+  const capped = source.kind !== "markdown" && items.length >= 1000 ? say.firstIssues : "";
+  if (items.length === 0) return say.noTasks(first, capped);
+  const lines = [say.readOnly(first, capped), countsLine(countItems(items))];
+  const listed: ReadonlyArray<readonly [Meaning, string]> = [["in_progress", say.listed.inProgress], ["review", say.listed.review], ["waiting", say.listed.waiting], ["todo", say.listed.todo]];
+  const ordered = listed.flatMap(([meaning, label]) => items.filter((item) => item.meaning === meaning).map((item) => ({ item, label })));
   for (const { item, label } of ordered.slice(0, 20)) lines.push(`- ${label}: ${item.url === undefined ? item.title : `[${item.title}](${item.url})`}`);
-  if (ordered.length > 20) lines.push(`…and ${ordered.length - 20} more open`);
+  if (ordered.length > 20) lines.push(say.more(ordered.length - 20));
   const unmapped = unmappedOf(items);
-  for (const group of unmapped) lines.push(`Not mapped: "${group.raw}" (${group.count}). Map it in brain-kit.json.`);
+  for (const group of unmapped) lines.push(say.notMapped(group.raw, group.count));
   return `${lines.join("\n")}\n`;
 }

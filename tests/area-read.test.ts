@@ -418,3 +418,38 @@ test("brain views leaves the read and its date as they are, and the Documents mo
   assert.equal(again.code, 0, again.stdout);
   assert.deepEqual(again.json.data.lines, LINES, "the computed lines don't depend on the Documents module");
 });
+
+const LINES_ES = {
+  waiting: "Te espera a ti: 1 reunión por revisar · 1 tarea atrasada · 1 propuesta pendiente",
+  gone_quiet: "Sin movimiento: Beta portal; Cedar app; Delta site; y 1 más",
+  next_deadline: "Próxima fecha límite: Call the printer · 9 nov",
+  goals: "Objetivos: Grow revenue · 40%; Hire a designer",
+  cleanup: "Limpieza: 1 ya limpio · 1 te espera en la revisión de esta semana",
+};
+
+test("in Spanish the read is Spanish, a change of language alone rewrites none, and a week's report is counted in either language", async (context) => {
+  const root = await world(context, NOTES);
+  await weekReport(root);
+  const speak = (value: string) => brain(["config", "set", "settings.language", JSON.stringify(value), "--brain", root]);
+  const english = (await areaRead(root, [CLIENTS])).json.data;
+  await speak("es");
+  const spanish = (await areaRead(root, [CLIENTS])).json.data;
+  assert.deepEqual(spanish.lines, LINES_ES, "the week's report is an English one");
+  assert.equal(spanish.inputs, english.inputs, "the fingerprint is of the English lines");
+
+  const written = await areaBrief(root, [CLIENTS, "--by", "weekly"], { ...INPUT, recommendation: null });
+  assert.equal(written.code, 0, written.stdout);
+  assert.equal(written.json.data.markdown, [
+    "Datos del 6 nov 2026 · de la revisión semanal", "Lo más importante:", "- Acme website moved to a static site.", "Recomendación: Ninguna.", ...Object.values(LINES_ES),
+  ].join("\n"));
+  const saved = await readFile(join(root, READ), "utf8");
+  assert.equal(parseFrontmatter(saved).attributes.title, "Clients — lectura");
+
+  const report = await readFile(join(root, WEEK_REPORT), "utf8");
+  await writeFile(join(root, WEEK_REPORT), report.replace("## Clean-up", "## Limpieza"));
+  await speak("en");
+  const later = await areaRead(root, [CLIENTS], SNAPSHOT, "2026-11-06T11:00:00Z");
+  assert.deepEqual(later.json.data.lines, LINES, "the week's report is a Spanish one");
+  assert.equal(later.json.data.changed, false);
+  assert.equal(await readFile(join(root, READ), "utf8"), saved);
+});
