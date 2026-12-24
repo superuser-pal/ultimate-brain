@@ -15,6 +15,7 @@ const BRIEF = "resumen";
 const MEMORIES = "memorias";
 const CLEAN_UP = "limpieza";
 const CATCH_UP = "ponte al día";
+const CATCH_UP_NAME = "Ponte al día";
 const TAKE_IN = "procesar";
 const TO_SORT = "Por organizar";
 const DROP_FOLDER = "carpeta de entrada";
@@ -207,6 +208,8 @@ export const PHRASES = {
   yes_to: word("yes 1, 2b", "sí 1, 2b"),
   schedule_my_brain: word("schedule my brain", "programa mi cerebro"),
   test_my_schedule: word("test my schedule", "prueba mi horario"),
+  stop_the_catch_up: word("stop the daily catch-up", `quita ${CATCH_UP_NAME} del horario`),
+  stop_the_weekly_review: word("stop the weekly review", `quita la ${WEEKLY_REVIEW} del horario`),
   let_skill_run: (skill: string) => word(`let my ${skill} run on schedule`, `deja que mi ${skill} se ejecute según el horario`),
   weekly_review: word("weekly review", WEEKLY_REVIEW),
   weekly_corrections: word("weekly review corrections", `correcciones de la ${WEEKLY_REVIEW}`),

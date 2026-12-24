@@ -829,7 +829,7 @@ brain schedule remove --here
 
 The older version can't run the entry 0.20.0 installed, and can't remove it either. This also deletes the saved sign-in, if you had one, and keeps your times in your brain. On Linux, delete the line yourself with `crontab -e`. Already went back? [Update](../README.md#update) again, `brain upgrade` included, run the command, then go back once more.
 
-**Going back to a version before 0.23.0?** First follow [Settings to remove before going back](#settings-to-remove-before-going-back), with this version: an older version can't read your brain's settings while they hold one it doesn't know.
+**Going back to a version before 0.24.0?** First follow [Settings to remove before going back](#settings-to-remove-before-going-back), with this version: an older version can't read your brain's settings while they hold one it doesn't know.
 
 Then, for any version:
 
@@ -852,18 +852,24 @@ Your brain's settings file, `brain.json`, can hold settings that an earlier vers
 
 | Going back to a version before | Setting | What it is |
 |---|---|---|
+| 0.24.0 | `settings.language` | the language your brain speaks to you |
+| 0.24.0 | `notion.language` | the language your Notion space was made in |
 | 0.23.0 | `notion.tasks.properties.agent` | the Agent field of your tasks, for tasks for the brain |
 | 0.23.0 | `settings.schedule.catch_up.model`, `settings.schedule.weekly_review.model` | a scheduled job's own model |
 | 0.23.0 | `settings.unattended.max_usd` | the spending ceiling of the scheduled catch-up |
 | 0.22.0 | `notion.token` | the name of [your Notion token](#your-notion-token-for-the-workspaces-owner), saved with `brain notion token set`. The token itself is in your computer's password store, never in the file |
 | 0.22.0 | `notion.properties` | which field in your Notion space is which, saved when your agent checked your space ("check my Notion space") |
 
-For a version before 0.22.0, remove all of them. You don't need to look up which ones you have: each command below does nothing when there is nothing to remove. They are the same in a Mac's Terminal and in Windows PowerShell.
+**Is your Notion space in Spanish? Then stay on 0.24.0 or later.** An older version knows only the English names. It wouldn't see a row you set to Listo, or your edits in Notion, and it might not tell you. So the command that removes `notion.language` refuses while a Spanish space is connected, and changes nothing. Don't take that setting out of the file yourself. If you must go back, ask your agent to disconnect Notion first, with the steps in [spec/skills-delivery.md](../spec/skills-delivery.md) §8.3: your notes keep working, your Notion pages stay as they are, and the space can be connected again after you upgrade. An English space with replies in Spanish goes back with the steps below.
+
+You don't need to look up which settings you have: each command below does nothing when there is nothing to remove, so you can run them all. They are the same in a Mac's Terminal and in Windows PowerShell.
 
 **1. Once, on one computer,** in your brain folder:
 
 ```sh
 cd ~/brain
+brain config unset settings.language
+brain config unset notion.language
 brain config unset notion.tasks.properties.agent
 brain config unset settings.schedule.catch_up.model
 brain config unset settings.schedule.weekly_review.model
@@ -875,15 +881,19 @@ brain config unset settings.unattended.max_usd
 - On each computer where you saved your Notion token, run `brain notion token remove`. With more than one brain, add `--brain` and the brain's folder. On a Mac this deletes the Keychain item `Ultimate Brain: your Notion token`; on Windows, the Credential Manager entry `eu.ultimate-brain/notion-token/…` under Windows Credentials. The token is never shown or copied. The order of the computers doesn't matter: the command deletes this computer's item even after another computer removed the setting. Your agent then reads and writes Notion for the brain, as it did before 0.22.0.
 - Once, on one computer, run `brain config unset notion.properties`.
 
-**3. Say "save my changes".** The changes go in one commit, and your backup gets it. Nothing earlier in your brain's history is changed.
+**3. Only if your brain spoke Spanish: run `brain upgrade`, still with the version you have now.** It puts the check that runs at each save back into English. Each computer has its own copy, so run it on each one, after the change has reached it. If it says that uncommitted files conflict, do step 4 first, then this one.
 
-**4. Check:** `brain config get notion` lists no `agent`, and for a version before 0.22.0 neither `token` nor `properties`. Your other settings stay as they were, and so does the saved sign-in for scheduled runs. If you keep the schedule, both jobs use its one model.
+**4. Say "save my changes".** The changes go in one commit, and your backup gets it. Nothing earlier in your brain's history is changed.
+
+**5. Check:** `brain config get notion` lists no `language` and no `agent`, and for a version before 0.22.0 neither `token` nor `properties`. Your other settings stay as they were, and so does the saved sign-in for scheduled runs. If you keep the schedule, both jobs use its one model.
 
 Then go back as [above](#going-back-to-an-earlier-version): undo the upgrade commit and install the older version.
 
-**Already went back, and the older version says `BRAIN_CONFIG_INVALID`?** Don't edit `brain.json` by hand: a saved token would stay in your password store, and a version before 0.22.0 can't remove it. Install the version you came from again (`npm install -g ultimate-brain@<that version>`). If you already undid the upgrade commit, run `brain upgrade` when the brain asks for it. Then do steps 1 to 4, and go back once more, undoing the newest upgrade commit.
+**Already went back, and the older version says `BRAIN_CONFIG_INVALID`?** Don't edit `brain.json` by hand: a saved token would stay in your password store, and a version before 0.22.0 can't remove it. Install the version you came from again (`npm install -g ultimate-brain@<that version>`). If you already undid the upgrade commit, run `brain upgrade` when the brain asks for it. Then do steps 1 to 5, and go back once more, undoing the newest upgrade commit.
 
-**Coming forward again later:** after `brain upgrade`, run `brain notion token set` in your own terminal on each computer that should use the token, and say "check my Notion space" so the agent records your space's fields again. For tasks for the brain, say "connect the brain to Notion" so it finds the Agent field again. To give a scheduled job its own model or the catch-up a ceiling again, say "schedule my brain".
+**Went back without step 3?** The check still works, in Spanish. To get the older version's own, [remove the check for keys](#removing-the-check-for-keys), then run `brain upgrade` with the older version.
+
+**Coming forward again later:** after `brain upgrade`, run `brain notion token set` in your own terminal on each computer that should use the token, and say "check my Notion space" so the agent records your space's fields again. For tasks for the brain, say "connect the brain to Notion" so it finds the Agent field again. To give a scheduled job its own model or the catch-up a ceiling again, say "schedule my brain". For replies in Spanish, ask your agent to speak Spanish again.
 
 ### Removing the check for keys
 

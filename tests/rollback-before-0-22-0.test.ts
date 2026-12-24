@@ -20,7 +20,7 @@ const CLAUDE_VALUE = `sk-ant-oat01-${"Synthetic8Schedule".repeat(4)}`;
 const schemaPath = (version: string) => join(import.meta.dirname, "fixtures", `brain-${version}.schema.json`);
 const BINDING = { projects: { key_facts: "prop-synthetic-key-facts" }, tasks: { status: "prop-synthetic-status" } };
 
-const NEWER_THAN_0_22_0 = ["notion.tasks.properties.agent", "settings.unattended.max_usd", "settings.schedule.catch_up.model", "settings.schedule.weekly_review.model"];
+const NEWER_THAN_0_22_0 = ["notion.tasks.properties.agent", "settings.unattended.max_usd", "settings.schedule.catch_up.model", "settings.schedule.weekly_review.model", "settings.language", "notion.language"];
 const NEWER_THAN_0_21_0 = ["notion.token", "notion.properties", ...NEWER_THAN_0_22_0];
 
 const validatorOf = async (version: string) => new Ajv2020({ allErrors: true, strict: false }).compile(JSON.parse(await readFile(schemaPath(version), "utf8")));
@@ -180,12 +180,14 @@ for (const which of CASES) {
   });
 }
 
-test("going back before 0.23.0: each of its four settings is refused by 0.22.0's schema, and removing them keeps every other setting", async (context) => {
+test("going back before 0.23.0: each of the six settings added since is refused by 0.22.0's schema, and removing them keeps every other setting", async (context) => {
   const { dir, prior, memory } = await brainFor(context, { name: "both 0.22.0 settings", token: true, properties: true });
   const file = join(dir, "brain.json");
   const saved = JSON.parse(await readFile(file, "utf8"));
   const newer = structuredClone(saved);
   newer.notion.tasks.properties.agent = "Agent";
+  newer.notion.language = "en";
+  newer.settings.language = "es";
   newer.settings.unattended = { max_inputs: 5, max_usd: 4 };
   newer.settings.schedule.catch_up.model = "claude-sonnet-5-5";
   newer.settings.schedule.weekly_review = { at: ["08:00"], days: ["mon"], model: "claude-opus-5-6" };

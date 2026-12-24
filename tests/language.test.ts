@@ -148,6 +148,17 @@ test("Repo tasks is the manifest's label, in each language it has", () => {
   for (const [, es] of labels) if (es !== undefined) assert.equal(`${NOTION_TEXT.repo_tasks.es} · <repo>`, es);
 });
 
+test("no phrase is another one in either language, and stopping a scheduled job starts with no other phrase's words", () => {
+  const { stop_the_catch_up, stop_the_weekly_review, ...others } = PHRASES;
+  const plain = (phrase: Word | ((name: string) => Word)) => typeof phrase === "function" ? phrase("x") : phrase;
+  for (const each of LANGUAGES) {
+    const all = Object.values(PHRASES).map((phrase) => plain(phrase)[each].toLowerCase());
+    assert.equal(new Set(all).size, all.length, each);
+    for (const stop of [stop_the_catch_up, stop_the_weekly_review]) for (const other of Object.values(others)) assert.notEqual(stop[each].split(" ")[0], plain(other)[each].split(" ")[0], `${stop[each]}: ${plain(other)[each]}`);
+  }
+  assert.deepEqual([stop_the_catch_up.es, stop_the_weekly_review.es], ["quita Ponte al día del horario", "quita la revisión semanal del horario"]);
+});
+
 test("a pattern takes the longest spelling first and escapes what a word holds", () => {
   assert.equal(new RegExp(`^${readPattern(MINUTES_PREFIXES.waiting_on)}`).exec("En espera del equipo")![0], "En espera del");
   assert.match("Proposed refresh · based on Notion", new RegExp(`^${readPattern(NOTION_TEXT.proposed_refresh)}$`));
