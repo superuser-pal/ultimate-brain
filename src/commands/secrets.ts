@@ -4,6 +4,7 @@ import { atomicWriteFile } from "../lib/fs-safe.ts";
 import { isRecord } from "../lib/input.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { allowedFingerprints, isGitWorkTree, scanAddedLines, secretFoundError, stagedAddedLines } from "../lib/secret-scan.ts";
+import { secretScanTexts } from "../text/access.ts";
 
 const FINGERPRINT = /^sha256:[0-9a-f]{64}$/;
 
@@ -17,7 +18,7 @@ const scanCommand: Command = {
   allowInvalidBrainConfig: true,
   async run({ brain }) {
     const root = brain!.root;
-    if (!(await isGitWorkTree(root))) throw new BrainError("BRAIN_NOT_GIT", "The brain isn't a Git working tree, so there is no commit to check.");
+    if (!(await isGitWorkTree(root))) throw new BrainError("BRAIN_NOT_GIT", secretScanTexts().notGit);
     const result = scanAddedLines(await stagedAddedLines(root), allowedFingerprints(brain!.config));
     if (result.findings.length > 0) throw secretFoundError(result.findings);
     return { data: result, human: "" };
@@ -44,7 +45,7 @@ const allowCommand: Command = {
     const schemas = loadSchemas();
     if (!schemas.brain(next)) throw new BrainError("BRAIN_CONFIG_INVALID", `brain.json would be invalid: ${describeErrors(schemas.brain.errors).join("; ")}`);
     await atomicWriteFile(brain!.root, "brain.json", `${JSON.stringify(next, null, 2)}\n`);
-    return { data: { fingerprint, reason, at }, human: `Allowed ${fingerprint}\n` };
+    return { data: { fingerprint, reason, at }, human: secretScanTexts().allowed(fingerprint) };
   },
 };
 

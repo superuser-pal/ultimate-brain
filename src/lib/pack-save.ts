@@ -1,3 +1,5 @@
+import { packSaveTexts } from "../text/access.ts";
+import { staysEnglish } from "../text/language.ts";
 import { BrainError } from "./errors.ts";
 import { writeAllOrNone } from "./journal.ts";
 import { undated, type BuiltForm, type Destination } from "./pack.ts";
@@ -39,7 +41,7 @@ export async function savePack(root: string, destination: Destination, forms: re
       read === null ? {} : { commit: () => commitPack(read.context) });
   } catch (error) {
     if (!(error instanceof BrainError) || error.code !== "PACK_NOT_COMMITTED") throw error;
-    throw new BrainError(error.code, `${error.message} The pack's files are as they were. Fix the cause, then run brain pack again.`, error.details);
+    throw new BrainError(error.code, packSaveTexts().putBack(error.message), error.details);
   }
   return { written: true, inGit, commit };
 }
@@ -68,7 +70,7 @@ async function readGit(root: string): Promise<GitRead | null> {
   await waitForIndex(root);
   const status = await readStatus(root, context);
   const operation = await gitOperation(root, status.unmerged);
-  if (operation !== null) throw new BrainError("GIT_OPERATION_IN_PROGRESS", gitOperationMessage(operation, "brain pack"));
+  if (operation !== null) throw new BrainError("GIT_OPERATION_IN_PROGRESS", gitOperationMessage(operation, staysEnglish("brain pack")));
   return { context, status };
 }
 
@@ -84,20 +86,20 @@ async function readStaged(root: string, { context, status }: GitRead, targets: r
 async function refuseUncommittable(root: string, targets: readonly Target[], identityMessage: string): Promise<void> {
   const ignored = await ignoredPaths(root, targets.map(({ path }) => path));
   if (ignored.size > 0) {
-    const resolution = "Your .gitignore ignores this file, so the pack can't be committed. Remove the rule that ignores it.";
-    throw new BrainError("BRAIN_DIRTY", `Nothing was written. ${[...ignored].join(", ")}: ${resolution}`, { conflicts: [...ignored].map((path) => ({ path, state: "ignored", reason: "ignored", affects: [path], resolution })), unrelated: [] });
+    const resolution = packSaveTexts().ignored;
+    throw new BrainError("BRAIN_DIRTY", packSaveTexts().nothingWritten([...ignored].join(", "), resolution), { conflicts: [...ignored].map((path) => ({ path, state: "ignored", reason: "ignored", affects: [path], resolution })), unrelated: [] });
   }
   if (!(await hasIdentity(root))) throw new BrainError("GIT_IDENTITY_MISSING", identityMessage);
 }
 
 const lines = (bytes: Buffer): string => bytes.toString("utf8").replace(/\r\n/g, "\n");
-const recordLine = ({ path, text }: Target): string => `Pack-file: ${path} sha256=${sha(text)}`;
+const recordLine = ({ path, text }: Target): string => staysEnglish(`Pack-file: ${path} sha256=${sha(text)}`);
 
 async function recorded(root: string, context: GitContext | null, path: string): Promise<string | null> {
   if (context === null || context.head === null) return null;
-  const pattern = `^Pack-file: ${path.replaceAll(".", "\\.")} sha256=[0-9a-f]\\{64\\}$`;
+  const pattern = staysEnglish(`^Pack-file: ${path.replaceAll(".", "\\.")} sha256=[0-9a-f]\\{64\\}$`);
   const message = (await readable(root, () => git(root, ["log", "-1", "--no-show-signature", "--format=%B", "--basic-regexp", `--grep=${pattern}`, context.head!]))).stdout.toString("utf8");
-  const start = `Pack-file: ${path} sha256=`;
+  const start = staysEnglish(`Pack-file: ${path} sha256=`);
   return message.split(/\r?\n/).filter((line) => line.startsWith(start)).at(-1)?.slice(start.length) ?? null;
 }
 
@@ -117,14 +119,14 @@ async function refuseEdits(root: string, context: GitContext | null, targets: re
   if (files.length === 0) return;
   const replace = sha(JSON.stringify(versions));
   if (answer === replace) return;
-  const again = answer === undefined ? "" : "The version that was answered for isn't the one there now. ";
-  const named = files.map(({ path, reason, saved }) => `${path} ${reason === "edited" ? "was changed by hand" : "may hold changes of yours: the brain has no record of writing it"}${saved ? "" : ", and that version isn't in the last commit"}`).join("; ");
-  throw new BrainError("PACK_EDITED", `Nothing was written. ${again}${named}. Ask before replacing it, then run the command again with --replace ${replace}`, { replace, files });
+  const again = answer === undefined ? "" : packSaveTexts().movedOn;
+  const named = files.map(({ path, reason, saved }) => packSaveTexts().file(path, reason, saved)).join("; ");
+  throw new BrainError("PACK_EDITED", packSaveTexts().edited(again, named, replace), { replace, files });
 }
 
 async function refuseChanged(root: string, targets: readonly Target[]): Promise<void> {
   for (const { path, text } of targets) {
-    if ((await bytesOf(root, path))?.equals(Buffer.from(text)) !== true) throw new BrainError("BRAIN_CHANGED", `${path} changed after the private-content scan, so nothing was committed: run brain pack again, which scans again`, { path });
+    if ((await bytesOf(root, path))?.equals(Buffer.from(text)) !== true) throw new BrainError("BRAIN_CHANGED", packSaveTexts().changed(path), { path });
   }
 }
 
@@ -132,35 +134,36 @@ async function commitTargets(root: string, context: GitContext, targets: readonl
   await waitForIndex(root);
   await refuseChanged(root, targets);
   const paths = targets.map(({ path }) => path);
-  const subject = `pack: ${destination}`;
+  const subject = staysEnglish(`pack: ${destination}`);
   const before = await readable(root, () => indexEntries(root, context, paths));
   let staged = before;
   let made: string | null | "unknown" = null;
   try {
-    if ((await headCommit(root)) !== context.head) throw new Error("HEAD moved since the pack was checked");
+    if ((await headCommit(root)) !== context.head) throw new Error(packSaveTexts().headMoved);
     staged = await stageOnly(root, context, paths);
     const { entries } = await readStatus(root, context);
     if (!entries.some(({ path }) => paths.includes(path))) return null;
     const refused = await commitOnly(root, paths, `${subject}\n\n${targets.map(recordLine).join("\n")}`).then(() => null, (error: unknown) => error);
     made = await headCommit(root).catch(() => "unknown");
-    if (made === "unknown") throw refused ?? new Error("Git's history can't be read");
-    if (made === null || made === context.head) throw refused ?? new Error("Git made no commit");
+    if (made === "unknown") throw refused ?? new Error(packSaveTexts().historyUnread);
+    if (made === null || made === context.head) throw refused ?? new Error(packSaveTexts().noCommit);
     await verifyCommit(root, context, made, subject, targets);
     return (await git(root, ["rev-parse", "--short", made])).stdout.toString("utf8").trim();
   } catch (error) {
     const undone = made === null || made === context.head ? null : made === "unknown" ? made : await undoCommit(root, context, made, subject);
-    const left: Unresolved[] = await restoreIndex(root, context, paths, before, staged).catch(() => [{ path: "the staging area", reason: "unreadable" }]);
+    const left: Unresolved[] = await restoreIndex(root, context, paths, before, staged).catch(() => [{ path: packSaveTexts().stagingArea, reason: "unreadable" }]);
     const reason = (error instanceof GitFailure ? scanStoppedMessage(error.stderr) : null) ?? told(error);
+    const said = packSaveTexts();
     throw new BrainError("PACK_NOT_COMMITTED", [
-      `The pack wasn't committed (${reason}).`,
-      ...(undone === true ? ["The commit was undone."] : undone === false ? [`Commit ${made} couldn't be undone. It wasn't pushed: look at it before the next push.`] : undone === "unknown" ? ["Whether a commit was made isn't known, since Git's history can't be read. Nothing was pushed."] : []),
-      ...(left.length === 0 ? [] : [`What Git has staged isn't as it was: ${namedPaths(left)}. ${unstageCommand(left, context.head === null) || "Look at `git status`"}.`]),
+      said.notCommitted(reason),
+      ...(undone === true ? [said.undone] : undone === false ? [said.notUndone(made)] : undone === "unknown" ? [said.unknown] : []),
+      ...(left.length === 0 ? [] : [said.stagedChanged(namedPaths(left), unstageCommand(left, context.head === null) || said.lookAtStatus)]),
     ].join(" "), { reason, undone, staging_restored: left.length === 0 });
   }
 }
 
 async function verifyCommit(root: string, context: GitContext, commit: string, subject: string, targets: readonly Target[]): Promise<void> {
-  if (!(await isCommitOn(root, context.head, subject))) throw new Error("another commit was made at the same time, or a hook changed this one");
+  if (!(await isCommitOn(root, context.head, subject))) throw new Error(packSaveTexts().otherCommit);
   const changed = (await git(root, ["diff-tree", "--root", "-r", "-z", "--no-renames", "--name-only", "--no-commit-id", commit])).stdout.toString("utf8").split("\0").filter((path) => path !== "");
   const own = new Set(targets.map(({ path }) => `${context.prefix}${path}`));
   const different = changed.filter((path) => !own.has(path));
@@ -169,7 +172,7 @@ async function verifyCommit(root: string, context: GitContext, commit: string, s
     const committed = (await git(root, ["cat-file", "blob", `${commit}:${context.prefix}${path}`])).stdout;
     if (!committed.equals(scanned) || (await bytesOf(root, path))?.equals(scanned) !== true) different.push(path);
   }
-  if (different.length > 0) throw new Error(`something changed the files while they were committed, a Git hook for example: ${different.join(", ")}`);
+  if (different.length > 0) throw new Error(packSaveTexts().filesChanged(different.join(", ")));
 }
 
 async function undoCommit(root: string, context: GitContext, commit: string, subject: string): Promise<boolean> {

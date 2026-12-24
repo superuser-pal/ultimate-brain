@@ -1,7 +1,8 @@
+import { setupTokenTexts } from "../text/access.ts";
 import { tokenProblem } from "./secure-store.ts";
 
 export const TOKEN_PREFIX = "sk-ant-oat";
-export const TOKEN_SHOWN = "(the token: kept, not shown)";
+export const TOKEN_SHOWN = setupTokenTexts.all.en.shown;
 const RUN = /sk-ant-oat[A-Za-z0-9._~+/=-]*/g;
 const ALL_TOKEN_CHARACTERS = /^[A-Za-z0-9._~+/=-]+$/;
 const CONTINUED = /^[A-Za-z0-9_-]+$/;
@@ -120,7 +121,7 @@ export class SetupTokenOutput {
     for (const { from, to } of tokensIn(text).flatMap(({ pieces }) => pieces)) {
       const [start, end] = [at[from]!, at[to - 1]! + 1];
       out += withoutToken(this.take(start));
-      if (!this.masked.has(start)) out += TOKEN_SHOWN;
+      if (!this.masked.has(start)) out += setupTokenTexts().shown;
       this.masked.add(start);
       out += [...this.take(end).matchAll(HIDDEN)].map(([sequence]) => sequence).filter((sequence) => COLOUR.test(sequence)).join("");
     }
