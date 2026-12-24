@@ -1,5 +1,5 @@
 import { isRecord } from "./input.ts";
-import { ENGLISH, label, labelsRead, matching, notionManifest, type ManifestDatabase, type ManifestProperty } from "./notion-manifest.ts";
+import { ENGLISH, label, labelsRead, manifestDatabase, matching, normalName, notionManifest, type ManifestDatabase, type ManifestProperty } from "./notion-manifest.ts";
 import type { NotionAnswer, NotionSend } from "./notion-read.ts";
 
 type Row = Record<string, unknown>;
@@ -90,8 +90,67 @@ export function englishValue(language: string, database: string, property: strin
   return options.length === 0 ? value : eachText(value, (text) => readEither(options, text));
 }
 
-export function optionShown(language: string, database: string, property: string, value: unknown): unknown {
-  return typeof value !== "string" ? value : optionsOf(language, database, property).find((option) => option.english.toLowerCase() === value.toLowerCase())?.label ?? value;
+export function optionShown(language: string, database: string, property: string, value: string): string {
+  return optionsOf(language, database, property).find((option) => option.english.toLowerCase() === value.toLowerCase())?.label ?? value;
+}
+
+type TaskProperty = "Status" | "Kind" | "Agent";
+
+const taskOptions = (language: string, property: TaskProperty): OptionName[] => language === ENGLISH ? []
+  : (manifestDatabase(OWN_MAP)?.properties.find((entry) => label(entry) === property)?.options ?? []).map((option) => named(option, language));
+
+export function taskOption(language: string, property: TaskProperty, option: string): string {
+  return taskOptions(language, property).find((entry) => entry.english === option)?.label ?? option;
+}
+
+export function englishTaskOption(language: string, property: TaskProperty, value: string): string {
+  return readEither(taskOptions(language, property), value);
+}
+
+function fixedTaskProperty(config: Readonly<Record<string, unknown>>, name: string): "Kind" | "Agent" | undefined {
+  const tasks = isRecord(config.notion) && isRecord(config.notion.tasks) ? config.notion.tasks : {};
+  const mapped = isRecord(tasks.properties) ? tasks.properties : {};
+  return name === "" ? undefined : name === mapped.kind ? "Kind" : name === mapped.agent ? "Agent" : undefined;
+}
+
+export function taskForSpace(config: Readonly<Record<string, unknown>>, properties: Row): Row {
+  const language = spaceLanguage(config);
+  if (language === ENGLISH) return properties;
+  return Object.fromEntries(Object.entries(properties).map(([name, property]) => {
+    const fixed = fixedTaskProperty(config, name);
+    return [name, fixed !== undefined && isRecord(property) && typeof property.value === "string" ? { ...property, value: taskOption(language, fixed, property.value) } : property];
+  }));
+}
+
+function taskRowInEnglish(config: Readonly<Record<string, unknown>>, language: string, row: Row): Row {
+  const tasks = isRecord(config.notion) && isRecord(config.notion.tasks) ? config.notion.tasks : {};
+  const mapped = isRecord(tasks.properties) ? tasks.properties : {};
+  const yours = new Set([tasks.new_task_status, tasks.waiting_on_status, tasks.wont_do_status].filter((name) => typeof name === "string").map((name) => normalName(name as string)));
+  const property = (name: string): TaskProperty | undefined => name === "status" || (name !== "" && name === mapped.status) ? "Status"
+    : name === "kind" ? "Kind" : name === "agent" ? "Agent" : fixedTaskProperty(config, name);
+  return Object.fromEntries(Object.entries(row).map(([name, value]) => {
+    const known = property(name);
+    return [name, known === undefined || typeof value !== "string" || (known === "Status" && yours.has(normalName(value))) ? value : englishTaskOption(language, known, value)];
+  }));
+}
+
+export function rowInEnglish(config: Readonly<Record<string, unknown>>, database: string, row: Row): Row {
+  const language = spaceLanguage(config);
+  if (language === ENGLISH) return row;
+  if (database === OWN_MAP) return taskRowInEnglish(config, language, row);
+  const keys = new Map((manifestDatabase(database)?.properties ?? []).map((property) => [property.key, label(property)]));
+  const byKey: Row = {};
+  const byName: Row = {};
+  for (const [name, value] of Object.entries(row)) {
+    const known = keys.get(name);
+    if (known === undefined) byName[name] = value;
+    else byKey[name] = englishValue(language, database, known, value);
+  }
+  return { ...byKey, ...englishRow(language, database, byName).row };
+}
+
+export function rowsInEnglish(config: Readonly<Record<string, unknown>>, database: string, rows: readonly Row[]): readonly Row[] {
+  return spaceLanguage(config) === ENGLISH ? rows : rows.map((row) => rowInEnglish(config, database, row));
 }
 
 export function isProductOption(language: string, database: string, property: string, option: string): boolean {
@@ -252,6 +311,7 @@ function databaseIds(config: Readonly<Record<string, unknown>>): Map<string, str
   const databases = isRecord(notion.databases) ? notion.databases : {};
   const ids = new Map<string, string>();
   for (const [key, id] of Object.entries(databases)) if (typeof id === "string" && id !== "") ids.set(compact(id), key === "references" ? "documents" : key);
+  if (isRecord(notion.tasks) && typeof notion.tasks.database === "string" && notion.tasks.database !== "") ids.set(compact(notion.tasks.database), OWN_MAP);
   return ids;
 }
 
@@ -262,6 +322,7 @@ export function sendInEnglish(send: NotionSend, config: Readonly<Record<string, 
   const sources = new Map<string, string>();
   const pages = new Map<string, string>();
   const present = new Map<string, Present>();
+  let taskSchema: Row = {};
   const nameIn = (database: string, name: string): string => present.get(database)?.properties.get(name) ?? propertyName(language, database, name);
   const valueIn = (database: string, name: string, value: string): string => present.get(database)?.options.get(name)?.get(value) ?? String(propertyValue(language, database, name, value));
 
@@ -278,7 +339,20 @@ export function sendInEnglish(send: NotionSend, config: Readonly<Record<string, 
     return { ...page, properties: englishPage(language, database, page.properties) };
   }
 
+  function taskOut(body: unknown): unknown {
+    if (!isRecord(body) || !isRecord(body.properties)) return body;
+    return { ...body, properties: Object.fromEntries(Object.entries(body.properties).map(([name, property]) => {
+      const fixed = fixedTaskProperty(config, name);
+      if (fixed === undefined || !isRecord(property) || !isRecord(property.select) || typeof property.select.name !== "string") return [name, property];
+      const column = taskSchema[name];
+      const held = isRecord(column) && isRecord(column.select) ? choicesIn(column.select.options) : [];
+      const translated = taskOption(language, fixed, property.select.name);
+      return [name, held.includes(property.select.name) && !held.includes(translated) ? property : { ...property, select: { ...property.select, name: translated } }];
+    })) };
+  }
+
   function payloadOut(database: string | undefined, body: unknown): unknown {
+    if (database === OWN_MAP) return taskOut(body);
     if (database === undefined || propertiesOf(language, database) === undefined || !isRecord(body) || !isRecord(body.properties)) return body;
     const option = (name: string, value: unknown): unknown => isRecord(value) && typeof value.name === "string" ? { ...value, name: valueIn(database, name, value.name) } : value;
     return { ...body, properties: Object.fromEntries(Object.entries(body.properties).map(([name, property]) => [nameIn(database, name), !isRecord(property) ? property
@@ -300,6 +374,7 @@ export function sendInEnglish(send: NotionSend, config: Readonly<Record<string, 
       const answer = await send(method, path, body);
       if (!isRecord(answer.body) || !isRecord(answer.body.properties)) return answer;
       const database = sources.get(key) ?? databaseOfParent(answer.body.parent);
+      if (database === OWN_MAP) { sources.set(key, database); taskSchema = answer.body.properties; }
       if (database === undefined || propertiesOf(language, database) === undefined) return answer;
       sources.set(key, database);
       const read = englishSchema(language, database, answer.body.properties);

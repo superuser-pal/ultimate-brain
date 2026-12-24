@@ -7,7 +7,7 @@ import { cappedReply } from "./notion-read.ts";
 import { isReadyDatabase, ReadyRows, type SnapshotInputs } from "./ready-inputs.ts";
 import { requireEveryRead, snapshotDigest, type DatabaseRead, type SnapshotBinding } from "./sync-pull.ts";
 import { ENGLISH, propertyLabels } from "./notion-manifest.ts";
-import { englishPage, englishRow, propertyName } from "./space-names.ts";
+import { englishPage, englishRow, propertyName, taskOption } from "./space-names.ts";
 import { NOTION_TEXT, spellings } from "../text/words.ts";
 import { DATABASES, parseSnapshot } from "./sync.ts";
 
@@ -121,6 +121,11 @@ function shape(database: string, properties: Record<string, unknown>, config: Sn
   return properties;
 }
 
+function finishedGroup(row: Row, config: SnapshotConfig, language: string): { status_group?: string } {
+  if (language === ENGLISH || row.database !== "tasks" || (row.status_group !== undefined && row.status_group !== null)) return {};
+  return row.properties[config.taskProperties.status ?? ""] === taskOption(language, "Status", "Done") ? { status_group: "complete" } : {};
+}
+
 const isReply = (value: unknown): value is { results: unknown[]; has_more?: unknown } => isRecord(value) && value.object === "list" && Array.isArray(value.results);
 const isRows = (value: unknown): value is { rows: unknown[] } => isRecord(value) && Object.keys(value).length === 1 && Array.isArray(value.rows);
 
@@ -197,7 +202,7 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
         const row = structuredClone(given) as Row;
         const { row: properties, twice } = englishRow(language, row.database === "references" ? "documents" : row.database, row.properties);
         problems.push(...twice.map((name) => ({ pointer: `${at}/rows/${index}/properties/${escapePointer(name)}`, message: "is the same property as another one of this row, under its other name" })));
-        extra.push({ row: { ...row, properties }, pointer: `${at}/rows/${index}` });
+        extra.push({ row: { ...row, properties, ...finishedGroup(row, config, language) }, pointer: `${at}/rows/${index}` });
       });
       continue;
     }

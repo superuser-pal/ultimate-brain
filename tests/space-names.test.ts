@@ -9,9 +9,10 @@ import { runCli } from "../src/cli.ts";
 import { checkNotionSpace } from "../src/lib/notion-check.ts";
 import { notionWrite } from "../src/lib/notion-change.ts";
 import { normalName, notionManifest } from "../src/lib/notion-manifest.ts";
-import type { NotionSend, ReadTiming } from "../src/lib/notion-read.ts";
+import { readQueries, type NotionSend, type ReadTiming } from "../src/lib/notion-read.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
-import { englishPage, englishRow, planForSpace, planInEnglish, propertyName, renderForSpace, renderInEnglish, sendInEnglish, spaceLanguage } from "../src/lib/space-names.ts";
+import { englishPage, englishRow, optionShown, planForSpace, planInEnglish, propertyName, renderForSpace, renderInEnglish, rowInEnglish, rowsInEnglish, sendInEnglish, spaceLanguage } from "../src/lib/space-names.ts";
+import { buildSnapshot } from "../src/lib/sync-snapshot.ts";
 import type { Workspace } from "../src/lib/workspace.ts";
 import { fixtureCopy, testPackageRoot } from "./helpers.ts";
 
@@ -274,7 +275,7 @@ test("the four mixes of space and reply language: the same snapshot and notes, p
     assert.equal(Object.hasOwn(listed.json.data, "language"), space === "es");
   }
   for (const reply of ["en", "es"] as const) assert.deepEqual(runs.get(`es-${reply}`)!.notes, runs.get(`en-${reply}`)!.notes);
-  assert.ok(runs.get("en-es")!.notes.some((note) => note.includes("Rol: editado en Notion")));
+  assert.ok(runs.get("en-es")!.notes.some((note) => note.includes("Role: editado en Notion")));
   assert.ok(runs.get("en-en")!.notes.some((note) => note.includes("Role edited in Notion")));
 });
 
@@ -285,6 +286,63 @@ function counted(space: Space): { send: NotionSend; calls: Array<{ method: strin
   const made = { count: 0 };
   return { calls, send: async (method, path, body) => { calls.push({ method, path, body }); return { headers: {}, ...handle(space, method, path, body, made) }; } };
 }
+
+test("a task's Kind and Agent are written with the space's options, by the agent and by the program", async (context) => {
+  for (const space of ["en", "es"] as const) {
+    const { dir, run, config: brain } = await brainFor(context, { space, reply: "en" });
+    brain.modules.tasks = true;
+    Object.assign(brain.notion.tasks.properties, { kind: "Tipo", agent: "Agente" });
+    await writeFile(join(dir, "brain.json"), JSON.stringify(brain));
+    const note = await readFile(join(dir, "knowledge", "questions", "who-owns-the-acme-mobile-app.md"), "utf8");
+    const question = /^id: (que-\w+)$/m.exec(note)![1]!;
+    const input = join(run, "task.json");
+    await writeFile(input, JSON.stringify({ items: [{}] }));
+    const kept = await cli(dir, run, ["sync", "tasks", "--question", question, "--input", input, "--keep"]);
+    assert.equal(kept.code, 0, kept.text);
+    const wanted = { type: "select", value: space === "es" ? "Pregunta" : "Question" };
+    assert.deepEqual(kept.json.data.items[0].properties.Tipo, wanted);
+    const started = await cli(dir, run, ["sync", "sends", "--start"]);
+    assert.deepEqual(started.json.data.started[0]?.properties.Tipo, wanted, started.text);
+    await writeFile(input, JSON.stringify({ items: [{ title: "Tidy the brief", agent: "brain" }] }));
+    const direct = await cli(dir, run, ["sync", "tasks", "--direct", "--input", input]);
+    assert.deepEqual(direct.json.data.items[0]?.properties.Agente, { type: "select", value: space === "es" ? "Cerebro" : "Brain" }, direct.text);
+  }
+});
+
+test("the program creates a task with the option the Tasks database has, and leaves your statuses and titles alone", async () => {
+  const tasks = ID(11);
+  const mapped = { notion: { language: "es", databases: DB, tasks: { database: tasks, properties: { title: "Nombre", kind: "Tipo", status: "Estado" } } } };
+  for (const [options, wanted] of [[["Tarea", "Pregunta", "Riesgo"], "Riesgo"], [["Task", "Question", "Risk"], "Risk"], [[], "Riesgo"]] as const) {
+    const calls: Json[] = [];
+    const english = sendInEnglish(async (method, path, body) => {
+      calls.push({ method, path, body });
+      return { status: 200, headers: {}, body: path.startsWith("/databases") ? { data_sources: [{ id: "source" }] } : path.startsWith("/data_sources") ? { properties: { Tipo: column("select", [...options]), Estado: column("status", ["Por hacer"]) } } : { id: "page" } };
+    }, mapped);
+    await english("GET", `/databases/${tasks}`);
+    await english("GET", "/data_sources/source");
+    const properties = { Nombre: { title: rt("Risk") }, Tipo: { select: { name: "Risk" } }, Estado: { status: { name: "Por hacer" } } };
+    await english("POST", "/pages", { parent: { data_source_id: "source" }, properties });
+    assert.deepEqual(calls.at(-1)!.body.properties, { ...properties, Tipo: { select: { name: wanted } } });
+  }
+});
+
+test("a finished task in a Spanish space is finished when its status is a select, with no groups to tell it", () => {
+  const notion = (language: string) => ({ modules: { tasks: true }, notion: { language, databases: DB, tasks: { database: ID(11), status_type: "select", properties: { title: "Nombre", status: "Estado", area: "Área", project: "Proyecto" } } } });
+  const schema = { Estado: column("select", ["Por hacer", "Completado", "Descartada"]), Área: column("relation"), Proyecto: column("relation") };
+  const query = (language: string) => readQueries({ config: notion(language), properties: {}, ready: false, catchUp: true }).find((each) => each.query === "no-area")!.filter(schema as never)!;
+  const excluded = (language: string) => (query(language).filter as Json).and.slice(2).map((each: Json) => each.select.does_not_equal);
+  assert.deepEqual(excluded("es"), ["Completado", "Descartada"]);
+  assert.deepEqual(excluded("en"), []);
+
+  const group = (language: string, status: string) => {
+    const rows = [{ database: "tasks", page_id: PAGE(20), last_edited: EDITED, properties: { Nombre: "x", Estado: status }, status_group: null }];
+    const built = buildSnapshot([{ path: "rows.json", modified: NOW, value: { rows } }], { databases: { ...DB, tasks: ID(11) }, taskProperties: { title: "Nombre", status: "Estado" }, factories: false, brain: "x", language, expected: [] }, NOW);
+    return built.snapshot.rows[0]!.status_group;
+  };
+  assert.equal(group("es", "Completado"), "complete");
+  assert.equal(group("es", "En curso"), null);
+  assert.equal(group("en", "Completado"), null);
+});
 
 test("a missing name, or one that matches twice, holds only what needs it", async (context) => {
   const space = spanishSpace();
@@ -375,6 +433,38 @@ test("a change you approved goes to Notion with the space's names, and a section
   assert.deepEqual(named.sections, { "Resumen del proyecto": "a", "Registro de decisiones": "b" });
   assert.deepEqual(named.pending_relations, [{ property: "Personas", ids: [] }]);
   assert.deepEqual(renderForSpace("es", { ...item, database: "areas", sections: { "Area brain brief": "a" } }).sections, { "Resumen del área": "a" });
+});
+
+test("a row the agent hands in becomes English once, by label or by key, and an English space's rows come back untouched", () => {
+  const tasks = { database: ID(11), waiting_on_status: "En espera", properties: { title: "Nombre", status: "Fase", kind: "Tipo" } };
+  const spanish = { notion: { language: "es", databases: DB, tasks } };
+  const english = { notion: { databases: DB, tasks } };
+  const cases: Array<[string, Json, Json]> = [
+    ["projects", { page_id: "p", status: "En pausa", archived: false }, { page_id: "p", status: "On Hold", archived: false }],
+    ["projects", { Nombre: "Activo", Estado: "Activo", "Mi campo": "Activo" }, { Name: "Activo", Status: "Active", "Mi campo": "Activo" }],
+    ["inbox", { brain_status: "Nuevo", created: NOW }, { brain_status: "New", created: NOW }],
+    ["projects", { status: "Mine", Priority: null }, { status: "Mine", Priority: null }],
+    ["tasks", { title: "Pregunta", status: "Completado", kind: "Pregunta", projects: ["x"] }, { title: "Pregunta", status: "Done", kind: "Question", projects: ["x"] }],
+    ["tasks", { Nombre: "Riesgo", Fase: "Algún día", Tipo: "Riesgo" }, { Nombre: "Riesgo", Fase: "Someday", Tipo: "Risk" }],
+    ["tasks", { status: "En espera" }, { status: "En espera" }],
+    ["unknown", { status: "Activo" }, { status: "Activo" }],
+  ];
+  for (const [database, given, wanted] of cases) {
+    const once = rowInEnglish(spanish, database, given);
+    assert.deepEqual(once, wanted);
+    assert.deepEqual(rowInEnglish(spanish, database, once), wanted);
+    assert.equal(rowInEnglish(english, database, given), given);
+  }
+  const rows = cases.slice(0, 2).map(([, given]) => given);
+  assert.deepEqual(rowsInEnglish(spanish, "projects", rows), cases.slice(0, 2).map(([, , wanted]) => wanted));
+  assert.equal(rowsInEnglish(english, "projects", rows), rows);
+});
+
+test("a stored value is shown with the space's option, whatever case it is stored in, and stays as it is in an English space", () => {
+  assert.equal(optionShown("es", "projects", "Status", "Active"), "Activo");
+  assert.equal(optionShown("es", "projects", "Status", "on hold"), "En pausa");
+  assert.equal(optionShown("es", "projects", "Status", "Mine"), "Mine");
+  assert.equal(optionShown("en", "projects", "Status", "active"), "active");
 });
 
 test("a plan's conflicts and ignored rows take the space's names, and turn back into the same plan", () => {

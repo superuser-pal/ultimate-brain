@@ -9,6 +9,7 @@ import {
   type SendEntry,
 } from "../lib/task-sends.ts";
 import { withPublishLock } from "../lib/records-lock.ts";
+import { taskForSpace } from "../lib/space-names.ts";
 import { Workspace } from "../lib/workspace.ts";
 import { sendsTexts, spaceTexts } from "../text/space.ts";
 
@@ -111,7 +112,7 @@ async function start(root: string, workspace: Workspace, given: SendEntry[], wri
     if ("dropped" in rendered) { gone.add(entry.key); dropped.push({ key: entry.key, ...rendered.dropped }); continue; }
     if ("waiting" in rendered) { waiting.push({ key: entry.key, waiting: rendered.waiting, ...("pending_relations" in rendered ? { pending_relations: rendered.pending_relations } : {}), ...(orphaned(workspace, entry, new Date()) ? { orphaned: true } : {}) }); continue; }
     const write = await noteSending(root, entries, index, writes, sendingLine(rendered.rendered, mapping, entry.item), new Date());
-    started.push({ key: entry.key, write, database_id: rendered.rendered.database_id, properties: rendered.rendered.properties });
+    started.push({ key: entry.key, write, database_id: rendered.rendered.database_id, properties: taskForSpace(config, rendered.rendered.properties) });
   }
   await writeSends(root, entries.filter((entry) => !gone.has(entry.key)));
   return { data: { started, waiting, dropped, settle_first: [], records: first.records, bodies: waitingBodies(writes) }, warnings: entries.filter((entry) => !gone.has(entry.key) && orphaned(workspace, entry, new Date())).map((entry) => orphanWarning(orphanOf(entry))), exitCode: dropped.length > 0 ? 1 : 0, human: sendsTexts().started(started.length, waiting.length, dropped.length) };
