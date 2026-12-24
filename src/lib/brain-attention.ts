@@ -89,7 +89,7 @@ export async function collectAttention(context: AttentionContext): Promise<Colle
     ...(context.host === undefined ? {} : { host: context.host }),
     branchWarning: branch.warning,
     backup,
-    setupFinished: backup !== null && backup.upstream === null && await setupFinished(root, config, setupLines),
+    setupFinished: backup !== null && backup.upstream === null && setupFinished(config, setupLines, notes),
     suppressionProblems: loadSuppressions(root).problems.length,
     skills,
     skillsMessage: ["invalid", "incompatible", "missing"].includes(skills.state) ? skillsMessageOf(root) : null,

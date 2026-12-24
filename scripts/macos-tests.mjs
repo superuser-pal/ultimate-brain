@@ -109,6 +109,7 @@ export const MACOS_FILES = [
   "tests/run-due-racer.ts",
   "tests/run-due.test.ts",
   "tests/run-reply.test.ts",
+  "tests/scan-work.test.ts",
   "tests/schedule-guided.test.ts",
   "tests/schedule-run-changes.test.ts",
   "tests/schedule.test.ts",

@@ -10,8 +10,9 @@ const COMMANDS = {
   "query --candidates": ["query", "--candidates", "What is the budget for the website migration?", "--json"],
   "recall --search": ["recall", "--search", "budget for the website migration", "--json"],
   "recall --pack": ["recall", "--pack", "--json"],
-  "status-line": ["status-line"],
   status: ["status", "--json"],
+  "status-line": ["status-line", "--json"],
+  lint: ["lint", "--json"],
 };
 
 const { values, positionals: brains } = parseArgs({
@@ -41,7 +42,8 @@ function timed(bin, brain, name) {
   const start = performance.now();
   const { status, stderr, error } = spawnSync(process.execPath, args, { cwd: brain, encoding: "utf8", input: "", maxBuffer: 2 ** 30, env: { ...process.env, SPEED_MEMORY_FILE: memoryFile } });
   const ms = performance.now() - start;
-  if (status !== 0) throw new Error(`brain ${name} ended with ${status ?? error?.message}: ${stderr.slice(0, 500)}`);
+  const foundErrors = name === "lint" && status === 1;
+  if (status !== 0 && !foundErrors) throw new Error(`brain ${name} ended with ${status ?? error?.message}: ${stderr.slice(0, 500)}`);
   return { ms, memory: Number(readFileSync(memoryFile, "utf8")) / 1024 };
 }
 

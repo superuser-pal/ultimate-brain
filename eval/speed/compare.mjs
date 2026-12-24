@@ -16,7 +16,7 @@ function calls(brain) {
     ...questions.map((question) => ["query", "--candidates", question, "--limit", "50"]),
     ["query", "--candidates", "budget report", "--types", "view,memory,decision"],
     ...questions.slice(0, 4).map((question) => ["recall", "--search", question]),
-    ["recall", "--pack"], ["recall", "--list"], ["recall", "--key-layer"], ["status"], ["lint"],
+    ["recall", "--pack"], ["recall", "--list"], ["recall", "--key-layer"], ["status"], ["status-line"], ["lint"],
   ];
 }
 

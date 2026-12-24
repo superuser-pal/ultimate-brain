@@ -1,6 +1,6 @@
 import { isRecord } from "./input.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
-import { reportLinks } from "./report-body.ts";
+import { linkMaps, reportLinksIn, type LinkMaps } from "./report-body.ts";
 import { PASSAGE_REF } from "./selection.ts";
 import { contextFor, viewDependencies, withheldView, type Loaded } from "./suppressions.ts";
 import { hashOf } from "./weekly-state.ts";
@@ -39,9 +39,14 @@ function fingerprintsOf(note: Note, replacedBy: ReadonlyMap<string, Note>, passa
   return out;
 }
 
-export function citedEvidence(notes: readonly Note[], body: string, subject?: string): string[] {
-  const byId = new Map(notes.map((note) => [note.id, note]));
-  const ids = new Set(reportLinks({ notes }, body, true).linked);
+interface EvidenceMaps { readonly byId: ReadonlyMap<string, Note>; readonly replacedBy: ReadonlyMap<string, Note>; readonly links: LinkMaps }
+
+function evidenceMaps(notes: readonly Note[], links: LinkMaps = linkMaps(notes)): EvidenceMaps {
+  return { byId: new Map(notes.map((note) => [note.id, note])), replacedBy: replacements(notes), links };
+}
+
+function citedEvidence({ byId, links }: EvidenceMaps, body: string, subject?: string): string[] {
+  const ids = new Set(reportLinksIn(links, body, true).linked);
   for (const match of body.matchAll(CITE_LABEL)) if (byId.get(match[2]!)?.type === match[1]) ids.add(match[2]!);
   for (const match of body.matchAll(new RegExp(PASSAGE_REF.source, "g"))) if (byId.has(match[1]!)) ids.add(match[1]!);
   if (subject !== undefined && byId.has(subject)) ids.add(subject);
@@ -61,10 +66,13 @@ function replacements(notes: readonly Note[]): Map<string, Note> {
 }
 
 export function reportInputs(notes: readonly Note[], body: string, subject?: string): ReportInputs {
-  const byId = new Map(notes.map((note) => [note.id, note]));
-  const replacedBy = replacements(notes);
+  return inputsOf(evidenceMaps(notes), body, subject);
+}
+
+function inputsOf(maps: EvidenceMaps, body: string, subject?: string): ReportInputs {
+  const { byId, replacedBy } = maps;
   const passages = passagesBySource(body);
-  return Object.fromEntries(citedEvidence(notes, body, subject).map((id) => [id, fingerprintsOf(byId.get(id)!, replacedBy, passages.get(id) ?? [])]));
+  return Object.fromEntries(citedEvidence(maps, body, subject).map((id) => [id, fingerprintsOf(byId.get(id)!, replacedBy, passages.get(id) ?? [])]));
 }
 
 function completeRecord(value: unknown): value is ReportInputs {
@@ -72,19 +80,23 @@ function completeRecord(value: unknown): value is ReportInputs {
 }
 
 export function reportFreshness(report: Note, notes: readonly Note[]): Freshness {
+  return freshnessIn(evidenceMaps(notes), report);
+}
+
+function freshnessIn(maps: EvidenceMaps, report: Note): Freshness {
   const recorded = report.attributes.report_inputs;
   const said = freshnessTexts();
   if (!completeRecord(recorded)) return { status: "unknown", message: said.unknown, changed: [] };
   const subject = typeof report.attributes.subject === "string" ? report.attributes.subject : undefined;
-  const cited = citedEvidence(notes, report.body, subject);
+  const cited = citedEvidence(maps, report.body, subject);
   if (cited.some((id) => recorded[id] === undefined)) return { status: "unknown", message: said.unknown, changed: [] };
-  const byId = new Map(notes.map((note) => [note.id, note]));
-  const current = reportInputs(notes, report.body, subject);
+  const { byId, replacedBy } = maps;
+  const current = inputsOf(maps, report.body, subject);
   const changed: ChangedEvidence[] = [];
   for (const id of Object.keys(recorded).sort(compareCodePoints)) {
     const note = byId.get(id);
     if (note === undefined) continue;
-    const now = current[id] ?? fingerprintsOf(note, replacements(notes), []);
+    const now = current[id] ?? fingerprintsOf(note, replacedBy, []);
     const before = recorded[id]!;
     const groups = GROUP_ORDER.filter((group) => (before[group] ?? null) !== (now[group] ?? null));
     if (groups.length > 0) changed.push({ id, type: note.type, groups });
@@ -112,15 +124,16 @@ export function withoutFreshnessLine(markdown: string): string {
 
 export interface FreshnessEntry { id: string; status: "stale" | "unknown"; message: string }
 
-export function reportFreshnessList(notes: readonly Note[], exists: (path: string) => boolean, loaded: Pick<Loaded, "suppressions"> & Partial<Pick<Loaded, "restores">>): FreshnessEntry[] {
+export function reportFreshnessList(notes: readonly Note[], exists: (path: string) => boolean, loaded: Pick<Loaded, "suppressions"> & Partial<Pick<Loaded, "restores">>, links: LinkMaps = linkMaps(notes)): FreshnessEntry[] {
   const reports = notes.filter((note) => note.type === "view" && note.attributes.view_kind === "report");
   if (reports.length === 0) return [];
   const context = contextFor(notes, loaded);
-  const dependencies = viewDependencies(notes, exists);
+  const dependencies = viewDependencies(notes, exists, links);
+  const maps = evidenceMaps(notes, links);
   const out: FreshnessEntry[] = [];
   for (const report of reports) {
     if (withheldView(report, dependencies, context) !== null) continue;
-    const freshness = reportFreshness(report, notes);
+    const freshness = freshnessIn(maps, report);
     if (freshness.status !== "fresh") out.push({ id: report.id, status: freshness.status, message: freshness.message! });
   }
   return out.sort((a, b) => compareCodePoints(a.id, b.id));
