@@ -171,7 +171,7 @@ Scores run from 0 to 5. They are the judgement of the product reading of 2026-12
 | A3 Knowledge integrity | 3.5 | 4.5 | 5 / 11 | 0.20.0, 0.23.0 |
 | A4 Self-preservation | 3.0 | 4.0 | 6 / 9 | 0.20.0, 0.22.0 |
 | A5 Continuous learning | 3.0 | 4.0 | 8 / 9 | 0.21.0, 0.23.0 |
-| B1 Accessibility | 3.0 | 3.5 | 6 / 9 | 0.21.0, 0.23.0, 0.24.0 |
+| B1 Accessibility | 3.0 | 3.5 | 6 / 9 | 0.21.0, 0.23.0, 0.24.0, 0.25.0 |
 | B2 Collaboration | 1.5 | 2.0 | 0 / 1 | None, by [0116](../decisions/0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) |
 | B3 Context distribution | 2.0 | 3.5 | 2 / 8 | 0.20.0, 0.21.0 |
 | B4 Agent execution | 3.0 | 4.0 | 10 / 10 | 0.22.0, 0.23.0 |
@@ -190,7 +190,7 @@ Goals, projects and tasks have no pillar, on purpose: Notion owns them, and the 
 
 ## Roadmap to 1.0.0
 
-The order is [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md)'s and the checks are [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md)'s, as amended by [0180](../decisions/0180-a-release-s-live-test-takes-at-most-two-hours.md): a release's live test is one short list of sessions and takes at most two hours. The releases have no dates: they have not been sized.
+The order to 0.24.0 is [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md)'s and the checks are [0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md)'s, as amended by [0180](../decisions/0180-a-release-s-live-test-takes-at-most-two-hours.md): a release's live test is one short list of sessions and takes at most two hours. 0.25.0 and where the beta opens are [0163](../decisions/0163-from-github-to-your-first-answer-in-0-25-0-and-the-beta-opens-on-it.md)'s. The releases have no dates: they have not been sized.
 
 | Release | What it brings | Pillars |
 |---|---|---|
@@ -199,11 +199,12 @@ The order is [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-acce
 | **0.22.0 Sync in code** | A measured trial decides whether the program itself reads and writes Notion. One description of the Notion space. Only changed rows are read, tested on a large space. A database you keep can be corrected or removed ([0167](../decisions/0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md)). "What did the last run change?" | A4, B4, C1, C2, C4, C5, X1 |
 | **0.23.0 Learning and the moved features** | Unused or overdue memories proposed for private retirement review. Weekly review, knowledge upkeep and “Audit my knowledge”. Reports about people and organisations, with stale evidence flagged. Where things go, including connected folders and Factories. Tasks for the brain, learning from finished tasks, and the Factory starter. Guided scheduling for catch-up and weekly review. The rules-block split trial. A live test of at most two hours, in Claude Code only. [0170](../decisions/0170-narrow-0-23-0-and-move-four-features-to-1-next.md), [0172](../decisions/0172-the-0-23-0-scope-review-memory-scheduling-and-the-rules-trial.md) | A3, A5, B1, B4, B5, C4 |
 | **0.24.0 Español** | Everything a user meets in Spanish, search included. A time limit for a brain of 10,000 notes. The end of the rules-block split trial | A2, B1 |
-| **1.0.0 The beta** | No new features. It is released when the complete native run passes in both agents, in at most two hours, and no trust, data-loss or recovery issue is open. Testers use 1.0.0 itself | B5 |
+| **0.25.0 From GitHub to your first answer** | For a person who has never opened a terminal ([0163](../decisions/0163-from-github-to-your-first-answer-in-0-25-0-and-the-beta-opens-on-it.md)). One pasted prompt installs everything, on Mac and Windows. Your work shows in Notion in the first minutes, on a page of what your brain knows. A private copy, then one project, with help to choose what goes in. Setup ends with an answer you use that week. When Notion AI is worth paying for, a first weekly review with one action, and one routine from your own Notion. **The beta opens on it** | A5, B1, B3, C4, X4 |
+| **1.0.0 After the beta's first fixes** | No new features. It is released when the complete native run passes in both agents, in at most two hours, and no trust, data-loss or recovery issue is open, after the fixes of 0.25.x | B5 |
 
 ### How we will check the gateway and the answers it gives
 
-The [build plan](../build/TASKS.md) carries the 2026-12-14 scope review (CC-563). The release order and beta criteria stay the same.
+The [build plan](../build/TASKS.md) carries the 2026-12-14 scope review (CC-563). The release order and beta criteria stay the same; [0163](../decisions/0163-from-github-to-your-first-answer-in-0-25-0-and-the-beta-opens-on-it.md) later added 0.25.0.
 
 | When | First question to settle | What depends on the answer |
 |---|---|---|

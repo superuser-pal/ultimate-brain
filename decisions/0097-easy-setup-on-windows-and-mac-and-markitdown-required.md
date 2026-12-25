@@ -7,6 +7,7 @@
 **Keeps:** every other rule of 0078 and 0086; 0016 (TypeScript on Node, minimal dependencies: MarkItDown stays an external tool the agent runs, never a dependency of the CLI); 0075's weekly review and `brain schedule`'s launchd support on macOS
 **Amended by:** [0104](0104-product-design-principles.md) (2026-11-17): identical macOS and Windows capabilities, including scheduling, are the target of a post-1.0 parity epic; §4's current limitation remains until scoped implementation delivers it
 **Amended by:** [0110](0110-the-weekly-row-scheduling-on-mac-and-windows-and-0-16-x-folded-into-0-17-0.md) (2026-11-20; 0.17.0): §4: Windows gets a Task Scheduler entry for the catch-up and the weekly review, and setup's schedule item is offered there too
+**Amended by:** [0163](0163-from-github-to-your-first-answer-in-0-25-0-and-the-beta-opens-on-it.md) (2026-12-16; 0.25.0): an install script of ours does the work behind the pasted prompt, and MarkItDown comes with it
 
 ## Context
 
