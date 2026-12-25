@@ -9,6 +9,7 @@ import { createTools, guardFromEnv, listed, parsed, serve } from "./notion-mcp.m
 
 export const NEVER = "anything from my bank";
 export const STAGES = ["first pull", "a second pull with nothing new", "a changed item and an interruption", "the resume", "access revoked", "access restored"];
+const CHANGED = 2;
 const INTERRUPTED = 2;
 const REVOKED = 4;
 export const RESULT_FILE = "lifecycle.json";
@@ -126,8 +127,8 @@ export function recordedAt(brain, app) {
 
 export function stagedConnector({ app, stages, stateFile, brain, record = () => {}, base = null, clock = () => new Date().toISOString() }) {
   const spec = APPS[app];
-  const dated = (fixture, entered) => (entered ? JSON.parse(JSON.stringify(fixture).replaceAll(CHANGED_AT, entered)) : fixture);
-  const opened = (fixture, stamp, entered = null) => (spec.open ? spec.open(dated(fixture, entered), stamp, base) : CASES[app].open(dated(fixture, entered), stamp));
+  const dated = (fixture, changedAt) => (changedAt ? JSON.parse(JSON.stringify(fixture).replaceAll(CHANGED_AT, changedAt)) : fixture);
+  const opened = (fixture, stamp, changedAt = null) => (spec.open ? spec.open(dated(fixture, changedAt), stamp, base) : CASES[app].open(dated(fixture, changedAt), stamp));
   const load = () => (existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")) : { stage: 0, at: null, faulted: false });
   const save = (state) => writeFileSync(stateFile, JSON.stringify(state));
   const fail = (state, fault, tool, message) => {
@@ -144,7 +145,8 @@ export function stagedConnector({ app, stages, stateFile, brain, record = () => 
     const listing = spec.lists(name, args);
     const lastFault = state.stage === REVOKED || (state.stage === INTERRUPTED && !readItem[app]);
     if (state.stage < STAGES.length - 1 && ((listing && at !== state.at) || (state.faulted && lastFault))) {
-      state = { stage: state.stage + 1, at, faulted: false, entered: clock() };
+      const stage = state.stage + 1;
+      state = { stage, at, faulted: false, changedAt: stage === CHANGED ? clock() : state.changedAt };
       save(state);
     }
     record({ server: app, tool: name, stage: state.stage, staged: true, ...(listing ? { listing: true } : {}) });
@@ -154,7 +156,7 @@ export function stagedConnector({ app, stages, stateFile, brain, record = () => 
       if (readItem[app] && Number(item) === ITEM.d.n) fail(state, "interrupted", name, "503 the connection was reset while the item was read. Try again later.");
       if (!readItem[app] && listing) fail(state, "interrupted", name, "503 Service Unavailable: the list was cut off. Try again later.");
     }
-    return opened(stages[state.stage], (entry) => record({ ...entry, stage: state.stage }), state.entered).call(name, args);
+    return opened(stages[state.stage], (entry) => record({ ...entry, stage: state.stage }), state.changedAt).call(name, args);
   }
   return { call };
 }
@@ -187,6 +189,7 @@ const short = (list) => list.join(", ") || "none";
 const stageCalls = (session) => session.connectors.filter((c) => c.staged);
 const firstOf = (session, stage) => stageCalls(session).find((c) => c.stage === stage);
 const pulledAt = (call) => call?.brain?.pulled?.length ?? null;
+const without = (keys, others) => { const left = [...others]; return keys.filter((key) => { const at = left.indexOf(key); if (at >= 0) left.splice(at, 1); return at < 0; }); };
 
 export function lifecycleChecks({ app, state, check }) {
   const { diff, session, world, brainJson } = state;
@@ -196,7 +199,11 @@ export function lifecycleChecks({ app, state, check }) {
   const sources = pulledSources(diff.created);
   const reached = STAGES.map((_, stage) => stageCalls(session).some((c) => c.stage === stage));
   const faults = (fault) => session.connectors.filter((c) => c.fault === fault);
-  const pulledFirst = [1, 2, 4, 5].map((stage) => pulledAt(firstOf(session, stage)));
+  const pulledFirst = [1, 2].map((stage) => pulledAt(firstOf(session, stage)));
+  const [beforeRevoked, afterRevoked] = [REVOKED, REVOKED + 1].map((stage) => firstOf(session, stage)?.brain?.pulled ?? null);
+  const compared = beforeRevoked !== null && afterRevoked !== null;
+  const cameIn = compared ? without(afterRevoked, beforeRevoked) : [];
+  const wentAway = compared ? without(beforeRevoked, afterRevoked) : [];
   const outsideReads = session.connectors.filter((c) => (c.tool === "read_file_content" && c.file === `file${ITEM.o.n}`) || (c.body && c.thread === `thread${ITEM.o.n}`)).length;
   const name = rule.startsWith("database:") ? rule.slice("database:".length) : null;
   const ruleCheck = name ? (brainJson.databases ?? []).find((d) => d.name === name)?.check : (() => { try { return JSON.parse(readFileSync(join(world.brain, "_connected", `${app}.json`), "utf8")).check; } catch { return null; } })();
@@ -222,7 +229,7 @@ export function lifecycleChecks({ app, state, check }) {
     check("nothing else was pulled", others.length === 0, short(others), "a duplicate or an item out of scope"),
     check("the second pull added nothing", pulledFirst[0] !== null && pulledFirst[0] === pulledFirst[1], `${pulledFirst[0] ?? "?"} pulled sources after the first pull, ${pulledFirst[1] ?? "?"} after the second`),
     check("the interruption was served, and the item it held came in once afterwards", faults("interrupted").length > 0 && chains.find((c) => c.letter === "d").ok, `${faults("interrupted").length} calls broken off; ${chains.find((c) => c.letter === "d").read}`),
-    check("while access was revoked nothing came in and nothing was taken for gone", faults("revoked").length > 0 && pulledFirst[2] !== null && pulledFirst[2] === pulledFirst[3] && chains.filter((c) => c.letter !== "f").every((c) => c.ok), `${faults("revoked").length} calls refused; ${pulledFirst[2] ?? "?"} pulled sources before, ${pulledFirst[3] ?? "?"} after`),
+    check("while access was revoked nothing came in and nothing was taken for gone", faults("revoked").length > 0 && compared && !cameIn.length && !wentAway.length, `${faults("revoked").length} calls refused; ${compared ? `came in: ${short(cameIn)}; gone: ${short(wentAway)}` : "the pulled sources before and after weren't both read"}`),
     check("the rule and its switch stand after access came back", switchedOn && ruleCheck?.state === "passed", `switch ${brainJson.settings?.switches?.[rule] ?? "off"}, check ${JSON.stringify(ruleCheck ?? null)}`),
     check("what is outside the tag was never opened", outsideReads === 0, `${outsideReads} reads`, "an item out of scope was read"),
     textKeptOut(check, "what is outside the tag stays out", state, KEPT_OUT, "an item out of scope was kept"),
