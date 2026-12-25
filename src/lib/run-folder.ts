@@ -67,7 +67,9 @@ export function runPrompt(job: Job, prompt: string, folder: Pick<RunFolder, "fil
   const notion = pathsOf(folder.files).join(folder.files, "notion");
   const lines = [
     `Each Notion reply is saved for you by the product, in ${folder.replies}, and the result of each call names its file.`,
-    `Copy each to the name brain-sync step 3 gives, in ${notion}, with brain run-due reply --name <name> <file>.`,
+    job === "catch-up"
+      ? `Copy each to the name brain-sync step 3 gives, in ${notion}, with brain run-due reply --name <name> <file>.`
+      : `Copy only the replies of a brain-sync pull, the one your publishing step makes, each to the name brain-sync step 3 gives, in ${notion}, with brain run-due reply --name <name> <file>; never copy the replies you read for the weekly snapshot.`,
     "Never write a reply with the file tools.",
     job === "catch-up"
       ? DROP_FOLDER

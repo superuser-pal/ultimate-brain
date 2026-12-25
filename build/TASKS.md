@@ -841,6 +841,28 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] An emulated schedule loads through the stand-in, a refused load is reported as one, and a real second guided step still fails: `tests/e2e-guided-schedule.test.mjs`.
 - [ ] The refusal fits a query tool without `filter_properties`, the by-hand page doesn't contradict itself on a saved file, and no scheduled skill text runs `node`: `tests/run-reply.test.ts`.
 
+### CC-713 · The scheduled weekly review reads a large Notion space and still writes its report · `done` (#850)
+**Release:** 0.23.0
+**Changelog:** A scheduled weekly review of a large Notion space goes on to its report: it no longer stops early because of what it has spent, nor copies Notion replies it doesn't need, and its spending cap is now 6 USD a run (16 on Opus) unless your brain already holds an amount.
+**Live-only:** on the next candidate, in Claude Code, on the reference brain with no saved Notion token: `r-scheduled-weekly` passes. The words, the prompts and the checks are proven by the tests below.
+**Found by:** the live test of 0.23.0-rc.2. `r-scheduled-weekly` read every Tasks row, 152 in 11 pages of 15 (about 234,000 characters, none too large), as CC-687 meant it to. Then it stopped itself, 36 turns and 84 seconds in, at 0.99 of its 3 USD: it said that the other reads, the snapshot and the judging wouldn't fit. It left no snapshot, no attempt marker and no report, and its outcome was `failed` (`no-outcome`).
+- **Nothing said to go on.** Claude Code shows the agent its ceiling, and the skill's rule on when a run may end began only after the plan.
+- **It copied what it didn't need.** The run's prompt and the hook's line beside each reply asked for a copy of every Notion reply, while the skill says to copy none for the weekly snapshot: 11 more turns, each reading the whole context again.
+- **The ceiling was measured on a smaller brain:** 3 USD is four times the dearest trial, on 84 tasks. Complete runs on the reference brain cost 1.86 and 1.51 USD at 0.21.0, and this one would have come to roughly 2 to 3.
+**Output:** spec first ([weekly-review.md](../spec/weekly-review.md) §10, [schedule.md](../spec/cli/schedule.md) §5.21.9).
+- **What a run has spent never ends, skips or shortens it:** the ceiling stops it by itself. Only its judging is limited, by `weekly.minutes`, `weekly.max_judged` and the cap of 12 new Area reads. The skill says so before step 1, and says when a run may end from its first step on.
+- **A weekly run copies only the replies of its publishing step's pull:** its prompt says so, and so does the hook's line. A catch-up's prompt and line are as they were, byte for byte.
+- **`r-scheduled-weekly` names this failure:** with no snapshot, its Tasks check gives the run's last line.
+- **The ceiling is 6 USD by default, and 16 for the skill's offer on Opus** (weekly-review.md §12 has the numbers). A brain that recorded an amount keeps it, and the guides give the one command that raises it. **Awaiting the author's word,** so it is a commit of its own that can be reverted alone.
+**Not here:** the CLI building the weekly snapshot from the saved replies, so that the agent no longer writes each row out again: a candidate for a later release. A single row above Claude Code's limit still has no smaller query (CC-687).
+**Design evidence:** no new command, option, property, database or question. The weekly skill's main file is no longer than before. The same on macOS and Windows; Codex reads nothing this way on a schedule.
+**Acceptance:**
+- [ ] The weekly skill says, before its first step, that what the run has spent never ends, skips or shortens it, and that only the judging has a limit: `tests/run-reply.test.ts`.
+- [ ] The weekly's prompt and the hook's line in a weekly run ask for a copy of a pull's reply only; the catch-up's are word for word what they were: `tests/run-reply.test.ts`.
+- [ ] `r-scheduled-weekly` on a run that ended before its snapshot fails with the run's last line: `tests/e2e-scheduled.test.mjs`.
+- [ ] The ceiling's default is the same in the CLI, the schema, the spec, the two skills' schedule pages and the two guides, and an amount the brain holds stays when the schedule is installed again: `tests/schedule.test.ts`.
+- [ ] `.agents/skills/` is rebuilt from `brain/`, and the weekly skill's main file holds no more words than before.
+
 ## 0.24.0 — Español (decisions 0106, 0112, 0113, 0116, 0119, 0123, 0125, 0142, 0144)
 
 **Moved by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §7 (2026-12-10).** 0.21.0 is the gateway, 0.22.0 sync in code and 0.23.0 the features moved out of 0.20.0; Español follows them in 0.24.0, every rule unchanged, and 1.0.0 follows it. Where this section or its rows say 0.22.0 or 0.21.0 for Español, read 0.24.0; it translates the texts of 0.18.0 to 0.23.0. CC-354 plans Spanish search and a time limit for a large brain with it ([0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7). **Its check** is the live test, `core`, with the Spanish retrieval test in the same two hours ([0180](../decisions/0180-a-release-s-live-test-takes-at-most-two-hours.md) §4); its scope review reads the list again.
