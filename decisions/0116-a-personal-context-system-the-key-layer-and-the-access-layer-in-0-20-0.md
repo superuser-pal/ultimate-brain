@@ -11,6 +11,7 @@
 **Amended by:** [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) (2026-12-10; 1.0.0): §9 item 2: the beta opens with 1.0.0-rc.1, not now
 **Amended by:** [0145](0145-the-roadmap-in-one-document-1-0-0-is-the-beta-and-the-first-month-after-it.md) (2026-12-10; after 1.0.0): §9: what follows 1.0.0 has a focus and an order; "other agent frameworks" leaves out building for them and supporting them, not a user connecting their own
 **Amended by:** [0164](0164-the-product-is-called-sentina-from-0-25-0.md) (2026-12-16; 0.25.0): §10.1: Sentina is the product's name, no longer only its publisher's
+**Amended by:** [0181](0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) (2026-12-24; 0.24.0): §8: Español follows 0106 §5 as 0181 changes it
 
 ## Context
 

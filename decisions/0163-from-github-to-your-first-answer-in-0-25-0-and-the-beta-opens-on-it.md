@@ -7,6 +7,7 @@
 **Keeps:** the releases to 0.24.0, their order and their checks; Markdown and Git canonical, files and sources on the computer, and only curated knowledge published ([0101](0101-where-notion-ai-and-the-brain-each-write.md)); nothing written without your yes; the backup private and required before setup ends (0086 §2, §4); [0107](0107-the-landing-page-and-wishlist-are-built-outside-this-repo.md) (the landing page, its waitlist and the demo are the author's, outside this repo); the bar for full production (0145 §2); [0104](0104-product-design-principles.md) (no new Notion database without its review); [0134](0134-the-databases-you-keep-known-placed-under-an-area-and-read-when-the-brain-can-reach-them.md) and [0138](0138-the-smallest-structure-first-and-a-quote-checked-against-its-passage.md) (your databases stay yours, the smallest structure first)
 **Amended by:** [0164](0164-the-product-is-called-sentina-from-0-25-0.md) (2026-12-16; 0.25.0): §2, §13 and §14: the README, the demo and the beta carry the product's new name, Sentina, and the rename is not among what can wait
 **Amended by:** [0180](0180-a-release-s-live-test-takes-at-most-two-hours.md) (2026-12-24; 0.23.0): §13: 0.25.0's check is the live test, `core`, in at most two hours, in place of the short check
+**Amended by:** [0181](0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) (2026-12-24; 0.24.0): §2: `docs/setup.md` is written in Spanish here too, with the README
 
 ## Context
 
