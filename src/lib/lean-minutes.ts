@@ -196,7 +196,7 @@ export function parseLean(markdown: string): Summary {
     const prefix = PREFIX.exec(rest.replace(/^[*_]+/, "").replace(/^([^:]*?)[*_]+:/, "$1:"));
     if (controlInMarks(rest)) unreadable(id, markedOnItem(rest, id, true));
     else if (TOKEN.test(rest) || (prefix === null && looksLikeToken(rest))) unreadable(id, `a selection token on a readable line: it is marked in the For the brain toggle: ${rest.slice(0, 40)}`);
-    else if (controlLike(rest) || mixedScript(rest)) unreadable(id, `unreadable item token: ${rest.slice(0, 40)}`);
+    else if (controlLike(rest) || endsInControl(rest) || mixedScript(rest)) unreadable(id, `unreadable item token: ${rest.slice(0, 40)}`);
     return prefix;
   }
 
@@ -251,7 +251,7 @@ export function parseLean(markdown: string): Summary {
     const other = normalize(rest.replace(QUOTE, " "));
     if (entry[1] !== undefined && after !== null) unreadable(id, "a selection token both before and after the id of a quote entry");
     else if (controlInMarks(rest)) unreadable(id, markedOnItem(line, id, true));
-    else if ((after === null && looksLikeToken(rest)) || controlLike(other) || mixedScript(rest) || quotesControl(rest) || holdsControl(withoutQuotes(rest)) || nearDependsOn(rest)) unreadable(id, `unreadable item token in a quote entry: ${rest.slice(0, 40)}`);
+    else if ((after === null && looksLikeToken(rest)) || controlLike(other) || mixedScript(rest) || quotesControl(rest) || endsInControl(rest) || holdsControl(withoutQuotes(rest)) || nearDependsOn(rest)) unreadable(id, `unreadable item token in a quote entry: ${rest.slice(0, 40)}`);
     if (entries.has(id)) { problems.push({ code: "SELECTION_UNMAPPABLE", id, reason: "duplicate quote entry" }); return; }
     const token = entry[1] ?? after?.[1];
     entries.set(id, { explicit: token === undefined ? null : selectionOf(token), anchors: anchorsOf(rest), ...unreadQuote(rest, line), depends_on: dependsOn });
