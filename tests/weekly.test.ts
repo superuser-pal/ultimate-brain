@@ -506,7 +506,7 @@ test("status: unattended.weekly from the log line and the attempt marker, weekly
   const root = await busy(context);
   const none = (await brain(["status", "--brain", root, "--json"])).json.data;
   assert.equal(none.unattended.weekly, null);
-  assert.deepEqual(none.settings.weekly, { minutes: 10, max_judged: 30, max_usd: 3, schedule: "off" });
+  assert.deepEqual(none.settings.weekly, { minutes: 10, max_judged: 30, max_usd: 6, schedule: "off" });
   assert.match(none.weekly_snapshot, /[\\/]\.ultimate-brain[\\/]weekly[\\/]brain-[0-9a-f]{8}\.json$/);
   assert.equal(none.weekly_snapshot.startsWith("~"), false, "the expanded home path");
 

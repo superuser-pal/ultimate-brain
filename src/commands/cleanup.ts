@@ -18,6 +18,7 @@ import { parseNote } from "../lib/notes.ts";
 import { decisionFingerprint, stageProposals } from "../lib/proposals.ts";
 import { loadSchemas } from "../lib/schemas.ts";
 import { heldFact, heldFactsLine, type HeldFact } from "../lib/shared-space.ts";
+import { optionShown, spaceLanguage } from "../lib/space-names.ts";
 import { requireSuppressions } from "../lib/suppressions.ts";
 import { formatTimestamp } from "../lib/time.ts";
 import { cleanupAuto, findTidyItems, type TidyItem } from "../lib/tidy.ts";
@@ -26,6 +27,8 @@ import { localDate, readState, serializeState, STATE_PATH } from "../lib/weekly-
 import { Workspace } from "../lib/workspace.ts";
 import { findingsTexts } from "../text/findings.ts";
 import { staysEnglish } from "../text/language.ts";
+
+export const untickedNote = (config: Readonly<Record<string, unknown>>): string => findingsTexts().cleanup.unticked(optionShown(spaceLanguage(config), "inbox", "Brain Status", "Ready"));
 
 const exec = promisify(execFile);
 const MAX_ITEMS = 20;
@@ -313,7 +316,7 @@ export const cleanupTicksCommand: Command = {
     for (const item of unticked) {
       const slot = row[item.label]!;
       if (holding) { results.push({ label: item.label, proposal: slot.proposal, result: "open" }); continue; }
-      const outcome = decide(slot.proposal, "reject", findingsTexts().cleanup.unticked).decisions[0]!;
+      const outcome = decide(slot.proposal, "reject", untickedNote(workspace.config)).decisions[0]!;
       const declined = outcome.result === "closed" && outcome.reason === undefined;
       results.push({ label: item.label, proposal: slot.proposal, result: declined ? "declined" : "failed", ...(declined ? {} : { reason: outcome.reason ?? outcome.result.toUpperCase() }) });
     }

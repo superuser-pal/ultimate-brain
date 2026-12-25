@@ -76,7 +76,7 @@ Every word that the program or a skill reads back is in `src/text/words.ts` and 
 | `said(word)` | how to write it, in `language()` |
 | `spellings(word)` | every spelling that is read, exact |
 | `wordRead(group, text)` | the key of the word that `text` is, in either language, or `undefined`. Case, accents and repeated spaces don't matter |
-| `readPattern(...words)` | the source of a regular expression that matches any spelling of the words, the longest first. Spanish matches with or without its accents; add the `i` flag for any case |
+| `readPattern(...words)` | the source of a regular expression that matches any spelling of the words, the longest first. Spanish matches with or without its accents, each written as one character or as a letter and a combining mark (NFC or NFD), so no caller has to normalise the text first; add the `i` flag for any case |
 
 | Group | Holds |
 |---|---|

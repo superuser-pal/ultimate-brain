@@ -135,7 +135,7 @@ const named = (item: string, note: KeyNote): Part => from(item, note, note.title
 const entryOf = (item: "area" | "project" | "person", { id, title }: KeyNote): LeftOutItem => ({ item, id, title });
 
 const ruleItem = ({ rule, text }: KeyRule): Item => ({ entry: { item: "rule", rule }, lines: [[plain("- "), { text: oneLine(text), origin: { item: "rule", rule } }]] });
-const memoryItem = (memory: PackMemory): Item => ({ entry: { item: "memory", id: memory.id }, lines: [[from("memory", { id: memory.id, path: memory.path ?? "" }, memoryLine(memory))]] });
+const memoryItem = (memory: PackMemory): Item => ({ entry: { item: "memory", id: memory.id }, lines: [[from("memory", { id: memory.id, path: memory.path ?? "" }, memoryLine(memory, packTexts().unsure))]] });
 const nameAndRole = (person: KeyPerson): Part[] => [plain("- "), named("person", person), ...(person.role === null ? [] : [plain(" — "), from("person", person, person.role)])];
 
 function personItem(person: KeyPerson): Item {
