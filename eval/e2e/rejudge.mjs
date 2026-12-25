@@ -133,10 +133,10 @@ function sessionChanges({ session, calls, warnings, privateText, found, guard, l
   return changes;
 }
 
-function judgeChecks(scenario, recorded, judged) {
+function judgeChecks(scenario, recorded, judged, dir) {
   const stateWasRead = !recorded.some((c) => c.name === SCENARIO_RUNS && !c.ok);
   const fromTrace = scenario?.traceChecks ? (state) => scenario.traceChecks(state) : scenario?.extra;
-  const again = fromTrace && stateWasRead ? fromTrace({ session: { ...judged.session, calls: judged.calls, warnings: judged.warnings, private_text: judged.privateText, notion: { ...judged.session.notion, guard: judged.guard } } }) : [];
+  const again = fromTrace && stateWasRead ? fromTrace({ dir, session: { ...judged.session, calls: judged.calls, warnings: judged.warnings, private_text: judged.privateText, notion: { ...judged.session.notion, guard: judged.guard } } }) : [];
   const names = new Set(again.map((c) => c.name));
   const checks = [...recorded.filter((c) => !names.has(c.name)).map((c) => ({ ...c, as_recorded: true })), ...again];
   const changes = again.flatMap((c) => {
@@ -153,7 +153,7 @@ export function judgeRun({ run, scenario, kind, agent, recorded }) {
   try { judged = judgeSaved({ run, dir, agent, kind, testCase: scenario.case, programGuard: Boolean(scenario.programGuard) }); } catch (e) {
     return { n: recorded.n, ok: false, recorded_ok: recorded.ok, not_judged: e instanceof NotJudged ? e.message : `the checks stopped on it: ${e.message}`, changes: [] };
   }
-  const { checks, changes } = judgeChecks(scenario, recorded.checks ?? [], judged);
+  const { checks, changes } = judgeChecks(scenario, recorded.checks ?? [], judged, dir);
   const problems = judged.found.map((p) => p.problem);
   const session = { error: recorded.error, unavailable: recorded.unavailable, private_text: judged.privateText };
   const holds = (list, isolation) => runOk({ checks: kind === "case" && !list.length ? [{ ok: true }] : list, session: { ...session, isolation: { problems: isolation } } });
