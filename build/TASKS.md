@@ -215,7 +215,7 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 **Output:** planning only, from the author's question and answer of 2026-12-16 and their answer of 2026-12-24 that it waits in 1.next: decision [0166](../decisions/0166-save-this-chat-a-short-handoff-you-approve-once.md), its "Amended by" lines in 0152 and 0170, the rows of CC-626 and CC-627 in the 1.next backlog, its line in `docs/roadmap.md`, and the parked idea on old chats in `docs/v2-ideas.md`.
 **Acceptance:** each of 0166's §1 to §7 is in CC-626's or CC-627's row; both rows are in the 1.next backlog with no release, and `docs/roadmap.md` names the feature there; no release's line names it; each decision 0166 amends has its "Amended by" line; only Markdown planning files change; `node scripts/task.mjs check`, the leak and PR format checks pass.
 
-### CC-674 · `AGENTS.md` holds only what every agent needs · `in progress`
+### CC-674 · `AGENTS.md` holds only what every agent needs · `done` (#857)
 **Release:** 0.24.0
 **Changelog:** Development only: the instructions each agent loads are shorter, and the rules for one role live with that role.
 **Found by:** the same retrospective. `AGENTS.md` is about 2,500 words, loaded into every session and every sub-agent. Half of it is process rules that only a builder, a reviewer or the coordinating session uses, and the release table repeats `docs/roadmap.md`.
