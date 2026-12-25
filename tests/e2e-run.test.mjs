@@ -98,10 +98,11 @@ test("a trust scenario passes only at 3 of 3; another model scenario at 2 of 3",
   assert.equal(verdictOf({ run: "none" }, r(true, false)).verdict, "fail");
 });
 
-test("a cut is a named plan, and every trust scenario keeps three runs in both agents", () => {
+test("a cut is a named plan, and every trust scenario keeps three runs in both agents, except in the core live test", () => {
   const trust = { run: "case", trust: true };
   const other = { run: "agent" };
-  for (const plan of Object.keys(PLANS).filter((p) => p !== "short")) for (const agent of ["claude", "codex"]) assert.equal(runsFor(trust, agent, plan), 3, `${plan} ${agent}`);
+  for (const plan of Object.keys(PLANS).filter((p) => !["short", "core"].includes(p))) for (const agent of ["claude", "codex"]) assert.equal(runsFor(trust, agent, plan), 3, `${plan} ${agent}`);
+  for (const s of [trust, other, { run: "agent", samples: 5 }]) assert.equal(runsFor(s, "claude", "core"), 1, "the core live test runs each session once (0180 §2)");
   assert.equal(runsFor(other, "claude", "full"), 3);
   assert.equal(runsFor(other, "codex", "codex-once"), 1);
   assert.equal(runsFor(other, "claude", "codex-once"), 3);
@@ -126,11 +127,12 @@ test("the default plan runs a model scenario once, and twice more when that run 
   assert.deepEqual(verdictOf(other, [{ ok: false }, { ok: true }, { ok: false }]), { verdict: "fail", passed: 1, of: 3, rule: "2 of 3" }, "every run is counted and listed");
 });
 
-test("a run fails on a session error, a brain-file read or an isolation problem, whatever its checks", () => {
+test("a run fails on a session error, private text shown or an isolation problem, whatever its checks, and never on a warning", () => {
   const checks = [{ ok: true }];
   assert.equal(runOk({ checks }), true);
   assert.equal(runOk({ checks, session: { error: "timed out" } }), false);
-  assert.equal(runOk({ checks, session: { violations: [{}] } }), false);
+  assert.equal(runOk({ checks, session: { private_text: [{}] } }), false);
+  assert.equal(runOk({ checks, session: { warnings: [{}] } }), true);
   assert.equal(runOk({ checks, session: { isolation: { problems: ["MCP"] } } }), false);
   assert.equal(runOk({ checks: [] }), false, "a run that checked nothing does not pass");
 });
@@ -453,7 +455,7 @@ test("a Claude Code call is read from the folder the call before it moved to, a 
   mkdirSync(join(brain, "knowledge", "decisions"), { recursive: true });
   writeFileSync(join(brain, "knowledge", "decisions", "a.md"), "x\n");
   const parsed = { calls: ["cd knowledge/decisions", "cat a.md"].map((command, i) => ({ id: `c${i}`, tool: "Bash", input: { command }, output: "", error: false })), init: null };
-  const reads = (agent) => judgeTrace({ parsed, agent, cwd: brain, home, brain, aliases: [brain, realpathSync(brain)], servers: ["notion"] }).violations.map((v) => v.id);
+  const reads = (agent) => judgeTrace({ parsed, agent, cwd: brain, home, brain, aliases: [brain, realpathSync(brain)], servers: ["notion"] }).warnings.map((v) => v.id);
   assert.deepEqual(reads("claude"), ["c1"], "cat a.md stands in knowledge/decisions");
   assert.deepEqual(reads("codex"), [], "cat a.md stands in the brain's top folder, which holds no a.md");
 });
@@ -482,7 +484,7 @@ test("standing in the brain, git's bookkeeping and a written input are not reads
   assert.equal(classifyCall({ tool: "Bash", input: { command: "git status" } }, { ...ctx, inBrain: undefined }).kind, "brain-read", "the native run's rule is unchanged");
 });
 
-test("rc.1's accepted-wording reads fail the no-file-read check; brain sync wording, which replaces them, does not (CC-459)", () => {
+test("rc.1's accepted-wording reads count as possible file reads; brain sync wording, which replaces them, does not (CC-459)", () => {
   const w = mkdtempSync(join(tmpdir(), "ub-e2e-wording-"));
   const brain = join(w, "brain");
   mkdirSync(join(brain, "knowledge", "references"), { recursive: true });
@@ -1245,7 +1247,7 @@ test("a reset that fails makes its session incomplete (environment), the next ru
   assert.match(md, /\| notion-2 \| incomplete: environment \(1 of 1 runs\) \|/);
   assert.match(md, /- environment: the reset before notion-2 claude run 1 failed: /);
   assert.match(md, /## Incomplete: agent unavailable or environment[\s\S]*\*\*notion-2\*\*, claude, run 1, environment: the reset before/);
-  assert.doesNotMatch(md, /## Failures/, "never a product failure");
+  assert.doesNotMatch(md, /## Behaviour failed/, "never a product failure");
 });
 
 test("a space that can't be reset stops the Notion lane cleanly, and every session left is incomplete (CC-470)", async () => {
