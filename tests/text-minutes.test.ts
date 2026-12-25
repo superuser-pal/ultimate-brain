@@ -216,6 +216,13 @@ test("a control between two quotes, two slips after a quote, or joined and missp
   for (const form of ["Sololareuinón", "Usarenelcerebor", "Meetngonly"]) stops(`La cifra «${form}» “cifra secreta” de Ana`);
 });
 
+test("an item whose whole text before its quote is two letters from a phrase stops the input, and a longer sentence with it does not", () => {
+  const item = (text: string) => planOf(inline(`- [s2.i1] ${text} “cifra secreta”`)).ok;
+  assert.equal(item("Use in Brazil"), false);
+  assert.equal(item("The use in Brazil"), true);
+  assert.equal(item("Use in Brussels"), true);
+});
+
 test("a looser form of «Solo la reunión» at the end of a title, an item or a line stops the input, and a title's reason says how to write it either way", () => {
   for (const form of [
     "Solo en la reunión", "Solo para la reunión", "Solo de la reunión", "Solo esta reunión", "Solo para esta reunión", "Solo en esta reunión", "Solo nuestra reunión", "Solo las reuniones", "Solamente la reunión",
