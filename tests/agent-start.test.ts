@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { agentCommand, agentEnvironment, readOutcome, startAgent, windowsCommandLine, type AgentProcess, type AgentResult } from "../src/lib/agent-start.ts";
+import { agentCommand, agentEnvironment, ONE_COMMAND_A_CALL, readOutcome, startAgent, windowsCommandLine, type AgentProcess, type AgentResult } from "../src/lib/agent-start.ts";
 import { keychainArgs, noStore, tokenItem, windowsScripts } from "../src/lib/secure-store.ts";
 
 const result = (answer: Partial<AgentResult>): AgentResult => ({ code: 0, stdout: "", stderr: "", timedOut: false, signIn: false, ...answer });
@@ -45,6 +45,83 @@ test("startAgent reads each agent's sign-in failure from its own words", async (
   assert.equal((await startAgent({ ...base, agent: "codex", process: fake("", "Not logged in") })).signIn, false);
 });
 
+const endedWith = async (agent: "claude" | "codex", ended: { code?: number | null; stdout?: string; stderr?: string }) => readOutcome(await startAgent({
+  agent, command: ["x"], root: ".", job: "catch-up", slot: "2026-11-21T06:30:00Z", runId: "run-a1b2c3d4", folder: "files", token: null, env: {}, output: { write: () => undefined },
+  process: { run: async () => ({ code: 1, stdout: "", stderr: "", timedOut: false, ...ended }) },
+}));
+const SIGN_IN = { outcome: "failed", reason: "sign-in" };
+
+test("a sign-in Claude no longer accepts is read as one in each wording of the vendor's pages, on either output (CC-719, #860)", async () => {
+  for (const said of [
+    "Failed to authenticate. API Error: 401 OAuth access token is invalid.",
+    "Failed to authenticate. API Error: 401 OAuth access token has expired. Please obtain a new token or refresh your existing token.",
+    'Failed to authenticate. API Error: 401 {"type":"error","error":{"type":"authentication_error","message":"OAuth token has expired."}}',
+    "Failed to authenticate: OAuth token revoked. Please log in again or contact your administrator.",
+    "Failed to authenticate: OAuth token revoked. Set CLAUDE_CODE_OAUTH_TOKEN to a new token from `claude setup-token`, or unset it and run `claude auth login`.",
+    "Failed to authenticate: OAuth session expired and could not be refreshed",
+    "Failed to authenticate: this login reached its time limit",
+    "Failed to authenticate: your claude.ai login expired",
+    "Your account does not have access to Claude. Please login again or contact your administrator.",
+    "Please run /login · API Error: 401 Invalid authentication credentials",
+    "API Error: 401 Invalid authentication credentials",
+    "OAuth token revoked · Please run /login",
+    "Not logged in · Please run /login",
+    "Login expired · Please run /login",
+    "Login reached its time limit · Please run /login",
+    "Anthropic profile login expired · Re-authenticate your Anthropic profile",
+  ]) {
+    assert.deepEqual(await endedWith("claude", { stdout: `${said}\n` }), SIGN_IN, said);
+    assert.deepEqual(await endedWith("claude", { stderr: `${said}\r\n` }), SIGN_IN, said);
+  }
+});
+
+test("a run that only names such words, or that failed for another cause, isn't a refused sign-in (CC-719, #860)", async () => {
+  const quoted = "Failed to authenticate. API Error: 401 OAuth access token is invalid.";
+  const stopped = { outcome: "failed", reason: "exit", exit: 1 };
+  assert.deepEqual(await endedWith("claude", { code: 0, stdout: `${quoted}\nRun outcome: complete. One mail about a login.` }), { outcome: "complete", nothing: false, says: "One mail about a login." });
+  assert.deepEqual(await endedWith("claude", { code: 0, stdout: quoted }), { outcome: "failed", reason: "no-outcome" });
+  for (const stdout of [
+    `${quoted}\nRun outcome: complete. One mail about a login.`,
+    `The mail says: ${quoted}`,
+    `> ${quoted}`,
+    `  ${quoted}`,
+    "Your note says Not logged in, and Login expired.",
+    "API Error: 529 Overloaded",
+    "Failed to authenticate. API Error: 403 Request not allowed",
+    "Your account is on hold and can't use Claude Code. View details or appeal: https://claude.ai/restricted",
+    "Invalid API key · Fix external API key",
+    'MCP server "notion" needs you to sign in again (run /mcp to re-authenticate)',
+  ]) assert.deepEqual(await endedWith("claude", { stdout }), stopped, stdout);
+});
+
+test("Codex's refused sign-in is its own last error, a login it couldn't refresh included, never a line it quoted (CC-719)", async () => {
+  const refused = "unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses";
+  for (const stderr of [
+    `ERROR: Reconnecting... 5/5\nERROR: ${refused}\n`,
+    "ERROR: Your access token could not be refreshed. Please log out and sign in again.",
+    "ERROR: Your access token could not be refreshed because your refresh token has expired. Please log out and sign in again.",
+    "ERROR: Your access token could not be refreshed because your refresh token was revoked. Please log out and sign in again.",
+    "ERROR: Your access token could not be refreshed because you have since logged out or signed in to another account. Please sign in again.",
+    "Error loading configuration: Your authentication session could not be refreshed automatically. Please log out and sign in again.",
+  ]) assert.deepEqual(await endedWith("codex", { stderr }), SIGN_IN, stderr);
+  const stopped = { outcome: "failed", reason: "exit", exit: 1 };
+  for (const stderr of [
+    `codex\nThe log says ${refused}\nERROR: stream disconnected before completion`,
+    `ERROR: ${refused}\nERROR: stream disconnected before completion`,
+    "The mail says: Your access token could not be refreshed.",
+  ]) assert.deepEqual(await endedWith("codex", { stderr }), stopped, stderr);
+  assert.deepEqual(await endedWith("codex", { code: 0, stderr: `ERROR: ${refused}`, stdout: "Run outcome: complete. Done." }), { outcome: "complete", nothing: false, says: "Done." }, "a retry that got through");
+});
+
+test("every scheduled run, the test included, is told once to make each command a call of its own, in words cmd.exe takes as they are (CC-719, #861)", () => {
+  assert.equal(ONE_COMMAND_A_CALL, "Run each command in a call of its own, exactly as written, with nothing added before or after it, such as cd or echo.");
+  assert.doesNotMatch(ONE_COMMAND_A_CALL, /["%|<>&^\r\n]/);
+  for (const agent of ["claude", "codex"] as const) for (const prompt of ["catch up unattended", "weekly review unattended. Every step runs."]) {
+    const told = agentCommand({ agent, executable: agent, model: "m", prompt, limits: "l", folders: ["f"] }).filter((part) => part.includes(ONE_COMMAND_A_CALL));
+    assert.deepEqual(told, [`${prompt.replace(/\.$/, "")}. ${ONE_COMMAND_A_CALL}`]);
+  }
+});
+
 test("agentEnvironment adds the run's names, and the token only when there is one, over an inherited one", () => {
   const inherited = { PATH: "/bin", CLAUDE_CODE_OAUTH_TOKEN: "inherited" };
   const without = agentEnvironment({ env: inherited, job: "weekly-review", slot: "2026-11-23T07:00:00Z", runId: "run-a1b2c3d4", folder: "/tmp/a run/files", token: null });
@@ -65,18 +142,18 @@ test("agentCommand limits both jobs' Claude Code command on macOS and Windows, s
   for (const { executable, limits, files, weekly } of Object.values(PLACES)) {
     const folders = { limits, folders: [files, weekly] };
     const limited = ["--permission-mode", "dontAsk", "--settings", limits, "--add-dir", files, weekly];
-    assert.deepEqual(agentCommand({ agent: "claude", executable, model: "m", prompt: "catch up unattended", ...folders }), [executable, "-p", "catch up unattended", "--model", "m", ...limited]);
-    assert.deepEqual(agentCommand({ agent: "claude", executable, model: "m", prompt: "weekly review unattended", budget: 3, ...folders }), [executable, "-p", "weekly review unattended", "--model", "m", "--max-budget-usd", "3", ...limited]);
+    assert.deepEqual(agentCommand({ agent: "claude", executable, model: "m", prompt: "catch up unattended", ...folders }), [executable, "-p", `catch up unattended. ${ONE_COMMAND_A_CALL}`, "--model", "m", ...limited]);
+    assert.deepEqual(agentCommand({ agent: "claude", executable, model: "m", prompt: "weekly review unattended", budget: 3, ...folders }), [executable, "-p", `weekly review unattended. ${ONE_COMMAND_A_CALL}`, "--model", "m", "--max-budget-usd", "3", ...limited]);
     for (const prompt of ["catch up unattended", "weekly review unattended"]) {
       assert.deepEqual(agentCommand({ agent: "codex", executable: "codex", model: "m", prompt, ...folders }), [
         "codex", "exec", "--model", "m", "--sandbox", "workspace-write", "-c", "approval_policy=never",
-        "-c", "sandbox_workspace_write.network_access=true", "-c", "shell_environment_policy.inherit=all", prompt,
+        "-c", "sandbox_workspace_write.network_access=true", "-c", "shell_environment_policy.inherit=all", `${prompt}. ${ONE_COMMAND_A_CALL}`,
       ]);
     }
   }
   const { executable, limits, files, weekly } = PLACES.Windows;
   const line = windowsCommandLine(agentCommand({ agent: "claude", executable, model: "m", prompt: "catch up unattended", limits, folders: [files, weekly] }));
-  assert.equal(line, `""${executable}" "-p" "catch up unattended" "--model" "m" "--permission-mode" "dontAsk" "--settings" "${limits}" "--add-dir" "${files}" "${weekly}""`);
+  assert.equal(line, `""${executable}" "-p" "catch up unattended. ${ONE_COMMAND_A_CALL}" "--model" "m" "--permission-mode" "dontAsk" "--settings" "${limits}" "--add-dir" "${files}" "${weekly}""`);
 });
 
 test("windowsCommandLine quotes each part and the whole line for cmd /s /c", () => {

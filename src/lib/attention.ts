@@ -113,14 +113,16 @@ function checkWords(check: string | undefined, paths: readonly string[]): string
   return check === "unknown" ? attentionTexts().unchecked : null;
 }
 
+export function signInStep(agent: string | null): string {
+  return agent === "codex" ? attentionTexts().codex_sign_in : attentionTexts().claude_sign_in;
+}
+
 function signInWarning(input: AttentionInput): string | null {
   const { block, latestLocal } = input.schedule;
   const failed = latestLocal !== null && latestLocal.outcome === "failed" && (latestLocal.reason === "sign-in" || latestLocal.reason === "secret-store") ? latestLocal.reason : null;
   const missing = block.token?.state === "missing" && block.entry.installed === true;
   if (failed === null && !missing) return null;
-  if (failed === "sign-in") {
-    return block.agent === "codex" ? attentionTexts().codex_sign_in : attentionTexts().claude_sign_in;
-  }
+  if (failed === "sign-in") return signInStep(block.agent);
   return attentionTexts().saved_sign_in;
 }
 

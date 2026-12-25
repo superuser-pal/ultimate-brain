@@ -311,7 +311,6 @@ export const scheduleTestTexts = texts({
   why: {
     "agent-not-found": "The agent wasn't found on this computer.",
     "secret-store": "The saved sign-in couldn't be read on this computer.",
-    refused: "The agent couldn't sign in.",
     "notion-token": "A scheduled run in Codex reads Notion with your token, and it isn't usable on this computer.",
     "run-folder": "The test couldn't make its working folder on this computer.",
     timeout: "The test ran out of time.",
@@ -330,7 +329,6 @@ export const scheduleTestTexts = texts({
   why: {
     "agent-not-found": "No se encontró el agente en tu equipo.",
     "secret-store": "No se pudo leer en tu equipo el inicio de sesión guardado.",
-    refused: "El agente no pudo iniciar sesión.",
     "notion-token": "En Codex, una ejecución programada lee Notion con tu token, y en tu equipo no se puede usar.",
     "run-folder": "La prueba no pudo crear su carpeta de trabajo en tu equipo.",
     timeout: "La prueba se quedó sin tiempo.",

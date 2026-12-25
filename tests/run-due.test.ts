@@ -7,7 +7,7 @@ import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
 
 import { runCli } from "../src/cli.ts";
-import type { AgentProcess, AgentSpawn } from "../src/lib/agent-start.ts";
+import { ONE_COMMAND_A_CALL, type AgentProcess, type AgentSpawn } from "../src/lib/agent-start.ts";
 import { readLedgers, writeLedgers, type Ledger } from "../src/lib/inputs-ledger.ts";
 import { allowedPath, JOB_TABLE } from "../src/lib/job-table.ts";
 import { codexRunPrompt, limitsFor, runPrompt, TOKEN_UNREADABLE } from "../src/lib/run-folder.ts";
@@ -155,7 +155,7 @@ const runFolderOf = (runId: string) => join(TEMP, `ultimate-brain-${runId}`);
 const weeklyOf = (w: World) => join(w.home, ".ultimate-brain", "weekly");
 const limitsOf = (w: World, runId: string) => ["--permission-mode", "dontAsk", "--settings", join(runFolderOf(runId), "limits.json"), "--add-dir", join(runFolderOf(runId), "files"), weeklyOf(w)];
 const repliesOf = (runId: string) => join(runFolderOf(runId), "files", "notion", "replies");
-const promptOf = (job: "catch-up" | "weekly-review", runId: string) => runPrompt(job, job === "catch-up" ? "catch up unattended" : "weekly review unattended", { files: join(runFolderOf(runId), "files"), replies: repliesOf(runId), hooked: true });
+const promptOf = (job: "catch-up" | "weekly-review", runId: string) => `${runPrompt(job, job === "catch-up" ? "catch up unattended" : "weekly review unattended", { files: join(runFolderOf(runId), "files"), replies: repliesOf(runId), hooked: true })} ${ONE_COMMAND_A_CALL}`;
 const BRAIN_JS = join(import.meta.dirname, "..", "bin", "brain.js");
 const hookOf = (runId: string) => ({ PostToolUse: [{ matcher: "mcp__notion__.*", hooks: [{ type: "command", command: process.execPath, args: [BRAIN_JS, "run-due", "reply", "--into", repliesOf(runId)], timeout: 120 }] }] });
 const saveRuleOf = (runId: string) => `Edit(/${process.platform === "win32" ? `/${TEMP[0]!.toLowerCase()}${TEMP.slice(2).replaceAll("\\", "/")}` : TEMP}/ultimate-brain-${runId}/files/**)`;
@@ -416,6 +416,7 @@ test("only the latest missed slot is caught up, and none before the job was boun
 
 test("a sign-in failure is one keyed problem in Claude Code and Codex, withdrawn by the next good run; a found-nothing run reads as ran", async (context) => {
   for (const [agentName, answer, message] of [
+    ["claude", { code: 1, stdout: "Failed to authenticate. API Error: 401 OAuth access token is invalid.\n" }, "Scheduled runs can't sign in to Claude Code: in a terminal, in your brain's folder, run brain schedule sign-in."],
     ["claude", { code: 1, stderr: "Not logged in · Please run /login" }, "Scheduled runs can't sign in to Claude Code: in a terminal, in your brain's folder, run brain schedule sign-in."],
     ["codex", { code: 1, stderr: "ERROR: unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses" }, "Scheduled runs can't sign in to Codex: run codex login."],
   ] as const) {
@@ -1054,7 +1055,7 @@ test("codex gets every variable of the run's environment, and the weekly review'
   const codex = await world(context, { agent: "codex" });
   const agent = fakeAgent({ stdout: "Run outcome: complete. Done." });
   const codexRun = await runDue(codex, iso(2026, 11, 21, 8, 0), { agent: agent.process });
-  assert.deepEqual(agent.calls[0]!.command, [join(codex.bin, "codex"), "exec", "--model", CODEX_MODEL, "--sandbox", "workspace-write", "-c", "approval_policy=never", "-c", "sandbox_workspace_write.network_access=true", "-c", "shell_environment_policy.inherit=all", codexRunPrompt("catch-up", "catch up unattended", join(runFolderOf(codexRun.json.data.run.id), "files"))]);
+  assert.deepEqual(agent.calls[0]!.command, [join(codex.bin, "codex"), "exec", "--model", CODEX_MODEL, "--sandbox", "workspace-write", "-c", "approval_policy=never", "-c", "sandbox_workspace_write.network_access=true", "-c", "shell_environment_policy.inherit=all", `${codexRunPrompt("catch-up", "catch up unattended", join(runFolderOf(codexRun.json.data.run.id), "files"))} ${ONE_COMMAND_A_CALL}`]);
 
   const weekly = await world(context, { job: "weekly-review", extra: ["--max-budget-usd", "1.5"] });
   const monday = fakeAgent({ stdout: "Run outcome: complete. The week's row is ready." });
@@ -1199,6 +1200,7 @@ test("Notion unreachable, or a write left unsettled, earns the retry; an expired
     ["a write left unsettled", { stdout: "Run outcome: complete. One write to check." }, unsettled, true],
     ["a Notion login", { stdout: "Run outcome: complete. Notion login." }, logged("login"), false],
     ["an expired sign-in", { code: 1, stderr: "Login expired" }, undefined, false],
+    ["a refused saved sign-in", { code: 1, stdout: "Failed to authenticate. API Error: 401 OAuth access token is invalid." }, undefined, false],
     ["a question for you", { stdout: "Run outcome: waiting. Which project?" }, undefined, false],
     ["a run that went well", { stdout: "Run outcome: complete. Done." }, undefined, false],
   ];

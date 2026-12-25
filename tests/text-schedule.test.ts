@@ -8,17 +8,18 @@ import { promisify } from "node:util";
 
 import { runCli } from "../src/cli.ts";
 import { OUTCOME_IN_ENGLISH } from "../src/commands/run-due.ts";
-import type { AgentProcess, AgentSpawn } from "../src/lib/agent-start.ts";
+import { ONE_COMMAND_A_CALL, type AgentProcess, type AgentSpawn } from "../src/lib/agent-start.ts";
 import type { SchedulerProcess } from "../src/lib/command.ts";
 import { readLedgers, writeLedgers, type Ledger } from "../src/lib/inputs-ledger.ts";
 import { runChangesLines, type RunChanges } from "../src/lib/run-changes.ts";
 import { SAYS_CHARS, type RunLog } from "../src/lib/run-log.ts";
 import { retryOf } from "../src/lib/run-retry.ts";
-import { CHECKS_IN_ENGLISH, TEST_PROMPT, testLines } from "../src/lib/schedule-test.ts";
+import { CHECKS_IN_ENGLISH, readResult, TEST_PROMPT, testLines, writeResult } from "../src/lib/schedule-test.ts";
 import type { SecureStore } from "../src/lib/secure-store.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
 import { inLanguage, LANGUAGES, type Language } from "../src/text/language.ts";
 import * as said from "../src/text/schedule.ts";
+import { attentionTexts } from "../src/text/status.ts";
 import { PHRASES } from "../src/text/words.ts";
 import { brain, fixtureCopy, testPackageRoot } from "./helpers.ts";
 
@@ -34,6 +35,7 @@ const FILES = [
 const FOR_THE_AGENT = "src/commands/run-reply.ts";
 const SPANISH = /[áéíóúñ¿¡«»]/i;
 const MODEL = "claude-sonnet-5-5";
+const ENGLISH_GONE = ["The agent couldn't sign in."];
 const HOST = "this-host";
 const at = (day: number, hour: number, minute: number) => new Date(2026, 10, day, hour, minute).toISOString().replace(/\.\d{3}Z$/, "Z");
 const BOUND = at(20, 12, 0);
@@ -233,12 +235,36 @@ test("a Spanish brain's agent is told which words the program reads in English; 
     assert.deepEqual([ran.json.data.run.outcome, ran.json.data.run.says], ["waiting", "¿Qué proyecto es?"]);
     prompts[language] = agent.calls.map(({ command }) => command[2]!);
   }
-  assert.equal(prompts.en![0], TEST_PROMPT);
-  assert.equal(prompts.es![0], `${TEST_PROMPT} ${CHECKS_IN_ENGLISH}`);
+  assert.equal(prompts.en![0], `${TEST_PROMPT} ${ONE_COMMAND_A_CALL}`);
+  assert.equal(prompts.es![0], `${TEST_PROMPT} ${CHECKS_IN_ENGLISH} ${ONE_COMMAND_A_CALL}`);
   assert.ok(!prompts.en![1]!.includes(OUTCOME_IN_ENGLISH));
-  assert.ok(prompts.es![1]!.startsWith("catch up unattended. ") && prompts.es![1]!.endsWith(` ${OUTCOME_IN_ENGLISH}`));
+  assert.ok(prompts.es![1]!.startsWith("catch up unattended. ") && prompts.es![1]!.endsWith(` ${OUTCOME_IN_ENGLISH} ${ONE_COMMAND_A_CALL}`));
   for (const text of [CHECKS_IN_ENGLISH, OUTCOME_IN_ENGLISH]) assert.match(text, /^[\x20-\x7e]+$/);
   for (const text of [CHECKS_IN_ENGLISH, OUTCOME_IN_ENGLISH]) assert.doesNotMatch(text, /["%|<>&^]/, "safe on a Windows command line");
+});
+
+test("a refused sign-in names the same step in status and in the schedule's test, in the language set when it is read (CC-719, #860)", async (context) => {
+  for (const [agentName, model, answer, key] of [
+    ["claude", MODEL, { stdout: "Failed to authenticate. API Error: 401 OAuth access token is invalid.\n", stderr: "" }, "claude_sign_in"],
+    ["codex", "gpt-5.2-codex", { stdout: "", stderr: "ERROR: Your access token could not be refreshed. Please log out and sign in again.\n" }, "codex_sign_in"],
+  ] as const) for (const language of LANGUAGES) {
+    const w = await world(context, language);
+    w.env.UB_TEST_NOTION_API = "http://127.0.0.1:9/v1";
+    await scheduled(w, "--agent", agentName, "--model", model);
+    const agent: AgentProcess = { run: async () => ({ code: 1, timedOut: false, ...answer }) };
+    const step = attentionTexts.all[language][key];
+    const tested = await cli(w, ["schedule", "test"], { agent, plain: true });
+    assert.ok(!tested.out.includes(ENGLISH_GONE[0]!));
+    assert.ok(tested.out.includes(`${said.scheduleTestTexts.all[language].labels["sign-in"]}: no. ${step}`), tested.out);
+    const run = (await cli(w, ["run-due"], { now: at(21, 8, 0), agent })).json.data.run;
+    assert.deepEqual([run.outcome, run.reason], ["failed", "sign-in"]);
+    assert.equal((await cli(w, ["run-due"], { now: at(21, 9, 15), agent })).json.data.done, "nothing-due", "never tried again on its own");
+    const { warnings } = (await cli(w, ["status"], { now: at(21, 9, 20) })).json.data.attention;
+    assert.equal(warnings.find((warning: Json) => warning.key === "agent-sign-in").message, step);
+    await writeResult(w.home, w.dir, (await cli(w, ["schedule", "test"], { agent })).json.data);
+    const read = await inLanguage(other(language), () => readResult(w.home, w.dir));
+    assert.equal(read!.checks["sign-in"].says, attentionTexts.all[other(language)][key]);
+  }
 });
 
 test("a Codex run that needs the token, and a test that says so, are said in the language set when they are read", async (context) => {

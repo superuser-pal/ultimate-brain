@@ -2,6 +2,7 @@ import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path";
 
 import { agentCommand, startAgent, type AgentProcess, type AgentResult } from "./agent-start.ts";
+import { signInStep } from "./attention.ts";
 import type { OutputWriter } from "./command.ts";
 import { isRecord } from "./input.ts";
 import { notionAccess } from "./notion-access.ts";
@@ -118,12 +119,22 @@ export async function readResult(home: string, root: string): Promise<TestResult
   try {
     const value: unknown = JSON.parse(await readFile(resultPath(home, root), "utf8"));
     if (!isRecord(value) || value.version !== 1 || typeof value.id !== "string") return null;
-    const result = value as unknown as TestResult;
-    const { notion } = result.checks;
-    return notion.why === "notion-token" ? { ...result, checks: { ...result.checks, notion: { ...notion, says: scheduleTestTexts().why["notion-token"] } } } : result;
+    return saidNow(value as unknown as TestResult);
   } catch {
     return null;
   }
+}
+
+function saidNow(result: TestResult): TestResult {
+  const { "sign-in": signIn, notion } = result.checks;
+  return {
+    ...result,
+    checks: {
+      ...result.checks,
+      ...(signIn.why === "refused" ? { "sign-in": { ...signIn, says: signInStep(result.agent) } } : {}),
+      ...(notion.why === "notion-token" ? { notion: { ...notion, says: scheduleTestTexts().why["notion-token"] } } : {}),
+    },
+  };
 }
 
 export function emptyResult(request: TestRequest, context: TestContext, state: TestState, why: string | null = null): TestResult {
@@ -149,7 +160,7 @@ export async function runScheduleTest(input: TestInput): Promise<TestResult> {
   const { root, setting, request, context, clock } = input;
   const model = jobModel(setting, "catch-up");
   const base: TestResult = { ...emptyResult(request, context, "done"), started: formatTimestamp(clock()), agent: setting.agent, model };
-  const finish = (result: TestResult): TestResult => ({ ...result, ended: formatTimestamp(clock()), passed: CHECK_NAMES.every((name) => result.checks[name].result === "passed") && result.wrote !== null && result.wrote.length === 0 });
+  const finish = (result: TestResult): TestResult => saidNow({ ...result, ended: formatTimestamp(clock()), passed: CHECK_NAMES.every((name) => result.checks[name].result === "passed") && result.wrote !== null && result.wrote.length === 0 });
 
   const seen = await lockText(root);
   if (seen !== null) {
@@ -160,7 +171,7 @@ export async function runScheduleTest(input: TestInput): Promise<TestResult> {
 
   const checks = allUnknown(null);
   if (setting.agent === "codex" && (await notionAccess(root, input.config, input.store, input.env)).path === "agent") {
-    checks.notion = { result: "failed", why: "notion-token", says: scheduleTestTexts().why["notion-token"] };
+    checks.notion = { result: "failed", why: "notion-token", says: null };
   }
   let token: string | null = null;
   if (setting.agent === "claude" && setting.token !== undefined) {
