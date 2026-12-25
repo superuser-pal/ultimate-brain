@@ -393,17 +393,19 @@ test("the weekly review's budgets are the same in the CLI, the schema, the spec,
   assert.deepEqual(defaults, Object.fromEntries(Object.entries(properties as Record<string, { default: unknown }>).map(([key, value]) => [key, value.default])));
   const spec = await read("spec/weekly-review.md");
   for (const key of ["minutes", "max_judged", "max_usd"] as const) assert.ok(spec.includes(`\n| \`${key}\` | ${defaults[key]} `), key);
+  assert.deepEqual(JSON.parse(/weekly-review\.md §12\): `(\{[^`]+\})`/.exec(await read("spec/cli/status.md"))![1]!), defaults);
   const sonnet = String(defaults.max_usd);
   const opus = /On Opus, the skill's schedule offer sets (\d+)/.exec(spec)![1]!;
   for (const job of ["brain-weekly-review", "brain-catch-up"]) {
     const offer = await read(`brain/${job}/references/schedule.md`);
     assert.match(offer, new RegExp(`\\b${sonnet} on Sonnet\\b`), job);
     assert.ok(offer.includes(`\`brain config set settings.weekly.max_usd ${opus}\``), job);
+    assert.match(offer, /an amount `brain\.json` already holds kept as it is/, job);
   }
   for (const guide of ["brain/brain-howto/references/guide.md", "docs/setup.md"]) {
     const text = await read(guide);
-    assert.match(text, new RegExp(`\\b${sonnet} USD (a run )?on Sonnet\\b`), guide);
-    assert.ok(text.includes(`\`brain config set settings.weekly.max_usd ${sonnet}\``), guide);
+    assert.match(text, new RegExp(`\\b${sonnet} USD (a run )?on Sonnet and ${opus} on Opus\\b`), guide);
+    for (const amount of [sonnet, opus]) assert.ok(text.includes(`\`brain config set settings.weekly.max_usd ${amount}\``), guide);
   }
 });
 
