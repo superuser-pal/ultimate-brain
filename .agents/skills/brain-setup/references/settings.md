@@ -12,7 +12,7 @@ What the user reads calls the remote **the backup** and uses no Git word (decisi
 | 2 | Git identity | the current `user.name` and `user.email` in the brain folder; else the owner name from `brain.json` and an empty email, which the user must fill. Scope: all your repositories (global), or this repository only | required |
 | 3 | Backup | the current `origin` when there is one; else a new private GitHub repository named after the brain folder, created with `gh` (step 1 checked it is signed in) | required |
 | 4 | Drop folder | the current `Drop folder:` line; else `brain status`'s `setup.drop_folder.proposed`, created: `~/Documents/brain-dropbox/`, or a folder named after this brain when another brain on the machine reads that one ("Item 4" below) | required |
-| 5 | Language notes are written in | the current `Language:` line; else the language the user writes to you in | required |
+| 5 | Language notes are written in | the current `Language:` line; else the language the user writes to you in ("Item 5" below) | required |
 | 6 | Modules | the brain's current `modules` (a new brain: Orgs, Documents, Reports, Tasks on; Planning off); Domains is decided by seeding | shown |
 | 7 | Publish | `settings.publish` (default `ask`) | shown |
 | 8 | Back up after each run | `settings.push` (default `auto`, shown as `on`; `remind` is shown as `remind me`) | shown |
@@ -92,6 +92,28 @@ Two brains reading one drop folder take each other's files, so never propose a f
 
 The brains this machine knows are the default brain and each brain with a scheduled job; `others` lists them. A brain known neither way can't be seen, which is why an existing folder is always named on the screen.
 
+## Item 5: the language
+
+Asked once, here (spec/setup.md §18). The answer:
+
+| The item's answer | Written, with the screen's yes |
+|---|---|
+| Español, in any spelling and in either language | the line `Language: Español`, and `brain config set settings.language '"es"'`. From the next message everything is in Spanish, with [es.md](es.md) |
+| any other language | the `Language:` line only |
+| two languages, one to be spoken to in and one for the notes | each as said |
+| a `Language:` line that was already there, kept as shown | nothing |
+
+- **A user who writes to you in Spanish** has had es.md's texts since the first message: its screen shows Español filled in. A user who names it on the English screen sees the screen again in Spanish, for the yes.
+- **Changed later:** "talk to me in Spanish" is `brain config set settings.language '"es"'`; "answer in English" is `brain config unset settings.language`. The `Language:` line changes only when they ask for their notes too. Commit `brain.json` and `AGENTS.md` (`settings: language`), push per `settings.push`, and answer in one line, in the new language: "From now on I speak to you in English. Your Notion space keeps its names, and the notes you have stay as they are."
+- **The Notion space** keeps the language it was made in: never offer to convert it.
+
+### Spanish replies, offered once
+
+After an upgrade you ran, or when setup is finished, and only in a session. All three must hold: the `Language:` line names Spanish, `brain config get settings` has no `language`, and `brain log find language` has no line (`LOG_UNREADABLE`: ask nothing). Ask once, in the language the user writes in: "Your notes are in Spanish. Shall I speak to you in Spanish too, with the program's messages? Your Notion space keeps its names. (yes / no)"
+
+- **Yes:** `brain config set settings.language '"es"'`, `brain log language - answer=yes`, and commit (`settings: language`).
+- **Anything else:** `brain log language - answer=no`, commit, and never ask again.
+
 ## Item 13: how the brain talks to you
 
 The response style (decision 0081, spec/setup.md §7). It shapes only what you write in your own words; text a command returns that a skill shows exactly as returned stays as it is.
@@ -152,10 +174,10 @@ In this order; a failure stops the step with its fix, and logs `step=settings re
    - **The privacy check,** before anything more is pushed: `gh repo view --json isPrivate` must say `true`. `false`: reason `remote-public`; say "Your backup is a public repository. Make it private? I'll run `gh repo edit --visibility private --accept-visibility-change-consequences`." On a yes, run it and check again; on a no, stop at step 2. An `origin` that `gh` can't read (another host, no access): reason `remote-failed`, and stop: another host is 1.0's path.
 3. **The drop folder:** create it (`mkdir -p`, with `~` expanded).
 4. **The two `AGENTS.md` lines** (below).
-5. **Settings:** `brain config set settings.<key> '"<value>"'` for `publish`, `push` and `recall`, and `markitdown` and `gh` (both always `on`), each one the screen shows, whether changed or not, so the choice is recorded, then `brain config set settings.style '<value>'` for item 13 ("Item 13" above), which also writes the style block in `AGENTS.md`. Item 14, when turned on: `brain status-line on` ("Item 14" above). `settings.schedule` waits for step 8.
+5. **Settings:** `brain config set settings.<key> '"<value>"'` for `publish`, `push` and `recall`, and `markitdown` and `gh` (both always `on`), each one the screen shows, whether changed or not, so the choice is recorded, `settings.language` when item 5 says so, then `brain config set settings.style '<value>'` for item 13 ("Item 13" above), which also writes the style block in `AGENTS.md`. Item 14, when turned on: `brain status-line on` ("Item 14" above). `settings.schedule` waits for step 8.
 6. **Modules:** `brain modules on|off <module>` for each change.
 7. **Check** with `brain status`: `checks` `git_identity`, `remote`, `drop_folder` and `language` must pass. One that doesn't is fixed now.
-8. **Log, commit and push:** commit `rules: drop folder and language` for the `AGENTS.md` lines, on their own (with the style block too when step 5 changed it: `rules: drop folder, language and response style`); log `step=settings result=done`; commit `setup: settings` with `brain.json`, `.claude/settings.json` when item 14 changed it, and the `setup` log lines not yet committed (`started`, `prerequisites`, this one); then `git push -u origin <working branch>`, which creates `origin/<working branch>`, and after it succeeds `git remote set-head origin <working branch>`, so `brain status` finds the working branch from `origin/HEAD` from then on (it writes only in `.git`). A failed push is reported with [backup.md](backup.md)'s words ("Not backed up: <reason>. Say "fix my backup".") and reason `push-failed`; setup goes on.
+8. **Log, commit and push:** commit `rules: drop folder and language` for the `AGENTS.md` lines, on their own (with the style block too when step 5 changed it, for the style or for Spanish: `rules: drop folder, language and response style`); log `step=settings result=done`; commit `setup: settings` with `brain.json`, `.claude/settings.json` when item 14 changed it, and the `setup` log lines not yet committed (`started`, `prerequisites`, this one); then `git push -u origin <working branch>`, which creates `origin/<working branch>`, and after it succeeds `git remote set-head origin <working branch>`, so `brain status` finds the working branch from `origin/HEAD` from then on (it writes only in `.git`). A failed push is reported with [backup.md](backup.md)'s words ("Not backed up: <reason>. Say "fix my backup".") and reason `push-failed`; setup goes on.
 
 ## The `AGENTS.md` lines
 

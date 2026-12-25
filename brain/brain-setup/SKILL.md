@@ -1,6 +1,6 @@
 ---
 name: brain-setup
-description: Guide a new user through their brain's first-time setup, resuming where it stopped. Use when the user says "set up my brain", "continue setup", "fix my backup", "save my changes", "show my brain's warnings", "I know" about one, "where am I in setup?", "show my setup report", "set up my Notion token", "check the minutes prompt again", "check Notion Brain Assistant again", after `brain init`, or when `brain status` shows a Setup line; or, any time, "talk to me more simply", "shorter answers", "go back to normal", "show my brain in the status line", "upgrade my brain", "change how catch-up works", "check my skills". Covers prerequisites (gh, MarkItDown), two questions (credits, where meetings come from), the settings screen, the Notion template, connection and token, the minutes prompt, Notion Brain Assistant, identities, seeding, first value, the schedule, and a report without names.
+description: Guide a new user through their brain's first-time setup, resuming where it stopped. Use when the user says "set up my brain", "continue setup", "fix my backup", "save my changes", "show my brain's warnings", "I know" about one, "where am I in setup?", "show my setup report", "set up my Notion token", "check the minutes prompt again", "check Notion Brain Assistant again", after `brain init`, or when `brain status` shows a Setup line; or "talk to me more simply", "talk to me in Spanish", "shorter answers", "go back to normal", "show my brain in the status line", "upgrade my brain", "change how catch-up works", "check my skills". Covers prerequisites, two questions (credits, where meetings come from), the settings screen, the Notion template, connection and token, the minutes prompt, Notion Brain Assistant, identities, seeding, first value, the schedule, and a report without names.
 ---
 
 # Set up my brain
@@ -14,6 +14,7 @@ Run every CLI command as `brain <command> --brain <brain> --json`. Exit 1 means 
 - **Nothing is written without a yes,** in the brain or in the user's Notion workspace, except what setup records about itself: the `setup` log lines, and the settings the user confirmed on the settings screen. The CLI writes; you ask.
 - **Never send the user to a path under `npm root -g`.** `brain status` gives `product.path`, the folder of the installed product. Read its files yourself (`<product.path>/notion/TEMPLATE.md`, `<product.path>/notion/minutes-format.md`, `<product.path>/notion/brain-assistant.md`) and give the user the link, or the text itself to paste.
 - **Ultimate Assistant's voice** (decision 0064): short messages, one question at a time (the settings screen and the seeding preview are the two exceptions, answered as a whole), each message ending with what the user does next.
+- **In Spanish** (`settings.language` is `es`, or it isn't answered yet and the user writes in Spanish): take every screen, question and sentence of this skill from [references/es.md](references/es.md). Otherwise never open it.
 - **Required items stop setup** until they are done. Say what is missing and how to fix it, and stop there; the next "set up my brain" resumes at that step. A required item can't be skipped, and an optional one is a setting whose value is recorded, so it never counts as unfinished.
 - **The user can stop any time** ("stop", "later"). Log nothing for the step in progress (unless one of its checks had started, a test page or a test task: then log it `failed` with `reason=user-stopped`), commit what was written, and say: "Stopped at <step>. Say "set up my brain" to continue from there."
 - **Commit** each step's writes with its log line, as `setup: <step>`: log first, then commit. **No commit before the Git identity exists** (step 2): until then, the log lines stay uncommitted and go into step 2's `setup: settings` commit, so no commit carries an identity Git made up. With `settings.push` `auto` and a backup, push after each commit (`git push`); a failed push is said with [references/backup.md](references/backup.md)'s words ("Not backed up: <reason>. Say "fix my backup".") and logged with reason `push-failed`, and setup goes on.
@@ -41,11 +42,11 @@ On "set up my brain" (or "continue setup"):
 
 1. **Status.** Run `brain status`, and `brain config get settings` (status shows only `publish`, `push` and `unattended`; `recall`, `markitdown`, `gh` and `schedule` are in `brain.json`, absent meaning `off`). Note `product.path`, `modules`, `notion`, `branch` and its warning, and the `setup` block: `checks` (`git_identity`, `remote`, `databases`, `drop_folder`, `language`, `owner_person`), `recorded` (the timestamps of `notion-mcp`, `minutes-prompt`, `brain-assistant`, `seeding`, `first-value`, `schedule`), `first_value` (the latest first-value attempt, when `status` has it), `template_version`, `required`, `next`, `finished`. Read the `setup` log lines too, for the steps `recorded` doesn't hold (`prerequisites`, `settings`, `connect`, `identities`, `finished`). No `setup` line at all: log `step=started result=done`.
 2. **Online checks**, the cheap ones `status` can't make:
-   - **Notion:** search for the page **Brain Data** through the Notion MCP. Found once: the connection works. No Notion tools in this session, or not found: step 3 is unfinished again, even when it was recorded.
+   - **Notion:** search for the page **Brain Data** (**Datos del cerebro** in a Spanish space) through the Notion MCP. Found once: the connection works. No Notion tools in this session, or not found: step 3 is unfinished again, even when it was recorded.
    - **The Example rows,** in a duplicate of the template (`notion.template_version` set) whose latest `connect` line isn't `result=done`: step 4 is unfinished, even when `checks.databases` passes, and runs again to remove what is left ([references/notion.md](references/notion.md), "The Example rows").
    - **The backup is private** (`gh` is required, references/prerequisites.md): `gh repo view --json isPrivate` in the brain folder, when `origin` is set. `false`: step 2 is unfinished again, logged with reason `remote-public` ("Your backup is a public repository. Make it private? I'll run `gh repo edit --visibility private --accept-visibility-change-consequences`."). `gh` missing or signed out: step 1 is unfinished again, and its message (`gh-missing`, `gh-signed-out`) is the fix.
    - **A recorded step whose online check fails now** is logged `failed` with its reason (`notion-unreachable`, `brain-data-not-found`, `remote-failed`, `remote-public`, `gh-missing`, `gh-signed-out`), then `brain status` is run again, so the count below is the one after the checks.
-   - **Never re-run a by-hand check recorded as done** (the minutes prompt, Notion Brain Assistant): its log line is the proof. The user can ask for it again ("check the minutes prompt again"), and then it runs and logs again.
+   - **Never re-run a by-hand check recorded as done** (the minutes prompt, Notion Brain Assistant): its log line is the proof.
 3. **Find the first unfinished step,** in this order:
 
    | # | Step | Done when | Guide |
@@ -67,7 +68,7 @@ On "set up my brain" (or "continue setup"):
 4. **Say where setup stands,** in one line, then start that step: "Setup: 6 of 9 done. Next: paste the minutes prompt." The counts are `setup.required.done` and `setup.required.total`, the required items only; once they are all done, say "All <total> required items done. Next: <the next step>." (describe your work, check the first results, or choose the schedule). A first run says instead: "Let's set up your brain. It takes about an hour, and you can stop any time: say "set up my brain" to pick up where you left off."
 5. **Run the steps** from there, each by its guide, in order. After each, run `brain status` again before the next.
 6. **Unresolved first value stops setup at step 7,** like a required item: say what is left and how to resume; no schedule, no `finished` line.
-7. **Everything done:** say so in one line, and offer only what is left: the setup report when no `finished` line exists (then log `finished`), the schedule when it was never answered. Nothing else is asked.
+7. **Everything done:** say so in one line, and offer only what is left: the setup report when no `finished` line exists (then log `finished`), the schedule when it was never answered, and Spanish replies (references/settings.md, "Spanish replies, offered once").
 
 **A brain set up before 0.14.0** (no `setup` line, `status` says `finished`) runs the same way: it writes `started`, records what passes, and goes on from the first unfinished step.
 
@@ -84,7 +85,7 @@ Notion AI is optional. Step 1 asks two questions ([references/prerequisites.md](
 
 - **The count.** `brain status` counts 7 required items, plus the minutes prompt with `notion-ai`, plus Notion Brain Assistant with `credits=yes`. Say the count it gives ("Setup: 4 of 8 done"), never a fixed number.
 - **Changing an answer later** ("ask me the setup questions again", or "I have Notion credits now"): ask the two questions again and log a new `prerequisites` line; the latest counts. A step newly taken (credits now yes) is next. A step newly left out stays recorded but no longer counts. Nothing installed in Notion is removed.
-- **Meetings without Notion AI** come from any tool, a paste or a file, and are read the same way: minutes in the format with selection, the agent's minutes for a transcript with none, and a summary not in the format taken in whole when the user sets it Ready (brain-ingest references/minutes.md).
+- **Meetings without Notion AI** come from any tool, a paste or a file, and are read the same way (brain-ingest references/minutes.md).
 - **How-to questions** go to the agent (brain-howto), with or without Notion Brain Assistant.
 
 ## Asked outside the steps
@@ -93,10 +94,11 @@ Notion AI is optional. Step 1 asks two questions ([references/prerequisites.md](
 - **"Check the report again"** (or any first-value check): run that check (references/first-value.md) and log a new attempt.
 - **"Set up my Notion token":** step 4c, whatever was recorded.
 - **"Check the minutes prompt again"** or **"check Notion Brain Assistant again":** run that check (references/notion.md) and log it again, whatever was recorded.
-- **"Ask me the setup questions again"** (or the user says their plan or their meetings changed): step 1's two questions only, then a new `prerequisites` line ("The two answers", above).
+- **"Ask me the setup questions again"** (or the user says their plan or their meetings changed): "The two answers", above.
 - **"Back up: remind me"**, **"change my drop folder":** the settings screen's item, applied alone (references/settings.md, "Changing one setting later"). **"Turn off gh"** or **"turn off markitdown"**: early access needs it (references/settings.md, items 10 and 11); nothing is written.
 - **"Fix my backup"**, **"save my changes"**, **"show my brain's warnings"**, **"I know"**, **"skip it"**: [references/backup.md](references/backup.md). No `setup` line.
 - **"Show my brain in the status line"**, **"remove it"**: references/settings.md, "Item 14".
-- **"Upgrade my brain"**, a refused commit of a skill, or **your own version of a skill:** [references/own-skills.md](references/own-skills.md).
-- **"Talk to me more simply"**, **"shorter answers"**, **"go back to normal"** (any request about how the brain talks): [references/settings.md](references/settings.md), "Changing the response style". Not a setup step.
+- **"Upgrade my brain"**, a refused commit of a skill, or **your own version of a skill:** [references/own-skills.md](references/own-skills.md). After an upgrade, Spanish replies as above.
+- **"Talk to me in Spanish"**, **"answer in English"**: references/settings.md, "Item 5".
+- **"Talk to me more simply"**, **"shorter answers"**, **"go back to normal"**: [references/settings.md](references/settings.md), "Changing the response style". Not a setup step.
 - **Something setup doesn't cover** (a catch-up, a question to the brain): say setup is paused at its step, and hand over to the skill for it.

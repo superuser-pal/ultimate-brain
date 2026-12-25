@@ -6,6 +6,7 @@ import { MEANINGS, type Meaning } from "./link-kit.ts";
 import { modulesOf } from "./modules.ts";
 import type { Note } from "./notes.ts";
 import { countParts, formatAsOf, formatDay, percentOf } from "./repo-tasks.ts";
+import { spaceLanguage, taskOption } from "./space-names.ts";
 import { formatTimestamp } from "./time.ts";
 import { compare, type Json, type Records, type TaskHolder } from "./workflow-store.ts";
 import { findingsTexts } from "../text/findings.ts";
@@ -265,7 +266,7 @@ export function openTasks(workflow: Json, snapshot: Json, holderOf: (page: strin
   return [...open.filter((task) => task.meaning === "in_progress"), ...open.filter((task) => task.meaning === "todo")];
 }
 
-export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<string, Note>, now: Date, start: boolean, factory?: { archived: boolean }): { routine: Routine[]; busy: string[]; ops: string[] } {
+export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<string, Note>, now: Date, start: boolean, config: Record<string, unknown>, factory?: { archived: boolean }): { routine: Routine[]; busy: string[]; ops: string[] } {
   const workflow = records.workflow;
   const asked = findingsTexts().question;
   const routine: Routine[] = [];
@@ -358,7 +359,7 @@ export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<s
         if (meaning !== item.status) {
           routine.push({ kind: "status_adopted", target: item.id, from: item.status, to: meaning });
           setStatus(item, meaning);
-          if (meaning === "done" && item.accepted === null) item.accepted = { at: task.edited, statement: findingsTexts().record.done_in_notion };
+          if (meaning === "done" && item.accepted === null) item.accepted = { at: task.edited, statement: findingsTexts().record.done_in_notion(taskOption(spaceLanguage(config), "Status", "Done")) };
         }
         base.status = task.status; base.read_at = snapshot.read_at;
       }
@@ -467,7 +468,7 @@ export function resolve(records: Records, answers: Json[], config: Record<string
         if (entry.kind === "STATUS_UNMAPPED") {
           workflow.status_read = { ...workflow.status_read, [entry.value]: answer.choice };
           if (item!.status !== answer.choice) setStatus(item!, answer.choice as Meaning);
-          if (answer.choice === "done" && item!.accepted === null) item!.accepted = { at: ts(now), statement: findingsTexts().record.done_in_notion };
+          if (answer.choice === "done" && item!.accepted === null) item!.accepted = { at: ts(now), statement: findingsTexts().record.done_in_notion(taskOption(spaceLanguage(config), "Status", "Done")) };
           item!.notion.status = entry.value;
         }
     }

@@ -292,7 +292,7 @@ A Factory's row carries one setting, **Workflow**, with the same options and the
 - **Its body** has a brain-owned toggle heading **Work record**. Its text is normative (below).
 
 **Writing a workflow or rollup toggle** (Work record, Workflow, `Repo tasks · <repo>`). The rule is normative and the same for all three:
-1. The skill finds the toggle heading by its exact name and replaces its children.
+1. The skill finds the toggle heading by its exact name, the `heading` the command gives (0.24.0: the space's own, §12), and replaces its children.
 2. When the page has none, it appends the toggle heading at the end of the page, whatever other toggles the page has. (A Factory's **Overview** goes at the top instead, §9.1.)
 
 These toggles are not `sync render` sections, so cli.md §5.14.4's `SECTION_NOT_FOUND` rule for Brief and Decision log doesn't apply to them and doesn't change. That rule appends Brief and Decision log only to a page with no toggle headings at all. So before appending one of these toggles to a **Project** page with no toggle headings at all, the skill first appends empty "Brief" and "Decision log" toggle headings, which the next render fills. Otherwise the page would later be `SECTION_NOT_FOUND` for the Brief.
@@ -459,7 +459,7 @@ Reconciliation runs at the start of every run, before publishing, and at complet
 | Title | Adopt N (routine `title_adopted`) | `update_task` | Needs you `BOTH_CHANGED` |
 
 **Adopting a Notion status:**
-- A `done` meaning with no `accepted` sets `accepted: { at: <task edited>, statement: "Set to Done in Notion" }`.
+- A `done` meaning with no `accepted` sets `accepted: { at: <task edited>, statement: "Set to Done in Notion" }`, with the name of Done in the space (`Completado` in a Spanish one, 0.24.0).
 - `dropped` and `done` clear the claim.
 - An option in neither map is Needs you `STATUS_UNMAPPED`, and the item keeps its status until it is answered.
 
