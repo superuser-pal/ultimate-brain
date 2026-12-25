@@ -195,7 +195,7 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 - [ ] The daily catch-up's prompt and limit are as they were.
 - [ ] `r-scheduled-weekly` checks that the week's row was published, not only that the report exists, and gives the run's cost.
 
-### CC-717 · "Take that email out" also asks whether to switch the app off · `todo`
+### CC-717 · "Take that email out" also asks whether to switch the app off · `done` (#854)
 **Release:** 0.24.0
 **Changelog:** When you take an email, file or message out of your brain for good, your agent also follows the guide's first step and asks whether to stop reading that app.
 **Live-only:** on 0.24.0's first candidate, in Claude Code: `r-withdrawal-drill` passes.
