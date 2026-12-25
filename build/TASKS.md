@@ -540,7 +540,7 @@ The coordinating session hands over the prototype and scripts. The prototype's s
 - [ ] A status line that is off, or fails, behaves as today.
 - [ ] `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-710 · The Notion rows the agent hands to a command are read in the space's language · `in progress`
+### CC-710 · The Notion rows the agent hands to a command are read in the space's language · `done` (#864)
 **Release:** 0.24.0
 **Changelog:** With a Notion space in Spanish, your weekly review and the brain's other checks read its tasks, projects and other rows as they do in English.
 **Output:** CC-694 translates what the program itself reads from Notion. The rows the agent hands to a command in an input file are still compared with English words, so in a Spanish space the weekly review silently skips a task whose Tipo is Pregunta.
