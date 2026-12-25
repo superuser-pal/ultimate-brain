@@ -61,7 +61,7 @@ Used as `backupTexts().ahead(3)`. `src/lib/setup.ts` with `src/text/setup.ts` is
 - **Call the catalog when the text is made,** never in a constant of the module: at import no command is running, so a constant would be English for ever.
 - **Inside a catalog** another word is taken with its language written out, `PHRASES.fix_my_backup.es`, for the same reason.
 - **Spanish** uses «tú», present or simple past, sentence case, «» as quotation marks, and no word that belongs to one country. The glossary is in `src/text/words.ts` (§4).
-- **A Spanish word is written only in `src/text/`,** `notion/` and `brain/`.
+- **A Spanish word is written only in `src/text/`,** `notion/` and `brain/`. The words the search matches, which nobody is shown, are in `src/lib/spanish.ts` (cli/query.md).
 - **A text with a length limit** (the status line's 60 characters, a weekly line's 200) is tested with its real Spanish.
 
 ## 4. The words that are read back

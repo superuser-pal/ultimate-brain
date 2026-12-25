@@ -40,6 +40,7 @@
   {"file": "src/lib/searchable.ts", "why": "errors of the program's own table of kinds"},
   {"file": "src/lib/skills-snapshot.ts", "why": "problems with the installed skills, for the agent"},
   {"file": "src/lib/slots.ts", "why": "a run's date in the problem report"},
+  {"file": "src/lib/spanish.ts", "why": "words the search matches in a question and in notes, in both languages, never said to a person"},
   {"file": "src/lib/structure.ts", "why": "the structure block written into AGENTS.md, which the agent reads"},
   {"file": "src/lib/style.ts", "why": "the style lines written into AGENTS.md, which the agent reads"},
   {"file": "src/lib/surface.ts", "why": "names of commands"},
