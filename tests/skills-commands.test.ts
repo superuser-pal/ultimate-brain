@@ -89,16 +89,63 @@ test("a Spanish reply about the app has its question, and the section it leads t
   assert.match(await skill("brain-howto/references/es/guide.md"), new RegExp(`^## ${heading}$`, "m"));
 });
 
-const NAMES_IN_A_CALL = /(?:through the MCP|[Qq]uery|[Ll]ook)[^.\n]{0,160}(?:Brain ID|Brain Status|Kind (?:Capture|Weekly|Report))/;
-const NAMES_GIVEN_ELSEWHERE = ["brain-sync/references/formats.md", "brain-catch-up/references/read-only-pass.md"];
+type Labelled = { labels: { en: string } };
+type ManifestDatabase = Labelled & { properties: (Labelled & { options?: Labelled[] })[] };
 
-test("each reference whose own call names a Notion property says where a Spanish space's names are (CC-702)", async () => {
-  const files = (await readdir(SKILLS, { recursive: true })).map((file) => file.replaceAll("\\", "/"))
-    .filter((file) => /^(?!brain-(?:howto|setup|connect-notion)\/)[^/]+\/references\/[^/]+\.md$/.test(file) && !NAMES_GIVEN_ELSEWHERE.includes(file));
-  const naming: string[] = [];
-  for (const file of files) if (NAMES_IN_A_CALL.test(await skill(file))) naming.push(file);
-  assert.ok(naming.includes("brain-sync/references/by-hand.md") && naming.length >= 8, naming.join(", "));
-  for (const file of naming) assert.match(await skill(file), /`names` in `brain sync properties`/, file);
+const RULE = /`names` in `brain sync properties`|every name below is the space's Spanish one/;
+const TRANSLATED_COPY = /^brain-howto\/|\/es(?:\.md|\/)|words-es\.md$/;
+
+const NAMED_WITH_NO_RULE: Record<string, [why: string, ...names: string[]]> = {
+  "brain-apply/SKILL.md": ["the task's status goes out as a notion_change, which the CLI names", "Done"],
+  "brain-catch-up/SKILL.md": ["each write is made from publish.md, accepted-wording.md or brain-ingest's notion.md, which have the rule", "Accepted", "Accepted at", "Brain Status", "Document asked", "Done", "Ready"],
+  "brain-catch-up/references/closed-tasks.md": ["the CLI gives the query", "Tasks"],
+  "brain-catch-up/references/read-only-pass.md": ["it reads by brain-sync's by-hand.md and writes by publish.md, which have the rule", "Brain ID", "Done", "Ready"],
+  "brain-connect-notion/SKILL.md": ["a Spanish space follows spanish-space.md, and a Tasks database its mapping", "Brain", "Question", "Status", "Tasks"],
+  "brain-connect-notion/references/modules.md": ["a Spanish space follows spanish-space.md, which covers a module's steps", "Document asked", "Domains"],
+  "brain-connect-notion/references/spanish-space.md": ["it is the rule for connecting a Spanish space", "Areas"],
+  "brain-ingest/SKILL.md": ["each write is made from sources.md or notion.md, which have the rule", "Done", "Only keep", "Ready"],
+  "brain-ingest/references/cli-inputs.md": ["it describes what a command takes", "Area", "Areas", "Inbox"],
+  "brain-ingest/references/extraction.md": ["the CLI writes the task's status, and the user sets Ready", "Done", "Ready"],
+  "brain-ingest/references/report.md": ["the user sets it", "Ready"],
+  "brain-ingest/references/selection.md": ["the user sets Ready, and the CLI makes the task", "Ready", "Task"],
+  "brain-ingest/references/task-document.md": ["a task's properties are the mapped ones", "Document asked", "Name"],
+  "brain-ingest/references/todo-tidy.md": ["it says never to set it", "Lifecycle"],
+  "brain-ingest/references/track.md": ["the task's status goes out as a notion_change, which the CLI names", "Done"],
+  "brain-query/SKILL.md": ["a task's properties are the mapped ones", "Tasks"],
+  "brain-repos/SKILL.md": ["it gives the toggle's name in both languages", "Project"],
+  "brain-setup/references/first-value.md": ["the user sets it", "Ready"],
+  "brain-setup/references/report.md": ["the user sets it", "Ready"],
+  "brain-setup/references/settings.md": ["it explains the settings and calls nothing", "Brain", "Documents", "Ready"],
+  "brain-sync/SKILL.md": ["the write is made from accepted-wording.md, which has the rule", "Accepted"],
+  "brain-sync/references/formats.md": ["a file's rows are read in either language, and a task's properties are the mapped ones", "Documents", "Tasks"],
+  "brain-weekly-review/SKILL.md": ["the user sets them, and the row is read by additions.md, which has the rule", "Brain Status", "Done", "Ready"],
+  "brain-weekly-review/references/proposals.md": ["the status goes out as a notion_change, which the CLI names", "On Hold"],
+  "brain-workflow/SKILL.md": ["it sends to notion.md and setup.md, which have the rule", "Done", "Log artifacts", "Tasks + final outputs", "Workflow"],
+  "ultimate-assistant/references/answers.md": ["the status goes out as a notion_change, which the CLI names", "On Hold"],
+  "ultimate-assistant/references/brain-assistant-skills.md": ["the space's own copy of each skill has its names", "Status", "Tasks"],
+  "ultimate-assistant/references/skips.md": ["the status goes out as a notion_change, which the CLI names", "Waiting On"],
+  "ultimate-assistant/references/tasks-for-the-brain.md": ["a task's properties are the mapped ones, and it gives both statuses in Spanish", "Done", "Factory", "Status", "Tasks"],
+  "ultimate-assistant/references/where-things-go.md": ["the CLI's render gives the page's properties", "Origin"],
+};
+
+async function namesInACall(file: string, names: string[]): Promise<string[]> {
+  const labels = names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  const call = new RegExp(`(?:through the (?:Notion )?(?:MCP|tools)|(?<!brain[ -])\\b(?:[Qq]uery(?! skill)|[Qq]ueries|[Uu]ntick|[Cc]lear|[Ss]et|[Ll]ook|[Cc]reate|[Rr]etrieve|filtered)\\b)[^.\\n"|]{0,120}?(?<![\\w-])(${labels})(?![\\w-])`, "g");
+  return [...new Set([...(await skill(file)).matchAll(call)].map((match) => match[1]!))].sort();
+}
+
+test("each skill file whose own call names a property, an option or a database says where a Spanish space's names are, or has its reason here (CC-702)", async () => {
+  const { databases } = JSON.parse(await readFile(join(SKILLS, "..", "notion", "manifest.json"), "utf8")) as { databases: ManifestDatabase[] };
+  const english = databases.flatMap((database) => [database, ...database.properties.flatMap((property) => [property, ...(property.options ?? [])])]).map(({ labels }) => labels.en);
+  const names = [...new Set(english)].sort((a, b) => b.length - a.length);
+  const files = (await readdir(SKILLS, { recursive: true })).map((file) => file.replaceAll("\\", "/")).filter((file) => file.endsWith(".md") && !TRANSLATED_COPY.test(file));
+  const found: Record<string, string[]> = {};
+  for (const file of files) {
+    const named = await namesInACall(file, names);
+    if (named.length > 0 && !RULE.test(await skill(file))) found[file] = named;
+  }
+  assert.deepEqual(found, Object.fromEntries(Object.entries(NAMED_WITH_NO_RULE).map(([file, [, ...allowed]]) => [file, allowed.sort()])));
+  for (const file of ["brain-sync/references/by-hand.md", "brain-ingest/references/notion.md"]) assert.notDeepEqual(await namesInACall(file, names), [], file);
 });
 
 test("the report instructions give the sections the CLI checks, by subject", async () => {

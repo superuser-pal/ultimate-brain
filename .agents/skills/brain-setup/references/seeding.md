@@ -2,6 +2,8 @@
 
 The brain starts with the user's work: their Domains (when they have more than one context), Areas, Projects, Orgs, the people they work with most, and a few key documents. The user describes it once, sees one preview, and nothing is written before their yes (decision 0078 §3). Notion is connected by now, so the seeded notes are published in one go.
 
+**In a Spanish space** (`notion.language` is `es`), the names here are the English ones: every query and write takes the space's own, from `names` in `brain sync properties` (for Tasks, the mapped ones).
+
 Seeding goes through Ultimate Assistant's ramble (decision 0064): run the ultimate-assistant skill's `references/ramble.md`, its "Seeding" section and the rows of "Where each item goes" for each kind of note, with the preview, the source and the writes below. This file holds what setup adds: the groups and their counts, the key documents, the publish and the log line.
 
 ## 1. Describe
