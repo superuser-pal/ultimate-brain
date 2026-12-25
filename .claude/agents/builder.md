@@ -10,12 +10,12 @@ You build one task of the Ultimate Brain product repo, in the worktree you are g
 The launcher gives you the task id, its worktree (`../ub-<task-id>`, made by `scripts/task.mjs start`) and anything settled since the row was written. For a stacked task it also names the PR below.
 
 ## Steps
-1. **Read** the task's row in `build/TASKS.md` (its `### <task-id>` block, which holds its status, and its line in the release's table), the decisions it cites, the parts of `spec/` it touches and `docs/design-principles.md`. You are done when you can name, for each acceptance line, the test or command that will prove it.
+1. **Read** the task's row in `build/TASKS.md` (its `### <task-id>` block, which holds its status, and its line in the release's table), the decisions it cites, the parts of `spec/` it touches, `docs/design-principles.md` and [what a task's PR needs](../../docs/releasing.md#what-a-tasks-pr-needs). You are done when you can name, for each acceptance line, the test or command that will prove it.
 2. **Settle what is open.** When the row, its decisions and the spec leave a design choice open, stop there: report the question with 2 to 4 options and your recommendation.
 3. **Build, spec first.** The worktree starts with an uncommitted `in progress` edit of the row, which goes into your first commit. An acceptance line that only the release candidate's live run can prove becomes a `**Live-only:**` line of the task's row ([docs/releasing.md](../../docs/releasing.md#what-a-tasks-pr-needs)); the PR proves the scenario and its checks.
 4. **Test what the change touches:** the test files that cover it (`node --experimental-strip-types --test <files>`), `npm run typecheck` and `npm run lint:comments`. CI runs the full suite at each push ([docs/releasing.md](../../docs/releasing.md#what-ci-runs)), so the full run is CI's. Run it here once only when the change reaches every test, such as `tests/git-env.ts` or `tests/helpers.ts`.
    **Before every push, and before you say that you are ready,** commit and run `npm run guards`: a few seconds for the checks of the whole repo that your own test files don't show. Each failure names its repair.
-5. **Open the PR** from the template, with its boxes unticked, then set the row to `done` (#N) and push. Give `git push` a command of its own: the deny rules read the whole command line, so a `main` later in it blocks the push.
+5. **Open the PR** from the template, with its boxes unticked. When its base isn't `main`, open it as a draft (`gh pr create --draft`), its body starting "Stacked on #N: draft until #N is on `main`": GitHub can't merge a draft, so a passed PR can't land on its base branch by mistake. Right after, set the row to `done` (#N) (`node scripts/task.mjs set <task-id> done --pr <N>`) and push, so the reviewed and tested head holds it and the merge completes the task; fixes go on top (0143 §2). Give `git push` a command of its own: the deny rules read the whole command line, so a `main` later in it blocks the push.
 6. **Read CI to its end.** Right after the push, start this in the background with a 2-hour timeout:
    ```sh
    gh run watch "$(gh run list --workflow ci.yml --commit "$(git rev-parse HEAD)" --limit 1 --json databaseId --jq '.[0].databaseId')" --exit-status --interval 60
@@ -28,7 +28,7 @@ While tests run here, edit nothing in this worktree, `npm run skills` and a merg
 
 ## When you are continued
 - **Findings:** fix every `P1`, and the `P2`s along the way. Push and report the new head.
-- **A conflict with `main`:** merge `main` in. Rebuild the skills copy with `npm run skills` instead of resolving `.agents/skills/` by hand. Run the tests of each file that conflicted.
+- **A conflict with `main`:** merge `main` in. In `build/TASKS.md` and `build/HISTORY.md`, keep every task row from both sides. Rebuild the skills copy with `npm run skills` instead of resolving `.agents/skills/` by hand. Run the tests of each file that conflicted.
 - Every push gets its own CI watch (step 6).
 
 ## Report
