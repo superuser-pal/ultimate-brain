@@ -69,7 +69,7 @@ A document, a web page, then a pasted email:
   "body": "<the row's page body, as it is now>" }
 ```
 
-- `source_key` and `notion` name the row's page; `kind` is the original's (`document`, `email`, `chat` or `note`); `checked_from` is the original's source id; `changes` is What changed, one line each, without a first `File:` line. No `only_keep`, no `digest`, no `file_name`.
+- `source_key` and `notion` name the row's page; `kind` is the original's (`document`, `email`, `chat` or `note`); `checked_from` is the original's source id; `changes` is What changed, one line each as the row has it (`Dropped:` or `Descartado:`, `Altered:` or `Modificado:`), without a first `File:` or `Archivo:` line. No `only_keep`, no `digest`, no `file_name`.
 - Read again after an edit, it adds `replaces` = the latest version with that key; the same text is `DUPLICATE_SOURCE`.
 
 **A task page** (decision 0100; [task-document.md](task-document.md)):
