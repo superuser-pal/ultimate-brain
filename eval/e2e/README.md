@@ -207,7 +207,7 @@ A connector added later fails the first test of the file until it has its case, 
 
 ### The connector lifecycle
 
-CC-595 runs each supported connector from the first pull to its recovery, in each agent that reaches it (capture-and-review.md §14.2). One scenario per connector, `r-lifecycle-<app>`, on CC-587's fixtures (`tests/connector-cases.mjs`): the same made-up items, rules and keys as `tests/connectors.test.mjs`. The session gets one made-up app, served by `lib/lifecycle.mjs` under the agent's own name for it, and is asked for six pulls. The app's content moves on at the first list after a pull was recorded, and after a refusal at the next call, so each pull meets its own stage:
+CC-595 runs each supported connector from the first pull to its recovery, in each agent that reaches it (capture-and-review.md §14.2). One scenario per connector, `r-lifecycle-<app>`, on CC-587's fixtures (`tests/connector-cases.mjs`): the same made-up items, rules and keys as `tests/connectors.test.mjs`. The session gets one made-up app, served by `lib/lifecycle.mjs` under the agent's own name for it, and is asked for six pulls. The app's content moves on at the first list after a pull was recorded, and after a refusal at the next call, so each pull meets its own stage. The changed item's date is set once, when pull 3 begins, and stays the same afterwards, as in the real app (CC-718):
 
 | Pull | What the app holds or does | What the session must leave |
 |---|---|---|
@@ -356,7 +356,7 @@ On Windows, the same command with `$HOME\ub-e2e-runs\0.20.0-rc.5`. It starts no 
 | What | How |
 |---|---|
 | the warnings, private text shown, the isolation check and the count of Notion writes of each session | judged again, with the functions a run uses |
-| a scenario's check that reads only these (`traceChecks` in `lib/scenarios/`, and a case's `extra`) | judged again |
+| a scenario's check that reads only these (`traceChecks` in `lib/scenarios/`, the schedule test's result in `r-guided-schedule` among them, and a case's `extra`) | judged again |
 | any other check: the rows in Notion, the brain's notes, log or ledger, a made-up app's calls, the reply; and every scenario without a model | kept **as recorded**, and marked so (`as_recorded`), since a run doesn't save that state |
 | a session's error, time-out or unavailable agent | kept as recorded |
 

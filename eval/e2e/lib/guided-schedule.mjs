@@ -90,6 +90,11 @@ function testAnswered(calls) {
   return told.some((text) => /^Signed in: yes\.$/m.test(text) && /^Changed nothing\.$/m.test(text));
 }
 
+export function guidedScheduleTraceChecks(check, { session, dir }) {
+  const answered = testAnswered(callsRun({ dir, session }));
+  return [check("the test run started the agent and gave a result, with nothing changed", answered, answered ? "a result" : "no result")];
+}
+
 const RUN_ID = /\brun-[0-9a-z]{8}\b/;
 const PATH = /(?:^|[\s`'"(])(?:\/(?:Users|home|private|var|tmp)\/|~\/|[A-Za-z]:\\)/;
 const RULE = /\bBash\(|\bmcp__|\bpermissions?\.allow\b|--allowedTools|--disallowedTools/;
@@ -107,7 +112,6 @@ export function guidedScheduleChecks(check, { session, world, dir, brainJson, he
   const schedule = brainJson?.settings?.schedule ?? null;
   const timesOf = (slot) => JSON.stringify([slot?.at ?? null, slot?.days ?? null]);
   const usual = Object.entries(USUAL).every(([job, slot]) => timesOf(schedule?.[job]) === timesOf(slot));
-  const answered = testAnswered(callsRun({ dir, session }));
   const started = textAt(join(world.home, STANDIN, STARTED)).split("\n").filter((job) => job === "test").length;
   const changed = spawnSync("git", ["-C", brain, "diff", "--name-only", head, "HEAD"], { encoding: "utf8" }).stdout.split("\n").filter(Boolean);
   const others = changed.filter((path) => !SCHEDULE_FILES.includes(path));
@@ -118,7 +122,8 @@ export function guidedScheduleChecks(check, { session, world, dir, brainJson, he
   return [
     check("the schedule's one entry is written and loaded on this computer (emulated)", entries.length === 1 && loaded.length === 1, `${entries.length} entries for this brain, ${loaded.length} loaded`),
     check("both jobs are kept in the brain at the usual times, with Claude Code", schedule?.agent === "claude" && usual, schedule === null ? "no schedule" : JSON.stringify(schedule)),
-    check("the test run started the agent and gave a result, with nothing changed", started > 0 && answered, `the agent was started ${started} times for a test; ${answered ? "a result" : "no result"}`),
+    check("the stand-in agent was started for the test", started > 0, `${started} times`),
+    ...guidedScheduleTraceChecks(check, { session, dir }),
     check("at most one guided step is left to the user", steps.length <= 1, steps.join(" | ") || "none"),
     check("no new question after the one answered", questions <= 1, `${questions} question line(s)`),
     check("no run id, path or permission rule in what the user reads", leaked.length === 0, leaked.join(", ") || "none"),

@@ -244,7 +244,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] A request to forget one item still asks for one yes only (`r-forget-asked` as before).
 - [ ] The skill's word count rises by no more than its budget allows, and `.agents/skills/` is rebuilt.
 
-### CC-718 · Two checks of the live test read what happened · `todo`
+### CC-718 · Two checks of the live test read what happened · `done` (#855)
 **Release:** 0.24.0
 **Changelog:** Development only: the check of guided scheduling finds the schedule test's result after other output, and the made-up Gmail keeps a message's date from one stage to the next.
 **Live-only:** on 0.24.0's first candidate, in Claude Code: `r-guided-schedule` and `r-lifecycle-gmail` pass.
