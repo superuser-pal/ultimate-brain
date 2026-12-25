@@ -6,19 +6,33 @@ The reviewed Spanish of setup, opened only when setup speaks Spanish (SKILL.md, 
 
 **What the user may answer:** in Spanish or in English, and in their own words. On the settings screen «sí» or «activado» is `on`, «no» or «desactivado» is `off`, «preguntar» is `ask`, «automático» is `auto`, «recuérdamelo» is `remind`, «Estándar» is Standard, «Sencillo» is Simple and «A tu medida» is Custom. What is written to `brain.json` or the log is always the English value.
 
-**The names of Notion pages, databases and buttons** below are those of a Spanish space. In an English one say the English name, as the space shows it:
+**The names of Notion pages, databases and buttons** below are those of a Spanish space. The space may be in English (`notion.language` isn't `es`): you still speak Spanish, but each name of a page, database, property, option or button is the English one, as the space shows it, and so is every text the user pastes or types into Notion for it: the prompt, the line after it, the Instructions and a skill's name. An ordinary word (un Proyecto, tu Agente) and the invented samples stay in Spanish, and Notion's own menus are in the language of the user's Notion.
 
 | English space | Spanish space |
 |---|---|
 | Brain Data | Datos del cerebro |
 | How it works | Cómo funciona |
 | Skills | Habilidades |
+| Home | Inicio |
 | Today | Hoy |
+| Run Today | Ejecuta Hoy |
 | Tidy capture | Refinar captura |
 | Write up | Redactar |
 | Refresh report | Actualizar reporte |
-| Meetings, Tasks, Domains | Reuniones, Tareas, Dominios |
+| Areas | Áreas |
+| Projects | Proyectos |
+| Meetings | Reuniones |
+| Tasks | Tareas |
+| People | Personas |
+| Documents | Documentos |
+| Domains | Dominios |
+| Orgs | Organizaciones |
+| Status | Estado |
+| Active | Activo |
+| Planned | Planificado |
+| On Hold | En pausa |
 | Ready | Listo |
+| Selection | Selección |
 
 ## SKILL.md
 
@@ -219,6 +233,8 @@ Elige un nivel para cada cosa, o di «déjalo así» para quedarte con el primer
 
 ### Step 4a: the minutes prompt
 
+In an English space the prompt is the English one, and so is its line, here and at the end of the message about the transcript: `Write the minutes on this page, below the transcript, and nothing else.`
+
 - "Write the minutes on this page" →
 
 ```text
@@ -257,6 +273,8 @@ Yo: Gracias, eso es todo por esta semana.
 - "The agent runs the skills" → El agente usa las habilidades de la base de datos Habilidades que tenga en Herramientas y acceso, así que deja ahí solo una: la que está dentro de tu página principal.
 
 ### The checks
+
+In an English space the user writes **Run Today** (not `/Today`): Notion Brain Assistant's skills have their English names there.
 
 - "To check it, I'll create" → Para comprobarlo, voy a crear en tu espacio una tarea y hasta tres páginas de prueba, las leeré y después las moveré a la papelera. ¿Te parece bien?
 - "In Notion Brain Assistant's chat" → En el chat de Notion Brain Assistant, escribe **Ejecuta Hoy** (por su nombre, no `/Hoy`). Tiene que mostrar **Setup check: delete me**, de la base de datos Tareas que está en <top page> › Datos del cerebro, y nada de fuera de <top page>. Pega aquí lo que muestra, o cuéntamelo.
