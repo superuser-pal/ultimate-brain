@@ -147,7 +147,7 @@ export const notionTokenTexts = texts({
   through: (reason) => `Esta vez Notion se lee y se escribe a través de tu agente: ${reason}.`,
   reasons: {
     "no-store": "este sistema no tiene un almacén seguro para el token de Notion del cerebro",
-    missing: "el token de Notion del cerebro no está guardado en este equipo",
+    missing: "el token de Notion del cerebro no está guardado en tu equipo",
     unreadable: "el almacén seguro no pudo dar el token de Notion del cerebro",
     refused: "Notion dejó de aceptar el token del cerebro",
   },
@@ -167,10 +167,10 @@ export const notionTokenTexts = texts({
   noStore: "Este sistema no tiene un almacén seguro que el cerebro use (el Llavero en macOS, el Administrador de credenciales en Windows): el cerebro lee y escribe en Notion a través de tu agente",
   ownTerminal: "Ejecuta brain notion token set en una terminal tuya, no a través de un agente: ahí pegas el token, y nunca pasa por la sesión",
   notSaved: (why) => `El token no se guardó: ${why}`,
-  saved: "Guardado. El cerebro lee y escribe con él las propiedades de Notion en este equipo; tu agente mantiene su propia conexión para el contenido de las páginas.\n",
+  saved: "Guardado. El cerebro lee y escribe con él las propiedades de Notion en tu equipo; tu agente mantiene su propia conexión para el contenido de las páginas.\n",
   notDeleted: (why) => `El almacén seguro no dejó borrar el token: ${why}. No cambió nada: el token sigue guardado y en uso`,
   removed: "Se quitó el token de Notion guardado. Tu agente lee y escribe en Notion para el cerebro, como antes.\n",
-  noneSaved: "No había ningún token de Notion guardado en este equipo.\n",
+  noneSaved: "No había ningún token de Notion guardado en tu equipo.\n",
 });
 
 export const switchTexts = texts({
@@ -277,12 +277,12 @@ export const packCommandTexts = texts({
   nothing: "Todavía no hay nada que poner en un paquete.",
   file: (written, path, size, limit, unit) => `${written ? "Escrito:" : "Ya está al día:"} ${path}: ${size} de ${limit} ${unit === "tokens" ? "tokens" : "caracteres"}.`,
   leftOut: (form, item) => `No cabe en la versión ${form === "full" ? "completa" : "corta"} por su tamaño: ${item}.`,
-  withheld: (count) => (count === 1 ? "1 nota retenida." : `${count} notas retenidas.`),
+  withheld: (count) => (count === 1 ? "1 nota oculta." : `${count} notas ocultas.`),
   noGit: "Tu cerebro no está en Git, así que el paquete no tiene historial guardado ni copia de seguridad.",
   alreadySaved: "Ya estaba guardado en el historial de tu cerebro.",
   saved: (commit) => `Guardado en el historial de tu cerebro (${commit}).`,
   backedUp: "Copia de seguridad hecha.",
-  remind: "Aún sin copia de seguridad (copia de seguridad tras cada ejecución: recordármelo).",
+  remind: "Aún sin copia de seguridad (copia de seguridad tras cada ejecución: recuérdamelo).",
   notBackedUp: (reason) => `Sin copia de seguridad: ${reason}. Di «${PHRASES.fix_my_backup.es}».`,
   rule: (number) => `regla ${number}`,
   unsafeRule: (number, kind) => `regla ${number} (${kind})`,
@@ -339,7 +339,7 @@ export const captureTexts = texts({
   noFolder: "The brain has no drop folder on this computer",
   insideBrain: "The drop folder is inside the brain",
 }, {
-  noFolder: "El cerebro no tiene carpeta de entrada en este equipo",
+  noFolder: "El cerebro no tiene carpeta de entrada en tu equipo",
   insideBrain: "La carpeta de entrada está dentro del cerebro",
 });
 

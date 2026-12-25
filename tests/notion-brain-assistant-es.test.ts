@@ -196,7 +196,7 @@ function voicePage(skill: Skill, selection: (text: string) => string = (text) =>
   const all = skill.text.split("\n");
   const start = all.findIndex((line) => line.startsWith("## [s1]"));
   const [subject, chosen, highlights, commitments, ideas] = all.slice(start, start + 5) as [string, string, string, string, string];
-  const notice = /[«"]([^«"]*(?:para confirmar|to confirm)\.)[»"]/.exec(skill.text)![1]!;
+  const notice = /[«"]([^«"]*(?:a Listo|to confirm)\.)[»"]/.exec(skill.text)![1]!;
   return [
     notice, subject, selection(chosen), highlights, "[s1.i1] Local nuevo \"hablé con Marta del local nuevo\"",
     commitments, "[s1.i2] Enviar el contrato \"enviar el contrato firmado a Marta el lunes\"", ideas, "[s1.i3] Un local mayor \"buscar un local más grande para el año\"",

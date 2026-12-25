@@ -92,14 +92,14 @@ La página de Notion sobre los créditos: <the link>
 - "Setup needs the GitHub CLI (gh), signed in, to create your backup. Two steps:" →
 
 ```text
-Para crear tu copia de seguridad hace falta el CLI de GitHub (gh) con la sesión iniciada. Son dos pasos:
+Para crear tu copia de seguridad hace falta la CLI de GitHub (gh) con la sesión iniciada. Son dos pasos:
 1. Instálalo: brew install gh
 2. En tu terminal, ejecuta: gh auth login
    Cuando te pregunte, acepta que configure las credenciales de Git.
 Abre una ventana nueva de la terminal y di otra vez «configura mi cerebro».
 ```
 
-- "Setup needs the GitHub CLI (gh), signed in, to create your backup. One step:" → Para crear tu copia de seguridad hace falta el CLI de GitHub (gh) con la sesión iniciada. Es un solo paso:
+- "Setup needs the GitHub CLI (gh), signed in, to create your backup. One step:" → Para crear tu copia de seguridad hace falta la CLI de GitHub (gh) con la sesión iniciada. Es un solo paso:
 - "Then say" → Después, di otra vez «configura mi cerebro».
 - "Setup needs MarkItDown" →
 
@@ -166,7 +166,7 @@ Lo que queda después de esta pantalla:
 ```
 
 - "Backup: the private GitHub repository" → Copia de seguridad: el repositorio privado de GitHub que ya tienes
-- "Early access needs the GitHub CLI" → El acceso anticipado necesita el CLI de GitHub: con él funciona tu copia de seguridad.
+- "Early access needs the GitHub CLI" → El acceso anticipado necesita la CLI de GitHub: con ella funciona tu copia de seguridad.
 - "Early access needs MarkItDown" → El acceso anticipado necesita MarkItDown: con él las citas de tus documentos son exactas.
 - "Item 2 needs your email." → Falta tu correo en el punto 2.
 - "Your agent writes the minutes" → Tu agente escribe las notas de cada reunión que tenga transcripción; tú las revisas antes de marcarla como Listo.
@@ -241,7 +241,7 @@ In an English space the prompt is the English one, and so is its line, here and 
 Escribe las notas en esta página, debajo de la transcripción, y nada más.
 ```
 
-- "Notion AI replaced the transcript." → Notion AI ha sustituido la transcripción. Vuelve a ponerla en la página, encima de las notas: restaura una versión anterior desde el historial de versiones de Notion (••• arriba a la derecha) o pega otra vez el ejemplo. Conserva las notas. La próxima vez, ejecuta el prompt en el chat de Notion AI de la página y añade: Escribe las notas en esta página, debajo de la transcripción, y nada más.
+- "Notion AI replaced the transcript." → Notion AI ha reemplazado la transcripción. Vuelve a ponerla en la página, encima de las notas: restaura una versión anterior desde el historial de versiones de Notion (••• arriba a la derecha) o pega otra vez el ejemplo. Conserva las notas. La próxima vez, ejecuta el prompt en el chat de Notion AI de la página y añade: Escribe las notas en esta página, debajo de la transcripción, y nada más.
 - "no `Selection:` line" → falta la línea `Selección:` en el tema 2
 - "the quote in [s1.i2]" → la cita de [s1.i2] no está en el ejemplo
 
@@ -437,7 +437,7 @@ The setup report stays in English: it goes to the product's repository, which ot
 - "Not run: off-working-branch." → No se ejecutó: off-working-branch. El cerebro no está en su rama de trabajo; di «arregla mi copia de seguridad» en una sesión del cerebro.
 - "no backup is set up" → no hay ninguna copia de seguridad configurada
 - "the brain is not on its working branch" → el cerebro no está en su rama de trabajo
-- "your backup has changes" → tu copia de seguridad tiene cambios que no están aquí
+- "your backup has changes" → tu copia de seguridad tiene cambios que no están en tu equipo
 - "GitHub sign-in needed" → hay que iniciar sesión en GitHub
 - "GitHub can't be reached" → no se puede conectar con GitHub; revisa tu conexión
 - "the push failed" → no se pudo enviar la copia
@@ -461,7 +461,7 @@ The setup report stays in English: it goes to the product's repository, which ot
 
 ### Check 5: the push
 
-- "Your backup has changes this copy" → Tu copia de seguridad tiene cambios que no están aquí, hechos en otro equipo o en la web de GitHub. No los he mezclado: no se ha perdido nada en ninguno de los dos lados.
+- "Your backup has changes this copy" → Tu copia de seguridad tiene cambios que no están en tu equipo, hechos en otro equipo o en la web de GitHub. No los he mezclado: no se ha perdido nada en ninguno de los dos lados.
 
 ### The end
 

@@ -604,6 +604,11 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 **Changelog:** development only: the author's read of the Spanish is on record, and the Spanish Notion template's link is in the product.
 **Why a row:** `release.mjs` refuses a version while one of its rows isn't `done`, and it reads neither a `U-` row nor this release's section. A candidate isn't refused, so this one merges before it is cut: nothing merges between the candidate and the release.
 **Output:** (1) the author's answer on everything CC-702's list names, quoted with its date in this release's section, and each Spanish word they change, in its one place. (2) The link U-40 published, in `notion/TEMPLATE.md` as the row **Link in Spanish**, with the version and the `scripts/leak-allow.txt` entry, in one change. The author's read can start as soon as CC-702's list is there; it doesn't wait for U-40.
+**The read, first part (2026-12-25).** The author accepted the proposed wording of twelve doubtful rows, "all good", and CC-702 put each one everywhere it appears:
+  - row 5, the end of the minutes' notice: «Para confirmar, cambia su estado a Listo.»; row 9, withheld: «Oculto»; row 11, restricted text: «el texto que excluiste»;
+  - row 13: «no se pudo enviar la copia»; row 14: «en tu equipo»; row 15: «la CLI»; row 16: «la revisión de secretos»; row 17: «recuérdamelo»; row 18, facts: «datos»; row 19: «en tu equipo»; row 20, superseded and replaced: «reemplazar»; row 21: «deducido por la IA».
+
+  **Still open:** the other 23 rows marked «?», and the full read. This answer doesn't cover the whole list, so it isn't the quote the release waits for.
 **Acceptance:**
 - [ ] This release's section quotes the author's answer, with its date, and says that it covers the whole list: `words.ts`, setup's screens, the program's messages, the two guides and CC-706's word groups.
 - [ ] Each change the author asked for is in the product, or the quote says there was none. English texts are unchanged.

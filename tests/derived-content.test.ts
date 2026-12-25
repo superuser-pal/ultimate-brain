@@ -251,7 +251,7 @@ test("notices, marks and the digest's line on a Notion page are in the space's l
   };
   const expected = {
     en: [/, withheld: /, /^Withheld: this report rests on/, /Withheld: this view rests on a note/, /\(AI inference\)/, / 3 words\*/],
-    es: [/, retenido: /, /^Retenido: este reporte se basa/, /Retenida: esta vista se basa en una nota/, /\(inferencia de IA\)/, / 3 palabras\*/],
+    es: [/, oculto: /, /^Oculto: este reporte se basa/, /Oculta: esta vista se basa en una nota/, /\(deducido por la IA\)/, / 3 palabras\*/],
   };
   for (const [replies, space] of [["es", "en"], ["en", "es"]] as const) {
     await speak(replies, space);
@@ -262,7 +262,7 @@ test("notices, marks and the digest's line on a Notion page are in the space's l
   await writeFile(local, (await readFile(local, "utf8")).replace("lifecycle: ", "reach: local\nlifecycle: "));
   const onNotion = join(dir, freshPath);
   await writeFile(onNotion, (await readFile(onNotion, "utf8")).replace("view_kind: ", "notion: e1000000-0000-4000-8000-000000000001\nview_kind: "));
-  for (const [replies, space, notice] of [["es", "en", /^Withheld: this report is out of date/], ["en", "es", /^Retenido: este reporte no está al día/]] as const) {
+  for (const [replies, space, notice] of [["es", "en", /^Withheld: this report is out of date/], ["en", "es", /^Oculto: este reporte no está al día/]] as const) {
     await speak(replies, space);
     assert.match(String((await item(fresh)).body), notice, `a report on a local note, Notion in ${space}`);
   }

@@ -63,9 +63,9 @@ export const proposalPrintedTexts = texts({
     NO_CHANGE: "no cambia nada",
     SOURCE_EXCLUDED: "se basa en contenido que excluiste del cerebro",
   },
-  held_title: "retenida: se basa en contenido que excluiste del cerebro",
+  held_title: "oculta: se basa en contenido que excluiste del cerebro",
   none_waiting: "No hay nada que espere tu decisión.\n",
-  held: (n) => `${n === 1 ? "1 retenida: se basa" : `${n} retenidas: se basan`} en contenido que excluiste del cerebro\n`,
+  held: (n) => `${n === 1 ? "1 oculta: se basa" : `${n} ocultas: se basan`} en contenido que excluiste del cerebro\n`,
   none: "No hay propuestas.\n",
   nothing_to_settle: "No hay nada que registrar.\n",
 });
@@ -415,7 +415,7 @@ export const findingsTexts = texts({
   proposal: {
     excluded_value: "un valor que excluiste",
     excluded_line: "una línea que excluiste",
-    held: "retenido: se basa en contenido que excluiste del cerebro",
+    held: "oculto: se basa en contenido que excluiste del cerebro",
     the_page: "la página",
     from: (lead, name, subject, counts) => `${lead === "From" ? "De" : lead} ${name}${subject}: ${counts}`,
     counts: (changes, notes, links) => joined(counted([[changes, "cambio", "cambios"], [notes, "nota nueva", "notas nuevas"], [links, "enlace", "enlaces"]]), " y "),

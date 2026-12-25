@@ -149,12 +149,12 @@
         },
         {
           "path": "references/es/everyday-guide.md",
-          "sha256": "77c0ff956e5aa0a2107480c3c51366b8117b612644804db12e467733d034e848",
-          "bytes": 35177
+          "sha256": "0d479d6e01ce3719921fb00e7753ebdfa3e37a8ad4b34f655e9c56c808a162f1",
+          "bytes": 35179
         },
         {
           "path": "references/es/guide.md",
-          "sha256": "27f1ef9f4a0e456ceb5749b144d495f7670a832abb390ee4b103c1685d4e48db",
+          "sha256": "9707989f5915f2956dfffa1f8a4eeec9451e03a06aeced16e881d16c7e34693a",
           "bytes": 143857
         },
         {
@@ -324,8 +324,8 @@
         },
         {
           "path": "references/words-es.md",
-          "sha256": "f3aacd1843e4a21fc80f3c5f8720374efb7f2041c9f4f4981e73af825d21b56f",
-          "bytes": 7112
+          "sha256": "36db9915ddda83b0bc878f731481c9389c407d5b02398ca96b92be13020da96f",
+          "bytes": 7374
         },
         {
           "path": "references/writing.md",
@@ -408,8 +408,8 @@
         },
         {
           "path": "references/es.md",
-          "sha256": "bc16a9b77953496b4161caf460feb6f8159872509abe1d211aca2e724aa531d3",
-          "bytes": 27824
+          "sha256": "cd21cf9c28c3c1dd64dd5911993afd4a6ee10e79ae84a6d5e0dff7f24532d342",
+          "bytes": 27840
         },
         {
           "path": "references/first-value.md",

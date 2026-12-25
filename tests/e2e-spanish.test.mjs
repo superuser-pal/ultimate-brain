@@ -69,7 +69,7 @@ test("each answer passes as the skill says it, and fails on a wrong number, a mi
 });
 
 test("a language is told from the words of a sentence", () => {
-  for (const text of ["La copia está al día.", "Notion respondió.", "No hay copia de seguridad en este equipo."]) assert.deepEqual([inSpanish(text), inEnglish(text)], [true, false], text);
+  for (const text of ["La copia está al día.", "Notion respondió.", "No hay copia de seguridad en tu equipo."]) assert.deepEqual([inSpanish(text), inEnglish(text)], [true, false], text);
   for (const text of ["The backup is up to date.", "This brain has no backup yet.", "Nothing waited."]) assert.deepEqual([inSpanish(text), inEnglish(text)], [false, true], text);
 });
 

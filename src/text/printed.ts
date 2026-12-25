@@ -35,7 +35,7 @@ export const printedTexts = texts({
     questions: (n, written, changed) => `${numbered(n, "pregunta", "preguntas")} de prueba del ${written}${changed === 0 ? "" : `; ${changed} ya no ${changed === 1 ? "tiene" : "tienen"} su nota`}.\n`,
   },
   query: {
-    read: (read, withheld) => `${numbered(read, "nota leída", "notas leídas")}, ${numbered(withheld, "retenida", "retenidas")}.\n`,
+    read: (read, withheld) => `${numbered(read, "nota leída", "notas leídas")}, ${numbered(withheld, "oculta", "ocultas")}.\n`,
     candidates: (n) => `${numbered(n, "nota candidata", "notas candidatas")}.\n`,
   },
   recall: {

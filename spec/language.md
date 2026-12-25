@@ -99,7 +99,7 @@ Every word that the program or a skill reads back is in `src/text/words.ts` and 
 - **A mistake in `SELECTION` shares private text.** Its reader stops on a line that is near one of the words in either language, as it does for English.
 - **Within a group, no spelling belongs to two words.**
 - **A short word is read only in its place.** `File`, `Dropped`, `Altered`, `For`, `Answer`, `Note` and their Spanish are ordinary words. The reader takes one only at the start of its line (after `- ` in `test-questions.md`), with the mark that follows it (`: `), in the field or file that the brain writes. `Done by the brain` needs its comma, `Repo tasks` its ` · `, and `Split into` is the whole heading.
-- **`Listo` is a status only in the row's own property.** The minutes' notice says it in a sentence («Márcala como Listo para confirmar»), so no word here is `Listo` alone, and no reader takes a status from a page's text.
+- **`Listo` is a status only in the row's own property.** The minutes' notice says it in a sentence («Para confirmar, cambia su estado a Listo»), so no word here is `Listo` alone, and no reader takes a status from a page's text.
 
 ## 5. Dates
 

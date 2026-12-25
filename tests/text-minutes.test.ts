@@ -402,6 +402,9 @@ const NOTICES: Readonly<Record<string, string>> = {
   "in bold": SELECTION.notice.es.replace("Solo la reunión", "**Solo la reunión**"),
   "edited: excepto, Márcalo, Ready": "Se incluyen todos los temas excepto los marcados como «Solo la reunión». Márcalo como Ready para confirmar.",
   "edited: no accents": "Se incluyen todos los temas salvo los marcados como solo la reunion. Marcala como listo para confirmar",
+  "edited: the end in bold, no comma": "Se incluyen todos los temas salvo los marcados como Solo la reunión. Para confirmar cambia el estado a **Listo**.",
+  "edited: the end wrapped, Ready": "> Se incluyen todos los temas salvo los marcados como Solo la reunión. Para confirmar, cambia su\n> estado a «Ready»",
+  "edited: the end as it was before": "Se incluyen todos los temas salvo los marcados como Solo la reunión. Márcala como Listo para confirmar.",
   "edited: a colon": "Se incluyen todos los temas salvo los marcados como: Solo la reunión. Ponla en Listo para confirmar.",
   "edited: the first sentence alone": "Se incluyen todos los temas salvo los marcados como Solo la reunión.",
   "edited: the end rewritten": "Se incluyen todos los temas salvo los marcados como Solo la reunión. Cuando termines, avísame.",
@@ -430,7 +433,7 @@ test("a real «Solo la reunión» beside the notice still keeps its subject out"
 
 test("a notice edited to name a subject stops the input", () => {
   for (const notice of [
-    "Se incluyen todos los temas salvo Presupuesto, marcado como Solo la reunión. Márcala como Listo para confirmar.",
+    "Se incluyen todos los temas salvo Presupuesto, marcado como Solo la reunión. Para confirmar, cambia su estado a Listo.",
     "Se incluyen todos los temas salvo los marcados como Solo la reunión: Presupuesto.",
     "Se incluyen todos los temas salvo los marcados como Solo la reunión y Presupuesto.",
   ]) assert.equal(planOf(`${notice}\n\n${inline("- [s2.i1] La cifra “cifra secreta”")}`).ok, false, notice);
