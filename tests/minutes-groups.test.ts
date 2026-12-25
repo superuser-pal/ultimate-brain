@@ -3,8 +3,9 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { parseSummary, planExtract } from "../src/lib/selection.ts";
+import { planExtract } from "../src/lib/selection.ts";
 import { brain, fixtureCopy } from "./helpers.ts";
+import { parseSummaryAndItsSpanishTwin as parseSummary } from "./spanish-minutes.ts";
 
 const TRANSCRIPT = [
   "Alice opened the meeting and welcomed everyone.",

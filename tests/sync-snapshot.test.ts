@@ -297,6 +297,18 @@ test("a named query is finished only with its pages 1 to n, each but the last wi
   assert.match(problemsOf(unexpected), /INCOMPLETE_READ: the query of the domains database/, "expected or not");
 });
 
+test("a query whose page_size got smaller part way is finished with its replies numbered on, whatever each holds (CC-685)", async (context) => {
+  const { dir } = await setup(context);
+  const folder = await emptyReplies(dir, join(dir, "..", "smaller"), NOW, ["people"]);
+  const rows = Array.from({ length: 4 }, (_, index) => page(DB.people, `c100000${index}-0000-4000-8000-000000000009`, { Name: title(`Person ${index}`) }));
+  await save(folder, reply(rows.slice(0, 2), true), "people.1.json");
+  await save(folder, reply(rows.slice(2, 3), true), "people.2.json");
+  await save(folder, reply(rows.slice(3), false), "people.3.json");
+  const { run, read } = await snapshot(dir, [folder], false);
+  assert.equal(run.code, 0, JSON.stringify(run.json.error));
+  assert.deepEqual((await read()).rows.map((row: { page_id: string }) => row.page_id).sort(), rows.map((row) => row.id));
+});
+
 test("a ready query and a connected database's reply are never the read of a database of the space (cli §5.14)", async (context) => {
   const { dir } = await setup(context);
   const inputs = async (except: string[], name: string, value: unknown) => {

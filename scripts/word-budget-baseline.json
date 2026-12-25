@@ -4,27 +4,27 @@
     {
       "operation": "set up the brain the first time, or continue setup (\"set up my brain\"): settings, Notion, your work, the first check",
       "skill": "brain-setup",
-      "words": 2529
+      "words": 2526
     },
     {
       "operation": "connect the brain to Notion, or turn a module on or off",
       "skill": "brain-connect-notion",
-      "words": 3352
+      "words": 3503
     },
     {
       "operation": "catch up: do everything that's waiting (decided reviews, reviewed meetings, the Inbox and its attachments, the ticks of a weekly row set Ready, the drop folder, linked repos, reports asked for), or undo a clean-up item (\"undo clean-up U2\")",
       "skill": "brain-catch-up",
-      "words": 3885
+      "words": 3924
     },
     {
       "operation": "ingest one input: reviewed minutes, a document, a web page, a pasted email or note, the Inbox, the drop folder, a linked repo",
       "skill": "brain-ingest",
-      "words": 4510
+      "words": 4507
     },
     {
       "operation": "turn open questions that are really to-dos into tasks, or drop them (once, after a yes for each, 0071)",
       "skill": "brain-ingest",
-      "words": 4510
+      "words": 4507
     },
     {
       "operation": "decide what the brain is waiting for (proposals, questions), in the session, and apply the answers",
@@ -34,7 +34,7 @@
     {
       "operation": "pull Notion edits and new rows, republish notes",
       "skill": "brain-sync",
-      "words": 2598
+      "words": 2643
     },
     {
       "operation": "answer a question from the brain, write a report on a subject, or \"make my context pack\"",
@@ -74,7 +74,7 @@
     {
       "operation": "review the week: your week, at most five actions and the clean-up, ticked in the week's Inbox row (\"weekly review\"); the rest that waited, the notes that still say a corrected value, or its schedule",
       "skill": "brain-weekly-review",
-      "words": 3923
+      "words": 3986
     },
     {
       "operation": "learn how the system works (\"how do I…\", \"why didn't…\"), or \"report this problem\"",
@@ -89,7 +89,7 @@
     {
       "operation": "change how the brain talks to them (\"talk to me more simply\", \"shorter answers\", \"go back to normal\")",
       "skill": "brain-setup",
-      "words": 2529
+      "words": 2526
     }
   ]
 }

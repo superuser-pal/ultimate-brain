@@ -9,6 +9,9 @@ import { modulesOf } from "./modules.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { PASSAGE_REF } from "./selection.ts";
 import { addDays, isoWeek, type WeeklyState } from "./weekly-state.ts";
+import { dayMonth } from "../text/dates.ts";
+import { weeklyTexts } from "../text/weekly.ts";
+import { said, WEEKLY } from "../text/words.ts";
 
 const LOOSE_DAYS = 7;
 const GOAL_DAYS = 21;
@@ -59,7 +62,7 @@ export function expectationKey(task: string, due: string): string {
   return `expectation:notion:${task}:${due}`;
 }
 
-export const expectationQuestion = (event: string, due: string, check: string): string => `Did this happen by ${due}? ${event} · check: ${check} (yes / no / not yet)`;
+export const expectationQuestion = (event: string, due: string, check: string): string => weeklyTexts().addition.expectation(event, due, check);
 
 function looseEnds(input: AdditionsInput): LooseEnd[] {
   if (input.snapshot.notion !== "live") return [];
@@ -239,39 +242,38 @@ export function hasAdditions(additions: Additions, previousGoal: string | null =
     || (p !== null && ((p.goal !== null && p.goal.id !== previousGoal) || p.no_open_work.length > 0));
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-export const shortDate = (date: string): string => `${Number(date.slice(8, 10))} ${MONTHS[Number(date.slice(5, 7)) - 1]}`;
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const link = (title: string, path: string) => `[${title}](${posix.relative("reports", path)})`;
 const named = <T>(items: readonly T[], show: (item: T) => string): string => {
   const shown = items.slice(0, UPKEEP_NAMED).map(show).join(", ");
-  return items.length > UPKEEP_NAMED ? `${shown} and ${items.length - UPKEEP_NAMED} more` : shown;
+  return items.length > UPKEEP_NAMED ? weeklyTexts().addition.and_more(shown, items.length - UPKEEP_NAMED) : shown;
 };
 
 export interface Block { heading: string; lines: string[] }
 
-export function additionBlocks(additions: Additions): Block[] {
+export function additionBlocks(additions: Additions, statusName: (status: "New" | "Ready") => string = (status) => status): Block[] {
+  const say = weeklyTexts().addition;
+  const bold = (word: keyof typeof WEEKLY) => `**${said(WEEKLY[word])}**`;
   const blocks: Block[] = [];
   const loose = additions.loose_ends.slice(0, 3).map((entry) => entry.kind === "inbox"
-    ? `- ${plural(entry.count, "Inbox capture", "Inbox captures")} still New since ${shortDate(entry.oldest)}.`
-    : `- ${plural(entry.count, "meeting", "meetings")} with no Area still waiting for Ready since ${shortDate(entry.oldest)}.`);
-  if (loose.length > 0) blocks.push({ heading: "**Loose ends**", lines: loose });
+    ? say.captures(entry.count, dayMonth(entry.oldest), statusName("New"))
+    : say.meetings(entry.count, dayMonth(entry.oldest), statusName("Ready")));
+  if (loose.length > 0) blocks.push({ heading: bold("loose_ends"), lines: loose });
   const p = additions.planning;
   if (p !== null && p.goal !== null) {
     const last = p.goal.last!;
-    const what = last.what === "goal" ? "the goal itself" : `${last.what} ${last.title}`;
-    blocks.push({ heading: "", lines: [`**Goal with no movement:** ${link(p.goal.title, p.goal.path)}: last moved ${shortDate(last.date)} (${what}).`] });
+    const what = last.what === "goal" ? say.goal_itself : say.moved_by(last.what, last.title);
+    blocks.push({ heading: "", lines: [say.goal(link(p.goal.title, p.goal.path), dayMonth(last.date), what)] });
   }
-  if (p !== null && p.no_open_work.length > 0) blocks.push({ heading: "", lines: [`**Goals with no open work:** ${p.no_open_work.map((goal) => link(goal.title, goal.path)).join(", ")}.`] });
-  const shown = additions.databases.slice(0, DATABASE_LINES).map((notice) => `- ${notice.title}: ${notice.kind === "unknown" ? "not known to the brain: connect or ignore?" : "outside an Area"}`);
-  if (shown.length > 0) blocks.push({ heading: "**Databases in your space**", lines: [...shown, ...(additions.databases.length > DATABASE_LINES ? [`- ${additions.databases.length - DATABASE_LINES} more: ask in Claude Code or Codex.`] : [])] });
+  if (p !== null && p.no_open_work.length > 0) blocks.push({ heading: "", lines: [say.no_work(p.no_open_work.map((goal) => link(goal.title, goal.path)).join(", "))] });
+  const shown = additions.databases.slice(0, DATABASE_LINES).map((notice) => say.database(notice.title, notice.kind === "unknown"));
+  if (shown.length > 0) blocks.push({ heading: bold("databases_in_your_space"), lines: [...shown, ...(additions.databases.length > DATABASE_LINES ? [say.more_databases(additions.databases.length - DATABASE_LINES)] : [])] });
   const u = additions.upkeep;
   const upkeepLines = [
-    ...(u.expiring.length === 0 ? [] : [`- ${plural(u.expiring.length, "fact expires", "facts expire")} by ${shortDate(u.expiring.at(-1)!.expires)}: ${named(u.expiring, (entry) => `${link(entry.title, entry.path)} ${entry.field.replaceAll("_", " ")} (${shortDate(entry.expires)})`)}.`]),
-    ...(u.replaced.length === 0 ? [] : [`- ${plural(new Set(u.replaced.map((entry) => entry.note)).size, "note cites", "notes cite")} an earlier source version: ${named([...new Map(u.replaced.map((entry) => [entry.note, entry])).values()], (entry) => link(entry.title, entry.path))}.`]),
-    ...(u.long.length === 0 ? [] : [`- ${plural(u.long.length, "note is", "notes are")} long: ${named(u.long, (entry) => link(entry.title, entry.path))}.`]),
+    ...(u.expiring.length === 0 ? [] : [say.expiring(u.expiring.length, dayMonth(u.expiring.at(-1)!.expires), named(u.expiring, (entry) => `${link(entry.title, entry.path)} ${entry.field.replaceAll("_", " ")} (${dayMonth(entry.expires)})`))]),
+    ...(u.replaced.length === 0 ? [] : [say.replaced(new Set(u.replaced.map((entry) => entry.note)).size, named([...new Map(u.replaced.map((entry) => [entry.note, entry])).values()], (entry) => link(entry.title, entry.path)))]),
+    ...(u.long.length === 0 ? [] : [say.long(u.long.length, named(u.long, (entry) => link(entry.title, entry.path)))]),
   ];
-  if (upkeepLines.length > 0) blocks.push({ heading: "**Knowledge upkeep**", lines: upkeepLines });
-  if ((additions.memories ?? 0) > 0) blocks.push({ heading: "", lines: [`**Memories to review:** ${additions.memories}. Say “review my memories” in Claude Code or Codex.`] });
+  if (upkeepLines.length > 0) blocks.push({ heading: bold("knowledge_upkeep"), lines: upkeepLines });
+  if ((additions.memories ?? 0) > 0) blocks.push({ heading: "", lines: [say.memories(additions.memories!)] });
   return blocks;
 }

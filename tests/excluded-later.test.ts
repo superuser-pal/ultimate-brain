@@ -269,6 +269,24 @@ test("the weekly row and its Show the change leave an excluded value, title and 
   assert.equal(third(body), third(before), "an item the exclusion doesn't touch stays as it was");
 });
 
+for (const [written, replies, heading, held, show] of [
+  ["es", "en", "Limpieza", "retenido: se basa en contenido que excluiste del cerebro", "Ver el cambio"],
+  ["en", "es", "Clean-up", "held: it rests on content you excluded from the brain", "Show the change"],
+] as const) test(`a held item of a row written in ${written} is named in the row's language with the replies in ${replies}`, async (context) => {
+  const { dir, exclude } = await rowWorld(context, "2026-W50", "2026-12-07");
+  const report = join(dir, "reports/2026-12-07-weekly-review.md");
+  await writeFile(report, (await readFile(report, "utf8")).replace("## Clean-up", `## ${heading}`));
+  await configure(dir, (config) => { config.settings = { ...config.settings, language: replies }; });
+  await exclude();
+  const out = await brain(["sync", "render", "--preview", "--ids", REPORT_ID, "--brain", dir, "--now", NOW, "--json"]);
+  assert.equal(out.code, 0, out.stdout);
+  const body: string = out.json.data.items[0].body;
+  assert.doesNotMatch(body, HIDDEN);
+  const item = body.slice(body.indexOf("- [ ] C2"), body.indexOf("- [ ] C3"));
+  assert.ok(item.startsWith(`- [ ] C2 · ${held}\n`), item);
+  assert.ok(item.includes(`<summary>${show}</summary>\n\t\t${held}\n`), item);
+});
+
 test("the next weekly plan, selection and report carry the item without the excluded text, and leave a held one to the session", async (context) => {
   const { dir, exclude, ids } = await rowWorld(context, "2026-W49", "2026-11-30");
   await exclude();

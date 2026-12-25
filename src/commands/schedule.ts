@@ -29,10 +29,10 @@ import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { LOOKBACK_DAYS, pauseNow, type Pause } from "../lib/slots.ts";
 import { formatTimestamp } from "../lib/time.ts";
 import { weeklySettings } from "../lib/weekly-state.ts";
+import { staysEnglish } from "../text/language.ts";
+import { jobTexts, scheduleTexts, signInTexts } from "../text/schedule.ts";
 
 const SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
-const NOT_SET = 'The schedule isn\'t in the brain yet: say "schedule my brain" to choose its times.';
-const NO_CEILING = "Codex has no spend ceiling for a run: the weekly review stops at its own time and judgment budget (settings.weekly).";
 const PER_JOB = (root: string) => JOB_NAMES.map((job) => labelFor(root, job));
 
 export const scheduleInstallCommand: Command = {
@@ -54,7 +54,7 @@ export const scheduleInstallCommand: Command = {
       if (["at", "model", "job-model", "agent", "days", "max-budget-usd"].some((option) => args.options[option] !== undefined)) {
         throw new BrainError("USAGE", "brain schedule install with no job installs the schedule kept in the brain and takes only --dry-run");
       }
-      if (current === null) throw new BrainError("SCHEDULE_NOT_SET", NOT_SET);
+      if (current === null) throw new BrainError("SCHEDULE_NOT_SET", scheduleTexts().not_set);
       const withSlot = JOB_NAMES.filter((job) => isSlot(slotOf(current, job)));
       const warnings: Warning[] = [];
       const entry = withSlot.length === 0 ? null : await plan(context, withSlot, current.agent, warnings);
@@ -69,7 +69,7 @@ export const scheduleInstallCommand: Command = {
       return {
         data: { installed: objects, removed, setting: current },
         warnings: dedupe(warnings),
-        human: `${objects.map((item) => describe(item, dryRun)).join("")}${removed.map((label) => `${dryRun ? "Would remove" : "Removed"} ${label}\n`).join("")}` || "nothing to install\n",
+        human: `${objects.map((item) => describe(item, dryRun)).join("")}${removed.map((label) => scheduleTexts().removed(dryRun, label)).join("")}` || scheduleTexts().nothing_to_install,
       };
     }
 
@@ -146,7 +146,7 @@ export const scheduleListCommand: Command = {
   async run(context) {
     const setting = scheduleSetting(context.brain!.config);
     const scheduler = schedulerFor(context, context.brain!.root);
-    if (scheduler.platform === "other") return { data: { setting, schedules: [] }, warnings: [notManaged()], human: "cron lines are yours: crontab -l\n" };
+    if (scheduler.platform === "other") return { data: { setting, schedules: [] }, warnings: [notManaged()], human: scheduleTexts().cron_list };
     const schedules = (await scheduler.list())
       .map(({ label, path, entry }) => isRunDue(entry)
         ? { job: entry.job, label, path, every: entry.every, agent: entry.agent, matches: entryMatches(entry, setting) }
@@ -155,8 +155,8 @@ export const scheduleListCommand: Command = {
     return {
       data: { setting, schedules },
       human: schedules.map((item) => ("every" in item
-        ? `run-due every ${item.every} minutes (${item.agent})`
-        : `${item.job} at ${item.times.join(", ")}${item.days === null ? "" : ` on ${item.days.join(", ")}`} (${item.agent} ${item.model}), an old entry`) + `${item.matches === false ? ", not as the brain records it" : ""}\n`).join("") || "nothing scheduled on this computer\n",
+        ? scheduleTexts().entry(item.every!, item.job, [], null, item.agent, "", item.matches)
+        : scheduleTexts().entry(null, item.job, item.times, item.days, item.agent, item.model, item.matches))).join("") || scheduleTexts().nothing_here,
     };
   },
 };
@@ -185,7 +185,7 @@ export const scheduleRemoveCommand: Command = {
       return {
         data: { removed, setting, token_removed: token.removed },
         warnings: scheduler.platform === "other" ? [notManaged()] : [],
-        human: `${removed.length === 0 ? "nothing scheduled on this computer\n" : removed.map((label) => `Removed ${label}\n`).join("")}${token.removed === "refused" ? "The saved sign-in couldn't be removed: run brain schedule token remove in a terminal.\n" : ""}`,
+        human: scheduleTexts().removed_here(removed, token.removed === "refused"),
       };
     }
 
@@ -204,7 +204,7 @@ export const scheduleRemoveCommand: Command = {
     return {
       data: { job, label, path: old.removed ? old.path : one.path, removed: old.removed || one.removed, setting: next },
       warnings: scheduler.platform === "other" ? [notManaged()] : [],
-      human: scheduler.platform === "other" ? "cron lines are yours: crontab -e\n" : `The ${job} slot is off${one.removed ? "; the schedule's entry is removed" : ""}.\n`,
+      human: scheduler.platform === "other" ? scheduleTexts().cron_edit : scheduleTexts().slot_off(job, one.removed),
     };
   },
 };
@@ -224,19 +224,20 @@ export const scheduleShowCommand: Command = {
     const object = typeof setting === "object" && setting !== null ? setting : null;
     const settings = isRecord(config.settings) ? config.settings : {};
     const unattended = isRecord(settings.unattended) ? settings.unattended : {};
+    const say = jobTexts();
     const values: Record<string, string> = {
       publish: settings.publish === "auto" ? "auto" : "ask",
       max_inputs: String(typeof unattended.max_inputs === "number" ? unattended.max_inputs : 10),
       catch_up_ceiling: object?.agent === "codex"
-        ? "none with Codex"
+        ? say.no_ceiling_codex
         : typeof unattended.max_usd === "number"
-          ? `Claude Code: ${unattended.max_usd} USD a run (--max-budget-usd)`
-          : "none (Claude Code can have one: --max-budget-usd)",
+          ? say.ceiling(unattended.max_usd)
+          : say.no_ceiling,
       weekly_ceiling: object?.agent === "codex"
-        ? "Codex: none, its time and judgment budget only"
+        ? say.weekly_codex
         : object?.agent === "claude"
-          ? `Claude Code: ${weeklySettings(config).max_usd} USD a run (--max-budget-usd)`
-          : `Claude Code: ${weeklySettings(config).max_usd} USD a run (--max-budget-usd); Codex: none, its time and judgment budget only`,
+          ? say.ceiling(weeklySettings(config).max_usd)
+          : say.weekly_either(weeklySettings(config).max_usd),
     };
     const jobs = JOB_NAMES.map((job) => {
       const slot = setting === "off" ? "off" : slotOf(setting, job);
@@ -248,7 +249,7 @@ export const scheduleShowCommand: Command = {
         slot: isSlot(slot) ? { at: slot.at, days: slot.days } : "off",
         when: fill(words.when), reads: fill(words.reads), writes: fill(words.writes), writes_elsewhere: fill(words.writes_elsewhere),
         never: fill(words.never), ceiling: fill(words.ceiling), off: fill(words.off),
-        write_list: [...list.folders, ...list.files, ...(list.agentsStructure ? ["AGENTS.md (its structure block)"] : []), ...list.brainJson.map(([top, keys]) => `brain.json ${top}[].${keys.join("|")}`)],
+        write_list: [...list.folders, ...list.files, ...(list.agentsStructure ? [staysEnglish("AGENTS.md (its structure block)")] : []), ...list.brainJson.map(([top, keys]) => staysEnglish(`brain.json ${top}[].${keys.join("|")}`))],
         model: object === null ? null : jobModel(object, job),
         own_model: ownModelOf(setting, job) !== null,
         cost: jobCost(job, object === null ? null : jobModel(object, job), runsPerMonth(isSlot(slot) ? slot : null)),
@@ -258,17 +259,17 @@ export const scheduleShowCommand: Command = {
     const paused = pauseNow(pausesOf(config), context.now);
     const human = [
       ...jobs.flatMap((item) => [
-        `${item.job === "catch-up" ? "Daily catch-up" : "Weekly review"}: ${item.when}`,
-        `  Reads: ${item.reads}`,
-        `  May write, in the brain: ${item.writes}`,
-        `  May write, elsewhere: ${item.writes_elsewhere}`,
-        `  Never: ${item.never}`,
-        `  Spending ceiling: ${item.ceiling}`,
-        ...(item.model === null ? [] : [`  Model: ${item.model}${item.own_model ? " (this job's own)" : ""}; cost: ${item.cost.per_run_usd === null ? "not measured yet" : `about ${item.cost.per_run_usd} USD a run${item.cost.per_month_usd === null ? "" : `, ${item.cost.per_month_usd} USD in 30 days`}`}`]),
-        `  To turn it off: ${item.off}`,
+        say.heading(item.job, item.when),
+        say.reads(item.reads),
+        say.writes(item.writes),
+        say.writes_elsewhere(item.writes_elsewhere),
+        say.never(item.never),
+        say.spending(item.ceiling),
+        ...(item.model === null ? [] : [say.model(item.model, item.own_model, item.cost.per_run_usd, item.cost.per_month_usd)]),
+        say.turn_off(item.off),
       ]),
-      ...(rules.length === 0 ? [] : ["These rules from My rules apply to every run:", ...rules.map((rule) => `  - ${rule}`)]),
-      ...(paused === null ? [] : [`Paused ${paused.until === null ? "until you resume" : `until ${paused.until}`}.`]),
+      ...(rules.length === 0 ? [] : [say.rules, ...rules.map((rule) => `  - ${rule}`)]),
+      ...(paused === null ? [] : [say.paused(paused.until)]),
     ];
     const plan = object?.token !== undefined ? "subscription" : "unknown";
     return { data: { jobs, rules, paused, plan }, human: `${human.join("\n")}\n` };
@@ -279,7 +280,7 @@ async function showRun(context: CommandContext, wanted: string) {
   if (wanted.trim() === "") throw new BrainError("USAGE", "--run takes last or a run id");
   const { changes, unreadable } = await runChanges(context.brain!.root, wanted, context.now);
   const warnings: Warning[] = unreadable
-    ? [{ code: "RUN_CHANGES_UNREADABLE", message: "Git couldn't be read, so what the run committed isn't known: this is not a run that changed nothing" }]
+    ? [{ code: "RUN_CHANGES_UNREADABLE", message: scheduleTexts().run_unreadable }]
     : [];
   return { data: changes, warnings, human: `${runChangesLines(changes).join("\n")}\n` };
 }
@@ -311,7 +312,7 @@ export const schedulePauseCommand: Command = {
     validate(context.brain!.config, next);
     await writeConfig(context.brain!.root, withSchedule(context.brain!.config, next));
     const paused = pauseNow(pauses, context.now);
-    return { data: { pauses, paused }, human: `Scheduled runs are paused ${until === null ? "until you resume them" : `until ${untilOption}`}.\n` };
+    return { data: { pauses, paused }, human: scheduleTexts().paused(until === null ? null : untilOption!) };
   },
 };
 
@@ -334,7 +335,7 @@ export const scheduleResumeCommand: Command = {
       validate(context.brain!.config, next);
       await writeConfig(context.brain!.root, withSchedule(context.brain!.config, next));
     }
-    return { data: { pauses, paused: null, resumed }, human: resumed ? "Scheduled runs are on again.\n" : "Scheduled runs weren't paused.\n" };
+    return { data: { pauses, paused: null, resumed }, human: resumed ? scheduleTexts().resumed : scheduleTexts().not_paused };
   },
 };
 
@@ -349,16 +350,12 @@ export const scheduleDismissCommand: Command = {
     const job = readJob(context.args.positionals[0]);
     const dismissed = formatTimestamp(context.now);
     await updateRunLog(context.brain!.root, job, (log) => ({ ...log, dismissed_to: dismissed }));
-    return { data: { job, dismissed_to: dismissed }, human: `Skipped the ${job}'s missed runs.\n` };
+    return { data: { job, dismissed_to: dismissed }, human: scheduleTexts().dismissed(job) };
   },
 };
 
-const WHY_NOT_A_TOKEN: Record<TokenProblem, string> = {
-  empty: "nothing was pasted",
-  characters: "it has spaces or characters a token never has",
-  "api-key": "it is an API key, which is something else",
-  "too-short": "it is too short. Your computer's password isn't what is asked for",
-};
+const notAToken = (problem: TokenProblem, copyLeft: string | null) => new BrainError("INPUT_INVALID", signInTexts().not_a_token(signInTexts().why_not[problem], copyLeft), { reason: problem });
+const notSaved = (error: unknown) => new BrainError("SECRET_STORE_UNAVAILABLE", error instanceof SignInUnconfirmed ? error.message : signInTexts().not_saved(error instanceof Error ? error.message : String(error)));
 
 export const scheduleTokenSetCommand: Command = {
   name: "schedule token set",
@@ -372,23 +369,23 @@ export const scheduleTokenSetCommand: Command = {
     const object = requireObject(context);
     if (object.agent !== "claude") throw new BrainError("USAGE", "The token is for scheduled Claude Code runs; with Codex, run codex login");
     const store = storeOf(context);
-    if (!store.available) throw new BrainError("SECRET_STORE_UNAVAILABLE", "This system has no secure store the brain uses (the Keychain on macOS, the Credential Manager on Windows): scheduled runs use your agent's own sign-in");
+    if (!store.available) throw new BrainError("SECRET_STORE_UNAVAILABLE", signInTexts().no_store);
     const terminal = context.environment.terminal ?? (process.stdin.isTTY === true && process.stdout.isTTY === true);
-    if (!terminal) throw new BrainError("NOT_A_TERMINAL", "Run brain schedule token set in a terminal of your own, not through an agent: you paste the token there, and it never passes through the session");
+    if (!terminal) throw new BrainError("NOT_A_TERMINAL", signInTexts().token_in_terminal);
     let pasted: PromptResult;
     try {
       pasted = await store.prompt(tokenItem(root));
     } catch (error) {
-      throw new BrainError("SECRET_STORE_UNAVAILABLE", error instanceof SignInUnconfirmed ? error.message : `The token wasn't saved: ${error instanceof Error ? error.message : String(error)}`);
+      throw notSaved(error);
     }
     const copyLeft = pasted.copyLeft === null ? null : copyLeftMessage(pasted.copyLeft);
     if (pasted.problem !== null) {
-      throw new BrainError("INPUT_INVALID", `That isn't a Claude Code sign-in token: ${WHY_NOT_A_TOKEN[pasted.problem as TokenProblem]}. Nothing was saved, and a sign-in you saved before is still the one in use. Run claude setup-token, copy all of the token it prints, then run brain schedule token set again${copyLeft === null ? "" : `. ${copyLeft}`}`, { reason: pasted.problem });
+      throw notAToken(pasted.problem as TokenProblem, copyLeft);
     }
     const next = orderObject({ ...object, token: TOKEN_NAME });
     validate(context.brain!.config, next);
     await writeConfig(root, withSchedule(context.brain!.config, next));
-    return { data: { name: TOKEN_NAME, state: "saved", setting: next }, warnings: copyLeft === null ? [] : [{ code: "SIGN_IN_COPY_LEFT", message: copyLeft }], human: "Saved. Scheduled Claude Code runs on this computer now sign in with it.\n" };
+    return { data: { name: TOKEN_NAME, state: "saved", setting: next }, warnings: copyLeft === null ? [] : [{ code: "SIGN_IN_COPY_LEFT", message: copyLeft }], human: signInTexts().saved };
   },
 };
 
@@ -402,7 +399,7 @@ export const scheduleTokenRemoveCommand: Command = {
   async run(context) {
     const root = context.brain!.root;
     const result = await storeOf(context).remove(tokenItem(root));
-    if (result.removed === "refused") throw new BrainError("SECRET_STORE_UNAVAILABLE", `The secure store refused to delete the token: ${result.message}`);
+    if (result.removed === "refused") throw new BrainError("SECRET_STORE_UNAVAILABLE", signInTexts().not_deleted(result.message));
     const setting = scheduleSetting(context.brain!.config);
     if (typeof setting === "object" && setting !== null && setting.token !== undefined) {
       const next = orderObject({ ...setting });
@@ -410,14 +407,10 @@ export const scheduleTokenRemoveCommand: Command = {
       validate(context.brain!.config, next);
       await writeConfig(root, withSchedule(context.brain!.config, next));
     }
-    return { data: { name: TOKEN_NAME, removed: result.removed }, human: result.removed ? "Removed the saved token.\n" : "No token was saved on this computer.\n" };
+    return { data: { name: TOKEN_NAME, removed: result.removed }, human: result.removed ? signInTexts().removed : signInTexts().none_saved };
   },
 };
 
-const SIGN_IN_INTRO = (store: string) => `This signs your scheduled runs in to Claude Code for a year. Your browser opens: approve access there. There is nothing to copy: the brain keeps the token in the ${store} on this computer.\n`;
-const NOT_READ = "The token couldn't be read from what claude setup-token printed. Copy the token it printed above, then paste it here.\n";
-const NOT_WHOLE = "The token claude setup-token printed couldn't be read whole, so nothing was saved and it is hidden above. In another terminal, run claude setup-token, copy all of the token it prints, then paste it here.\n";
-const NOT_FINISHED = "claude setup-token didn't finish, so nothing was saved. A sign-in you saved before is still the one in use. Run brain schedule sign-in again when you are ready.";
 const FLUSH_MS = 300;
 
 export const scheduleSignInCommand: Command = {
@@ -432,15 +425,15 @@ export const scheduleSignInCommand: Command = {
     const object = requireObject(context);
     if (object.agent !== "claude") throw new BrainError("USAGE", "The sign-in is for scheduled Claude Code runs; with Codex, run codex login");
     const store = storeOf(context);
-    if (!store.available) throw new BrainError("SECRET_STORE_UNAVAILABLE", "This system has no secure store the brain uses (the Keychain on macOS, the Credential Manager on Windows): scheduled runs use your agent's own sign-in");
+    if (!store.available) throw new BrainError("SECRET_STORE_UNAVAILABLE", signInTexts().no_store);
     const terminal = context.environment.terminal ?? (process.stdin.isTTY === true && process.stdout.isTTY === true);
-    if (!terminal) throw new BrainError("NOT_A_TERMINAL", "Run brain schedule sign-in in a terminal of your own, not through an agent: the token never passes through the session");
+    if (!terminal) throw new BrainError("NOT_A_TERMINAL", signInTexts().sign_in_in_terminal);
     const env = envOf(context);
     const platform = platformOf(env);
     const claude = await which(agentNames("claude", platform === "win32"), env.PATH);
-    if (claude === null) throw new BrainError("AGENT_NOT_FOUND", "No claude on PATH: install Claude Code, then run brain schedule sign-in again");
+    if (claude === null) throw new BrainError("AGENT_NOT_FOUND", signInTexts().no_claude);
     const screen = context.environment.terminalOutput ?? process.stderr;
-    screen.write(SIGN_IN_INTRO(platform === "win32" ? "Credential Manager" : "Keychain"));
+    screen.write(signInTexts().intro(signInTexts().stores[platform === "win32" ? "manager" : "keychain"]));
 
     const output = new SetupTokenOutput();
     const errors = new SetupTokenOutput();
@@ -460,18 +453,18 @@ export const scheduleSignInCommand: Command = {
       if (timer !== null) clearTimeout(timer);
       flush();
     }
-    if (code !== 0) throw new BrainError("SIGN_IN_NOT_FINISHED", NOT_FINISHED);
+    if (code !== 0) throw new BrainError("SIGN_IN_NOT_FINISHED", signInTexts().not_finished);
 
     const item = tokenItem(root);
     let token = output.token() ?? errors.token();
     if (token === null || store.save === undefined) {
-      screen.write(output.hid() || errors.hid() ? NOT_WHOLE : NOT_READ);
+      screen.write(output.hid() || errors.hid() ? signInTexts().not_whole : signInTexts().not_read);
       return savedFromPaste(context, object, store, "pasted");
     }
     try {
       await store.save(item, token);
     } catch (error) {
-      throw new BrainError("SECRET_STORE_UNAVAILABLE", error instanceof SignInUnconfirmed ? error.message : `The token wasn't saved: ${error instanceof Error ? error.message : String(error)}. A sign-in you saved before is still the one in use`);
+      throw new BrainError("SECRET_STORE_UNAVAILABLE", error instanceof SignInUnconfirmed ? error.message : signInTexts().not_saved_kept(error instanceof Error ? error.message : String(error)));
     } finally {
       token = null;
     }
@@ -484,11 +477,11 @@ async function savedFromPaste(context: CommandContext, object: ScheduleObject, s
   try {
     pasted = await store.prompt(tokenItem(context.brain!.root));
   } catch (error) {
-    throw new BrainError("SECRET_STORE_UNAVAILABLE", error instanceof SignInUnconfirmed ? error.message : `The token wasn't saved: ${error instanceof Error ? error.message : String(error)}`);
+    throw notSaved(error);
   }
   const copyLeft = pasted.copyLeft === null ? null : copyLeftMessage(pasted.copyLeft);
   if (pasted.problem !== null) {
-    throw new BrainError("INPUT_INVALID", `That isn't a Claude Code sign-in token: ${WHY_NOT_A_TOKEN[pasted.problem as TokenProblem]}. Nothing was saved, and a sign-in you saved before is still the one in use. Run claude setup-token, copy all of the token it prints, then run brain schedule token set again${copyLeft === null ? "" : `. ${copyLeft}`}`, { reason: pasted.problem });
+    throw notAToken(pasted.problem as TokenProblem, copyLeft);
   }
   return savedToken(context, object, read, copyLeft);
 }
@@ -501,7 +494,7 @@ async function savedToken(context: CommandContext, object: ScheduleObject, read:
   return {
     data: { name: TOKEN_NAME, state: "saved", setting: next, ...(signIn ? { read } : {}) },
     warnings: copyLeft === null ? [] : [{ code: "SIGN_IN_COPY_LEFT", message: copyLeft }],
-    human: `Saved. Scheduled Claude Code runs on this computer now sign in with it.${signIn ? ' Back in your chat, say "test my schedule".' : ""}\n`,
+    human: signInTexts().signed_in(signIn),
   };
 }
 
@@ -510,7 +503,7 @@ function systemSetupToken(platform: "darwin" | "win32" | "other"): SetupTokenPro
     run(claude, env, output) {
       return new Promise((resolvePromise, reject) => {
         const child = platform === "darwin"
-          ? spawn("/usr/bin/script", ["-q", "/dev/null", "/bin/sh", "-c", 'stty cols 1000 2>/dev/null; exec "$0" setup-token', claude], { env, stdio: ["inherit", "pipe", "pipe"] })
+          ? spawn("/usr/bin/script", ["-q", "/dev/null", "/bin/sh", "-c", staysEnglish('stty cols 1000 2>/dev/null; exec "$0" setup-token'), claude], { env, stdio: ["inherit", "pipe", "pipe"] })
           : platform === "win32" && /\.(cmd|bat)$/i.test(claude)
             ? spawn(env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", `""${claude}" setup-token"`], { env, stdio: ["inherit", "pipe", "pipe"], windowsVerbatimArguments: true })
             : spawn(claude, ["setup-token"], { env, stdio: ["inherit", "pipe", "pipe"] });
@@ -536,7 +529,7 @@ export const scheduleTestCommand: Command = {
     const root = context.brain!.root;
     const env = envOf(context);
     const object = requireObject(context);
-    if (!JOB_NAMES.some((job) => isSlot(slotOf(object, job)))) throw new BrainError("SCHEDULE_NOT_SET", NOT_SET);
+    if (!JOB_NAMES.some((job) => isSlot(slotOf(object, job)))) throw new BrainError("SCHEDULE_NOT_SET", scheduleTexts().not_set);
     const answer = (result: TestResult, warnings: Warning[] = []) => ({ data: result, warnings, human: `${testLines(result).join("\n")}\n` });
     if (context.args.options.result === true) return answer((await readResult(home(context), root)) ?? emptyResult({ id: "", asked: "" }, "scheduler", "none"));
 
@@ -550,12 +543,12 @@ export const scheduleTestCommand: Command = {
         ...(context.environment.agentProcess === undefined ? {} : { process: context.environment.agentProcess }),
         ...(context.environment.hostname === undefined ? {} : { host: context.environment.hostname }),
       });
-      return answer(result, [{ code: "TEST_NOT_THROUGH_SCHEDULER", message: "This test ran from here, not through your computer's scheduler: it shows the sign-in, the tools, Notion and the backup, not that the scheduler starts it." }]);
+      return answer(result, [{ code: "TEST_NOT_THROUGH_SCHEDULER", message: scheduleTexts().not_through_scheduler }]);
     }
 
     const scheduler = schedulerFor(context, root);
     const label = labelFor(root, RUN_DUE);
-    if (!(await scheduler.find(label))) throw new BrainError("SCHEDULE_NOT_INSTALLED", 'The schedule isn\'t installed on this computer yet: say "schedule my brain".');
+    if (!(await scheduler.find(label))) throw new BrainError("SCHEDULE_NOT_INSTALLED", scheduleTexts().not_installed);
     await writeRequest(home(context), root, request);
     try {
       await scheduler.fire(label);
@@ -595,9 +588,9 @@ function isSlot(value: Slot | "off" | null): value is Slot {
 }
 
 function slotWords(slot: Slot | "off" | null): string {
-  if (!isSlot(slot)) return "off";
-  const days = slot.days === null ? "every day" : `on ${slot.days.map((day) => day[0]!.toUpperCase() + day.slice(1)).join(", ")}`;
-  return `${days} at ${slot.at.join(", ")}`;
+  const say = jobTexts();
+  if (!isSlot(slot)) return say.off;
+  return say.slot(slot.days === null ? say.every_day : say.on_days(slot.days), slot.at);
 }
 
 async function plan(context: CommandContext, jobs: readonly Job[], agent: Agent, warnings: Warning[]): Promise<EntryPlan> {
@@ -611,17 +604,17 @@ async function plan(context: CommandContext, jobs: readonly Job[], agent: Agent,
   const windows = platformOf(env) === "win32";
   const executable = await which(agentNames(agent, windows), env.PATH);
   if (executable === null) {
-    throw new BrainError("AGENT_NOT_FOUND", `No ${agent} on PATH: install ${agentLabel(agent)}, then schedule again`);
+    throw new BrainError("AGENT_NOT_FOUND", scheduleTexts().no_agent(agent, agentLabel(agent)));
   }
   if (agent === "codex" && (await workTreeTop(root)) === null) {
-    throw new BrainError("BRAIN_NOT_GIT", `${root} is not a Git working tree, and codex exec runs only inside one`);
+    throw new BrainError("BRAIN_NOT_GIT", scheduleTexts().not_git(root));
   }
   const brainBin = await which(windows ? ["brain.cmd", "brain.exe"] : ["brain"], env.PATH);
-  if (brainBin === null) throw new BrainError("BRAIN_CLI_NOT_FOUND", "Install the brain command first: npm install -g ultimate-brain.");
+  if (brainBin === null) throw new BrainError("BRAIN_CLI_NOT_FOUND", scheduleTexts().no_brain_command);
   const trust = agent === "claude" ? await folderTrust(root, env, home(context), windows) : null;
-  if (trust === "not-trusted") warnings.push({ code: "FOLDER_TRUST", message: `Open Claude Code in ${root} once and accept the trust dialog, or the scheduled run can't use the brain's allow rules.` });
-  if (trust === "unknown") warnings.push({ code: "FOLDER_TRUST", message: `It couldn't be checked whether Claude Code trusts ${root}: open Claude Code there once and accept the trust dialog if it asks, or the scheduled run can't use the brain's allow rules.` });
-  if (agent === "codex" && jobs.includes("weekly-review")) warnings.push({ code: "NO_SPEND_CEILING", message: NO_CEILING });
+  if (trust === "not-trusted") warnings.push({ code: "FOLDER_TRUST", message: scheduleTexts().not_trusted(root) });
+  if (trust === "unknown") warnings.push({ code: "FOLDER_TRUST", message: scheduleTexts().trust_unknown(root) });
+  if (agent === "codex" && jobs.includes("weekly-review")) warnings.push({ code: "NO_SPEND_CEILING", message: scheduleTexts().no_ceiling });
   const path = unique([dirname(brainBin), dirname(process.execPath), dirname(executable)]);
   const entry: RunDueEntry = { brain: root, job: RUN_DUE, every: RUN_DUE_EVERY, agent };
   return { label: labelFor(root, RUN_DUE), entry, command: [brainBin, "run-due", "--brain", root], path, trust };
@@ -679,7 +672,7 @@ function keptPauses(pauses: readonly Pause[], now: Date): Pause[] {
 
 function requireObject(context: CommandContext): ScheduleObject {
   const setting = scheduleSetting(context.brain!.config);
-  if (typeof setting !== "object" || setting === null) throw new BrainError("SCHEDULE_NOT_SET", NOT_SET);
+  if (typeof setting !== "object" || setting === null) throw new BrainError("SCHEDULE_NOT_SET", scheduleTexts().not_set);
   return setting;
 }
 
@@ -688,7 +681,7 @@ function storeOf(context: CommandContext): SecureStore {
 }
 
 function describe(result: { job: string; times: string[]; days: string[] | null }, dryRun: boolean): string {
-  return `${dryRun ? "Would schedule" : "Scheduled"} ${result.job} at ${result.times.join(", ")}${result.days === null ? "" : ` on ${result.days.join(", ")}`}\n`;
+  return scheduleTexts().scheduled(dryRun, result.job, result.times, result.days);
 }
 
 interface Installed {
@@ -723,7 +716,7 @@ function launchd(context: CommandContext, root: string): Scheduler {
   const env = envOf(context);
   const agents = launchAgentsDir(env, home(context));
   const logs = join(home(context), "Library", "Logs", "ultimate-brain");
-  const testing = env.UB_LAUNCH_AGENTS_DIR !== undefined;
+  const unloaded = env.UB_LAUNCH_AGENTS_DIR !== undefined && env.UB_LAUNCHCTL === undefined;
   const runner = processOf(context.environment);
   const uid = `gui/${process.getuid?.() ?? 0}`;
   const fileOf = (label: string) => join(agents, `${label}.plist`);
@@ -741,16 +734,16 @@ function launchd(context: CommandContext, root: string): Scheduler {
       let loaded = false;
       if (!dryRun) {
         await mkdir(agents, { recursive: true });
-        if (!testing) await mkdir(logs, { recursive: true });
+        if (!unloaded) await mkdir(logs, { recursive: true });
         const path = unique([...item.path, ...SYSTEM_PATH.split(":")]).join(":");
         await writeFile(file, plist(item, path, join(logs, `${item.label}.log`)));
-        if (!testing) {
+        if (!unloaded) {
           await runner.launchctl(["bootout", `${uid}/${item.label}`]).catch(() => undefined);
           try {
             await runner.launchctl(["bootstrap", uid, file]);
             loaded = true;
           } catch (error) {
-            warnings.push({ code: "SCHEDULE_NOT_LOADED", message: `launchctl bootstrap failed: ${messageOf(error)}` });
+            warnings.push({ code: "SCHEDULE_NOT_LOADED", message: scheduleTexts().launchd_failed(messageOf(error)) });
           }
         }
       }
@@ -762,7 +755,7 @@ function launchd(context: CommandContext, root: string): Scheduler {
     async remove(label) {
       const file = fileOf(label);
       if (!(await exists(file))) return { path: file, removed: false };
-      if (!testing) await runner.launchctl(["bootout", `${uid}/${label}`]).catch(() => undefined);
+      if (!unloaded) await runner.launchctl(["bootout", `${uid}/${label}`]).catch(() => undefined);
       await rm(file);
       return { path: file, removed: true };
     },
@@ -797,14 +790,14 @@ function taskScheduler(context: CommandContext, root: string): Scheduler {
       await mkdir(logs, { recursive: true });
       let output: string;
       try {
-        output = await runner.powershell([
+        output = await runner.powershell(staysEnglish([
           "$ErrorActionPreference = 'Stop'",
           `$existed = $null -ne (Get-ScheduledTask -TaskPath '\\' -TaskName ${psQuote(item.label)} -ErrorAction SilentlyContinue)`,
           `Register-ScheduledTask -TaskName ${psQuote(item.label)} -Xml ${psQuote(task)} -Force | Out-Null`,
           "if ($existed) { 'replaced' } else { 'created' }",
-        ].join("\n"));
+        ].join("\n")));
       } catch (error) {
-        return { path: copy, written: false, replaced: false, loaded: false, cron: null, warnings: [{ code: "SCHEDULE_NOT_LOADED", message: `Register-ScheduledTask failed: ${messageOf(error)}` }] };
+        return { path: copy, written: false, replaced: false, loaded: false, cron: null, warnings: [{ code: "SCHEDULE_NOT_LOADED", message: scheduleTexts().windows_failed(messageOf(error)) }] };
       }
       await mkdir(tasks, { recursive: true });
       await writeFile(copy, task);
@@ -813,17 +806,17 @@ function taskScheduler(context: CommandContext, root: string): Scheduler {
     find: (label) => exists(copyOf(label)),
     pathOf: async (label) => copyOf(label),
     fire: async (label) => {
-      await runner.powershell(["$ErrorActionPreference = 'Stop'", `Start-ScheduledTask -TaskPath '\\' -TaskName ${psQuote(label)}`].join("\n"));
+      await runner.powershell(staysEnglish(["$ErrorActionPreference = 'Stop'", `Start-ScheduledTask -TaskPath '\\' -TaskName ${psQuote(label)}`].join("\n")));
     },
     async remove(label) {
       const copy = copyOf(label);
       const hadCopy = await exists(copy);
       let unregistered = false;
       if (!testing) {
-        const output = await runner.powershell([
+        const output = await runner.powershell(staysEnglish([
           `$task = Get-ScheduledTask -TaskPath '\\' -TaskName ${psQuote(label)} -ErrorAction SilentlyContinue`,
           `if ($null -ne $task) { Unregister-ScheduledTask -TaskPath '\\' -TaskName ${psQuote(label)} -Confirm:$false; 'removed' }`,
-        ].join("\n")).catch(() => "");
+        ].join("\n"))).catch(() => "");
         unregistered = output.trim().split(/\r?\n/).includes("removed");
       }
       if (hadCopy) await rm(copy);
@@ -831,10 +824,10 @@ function taskScheduler(context: CommandContext, root: string): Scheduler {
     },
     async list() {
       if (testing) return localEntries(root, env, home(context));
-      const output = await runner.powershell([
+      const output = await runner.powershell(staysEnglish([
         `$tasks = @(Get-ScheduledTask -TaskPath '\\' -TaskName ${psQuote(`${labelFor(root, "")}*`)} -ErrorAction SilentlyContinue)`,
         "ConvertTo-Json -Compress -InputObject @($tasks | ForEach-Object { [pscustomobject]@{ name = $_.TaskName; description = $_.Description } })",
-      ].join("\n")).catch(() => "[]");
+      ].join("\n"))).catch(() => "[]");
       let parsed: unknown;
       try {
         parsed = JSON.parse(output.trim() || "[]");
@@ -859,9 +852,9 @@ function cron(root: string): Scheduler {
     platform: "other",
     async preflight() {},
     async install(item) {
-      const log = `$HOME/.ultimate-brain/logs/${item.label}.log`;
+      const log = staysEnglish(`$HOME/.ultimate-brain/logs/${item.label}.log`);
       const path = unique([...item.path, ...SYSTEM_PATH.split(":")]).join(":");
-      const line = `*/${RUN_DUE_EVERY} * * * * mkdir -p "$HOME/.ultimate-brain/logs" && cd ${shellQuote(root)} && PATH=${shellQuote(path)} ${item.command.map(shellQuote).join(" ")} >> "${log}" 2>&1`;
+      const line = staysEnglish(`*/${RUN_DUE_EVERY} * * * * mkdir -p "$HOME/.ultimate-brain/logs" && cd ${shellQuote(root)} && PATH=${shellQuote(path)} ${item.command.map(shellQuote).join(" ")} >> "${log}" 2>&1`);
       return { path: null, written: false, replaced: false, loaded: false, cron: [line], warnings: [] };
     },
     find: async () => false,
@@ -873,20 +866,20 @@ function cron(root: string): Scheduler {
 }
 
 function plist(item: EntryPlan, path: string, log: string): string {
-  const string = (value: string) => `<string>${xml(value)}</string>`;
+  const string = (value: string) => staysEnglish(`<string>${xml(value)}</string>`);
   const pairs: Array<readonly [string, string]> = [
     ["Label", string(item.label)],
-    ["ProgramArguments", `<array>\n${item.command.map((part) => `    ${string(part)}\n`).join("")}  </array>`],
+    ["ProgramArguments", staysEnglish(`<array>\n${item.command.map((part) => `    ${string(part)}\n`).join("")}  </array>`)],
     ["WorkingDirectory", string(item.entry.brain)],
-    ["EnvironmentVariables", `<dict>\n    <key>PATH</key>\n    ${string(path)}\n  </dict>`],
-    ["StartInterval", `<integer>${RUN_DUE_EVERY * 60}</integer>`],
+    ["EnvironmentVariables", staysEnglish(`<dict>\n    <key>PATH</key>\n    ${string(path)}\n  </dict>`)],
+    ["StartInterval", staysEnglish(`<integer>${RUN_DUE_EVERY * 60}</integer>`)],
     ["StandardOutPath", string(log)],
     ["StandardErrorPath", string(log)],
     ["RunAtLoad", "<false/>"],
     ["ultimate-brain", string(entryJson(item.entry))],
   ];
-  const body = `<dict>\n${pairs.map(([key, value]) => `  <key>${xml(key)}</key>\n  ${value}\n`).join("")}</dict>`;
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n${body}\n</plist>\n`;
+  const body = staysEnglish(`<dict>\n${pairs.map(([key, value]) => staysEnglish(`  <key>${xml(key)}</key>\n  ${value}\n`)).join("")}</dict>`);
+  return staysEnglish(`<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n${body}\n</plist>\n`);
 }
 
 export function nextQuarterHour(now: Date): string {
@@ -897,8 +890,8 @@ export function nextQuarterHour(now: Date): string {
 function taskXml(item: EntryPlan, env: NodeJS.ProcessEnv, log: string, now: Date): string {
   const path = `${item.path.join(";")};%PATH%`;
   const run = `"${item.command[0]}" ${item.command.slice(1).map((part) => `"${part}"`).join(" ")}`;
-  const args = `/d /s /c "set "PATH=${path}" && ${run} >> "${log}" 2>&1"`;
-  return [
+  const args = staysEnglish(`/d /s /c "set "PATH=${path}" && ${run} >> "${log}" 2>&1"`);
+  return staysEnglish([
     '<?xml version="1.0" encoding="UTF-16"?>',
     '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">',
     "  <RegistrationInfo>",
@@ -938,7 +931,7 @@ function taskXml(item: EntryPlan, env: NodeJS.ProcessEnv, log: string, now: Date
     "  </Actions>",
     "</Task>",
     "",
-  ].join("\n");
+  ].join("\n"));
 }
 
 function userId(env: NodeJS.ProcessEnv): string {
@@ -1020,7 +1013,7 @@ const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 const psQuote = (value: string) => `'${value.replaceAll("'", "''")}'`;
 const unique = <T>(values: readonly T[]) => [...new Set(values)];
 const pad = (value: number) => String(value).padStart(2, "0");
-const notManaged = (): Warning => ({ code: "SCHEDULE_NOT_MANAGED", message: "cron lines are yours: crontab -l" });
+const notManaged = (): Warning => ({ code: "SCHEDULE_NOT_MANAGED", message: scheduleTexts().cron_yours });
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).trim();
 
 function dedupe(warnings: readonly Warning[]): Warning[] {
@@ -1047,7 +1040,7 @@ function processOf(environment: RunEnvironment): SchedulerProcess {
   const run = promisify(execFile);
   return {
     async launchctl(args) {
-      await run((await which(["launchctl"], env.PATH)) ?? "/bin/launchctl", [...args]);
+      await run(env.UB_LAUNCHCTL ?? (await which(["launchctl"], env.PATH)) ?? "/bin/launchctl", [...args]);
     },
     async powershell(script) {
       const encoded = Buffer.from(script, "utf16le").toString("base64");

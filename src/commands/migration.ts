@@ -3,6 +3,7 @@ import { BrainError } from "../lib/errors.ts";
 import { isRecord, readJsonInput } from "../lib/input.ts";
 import { migrationRecords, readMigration, recordMigration, type MigrationRecord } from "../lib/migration-record.ts";
 import { installedProduct } from "../lib/skills.ts";
+import { migrationTexts } from "../text/upgrade.ts";
 
 function numberOf(value: string | undefined, command: string): string {
   if (value === undefined || !/^\d{4}$/.test(value)) throw new BrainError("USAGE", `brain migration ${command} needs a migration's number, four digits such as 0034`);
@@ -25,7 +26,7 @@ const recordCommand: Command = {
     const { notion } = brain!.config;
     const from = isRecord(notion) && typeof notion.template_version === "string" ? notion.template_version : null;
     const data = await recordMigration(brain!.root, migration, input, { now, productRoot: installedProduct().root, from });
-    return { data, human: `Notion migration ${migration}: ${doneOf(data)} of ${data.steps.length} steps done, ${stateOf(data.outcome)}.\n` };
+    return { data, human: migrationTexts().recorded(migration, doneOf(data), data.steps.length, stateOf(data.outcome)) };
   },
 };
 
@@ -38,14 +39,15 @@ const showCommand: Command = {
   needsBrain: true,
   async run({ args, brain }) {
     const root = brain!.root;
+    const say = migrationTexts();
     if (args.positionals[0] !== undefined) {
       const migration = numberOf(args.positionals[0], "show");
       const record = readMigration(root, migration);
       if (record === null) throw new BrainError("INPUT_INVALID", `Notion migration ${migration} has no record in this brain.`);
-      return { data: record, human: `${[`Notion migration ${migration} (${record.file}): ${stateOf(record.outcome)}.`, ...record.steps.map((step) => `  ${step.n}. ${step.what}: ${step.state}`)].join("\n")}\n` };
+      return { data: record, human: `${[say.head(migration, record.file, stateOf(record.outcome)), ...record.steps.map((step) => say.step(step.n, step.what, step.state))].join("\n")}\n` };
     }
     const migrations = migrationRecords(root).map(({ migration }) => readMigration(root, migration)!).map((record) => ({ migration: record.migration, outcome: record.outcome, done: doneOf(record), steps: record.steps.length }));
-    return { data: { migrations }, human: migrations.length === 0 ? "No Notion migration has a record.\n" : `${migrations.map((entry) => `${entry.migration}: ${stateOf(entry.outcome)}, ${entry.done} of ${entry.steps} steps done`).join("\n")}\n` };
+    return { data: { migrations }, human: migrations.length === 0 ? say.no_record : `${migrations.map((entry) => say.listed(entry.migration, stateOf(entry.outcome), entry.done, entry.steps)).join("\n")}\n` };
   },
 };
 

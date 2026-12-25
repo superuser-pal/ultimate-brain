@@ -130,15 +130,29 @@ A property added to the manifest reaches all three with one `npm run manifest`. 
 
 ## 7. A space that isn't in English (0.24.0, CC-694, decision [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §8)
 
-**Inside the brain every name is the English label:** notes, `notion_published`, proposals, the snapshot, the record of writes and all the code. `src/lib/space-names.ts` translates where the brain meets Notion, by the manifest, and nowhere else. A space in English goes through none of it: the same objects, the same bytes.
+**Inside the brain every name is the English label:** notes, `notion_published`, proposals, the snapshot, the record of writes and all the code. `src/lib/space-names.ts` translates where the brain meets Notion, by the manifest, and nowhere else. A space in English goes through none of it: the same objects, the same bytes. One thing is read in both spaces: a control that keeps text out, under its other name (below).
 
 **The map is per database and per property:** `Tipo` is Kind in two databases, and one Spanish word may stand for two English ones. **Tasks is outside it:** you map its properties and three of its statuses in `notion.tasks`, in whatever language they are, so those pass as they are. **Two of its properties have fixed options, Kind and Agent,** and the brain writes them: in a Spanish space `Question`, `Risk` and `Brain` go out as `Pregunta`, `Riesgo` and `Cerebro`, unless the database has only the English option. A status that is a `select` has no groups to tell a finished task, so there the space's own `Done` counts as finished too, and its `Won't Do` is the one meant when `wont_do_status` is absent.
 
 **Coming in** (a schema, a page of a reply):
 - A name in the space is a property's when it is its label in the space's language. When none is it exactly, one equal once case, spaces and Unicode form are set aside counts (the rule of `brain notion check`, spec/cli/notion-check.md).
 - **Two such names stand for neither,** so the property is as if the space had none.
-- **A name equal to an English label, and to no label of the space's language, is yours,** and is left out: a `Status` you added to a Spanish space is never read as the product's. Any other name passes as it is.
+- **A name equal to an English label, and to no label of the space's language, is yours,** and is left out: a `Status` you added to a Spanish space is never read as the product's. Any other name passes as it is. The controls below are the exception.
 - An option of a `select`, `status` or `multi_select` follows the same rules within its property. A value that is left out leaves its property out of the row, so it is not compared.
+
+**A control that keeps text out is never dropped because of its name** (CC-695). These columns limit what enters the brain, so in a space of any language each is read under its label in **every** language, whatever its case and spaces, and so are the options that limit (`src/lib/intake-controls.ts`):
+
+| Column | Under its other name, with the space's own missing or empty | When two such columns disagree |
+|---|---|---|
+| Inbox, Only keep | is the Only keep of the row | the row is held |
+| Inbox, Document asked | a tick in either is a tick | never: a tick wins |
+| Inbox, Kind | Ask, Catch-up or Weekly (or the old Report) keeps the row from being taken as a capture; any other value is yours | the row is held when only the other one limits |
+| Inbox, Changed from, and What changed beside it | the row is a checked row of that original | the row is held |
+| Meetings, Brain Status | Skipped keeps the meeting out; any other value is yours | the meeting is held when the space's own says Ready |
+
+They are honoured, not stopped, because what you wrote is clear; only two columns that say different things are not. **A held row** is left out of the run's inputs and gives no Document request, stays Ready in Notion, and is named in a `CONTROL_HELD` warning with its columns and what to do (spec/cli/sync-snapshot.md). The rest of the pull goes on. A control is read by its own type, so a column of another type under that name is yours.
+
+**What doesn't need it:** a row is taken in only when the space's own Brain Status says Ready, so a Brain Status under the other name alone takes nothing in, and the pull stops and names the column it lacks. Every other column stays under the rules above. The program doesn't look again, after a cut-off, for an old tick of Document asked under the other name: nothing enters because of it.
 
 **Going out** (a filter, a write, a render, a plan, a message's property name): the English label becomes the name the space's schema has or, where no schema is at hand, the label. `Key Facts/<key>` changes only before the slash. A template's section that the brain writes takes its label too.
 
@@ -147,7 +161,7 @@ A property added to the manifest reaches all three with one `npm run manifest`. 
 **What stops when a name is missing or matches twice:** only what needs it. A property is `ABSENT` in `sync publish` and the rest of the page is written; a missing option holds its property (`NO_OPTION`, spec/cli/sync-publish.md), where Notion would otherwise add an English option; a property the pull asks for is absent from the snapshot and isn't compared.
 
 **Rows an agent hands to another command** (an Assistant or weekly snapshot, a list of tasks) don't pass through the reads above, so the command that takes them calls `rowsInEnglish(config, database, rows)`, or `rowInEnglish` for one, **once, where it reads its input** and before it compares anything. Each row may name a property by its label in either language or by its manifest key (`status`, `brain_status`); a key stays a key. It gives the English labels and options, leaves a name or a value it doesn't know as it is, may be called again on its own result, and returns an English space's rows untouched. For Tasks, names stay as you mapped them, and so does a status that `notion.tasks` names, since the code compares it with that setting; every other product status, Kind and Agent become English. Three things are not turned at the input:
-- **a status that is offered to be written back to a task** (`task_statuses`): keep the name the database gave and compare through `englishTaskOption`, or a wrong name would be written;
+- **a status that is offered to be written back to a task** (`task_statuses`), and the status of a task in the same snapshot, which a change is checked against: keep the name the database gave and compare through `englishTaskOption`, or a wrong name would be written;
 - **a query or a row that the command gives out:** `propertyName`, `propertyValue` and `taskOption` turn it on its way out;
 - **a default for a status that `notion.tasks` doesn't name,** when the row beside it was not turned: `taskOption`.
 

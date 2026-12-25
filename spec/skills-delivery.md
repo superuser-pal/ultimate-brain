@@ -313,7 +313,7 @@ A skill that gets one of these codes stops the operation and passes the message 
 
 **Before step 1,** only when `<previous_cli>` is older than 0.20.0 and this computer runs the schedule: `brain schedule remove --here` with the newer CLI, while its skills are still pinned (the command is guarded), since the older one has no `brain run-due` and neither lists nor removes the one entry that calls it (cli.md §5.21.1); after the last step, `brain schedule install` with the older CLI installs its own entries from `settings.schedule`.
 
-**Before step 1,** only when `<previous_cli>` is older than 0.22.0 and `brain.json` has `notion.token` or `notion.properties`: §8.1.
+**Before step 1,** only when `<previous_cli>` is older than 0.24.0: remove the settings it can't read (§8.1) and, in a brain that uses Spanish, follow the order of §8.3.
 
 1. In the brain: `git revert <upgrade commit>`. This restores the old lock and the old skill files in one commit.
 2. `npm install -g ultimate-brain@<previous_cli>` (the `previous_cli` the upgrade reported; also the old lock's `installed_by` when there was a lock). After a first pin the revert removes the lock, and the brain is `unpinned` again, as before the upgrade. When `previous_cli` is `null` the upgrade can't name the version: reinstall the one you ran before (`npm ls -g ultimate-brain` shows it before you install the new one).
@@ -329,46 +329,76 @@ Two consequences follow:
 
 CC-100 adds these three steps to docs/releasing.md and to the brain's AGENTS.md block.
 
-### 8.1 Settings a version before 0.22.0 can't read (CC-663, #787)
+### 8.1 Settings an earlier version can't read (CC-663, #787, CC-687)
 
-0.22.0 added two keys under `notion` in `brain.json`: `notion.token`, the name of the Notion token in each computer's secure store (cli.md §5.57), and `notion.properties`, the binding of the space's properties (cli.md §5.56.5). The `brain.json` schema of every earlier version has `additionalProperties: false` under `notion`, so a CLI before 0.22.0 refuses a `brain.json` with either key: `brain lint` reports `brain-config`, and a command that validates the file (`status`, `sync …`; cli.md §4) stops with `BRAIN_CONFIG_INVALID`. Its `config unset` validates its result (`INPUT_INVALID`), so it can't remove one key while the other stands, and it has no command that deletes the token from the secure store.
+Every `brain.json` schema has `additionalProperties: false`, so a CLI refuses a file with a key that a later version added:
 
-**An older CLI stays strict.** No release loosens an earlier version's validation, and no earlier version is patched to accept keys a later one added. Going back is made safe by removing those keys with the newer CLI first.
+| Added in | Key | Written by |
+|---|---|---|
+| 0.22.0 | `notion.token`, the name of the Notion token in each computer's secure store | `brain notion token set` (cli.md §5.57) |
+| 0.22.0 | `notion.properties`, the binding of the space's properties | brain-notion-change (cli.md §5.56.5) |
+| 0.23.0 | `notion.tasks.properties.agent`, the Tasks database's Agent select, also when it is `""` | brain-connect-notion (setup.md §6.2.5) |
+| 0.23.0 | `settings.schedule.catch_up.model`, `settings.schedule.weekly_review.model` | `brain schedule install --job-model` (cli.md §5.21.13) |
+| 0.23.0 | `settings.unattended.max_usd` | `brain schedule install catch-up --max-budget-usd` (cli.md §5.21.13) |
+| 0.24.0 | `settings.language`, the language you are spoken to in | brain-setup or a session, `brain config set` (cli.md §5.3) |
+| 0.24.0 | `notion.language`, the language the Notion space was made in | brain-connect-notion, before the database ids (language.md §1) |
+| 0.24.0 | `notion.shared`, whether anyone else can edit the Notion space | brain-connect-notion or a session, `brain config set` (weekly-review.md §15.4) |
 
-**The recovery,** with a CLI of 0.22.0 or later whose version the brain's pin admits (the commands are guarded, §4), before step 1 of §8:
+In a CLI older than the key's version, `brain lint` reports `brain-config`, and a command that validates the file (`status`, `sync …`; cli.md §4) stops with `BRAIN_CONFIG_INVALID`. Its `config unset` validates its result (`INPUT_INVALID`), so it can't remove one key while another stands, and a CLI before 0.22.0 has no command that deletes the token from the secure store.
 
-1. **On each computer that saved a Notion token:** `brain notion token remove` (cli.md §5.57.3), in that computer's own terminal or through the agent (it reads no value and asks nothing). It deletes this computer's item from the secure store, the item being checked included, and removes `notion.token` and the refusal record. On a computer whose `brain.json` no longer has the key, it still deletes this computer's item, so a second computer is cleaned after the first one's change has been pulled. No token is moved out of the store, copied or shown.
-2. **Once, in the brain:** `brain config unset notion.properties` (cli.md §5.3).
-3. **Commit and push** both changes as one ordinary commit (the agent's "save my changes"). The history is never rewritten: the removed binding stays in the brain's history and its backup.
-4. **Check:** `brain config get notion` holds neither `token` nor `properties`. The file then passes the earlier version's schema.
+**An older CLI stays strict.** No release loosens an earlier version's validation, and no earlier version is patched to accept keys a later one added. Going back is made safe by removing those keys with the newer CLI first. A release that adds a key to `brain.json` adds it to this table, to the recovery below and to the two guides that repeat it (docs/setup.md, docs/releasing.md).
 
-Each step is idempotent and a no-op for a key that is absent (`removed: false`, `previous: null`, `brain.json` unchanged), so the same steps hold for the token alone, the binding alone, both, or neither. They change only those two keys: every other key of `brain.json` keeps its value, and other secrets (the scheduled runs' sign-in, `settings.schedule.token`, cli.md §5.21.8) and their names stay.
+**The recovery,** with the CLI that wrote the keys or a later one whose version the brain's pin admits (the commands are guarded, §4), before step 1 of §8:
 
-**Already gone back** (the earlier CLI says `BRAIN_CONFIG_INVALID` or `brain-config` about `notion`): install a CLI of 0.22.0 or later again. If the upgrade was already reverted (step 1 of §8), the guard asks for `brain upgrade` (`SKILLS_INCOMPATIBLE`, CLI newer than the range); run it. Then the recovery above, then §8 again, from the newest upgrade commit. Editing `brain.json` by hand isn't the supported path: it leaves the token in the secure store, where no command of the earlier version deletes it.
+1. **Going back before 0.24.0:** once, in the brain, `brain config unset notion.shared`, `brain config unset settings.language` and `brain config unset notion.language`; then `brain upgrade` with the same CLI, on each computer. An earlier version applies every ticked fact, in a space others can edit too. §8.3 has the reason for the order, and why a connected Spanish space can't go back.
+2. **Going back before 0.23.0, also, once, in the brain:** `brain config unset notion.tasks.properties.agent`, `brain config unset settings.schedule.catch_up.model`, `brain config unset settings.schedule.weekly_review.model` and `brain config unset settings.unattended.max_usd` (cli.md §5.3).
+3. **Going back before 0.22.0, also:**
+   - on each computer that saved a Notion token, `brain notion token remove` (cli.md §5.57.3), in that computer's own terminal or through the agent (it reads no value and asks nothing). It deletes this computer's item from the secure store, the item being checked included, and removes `notion.token` and the refusal record. On a computer whose `brain.json` no longer has the key, it still deletes this computer's item, so a second computer is cleaned after the first one's change has been pulled. No token is moved out of the store, copied or shown;
+   - once, in the brain, `brain config unset notion.properties`.
+4. **Commit and push** the changes as one ordinary commit (the agent's "save my changes"). The history is never rewritten: a removed value stays in the brain's history and its backup.
+5. **Check:** `brain config get notion` holds no `language` and no `shared`, before 0.23.0 no `tasks.properties.agent`, and before 0.22.0 neither `token` nor `properties`. The file then passes the earlier version's schema.
 
-**Coming forward again,** `brain upgrade` with 0.22.0 or later; the workspace's owner runs `brain notion token set` on each computer that should use the token (cli.md §5.57.2), and "check my Notion space" (brain-notion-change) saves the binding again.
+Each `unset` and `remove` is idempotent and a no-op for a key that is absent (`removed: false`, `previous: null`, `brain.json` unchanged), so the same steps hold for any of the keys, alone or together. They change only those keys: every other key of `brain.json` keeps its value, and other secrets (the scheduled runs' sign-in, `settings.schedule.token`, cli.md §5.21.8) and their names stay. Without a slot's `model` the job runs with `settings.schedule.model`, and without the ceiling a catch-up has none, as in 0.22.0.
 
-**Its tests** (`tests/rollback-before-0-22-0.test.ts`) keep the published 0.21.0 `brain.schema.json` byte for byte, from the `v0.21.0` tag, and prove on synthetic brains, for each key alone, both and neither, that the recovered `brain.json` passes it, keeps every other value, and that no secret is in a file or an output. The end-to-end scenario `r-rollback-notion-settings` (since 0.23.0) runs the recovery on the reference brain with the candidate. A run of both steps against the real Keychain and Credential Manager is native coverage, recorded with the release's native run, not here.
+**Already gone back** (the earlier CLI says `BRAIN_CONFIG_INVALID` or `brain-config`): install the CLI that wrote the keys again. If the upgrade was already reverted (step 1 of §8), the guard asks for `brain upgrade` (`SKILLS_INCOMPATIBLE`, CLI newer than the range); run it. Then the recovery above, then §8 again, from the newest upgrade commit. Editing `brain.json` by hand isn't the supported path: it leaves a token in the secure store, where no command of a version before 0.22.0 deletes it.
+
+**Coming forward again,** `brain upgrade`; the workspace's owner runs `brain notion token set` on each computer that should use the token (cli.md §5.57.2), "check my Notion space" (brain-notion-change) saves the binding again, brain-connect-notion maps the Agent select, and "schedule my brain" (brain-catch-up) sets a job's model and the ceiling. For Spanish, `brain config set settings.language '"es"'`. Whether others can edit your space is asked again when a ticked fact waits for the answer.
+
+**Its tests** (`tests/rollback-before-0-22-0.test.ts`) keep the published 0.21.0 and 0.22.0 `brain.schema.json` byte for byte, from their tags. They compare today's schema with both, and fail when a key either one refuses isn't in this section and the two guides. They prove on synthetic brains, for each key, that the recovered `brain.json` passes the earlier schema, keeps every other value, and that no secret is in a file or an output. The end-to-end scenario `r-rollback-notion-settings` (since 0.23.0) runs the recovery on the reference brain with the candidate. A run of the token's step against the real Keychain and Credential Manager is native coverage, recorded with the release's native run, not here.
 
 ### 8.2 Facts a version before 0.23.0 can't read (CC-678)
 
 0.23.0 added `expires` to a fact's timeline entry and to the proposal that carries it (schema §5, §11). Nothing is converted: a brain without the key is valid as it is, and `brain upgrade` writes none. A CLI before 0.23.0 still reads such a note and applies changes to it (checked with 0.22.0), but its `brain lint` reports a `schema` error on it (`must NOT have additional properties`), and its `note new` and `proposal new` refuse an input with the key (`INPUT_INVALID`). The way out is to upgrade again. To stay on the older version, take out the `expires` line of each file its lint names, in one ordinary commit, after the user's yes: the value, its source and its dates stay, and only the weekly notice is lost. No older version is patched (§8.1).
 
-### 8.3 The language settings a version before 0.24.0 can't read (CC-688)
+### 8.3 Spanish, and a version before 0.24.0 (CC-688)
 
-0.24.0 added `settings.language` and `notion.language` ([language.md](language.md) §1). As in §8.1, a CLI before 0.24.0 refuses a `brain.json` with either key and is never patched to accept it. An English brain has neither key and needs none of this.
+0.24.0 added `settings.language` and `notion.language` ([language.md](language.md) §1). An English brain has neither key, and its recovery steps do nothing. Its third key, `notion.shared`, has nothing to do with the language and is removed as §8.1 says, at any point before step 4.
 
-**Before step 1 of §8,** with the newer CLI:
+**The order matters for a brain that speaks Spanish,** all with the newer CLI, before step 1 of §8:
 
-1. `brain config unset settings.language`. It removes the key and the line for the agent in `AGENTS.md` in one step; the older version speaks English.
-2. `brain config unset notion.language`, only when `brain config get notion` shows `"language": "en"`.
-3. Commit and push the change, as in §8.1. A linked repository keeps the line until its block is written again: `brain link` there, or `brain upgrade` with the older version.
+1. `brain config unset settings.language`. It removes the key and the line for the agent in `AGENTS.md` in one step.
+2. `brain config unset notion.language`. It is refused for a connected Spanish space, which has its own rule below.
+3. `brain upgrade`. It puts the English commit hook back in this clone (cli.md §5.45.3) and takes the line for the agent out of each linked repository. Git doesn't carry the hook, so run it on each computer that uses the brain, once the change has reached it. When it answers `BRAIN_DIRTY`, commit the change first and run it again.
+4. Commit and push, as in §8.1. Only then go back.
 
-Each step does nothing when its key is absent. Every other setting stays, and the file then passes 0.23.0's schema; to go further back, §8.1 too.
+**If step 3 was skipped,** the older version takes the Spanish hook for one the user changed and leaves it there. It still works. To get the older version's own: delete `.git/hooks/pre-commit`, then run that version's `brain upgrade`.
 
-**A Spanish space can't go back below 0.24.0:** an older version looks for English names. `brain config unset notion.language` refuses it while the space is connected (language.md §1). Stay on 0.24.0 or later, or connect an English space.
+**A Spanish space stays on 0.24.0 or later.** A version before it knows only the English names, and nothing translates a space that exists. So `config unset notion.language` refuses with `INPUT_INVALID` while an id is in `notion.databases`. Checked with 0.23.0's code:
 
-**Its test** (`tests/language-settings.test.ts`) keeps 0.23.0's `brain.schema.json` byte for byte and proves both on synthetic brains.
+| Under 0.23.0 | What happens |
+|---|---|
+| The key is still there | `brain status` and every command that validates `brain.json` stop with `BRAIN_CONFIG_INVALID`; `brain lint` reports `brain-config` |
+| The key was taken out by hand, or by 0.23.0's own `config unset`, which has no such refusal | the brain opens, and Notion goes quiet, as the next rows say |
+| Reading with the brain's token | it stops, loudly: `NOTION_READ_INCOMPLETE`, `its data source has no Brain ID` |
+| Reading through the agent | **it says nothing is wrong:** a row marked Listo isn't seen as Ready, so it is never taken in, and an edit to a published row is never compared. A row made in Notion is listed as a conflict, `Name is required` |
+| Writing to Notion | it sends the English property names, which the space doesn't have |
+| Notes, questions, captures and the drop folder | they work: they don't use the space's names |
+
+Nothing in the notes is lost or changed by this, but the brain and the space drift apart with no warning. So don't take the key out by hand.
+
+**The one way back with a Spanish space is without Notion.** With the newer CLI, in this order: `brain config set notion.databases '{}'`, `brain config set notion.tasks.database '""'`, `brain config unset notion.language`; then steps 1, 3 and 4 and §8.1's `notion.shared`, everything in one commit of its own. The older version then works as a brain with no Notion: it reads nothing from the space and writes nothing to it, and the pages stay as they are. To connect the space again: install 0.24.0 or later, `git revert` that commit, `brain upgrade`.
+
+**Its test** (`tests/language-settings.test.ts`) keeps 0.23.0's `brain.schema.json` byte for byte. On synthetic brains it runs the steps above and the way back without Notion, and proves what each leaves. It also reads the same rows from an English and a Spanish space with no key, which is how an older version reads them.
 
 ## 9. Transition: today's delivery keeps working
 

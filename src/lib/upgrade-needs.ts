@@ -10,6 +10,8 @@ import { assertPlainPath, PRODUCT_FILES, WRITE_PATH } from "./skills.ts";
 import { byteOrder, TREES, type Manifest, type SnapshotSkill } from "./skills-snapshot.ts";
 import { checkSurface, type SurfaceFind } from "./surface.ts";
 import { isNoise, listFiles, readOptionalBuffer, sameButLineEndings } from "./tree-files.ts";
+import { staysEnglish } from "../text/language.ts";
+import { needsTexts } from "../text/upgrade.ts";
 
 export type NeedKind = "edited" | "added_file" | "retired_edited" | "name_taken" | "sub_agent_edited" | "rules_file_edited" | "surface";
 export interface NeedItem extends Partial<Omit<SurfaceFind, "owner" | "kind">> { kind: NeedKind; skill: string | null; paths: string[]; answers: string[]; name_kind?: SurfaceFind["kind"]; not_checked?: string[] }
@@ -32,6 +34,7 @@ export interface Needs { items: NeedItem[]; owners: ReadonlyMap<NeedItem, Surfac
 export async function upgradeNeeds(input: NeedsInput): Promise<Needs> {
   const { root, old, manifest } = input;
   const items: NeedItem[] = [];
+  const say = needsTexts();
   if (old !== null) {
     const own = ownNames(root);
     for (const skill of old.snapshot.skills) {
@@ -47,21 +50,22 @@ export async function upgradeNeeds(input: NeedsInput): Promise<Needs> {
     const bytes = await readOptionalBuffer(join(root, path));
     const template = await readOptionalBuffer(join(input.templates, path));
     if (bytes === null || isReleasedProductFile(path, bytes) || (template !== null && sameButLineEndings(bytes, template))) continue;
-    if (path === WRITE_PATH) items.push({ kind: "rules_file_edited", skill: null, paths: [path], answers: [`put your rule under "My rules" in AGENTS.md, then delete ${path}`, `delete ${path}`] });
-    else items.push({ kind: "sub_agent_edited", skill: null, paths: [path], answers: [`save it in .claude/agents/ under another file name, with another name: in it, then delete ${path}`, `delete ${path}`] });
+    if (path === WRITE_PATH) items.push({ kind: "rules_file_edited", skill: null, paths: [path], answers: [say.answers.rule_then_delete(path), say.answers.delete(path)] });
+    else items.push({ kind: "sub_agent_edited", skill: null, paths: [path], answers: [say.answers.save_agent_then_delete(path), say.answers.delete(path)] });
   }
   const { finds, notChecked } = await checkSurface({ root, config: input.config, old: old?.snapshot ?? null, shipped: manifest, recorded: old?.installed_by ?? null, running: input.running, home: input.home });
   const owners = new Map<NeedItem, SurfaceFind["owner"]>();
   for (const { owner, kind, ...find } of finds) {
-    const item: NeedItem = { kind: "surface", skill: null, paths: [find.path], answers: [find.do, "brain upgrade --anyway"], ...find, name_kind: kind, not_checked: notChecked };
+    const item: NeedItem = { kind: "surface", skill: null, paths: [find.path], answers: [find.do, staysEnglish("brain upgrade --anyway")], ...find, name_kind: kind, not_checked: notChecked };
     items.push(item);
     owners.set(item, owner);
   }
   items.sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || byteOrder(a.skill ?? a.where ?? "", b.skill ?? b.where ?? "") || byteOrder(a.paths[0]!, b.paths[0]!));
-  return { items, owners, warnings: notChecked.map((name) => ({ code: "SURFACE_NOT_CHECKED", message: `${name} isn't at its folder on this computer, or can't be read there, so it wasn't checked for the names this release changed.` })) };
+  return { items, owners, warnings: notChecked.map((name) => ({ code: "SURFACE_NOT_CHECKED", message: say.not_checked(name) })) };
 }
 
-const ownOrProduct = (name: string): string[] => [`brain skills own ${name}`, `brain skills product ${name}`];
+const ownCommand = (name: string): string => staysEnglish(`brain skills own ${name}`);
+const productCommand = (name: string): string => staysEnglish(`brain skills product ${name}`);
 
 async function editsOf({ root, folder: shippedFolder }: NeedsInput, skill: SnapshotSkill, next: SnapshotSkill | undefined): Promise<NeedItem[]> {
   const edited: string[] = [];
@@ -84,11 +88,11 @@ async function editsOf({ root, folder: shippedFolder }: NeedsInput, skill: Snaps
     if (!here.includes(SKILL_FILE)) continue;
     for (const path of listed.keys()) if (!here.includes(path) && (next === undefined || next.files.some((file) => file.path === path))) edited.push(`${folder}/${path}`);
   }
-  const answers = ownOrProduct(skill.name);
+  const answers = [ownCommand(skill.name), productCommand(skill.name)];
   if (next === undefined) return edited.length + added.length === 0 ? [] : [{ kind: "retired_edited", skill: skill.name, paths: [...edited, ...added].sort(byteOrder), answers }];
   return [
     ...(edited.length === 0 ? [] : [{ kind: "edited" as const, skill: skill.name, paths: edited.sort(byteOrder), answers }]),
-    ...(added.length === 0 ? [] : [{ kind: "added_file" as const, skill: skill.name, paths: added.sort(byteOrder), answers: [...answers, "move the file out of the folder"] }]),
+    ...(added.length === 0 ? [] : [{ kind: "added_file" as const, skill: skill.name, paths: added.sort(byteOrder), answers: [...answers, needsTexts().answers.move_out] }]),
   ];
 }
 
@@ -100,7 +104,7 @@ async function namesTaken({ root, folder }: NeedsInput, skill: SnapshotSkill, pi
       paths.push(`${tree}/${name}`);
     }
   }
-  return paths.length === 0 ? [] : [{ kind: "name_taken", skill: skill.name, paths: paths.sort(byteOrder), answers: [`brain skills own ${skill.name}`, "rename your folder in both trees, and the name in its SKILL.md", `brain skills product ${skill.name}`] }];
+  return paths.length === 0 ? [] : [{ kind: "name_taken", skill: skill.name, paths: paths.sort(byteOrder), answers: [ownCommand(skill.name), needsTexts().answers.rename, productCommand(skill.name)] }];
 }
 
 async function holdsSnapshot(root: string, folder: string, shipped: string, skill: SnapshotSkill): Promise<boolean> {
@@ -113,30 +117,25 @@ async function holdsSnapshot(root: string, folder: string, shipped: string, skil
   return true;
 }
 
-const HEAD = "Upgrade stopped before writing anything:";
-
 export function needsError(needs: Needs): BrainError {
-  const count = needs.items.length === 1 ? "1 thing needs your answer" : `${needs.items.length} things need your answer`;
-  return new BrainError("UPGRADE_NEEDS_YOU", `${HEAD} ${count}.`, { items: needs.items }, [`${HEAD} ${count}.`, ...needsLines(needs), "Commit your answers, then run brain upgrade again."].join("\n"));
+  const say = needsTexts();
+  const head = `${say.stopped} ${say.count(needs.items.length)}.`;
+  return new BrainError("UPGRADE_NEEDS_YOU", head, { items: needs.items }, [head, ...needsLines(needs), say.commit_answers].join("\n"));
 }
 
 export function needsLines({ items, owners }: Needs): string[] {
+  const say = needsTexts();
   return items.flatMap((item) => {
     const { skill, paths } = item;
-    const own = `    Keep it as your own version: brain skills own ${skill}`;
-    const product = `    Take the product's instead: brain skills product ${skill}`;
     const files = paths.join(", ");
     switch (item.kind) {
-      case "edited": return [`  You changed ${skill} (${files}).`, own, product];
-      case "added_file": return [`  You added ${paths.length === 1 ? "a file" : "files"} to ${skill} (${files}).`, own, product, `    Or move ${paths.length === 1 ? "it" : "them"} out of the folder.`];
-      case "retired_edited": return [`  You changed ${skill}, which this release no longer ships (${files}).`, `    Keep it, yours alone: brain skills own ${skill}`, `    Let it go, as the product's did: brain skills product ${skill}`];
-      case "name_taken": return [`  This release ships a skill named ${skill}, and you have one with that name (${files}).`, `    Yours stands in for the product's: brain skills own ${skill}`, "    Keep both, under two names: rename your folder in both trees, and the name in its SKILL.md", product];
-      case "sub_agent_edited": return [`  You changed the sub-agent ${paths[0]}.`, "    Keep it: save it in .claude/agents/ under another file name, with another name: in it, then delete this one", "    Take the product's instead: delete it, and the upgrade writes the new one"];
-      case "rules_file_edited": return [`  You changed the writing rules in ${paths[0]}.`, "    Keep it: put your rule under \"My rules\" in AGENTS.md, then delete this file", "    Take the product's instead: delete it, and the upgrade writes the new one"];
-      case "surface": return [
-        `  Your ${owners.get(item) === "factory" ? "Factory" : "skill"} ${item.where} uses a name that ${item.release} changed: ${item.old} is ${item.new === "none" ? "gone" : item.new === item.old ? "there with another meaning" : `now ${item.new}`} (${item.path}:${item.line}).`,
-        `    ${item.do} Or go on as it is: brain upgrade --anyway`,
-      ];
+      case "edited": return [say.edited(skill, files), say.own(skill), say.product(skill)];
+      case "added_file": return [say.added(paths.length, skill, files), say.own(skill), say.product(skill), say.added_move(paths.length)];
+      case "retired_edited": return [say.retired(skill, files), say.retired_own(skill), say.retired_product(skill)];
+      case "name_taken": return [say.taken(skill, files), say.taken_own(skill), say.taken_both, say.product(skill)];
+      case "sub_agent_edited": return [say.sub_agent(paths[0]!), say.sub_agent_keep, say.file_product];
+      case "rules_file_edited": return [say.rules(paths[0]!), say.rules_keep, say.file_product];
+      case "surface": return [say.surface(owners.get(item) === "factory", item.where!, item.release!, item.old!, item.new!, item.path!, item.line!), say.surface_do(item.do!)];
     }
   });
 }
@@ -152,10 +151,10 @@ export function yourVersions(root: string, manifest: Manifest): YourVersion[] {
 }
 
 export function yourVersionLines(versions: readonly YourVersion[]): string[] {
-  return versions.flatMap(({ name, baseline, changed }) => (changed === null || changed.length === 0 ? [] : [`Your ${name} stays. The product's changed since ${baseline} (${changed.join(", ")}): say "show what changed in ${name}".`]));
+  return versions.flatMap(({ name, baseline, changed }) => (changed === null || changed.length === 0 ? [] : [needsTexts().yours_stays(name, baseline, changed.join(", "))]));
 }
 
 export const uncheckedWarning = (folders: readonly string[]): Warning[] => (folders.length === 0 ? [] : [{
   code: "SKILLS_UNCHECKED",
-  message: `No earlier skills.lock.json says what these skills held, so an edit of yours in them can't be told from an older release. The upgrade replaced files in ${folders.join(", ")}; Git has the earlier ones.`,
+  message: needsTexts().unchecked(folders.join(", ")),
 }]);

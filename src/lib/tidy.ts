@@ -11,6 +11,9 @@ import { bodyHash } from "./proposals.ts";
 import { KNOWLEDGE_TYPES, mergeFingerprint, referencesOf } from "./reflect.ts";
 import { contextFor, restrictionOf, type Loaded } from "./suppressions.ts";
 import { formatTimestamp } from "./time.ts";
+import { findingsTexts } from "../text/findings.ts";
+import { LANGUAGES } from "../text/language.ts";
+import { CLEANUP_VERBS, CLEANUP_VERBS_DONE } from "../text/words.ts";
 
 const exec = promisify(execFile);
 
@@ -30,7 +33,7 @@ export interface TidyItem {
 export interface TidyPlan { items: TidyItem[]; held: number }
 
 export const STALE_DRAFT_DAYS = 60;
-const DUPLICATE_TYPES = new Set(["project", "decision", "question", "reference"]);
+const DUPLICATE_TYPES = ["project", "decision", "question", "reference"] as const;
 const WAITING = new Set(["pending", "approved", "edited"]);
 const TEXT_ORIGINS = new Set(["whole", "part", "workflow", "promoted", "session"]);
 
@@ -48,9 +51,7 @@ function neverTarget(note: Note, meetingSide = false): boolean {
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const record = (value: unknown): Record<string, unknown> => (value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {});
 const titleOf = (note: Note): string => String(note.attributes.title ?? note.id);
-const quoted = (note: Note): string => `"${titleOf(note)}"`;
 const short = (title: string): string => (title.length > 120 ? `${title.slice(0, 119)}…` : title);
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 export async function findTidyItems(root: string, notes: readonly Note[], loaded: Pick<Loaded, "suppressions"> & Partial<Pick<Loaded, "restores">>, now: Date, localDate: string, week?: string): Promise<TidyPlan> {
   const context = contextFor(notes, loaded);
@@ -98,8 +99,9 @@ function structural(tidy: "pair_half" | "repeated_value", target: Note, field: s
 
 function pairHalves(notes: readonly Note[], byId: ReadonlyMap<string, Note>, restricted: (note: Note) => boolean, source: string): TidyItem[] {
   const items: TidyItem[] = [];
+  const said = findingsTexts().tidy;
   const usable = (note: Note | undefined, meetingSide: boolean): note is Note => note !== undefined && !neverTarget(note, meetingSide) && !restricted(note);
-  for (const [field, listField, type, noun] of [["decided_in", "decisions", "decision", ["decision", "decisions"]], ["raised_in", "questions", "question", ["question", "questions"]]] as const) {
+  for (const [field, listField, type] of [["decided_in", "decisions", "decision"], ["raised_in", "questions", "question"]] as const) {
     const missing = new Map<string, Note[]>();
     for (const note of notes) {
       if (note.type !== type || typeof note.attributes[field] !== "string" || !usable(note, false)) continue;
@@ -110,8 +112,8 @@ function pairHalves(notes: readonly Note[], byId: ReadonlyMap<string, Note>, res
     for (const [id, added] of missing) {
       const meeting = byId.get(id)!;
       const sorted = [...added].sort((a, b) => compareCodePoints(a.id, b.id));
-      const title = sorted.length === 1 ? `Add ${quoted(sorted[0]!)} to the meeting ${quoted(meeting)}` : `Add ${plural(sorted.length, noun[0], noun[1])} to the meeting ${quoted(meeting)}`;
-      const why = `${sorted.length === 1 ? `The ${type} names` : `These ${noun[1]} name`} this meeting in ${field}, but the meeting's ${listField} doesn't list ${sorted.length === 1 ? "it" : "them"}.`;
+      const title = sorted.length === 1 ? said.add_one(titleOf(sorted[0]!), titleOf(meeting)) : said.add_many(type, sorted.length, titleOf(meeting));
+      const why = said.add_why(type, sorted.length, field, listField);
       items.push(structural("pair_half", meeting, listField, [...list(meeting.attributes[listField]), ...sorted.map((note) => note.id)], title, why, source));
     }
     const named = new Map<string, Set<string>>();
@@ -127,7 +129,7 @@ function pairHalves(notes: readonly Note[], byId: ReadonlyMap<string, Note>, res
       if (meetings.size !== 1) continue;
       const note = byId.get(id)!;
       const meeting = byId.get([...meetings][0]!)!;
-      items.push(structural("pair_half", note, field, meeting.id, `Link ${quoted(note)} back to its meeting ${quoted(meeting)}`, `The meeting lists this ${type} in ${listField}, but its ${field} is empty.`, source));
+      items.push(structural("pair_half", note, field, meeting.id, said.link_meeting(titleOf(note), titleOf(meeting)), said.link_meeting_why(type, listField, field), source));
     }
   }
   const inverse: Record<string, string> = { supersedes: "superseded_by", superseded_by: "supersedes" };
@@ -148,8 +150,8 @@ function pairHalves(notes: readonly Note[], byId: ReadonlyMap<string, Note>, res
     if (new Set(added.map((entry) => entry.target)).size !== added.length) continue;
     const sorted = [...added].sort((a, b) => compareCodePoints(a.target, b.target));
     const first = byId.get(sorted[0]!.target)!;
-    const title = sorted.length === 1 ? `Link ${quoted(note)} back to ${quoted(first)} (supersession)` : `Link ${quoted(note)} back to ${plural(sorted.length, "note", "notes")} (supersession)`;
-    const why = sorted.length === 1 ? `${quoted(first)} records a supersession with this note, which doesn't record it back.` : "These notes record a supersession with this note, which doesn't record it back.";
+    const title = sorted.length === 1 ? said.link_one(titleOf(note), titleOf(first)) : said.link_many(titleOf(note), sorted.length);
+    const why = sorted.length === 1 ? said.link_one_why(titleOf(first)) : said.link_many_why;
     items.push(structural("pair_half", note, "relations", [...list(note.attributes.relations), ...sorted], title, why, source));
   }
   return items;
@@ -190,6 +192,7 @@ function movedTo(path: string, map: ReadonlyMap<string, ReadonlySet<string>>, ex
 async function movedLinks(root: string, notes: readonly Note[], restricted: (note: Note) => boolean, source: string): Promise<TidyItem[]> {
   const exists = caseSensitiveExists(root);
   let map: Map<string, Set<string>> | undefined;
+  const said = findingsTexts().tidy;
   const items: TidyItem[] = [];
   for (const note of notes) {
     if (neverTarget(note) || restricted(note)) continue;
@@ -215,8 +218,8 @@ async function movedLinks(root: string, notes: readonly Note[], restricted: (not
       }
       if (fixed === 0 || lines.filter((other) => other === line).length !== 1) continue;
       const fingerprint = `tidy:moved_link:${note.id}:${createHash("sha256").update(line, "utf8").digest("hex").slice(0, 8)}`;
-      const title = short(`Point ${fixed === 1 ? "a link" : `${fixed} links`} in ${quoted(note)} to ${fixed === 1 ? "its moved file" : "their moved files"}`);
-      const why = fixed === 1 ? "The file this link pointed to was renamed; Git records where it went." : "The files these links pointed to were renamed; Git records where they went.";
+      const title = short(said.point(fixed, titleOf(note)));
+      const why = fixed === 1 ? said.point_one_why : said.point_many_why;
       items.push({
         tidy: "moved_link", title, why, fingerprint, targets: [note.id], paths: [note.path],
         proposal_input: input("fix_structure", "moved_link", title, why, fingerprint, source, { target: note.id, line_before: line, line_after: after }),
@@ -227,6 +230,7 @@ async function movedLinks(root: string, notes: readonly Note[], restricted: (not
 }
 
 function repeatedValues(notes: readonly Note[], restricted: (note: Note) => boolean, source: string): TidyItem[] {
+  const said = findingsTexts().tidy;
   const items: TidyItem[] = [];
   for (const note of notes) {
     if (neverTarget(note, true) || restricted(note)) continue;
@@ -238,7 +242,7 @@ function repeatedValues(notes: readonly Note[], restricted: (note: Note) => bool
       for (const entry of value) if (!kept.includes(entry)) kept.push(entry);
       if (kept.length === value.length) continue;
       const removed = value.length - kept.length;
-      items.push(structural("repeated_value", note, field, kept, `Remove ${removed === 1 ? "a repeated value" : `${removed} repeated values`} from ${field} of ${quoted(note)}`, `${field} holds the same value more than once; the first is kept.`, source));
+      items.push(structural("repeated_value", note, field, kept, said.remove(removed, field, titleOf(note)), said.remove_why(field), source));
     }
   }
   return items;
@@ -248,7 +252,7 @@ const normalTitle = (value: unknown): string => String(value ?? "").normalize("N
 const normalBody = (value: string): string => value.replace(/\s+/g, " ").trim();
 
 function exactDuplicates(notes: readonly Note[], byId: ReadonlyMap<string, Note>, restricted: (note: Note) => boolean, source: string): TidyItem[] {
-  const eligible = notes.filter((note) => DUPLICATE_TYPES.has(note.type) && (note.type !== "reference" || note.attributes.origin === "learned")
+  const eligible = notes.filter((note) => (DUPLICATE_TYPES as readonly string[]).includes(note.type) && (note.type !== "reference" || note.attributes.origin === "learned")
     && note.attributes.lifecycle !== "archived" && note.attributes.notion === undefined && normalBody(note.body) !== "" && !restricted(note));
   const groups = new Map<string, Note[]>();
   for (const note of eligible) {
@@ -258,6 +262,7 @@ function exactDuplicates(notes: readonly Note[], byId: ReadonlyMap<string, Note>
   const byPath = new Map(notes.map((note) => [note.path, note]));
   const known = new Set(byId.keys());
   let referenced: Map<string, number> | undefined;
+  const said = findingsTexts().tidy;
   const referenceCount = (id: string): number => {
     if (referenced === undefined) {
       referenced = new Map();
@@ -279,8 +284,8 @@ function exactDuplicates(notes: readonly Note[], byId: ReadonlyMap<string, Note>
       const other = record(duplicate.attributes.facts);
       if (Object.keys(other).some((key) => Object.hasOwn(facts, key) && !isDeepStrictEqual(facts[key], other[key]))) continue;
       const fingerprint = mergeFingerprint(duplicate.id, survivor.id);
-      const title = short(`Merge the ${duplicate.type === "reference" ? "Document" : duplicate.type} ${quoted(duplicate)} into its exact duplicate`);
-      const why = "Two notes with the same title and the same text: the duplicate is merged into the one kept, and its links move with it.";
+      const title = short(said.merge(duplicate.type as (typeof DUPLICATE_TYPES)[number], titleOf(duplicate)));
+      const why = said.merge_why;
       const touched = notes.filter((note) => note.id !== duplicate.id && note.id !== survivor.id && note.type !== "source" && note.type !== "proposal" && note.type !== "view"
         && (JSON.stringify(note.attributes).includes(duplicate.id) || note.body.includes(posix.basename(duplicate.path))));
       items.push({
@@ -304,6 +309,7 @@ function staleDrafts(notes: readonly Note[], restricted: (note: Note) => boolean
   const candidates = notes.filter((note) => !neverTarget(note) && note.attributes.lifecycle === "draft" && note.attributes.notion === undefined
     && typeof note.attributes.created === "string" && note.attributes.created.slice(0, 10) <= cutoff && !restricted(note));
   if (candidates.length === 0) return [];
+  const said = findingsTexts().tidy;
   const named = new Set<string>();
   const linked = new Set<string>();
   for (const note of notes) {
@@ -323,8 +329,8 @@ function staleDrafts(notes: readonly Note[], restricted: (note: Note) => boolean
   }
   return candidates.filter((note) => !named.has(note.id) && !linked.has(note.path)).map((note) => {
     const fingerprint = `tidy:stale_draft:${note.id}`;
-    const title = short(`Archive the draft ${quoted(note)}`);
-    const why = `A draft never reviewed, ${STALE_DRAFT_DAYS} days old or more, that nothing links to; archived, not deleted.`;
+    const title = short(said.archive(titleOf(note)));
+    const why = said.archive_why(STALE_DRAFT_DAYS);
     return {
       tidy: "stale_draft" as const, title, why, fingerprint, targets: [note.id], paths: [note.path],
       proposal_input: input("archive_draft", "stale_draft", title, why, fingerprint, source, { target: note.id }),
@@ -333,9 +339,12 @@ function staleDrafts(notes: readonly Note[], restricted: (note: Note) => boolean
 }
 
 export function pastTitle(title: string): string {
-  const past: Record<string, string> = { Add: "Added", Link: "Linked", Point: "Pointed", Remove: "Removed", Merge: "Merged", Archive: "Archived" };
-  const [first, ...rest] = title.split(" ");
-  return past[first!] === undefined ? title : [past[first!], ...rest].join(" ");
+  const [verb, ...rest] = title.split(" ");
+  for (const key of Object.keys(CLEANUP_VERBS) as Array<keyof typeof CLEANUP_VERBS>) {
+    const written = LANGUAGES.find((each) => CLEANUP_VERBS[key][each] === verb);
+    if (written !== undefined) return [CLEANUP_VERBS_DONE[key][written], ...rest].join(" ");
+  }
+  return title;
 }
 
 export function cleanupAuto(config: Record<string, unknown>): boolean {

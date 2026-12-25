@@ -282,6 +282,18 @@ test("Notion Done without accepted records the acceptance, and the claim is clea
   assert.equal(record.claim, null);
 });
 
+test("in a Spanish space the record of a task finished in Notion names the space's Done", async (context) => {
+  const c = await setup(context);
+  const p = await c.published("Add rate limiting", page(1));
+  const path = join(c.dir, "brain.json");
+  const config = JSON.parse(await readFile(path, "utf8"));
+  config.notion.language = "es";
+  await writeFile(path, `${JSON.stringify(config, null, 2)}\n`);
+  await c.git("commit", "-qam", "Spanish space");
+  await c.reconcileOk([{ ...p.task, status: "Done", edited: "2026-12-10T08:30:00Z" }]);
+  assert.equal((await c.item(p.id)).accepted.statement, "Set to Completado in Notion");
+});
+
 test("an option in neither map is STATUS_UNMAPPED and the item keeps its status", async (context) => {
   const c = await setup(context);
   const p = await c.published("Add rate limiting", page(1));

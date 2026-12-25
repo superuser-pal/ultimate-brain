@@ -12,6 +12,8 @@ import { retiredMemory } from "../lib/query.ts";
 import { requireSuppressions } from "../lib/suppressions.ts";
 import { formatDate } from "../lib/time.ts";
 import { Workspace } from "../lib/workspace.ts";
+import { findingsTexts } from "../text/findings.ts";
+import { staysEnglish } from "../text/language.ts";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -27,16 +29,16 @@ export const memoryReviewCommand: Command = {
     const workspace = await Workspace.open(brain!);
     const candidates = reviewEntries(workspace.notes, requireSuppressions(brain!.root), await readDeliveryHistory(brain!.root), formatDate(now));
     const count = candidates.length;
-    return { data: { count, candidates }, human: `${count} memor${count === 1 ? "y" : "ies"} to review.\n` };
+    return { data: { count, candidates }, human: findingsTexts().memory.to_review(count) };
   },
 };
 
 type Decision = "retire" | "keep" | "review-on";
 
 function decisionCommand(decision: Decision, summary: string, extra: Record<string, "string" | "boolean"> = {}): Command {
-  const flags = decision === "review-on" ? " (--date <YYYY-MM-DD> | --clear)" : "";
+  const flags = decision === "review-on" ? staysEnglish(" (--date <YYYY-MM-DD> | --clear)") : "";
   return {
-    name: `memory ${decision}`,
+    name: staysEnglish(`memory ${decision}`),
     usage: `brain memory ${decision} <mem-id>${flags} --hash <hash> [--json]`,
     summary,
     options: { hash: "string", ...extra },
@@ -65,7 +67,7 @@ function decisionCommand(decision: Decision, summary: string, extra: Record<stri
       }
       if ((decision === "retire" && retired) || (decision === "keep" && pausedOn(note, today))) return answer(id, "unchanged");
       const current = memoryVersion(note.raw);
-      if (version !== current) throw new BrainError("MEMORY_CHANGED", `${id} changed since you were shown it: show it again and ask again`, { id, version: current });
+      if (version !== current) throw new BrainError("MEMORY_CHANGED", findingsTexts().memory.changed(id), { id, version: current });
       if (decision !== "review-on" && reviewReasons(note, await readDeliveryHistory(brain!.root), today).length === 0) return answer(id, "not_a_candidate");
 
       const document = workspace.edit(note);
@@ -101,7 +103,7 @@ function decisionCommand(decision: Decision, summary: string, extra: Record<stri
 
 async function refuseChangedFile(root: string, note: Note): Promise<void> {
   const now = memoryVersion(await readFile(join(root, note.path), "utf8"));
-  if (now !== memoryVersion(note.raw)) throw new BrainError("MEMORY_CHANGED", `${note.id} changed while it was being written: show it again and ask again`, { id: note.id, version: now });
+  if (now !== memoryVersion(note.raw)) throw new BrainError("MEMORY_CHANGED", findingsTexts().memory.changed_meanwhile(note.id), { id: note.id, version: now });
 }
 
 function answer(id: string, result: string, extra: Record<string, string> = {}) {
@@ -110,7 +112,7 @@ function answer(id: string, result: string, extra: Record<string, string> = {}) 
 
 export const MEMORY_COMMANDS: readonly Command[] = [
   memoryReviewCommand,
-  decisionCommand("retire", "Retire a memory you agreed to retire in the session: it is archived with the day, and no current recall returns it."),
-  decisionCommand("keep", "Keep a memory you were asked about: the review leaves it alone for 30 days."),
-  decisionCommand("review-on", "Set or clear the day a memory is to be reviewed.", { date: "string", clear: "boolean" }),
+  decisionCommand("retire", staysEnglish("Retire a memory you agreed to retire in the session: it is archived with the day, and no current recall returns it.")),
+  decisionCommand("keep", staysEnglish("Keep a memory you were asked about: the review leaves it alone for 30 days.")),
+  decisionCommand("review-on", staysEnglish("Set or clear the day a memory is to be reviewed."), { date: "string", clear: "boolean" }),
 ];

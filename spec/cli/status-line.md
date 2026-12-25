@@ -21,6 +21,8 @@ Prints **one short line naming what waits**, or nothing when nothing does. Offli
 
 When the whole line would pass 60 characters, items are left out from the end and ` · +<k>` is added, `<k>` the number left out, so the line keeps to 60 (`not on its branch`, `weekly missed`, `3 decisions waiting` and `week: 4 to tick` print `Brain: not on its branch · weekly missed · +2`). Item 4 is read from Git, not from Notion, so it carries no snapshot age and needs no Notion read (0112 §6): a row the user ticked and set Ready shows until a catch-up takes it, and then it says nothing. `--json`: `{ "line": "<the line>" | null, "items": [ "<item>" ], "left_out": <k> }`.
 
+**In Spanish (0.24.0, CC-689).** With `settings.language` `es` the line starts with `Cerebro: `, its items are the Spanish ones of `src/text/status.ts` in the same order of priority, and the 60 characters are the same: each item fits alone with its ` · +<k>`. The outputs of `on` and `off` and the `STATUS_LINE_CHANGED` warning are in `settings.language` too.
+
 **The brain it reads.** `--brain`, else, when standard input isn't a terminal, the JSON Claude Code sends there (read for at most 200 ms and 64 KiB): the first of `workspace.project_dir`, `workspace.current_dir` and `cwd` that holds a `brain.json`; else §4's resolution. No brain found → prints nothing, exit 0. With `--json`, the envelope's `brain` is the brain it read, `null` when none was found (cli.md §4.1).
 
 **`on --agent <claude|codex>`** (after the user's yes, asked once at setup, setup.md §7 item 14, or on "show my brain in the status line"):

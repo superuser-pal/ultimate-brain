@@ -6,6 +6,8 @@ Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4
 brain upgrade [--dry-run] [--anyway]
 ```
 
+**Language** ([language.md](../language.md)): what it says to you, its refusals, its warnings, `answers`, `resolution` and a project's `message` included, is in the brain's language. The commit's subject, the log line, `kind`, `state` and `reason` stay English. It writes no language key.
+
 Brings the product-owned files of an existing brain up to the installed version of the package (dogfood finding 22), then commits and pushes them (0038). Since 0.16.1 (0103) it proceeds around the user's uncommitted work that it doesn't conflict with, and commits only its own files (**Uncommitted work**, below). It never touches notes, generated files, anything the user wrote, or the log beyond appending its own `upgrade` line (step 6), and changes `brain.json` only to rename or remove a retired key and to write the `modules` block and `settings.sign_in_rules` (step 5), and `.gitignore` only to add a line (step 1c). The one exception is step 5a: it converts concept notes into learned Documents (0071), rewrites the links to them and rebuilds `index.md`.
 
 **The installed package** (also used by lint rule `product-file`, §5.10) is the one the running CLI belongs to, never one found on `PATH` or in the brain:

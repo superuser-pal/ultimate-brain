@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -9,7 +9,8 @@ import { promisify } from "node:util";
 import { Ajv2020 } from "ajv/dist/2020.js";
 
 import { styleLines } from "../src/lib/style.ts";
-import { brain, initCopy } from "./helpers.ts";
+import { brain, fixtureCopy, initCopy } from "./helpers.ts";
+import { emptyReplies } from "./pull-fixture.ts";
 
 const exec = promisify(execFile);
 const NOW = "2026-12-24T10:00:00Z";
@@ -137,21 +138,92 @@ test("the vendored 0.23.0 schema is the published one", async (context) => {
   else assert.equal(await readFile(PREVIOUS_SCHEMA, "utf8"), tagged.stdout);
 });
 
-test("going back before 0.24.0: 0.23.0's schema refuses the keys and accepts the brain after the steps of skills-delivery.md §8.3", async (context) => {
-  const { cli, file, config } = await freshBrain(context);
-  const valid = new Ajv2020({ allErrors: true, strict: false }).compile(JSON.parse(await readFile(PREVIOUS_SCHEMA, "utf8")));
+const goingBack = async () => /^### 8\.3 [\s\S]*?(?=^## )/m.exec(await readFile(join(ROOT, "spec/skills-delivery.md"), "utf8"))![0];
+const previousSchema = async () => new Ajv2020({ allErrors: true, strict: false }).compile(JSON.parse(await readFile(PREVIOUS_SCHEMA, "utf8")));
+
+test("going back before 0.24.0: the steps of skills-delivery.md §8.3, in their order, leave a brain 0.23.0 reads, with its English commit hook", async (context) => {
+  const { target, cli, file, config } = await freshBrain(context);
+  const valid = await previousSchema();
+  await exec("git", ["init", "-q"], { cwd: target });
+  await exec("git", ["config", "user.name", "Test"], { cwd: target });
+  await exec("git", ["config", "user.email", "test@example.com"], { cwd: target });
   await cli("config", "set", "settings.style", '{ "preset": "simple" }');
   await cli("config", "set", "notion.databases.areas", JSON.stringify(AREAS));
-  const [before, agents] = [await config(), await file("AGENTS.md")];
+  await exec("git", ["add", "-A"], { cwd: target });
+  await exec("git", ["commit", "-qm", "before"], { cwd: target });
+  const upgraded = await cli("upgrade");
+  assert.equal(upgraded.code, 0, upgraded.stdout);
+  const HOOK = ".git/hooks/pre-commit";
+  const [before, agents, hook] = [await config(), await file("AGENTS.md"), await file(HOOK)];
   assert.ok(valid(before), JSON.stringify(valid.errors));
   await cli("config", "set", "settings.language", '"es"');
-  assert.equal(valid(await config()), false);
   await cli("config", "set", "notion.language", '"en"');
-  const section = /^### 8\.3 [\s\S]*?(?=^## )/m.exec(await readFile(join(ROOT, "spec/skills-delivery.md"), "utf8"))![0];
-  for (const [, command] of section.matchAll(/^\d\. `brain (config unset [a-z.]+)`/gm)) assert.equal((await cli(...command!.split(" "))).code, 0, command);
+  assert.equal((await cli("upgrade")).code, 0);
+  assert.equal(valid(await config()), false);
+  const steps = [...(await goingBack()).matchAll(/^\d\. `brain ([a-z. ]+)`/gm)].map(([, command]) => command!);
+  assert.deepEqual(steps, ["config unset settings.language", "config unset notion.language", "upgrade"]);
+  for (const command of steps) { const run = await cli(...command.split(" ")); assert.equal(run.code, 0, `${command}: ${run.stdout}`); }
   assert.ok(valid(await config()), JSON.stringify(valid.errors));
   assert.deepEqual(await config(), before);
   assert.equal(await file("AGENTS.md"), agents);
+  assert.equal(await file(HOOK), hook);
+});
+
+test("a Spanish space goes back only without Notion: its language is refused while it is connected, and the commands of §8.3 leave a brain 0.23.0 reads", async (context) => {
+  const { cli, config, save, target } = await freshBrain(context);
+  const valid = await previousSchema();
+  const original = await config();
+  const connected = { ...original, notion: { ...original.notion, language: "es", databases: { ...original.notion.databases, areas: AREAS }, tasks: { ...original.notion.tasks, database: AREAS.replace("2c", "3c") } } };
+  await save(connected);
+  const refused = await cli("config", "unset", "notion.language");
+  assert.equal(refused.json.error.code, "INPUT_INVALID");
+  assert.deepEqual(await config(), connected);
+  assert.equal(valid(connected), false);
+  const way = (await goingBack()).split("\n").find((line) => line.startsWith("**The one way back"))!;
+  const commands = [...way.matchAll(/`brain (config (?:set|unset) [^`]+)`/g)].map(([, command]) => command!.replaceAll("'", "").split(" "));
+  assert.equal(commands.length, 3);
+  for (const command of commands) { const run = await cli(...command); assert.equal(run.code, 0, run.stdout); }
+  const alone = await config();
+  assert.ok(valid(alone), JSON.stringify(valid.errors));
+  assert.deepEqual(alone, { ...original, notion: { ...original.notion, databases: {}, tasks: { ...original.notion.tasks, database: "" } } });
+  const status = await cli("status");
+  assert.deepEqual([status.code, status.json.data.notion.configured, status.json.data.notion.tasks_database], [0, [], false]);
+  await writeFile(join(target, "brain.json"), JSON.stringify(connected));
+  assert.equal((await cli("status")).code, 0);
+});
+
+test("with no key a Spanish space is read as an English one, as an older version reads it: no row is Ready, no edit is compared, and nothing says so", async (context) => {
+  const PEOPLE = "a1000000-0000-4000-8000-000000000006";
+  const INBOX = "a1000000-0000-4000-8000-00000000000c";
+  const text = (type: string, value: string) => ({ type, [type]: value === "" ? [] : [{ type: "text", text: { content: value }, plain_text: value }] });
+  const select = (name: string) => ({ type: "select", select: { id: "x", name } });
+  const page = (database: string, id: string, properties: object) => ({ object: "page", id, created_time: NOW, last_edited_time: NOW, parent: { type: "database_id", database_id: database }, properties });
+  const NAMES = { en: ["Name", "Email", "Brain ID", "Brain Status", "Ready", "Kind", "Note"], es: ["Nombre", "Correo", "ID del cerebro", "Estado del cerebro", "Listo", "Tipo", "Nota"] } as const;
+  const read = async (each: keyof typeof NAMES) => {
+    const [name, email, id, status, ready, kind, note] = NAMES[each];
+    const dir = await fixtureCopy(context);
+    const file = join(dir, "brain.json");
+    const config = JSON.parse(await readFile(file, "utf8"));
+    config.notion.databases.inbox = INBOX;
+    await writeFile(file, JSON.stringify(config));
+    const replies = join(dir, "..", "replies");
+    await mkdir(replies);
+    const reply = (database: string, results: unknown[]) => writeFile(join(replies, `${database}.1.json`), JSON.stringify({ object: "list", results, has_more: false, next_cursor: null }));
+    await reply("people", [
+      page(PEOPLE, "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d", { [name]: text("title", "Maria López"), [email]: { type: "email", email: "maria@globex.example" }, [id]: text("rich_text", "per-3h8w2n6c") }),
+      page(PEOPLE, "c1000000-0000-4000-8000-000000000009", { [name]: text("title", "Nina Novak"), [id]: text("rich_text", "") }),
+    ]);
+    await reply("inbox", [page(INBOX, "c3000000-0000-4000-8000-000000000001", { [name]: text("title", "Budget idea"), [id]: text("rich_text", ""), [status]: select(ready), [kind]: select(note) })]);
+    const output = join(dir, "..", "snapshot.json");
+    const empty = await emptyReplies(dir, join(dir, "..", "empty"), NOW, ["people", "inbox"]);
+    const snapshot = await brain(["sync", "snapshot", "--brain", dir, "--now", NOW, "--input", replies, "--input", empty, "--output", output, "--json"]);
+    const plan = await brain(["sync", "plan", "--brain", dir, "--now", NOW, "--input", output, "--json"]);
+    assert.deepEqual([snapshot.code, snapshot.json.warnings, plan.code], [0, [], 0], snapshot.stdout + plan.stdout);
+    const { create, updates, conflicts } = plan.json.data;
+    return { ready: JSON.parse(await readFile(output, "utf8")).inputs.rows.length, made: create.map((entry: { title: string }) => entry.title), edited: updates.length, conflicts: conflicts.map((entry: { message: string }) => entry.message), warnings: plan.json.warnings };
+  };
+  assert.deepEqual(await read("en"), { ready: 1, made: ["Nina Novak"], edited: 1, conflicts: [], warnings: [] });
+  assert.deepEqual(await read("es"), { ready: 0, made: [], edited: 0, conflicts: ["Name is required"], warnings: [] });
 });
 
 test("the line for the agent is the contract's, first of the style lines, and an invalid setting speaks English", async () => {

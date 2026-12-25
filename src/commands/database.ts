@@ -10,11 +10,13 @@ import { scanNotes, type Note } from "../lib/notes.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { withoutSwitch } from "../lib/switches.ts";
 import { formatDate } from "../lib/time.ts";
+import { databaseTexts } from "../text/access.ts";
+import { staysEnglish } from "../text/language.ts";
 
 type Action = "added" | "id-recorded" | "connected" | "known" | "ignored" | "changed";
 type Options = Record<string, string | boolean | undefined>;
 
-const ADD_USAGE = "brain database add <name> --title \"<title>\" --app notion|sheets (--area <id> | --project <id>) --purpose \"<text>\" --write no|yes [--id <id>] [--sheet \"<tab>\"] [--offered] [--json]";
+const ADD_USAGE = staysEnglish("brain database add <name> --title \"<title>\" --app notion|sheets (--area <id> | --project <id>) --purpose \"<text>\" --write no|yes [--id <id>] [--sheet \"<tab>\"] [--offered] [--json]");
 
 function nameOf({ args }: CommandContext, word: string): string {
   const [name] = args.positionals;
@@ -25,7 +27,7 @@ function nameOf({ args }: CommandContext, word: string): string {
 
 function registry(brain: Brain): DatabaseEntry[] {
   if (brain.config.databases === undefined) return [];
-  assertConfig(brain.config, "brain.json fails its schema");
+  assertConfig(brain.config, staysEnglish("brain.json fails its schema"));
   return databasesOf(brain.config);
 }
 
@@ -46,7 +48,7 @@ async function save(brain: Brain, databases: readonly DatabaseEntry[], entry: Da
   if (before !== undefined && isDeepStrictEqual(before, next)) return result(entry, "unchanged");
   const list = before === undefined ? [...databases, next] : databases.map((candidate) => (candidate === before ? next : candidate));
   const config = { ...brain.config, databases: list };
-  assertConfig(config, "brain.json would be invalid");
+  assertConfig(config, staysEnglish("brain.json would be invalid"));
   await atomicWriteFile(brain.root, "brain.json", `${JSON.stringify(config, null, 2)}\n`);
   return result(entry, action, parent);
 }
@@ -54,7 +56,7 @@ async function save(brain: Brain, databases: readonly DatabaseEntry[], entry: Da
 function result(entry: DatabaseEntry, action: Action | "unchanged", parent?: Record<string, unknown>): CommandResult {
   return {
     data: { name: entry.name, action, state: entry.state, ...(parent === undefined ? {} : { parent }) },
-    human: `${entry.title} (${entry.name}): ${action}\n${parent === undefined ? "" : `Make it under the page ${String(parent.notion)}\n`}`,
+    human: databaseTexts().done(entry.title, entry.name, databaseTexts().actions[action], parent === undefined ? undefined : String(parent.notion)),
   };
 }
 
@@ -100,7 +102,7 @@ function missingForAdd(options: Options): string[] {
   return [
     ...(options.title === undefined ? ["--title"] : []),
     ...(options.app === undefined ? ["--app"] : []),
-    ...(options.area === undefined && options.project === undefined ? ["--area or --project"] : []),
+    ...(options.area === undefined && options.project === undefined ? [staysEnglish("--area or --project")] : []),
     ...(options.purpose === undefined ? ["--purpose"] : []),
     ...(options.write === undefined ? ["--write"] : []),
   ];
@@ -216,9 +218,9 @@ const databaseRemoveCommand: Command = {
     const databases = registry(brain);
     const entry = registered(databases, name);
     const config = withoutSwitch({ ...brain.config, databases: databases.filter((candidate) => candidate !== entry) }, `database:${name}`);
-    assertConfig(config, "brain.json would be invalid");
+    assertConfig(config, staysEnglish("brain.json would be invalid"));
     await atomicWriteFile(brain.root, "brain.json", `${JSON.stringify(config, null, 2)}\n`);
-    return { data: { name, action: "removed", state: null }, human: `${entry.title} (${name}): removed\n` };
+    return { data: { name, action: "removed", state: null }, human: databaseTexts().done(entry.title, name, databaseTexts().actions.removed, undefined) };
   },
 };
 
