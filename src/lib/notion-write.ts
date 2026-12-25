@@ -8,6 +8,7 @@ import { BrainError } from "./errors.ts";
 import { isRecord } from "./input.ts";
 import { NOTION_PACE, ok, Reader, type NotionAnswer, type NotionSend, type ReadSummary, type ReadTiming } from "./notion-read.ts";
 import { RUNS_DIR } from "./run-log.ts";
+import { missingOption } from "./space-names.ts";
 import { normalize } from "./sync-snapshot.ts";
 import { renamedValue } from "./sync.ts";
 import { formatTimestamp } from "./time.ts";
@@ -35,7 +36,7 @@ export interface PublishItem {
 
 export interface PublishRender { rendered_at: string; snapshot: string | null; items: PublishItem[] }
 
-export type KeptReason = "CHANGED_IN_NOTION" | "NO_BASELINE" | "NOT_EMPTY" | "ABSENT" | "UNREADABLE" | "OTHER_TYPE";
+export type KeptReason = "CHANGED_IN_NOTION" | "NO_BASELINE" | "NOT_EMPTY" | "ABSENT" | "UNREADABLE" | "OTHER_TYPE" | "NO_OPTION";
 export type Waiting = "body" | "page" | "trash" | "relations";
 
 export interface PublishResult {
@@ -59,6 +60,7 @@ export interface PublishRequest {
   root: string;
   render: PublishRender;
   readFrom: string | null;
+  language?: string;
   baseline: (id: string) => Record<string, unknown>;
   now: () => Date;
 }
@@ -307,13 +309,14 @@ export async function publishItems(send: NotionSend, request: PublishRequest, re
     return out;
   }
 
-  function stage(properties: Record<string, RenderedProperty>, schema: Schema, decide: (name: string, property: RenderedProperty, type: string) => { value: unknown; before?: unknown } | KeptReason): { staged: Staged[]; kept: Array<{ property: string; reason: KeptReason }> } {
+  function stage(database: string, properties: Record<string, RenderedProperty>, schema: Schema, decide: (name: string, property: RenderedProperty, type: string) => { value: unknown; before?: unknown } | KeptReason): { staged: Staged[]; kept: Array<{ property: string; reason: KeptReason }> } {
     const staged: Staged[] = [];
     const kept: Array<{ property: string; reason: KeptReason }> = [];
     for (const [name, property] of Object.entries(properties)) {
       const column = schema[name];
       if (column === undefined || typeof column.type !== "string") { kept.push({ property: name, reason: "ABSENT" }); continue; }
       if (!(WRITABLE[property.type] ?? []).includes(column.type)) { kept.push({ property: name, reason: "OTHER_TYPE" }); continue; }
+      if (missingOption(request.language ?? "en", database, name, column, property.value)) { kept.push({ property: name, reason: "NO_OPTION" }); continue; }
       const decided = decide(name, property, column.type);
       if (typeof decided === "string") kept.push({ property: name, reason: decided });
       else staged.push({ name, type: column.type, value: decided.value, ...("before" in decided ? { before: decided.before } : {}) });
@@ -332,7 +335,7 @@ export async function publishItems(send: NotionSend, request: PublishRequest, re
     if (page.in_trash === true || page.archived === true) return { ...base, result: "failed", reason: "GONE", status: answer.status };
     const current = isRecord(page.properties) ? page.properties : {};
     const baseline = request.baseline(item.id);
-    const { staged, kept } = stage(properties, schema, (name, property) => {
+    const { staged, kept } = stage(item.database, properties, schema, (name, property) => {
       if (!Object.hasOwn(current, name)) return "ABSENT";
       const now = readValue(current[name]);
       if (now === undefined) return "UNREADABLE";
@@ -360,7 +363,7 @@ export async function publishItems(send: NotionSend, request: PublishRequest, re
     const lookStatus = look === null ? null : look.status;
     if (!ok(look) || !Array.isArray((look.body as { results?: unknown }).results) || (look.body as { has_more?: unknown }).has_more === true) return { ...base, result: "failed", reason: "NOT_READ", status: lookStatus };
     const pages = ((look.body as { results: unknown[] }).results).filter((page): page is Record<string, unknown> => isRecord(page) && page.in_trash !== true && page.archived !== true);
-    const { staged, kept } = stage(properties, source.schema, (_name, property) => ({ value: property.value }));
+    const { staged, kept } = stage(item.database, properties, source.schema, (_name, property) => ({ value: property.value }));
     if (pages.length > 1) return { ...base, result: "failed", reason: "DUPLICATE_PAGES" };
     if (pages.length === 1) {
       const page = pages[0]!;

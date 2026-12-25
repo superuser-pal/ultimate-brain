@@ -1,8 +1,9 @@
 import { BrainError } from "./errors.ts";
 import { isRecord } from "./input.ts";
 import { databaseId, modulesOf } from "./modules.ts";
-import { label, labelsRead, notionManifest, type ManifestDatabase, type ManifestPage, type ManifestProperty, type ManifestView, type NotionManifest } from "./notion-manifest.ts";
+import { label, labelsRead, matching, normalName as normal, notionManifest, type ManifestDatabase, type ManifestPage, type ManifestProperty, type ManifestView, type NotionManifest } from "./notion-manifest.ts";
 import { describeErrors, loadSchemas } from "./schemas.ts";
+import { spaceLanguage } from "./space-names.ts";
 
 interface SnapshotProperty { id?: string; name: string; type: string; options?: string[] }
 interface SnapshotDatabase { id?: string; title: string; properties: SnapshotProperty[] }
@@ -42,14 +43,11 @@ const TASK_ROLE: Readonly<Record<string, string>> = { name: "title", people: "ow
 const HELD_ORDER: readonly Held[] = ["publish", "pull", "write"];
 const HELD_WORD: Readonly<Record<Held, string>> = { publish: "publishing", pull: "pulling", write: "writing" };
 
-const normal = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 const sameId = (a: string, b: string) => a.replace(/-/g, "").toLowerCase() === b.replace(/-/g, "").toLowerCase();
 
 function byName<T>(items: readonly T[], nameOf: (item: T) => string, wanted: readonly string[]): T[] {
-  const exact = items.filter((item) => wanted.includes(nameOf(item)));
-  if (exact.length > 0) return exact;
-  const normalWanted = wanted.map(normal);
-  return items.filter((item) => normalWanted.includes(normal(nameOf(item))));
+  const found = matching(items.map(nameOf), wanted);
+  return items.filter((item) => found.includes(nameOf(item)));
 }
 
 function heldText(held: readonly Held[], name: string): string {
@@ -57,14 +55,14 @@ function heldText(held: readonly Held[], name: string): string {
   return `${held.map((entry) => HELD_WORD[entry]).join(" and ")} ${name} ${held.length === 1 ? "is" : "are"} held`;
 }
 
-function readSnapshot(input: unknown, manifest: NotionManifest): Snapshot {
+function readSnapshot(input: unknown, manifest: NotionManifest, config: Record<string, unknown>): Snapshot & { language: string } {
   const validate = loadSchemas().notionSnapshot;
   if (!validate(input)) {
     const details = (validate.errors ?? []).map((error) => ({ pointer: error.instancePath, message: error.message ?? error.keyword }));
     throw new BrainError("INPUT_INVALID", `The snapshot isn't valid: ${describeErrors(validate.errors).join("; ").replaceAll("frontmatter: ", "")}`, details);
   }
   const snapshot = input as Snapshot;
-  const language = snapshot.language ?? "en";
+  const language = snapshot.language ?? spaceLanguage(config);
   if (!manifest.languages.includes(language)) throw new BrainError("INPUT_INVALID", `The manifest has no labels in ${language}`, [{ pointer: "/language", message: `not one of ${manifest.languages.join(", ")}` }]);
   const seen = new Set<string>();
   (snapshot.pages ?? []).forEach((page, index) => {
@@ -72,7 +70,7 @@ function readSnapshot(input: unknown, manifest: NotionManifest): Snapshot {
     if (seen.has(page.page)) throw new BrainError("INPUT_INVALID", `The page ${page.page} is in the snapshot twice`, [{ pointer: `/pages/${index}/page`, message: "already in the snapshot" }]);
     seen.add(page.page);
   });
-  return snapshot;
+  return { ...snapshot, language };
 }
 
 function tasksConfig(config: Record<string, unknown>): Record<string, unknown> {
@@ -318,8 +316,8 @@ function linesOf(result: NotionCheck, manifest: NotionManifest, language: string
 }
 
 export function checkNotionSpace(input: unknown, config: Record<string, unknown>, removals: readonly string[] = [], manifest: NotionManifest = notionManifest()): NotionCheck {
-  const snapshot = readSnapshot(input, manifest);
-  const language = snapshot.language ?? "en";
+  const snapshot = readSnapshot(input, manifest, config);
+  const { language } = snapshot;
   const targets = removals.map((remove) => removalTarget(remove, manifest, language));
   const modules: Record<string, boolean> = modulesOf(config);
   const result: NotionCheck = {

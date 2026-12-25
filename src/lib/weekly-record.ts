@@ -278,7 +278,7 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
   const problems: InputProblem[] = [];
   const monday = mondayOf(plan.local_date);
   const since = plan.window.first ? "first review, last 7 days" : `changes since ${localStamp(plan.window.from)}`;
-  const line1 = `Week of ${dayMonthYear(monday)} · ${since} · ${plan.notion === "live" ? "Notion read live" : "Notion unreachable: brain only"}`;
+  const line1 = `Week of ${dayMonthYear(monday)} · ${since} · ${plan.notion === "live" ? "Notion read live" : "Notion not read: brain only"}`;
   const total = plan.changes.length;
   const notShown = plan.changes.filter((change) => !change.bullet);
   const byLabel = LABELS.map((label) => [label, notShown.filter((change) => change.kind === label.toLowerCase()).length] as const).filter(([, n]) => n > 0);

@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { releaseProblems as commentProblems } from "./comments.mjs";
 import { packageHash } from "../eval/e2e/lib/verdict.mjs";
-import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
 import { verdictGate } from "./release-verdict.mjs";
 import { ghIo, prepareSkills, publishSkills, readRecord, recordDir } from "./skills-release.mjs";
 import { replaceCopy } from "./skills-snapshot.mjs";
@@ -172,7 +171,7 @@ function endToEndVerdict(version, paths, readingTexts) {
     finally { rmSync(folder, { recursive: true, force: true }); }
   };
   const tags = tryCommand("git", ["tag", "--points-at", "HEAD"]);
-  const gate = verdictGate({ version, paths: paths.map((p) => resolve(p)), readingTexts, tags: tags.ok ? tags.stdout : "", hashOf, all: scenarios() });
+  const gate = verdictGate({ version, paths: paths.map((p) => resolve(p)), readingTexts, tags: tags.ok ? tags.stdout : "", hashOf });
   for (const warning of gate.warnings) process.stderr.write(`Warning: ${warning}\n`);
   if (gate.reader?.length) process.stderr.write(`${gate.reader.join("\n")}\n`);
   return gate;

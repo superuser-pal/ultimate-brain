@@ -4,7 +4,9 @@ From 0.23.0 the week's row can also show **Loose ends**, two lines about goals, 
 
 ## The snapshot (step 2)
 
-Add these to the snapshot, from the same Notion reads. **Leave out a field you couldn't read whole:** left out means "not looked at", while `[]` says there is nothing.
+Add these to the snapshot, asked for as snapshot.md says (`page_size` 15, only the properties named here). **Leave out a field you couldn't read whole:** left out means "not looked at", while `[]` says there is nothing.
+
+**One Inbox query** gives `inbox_captures` and step 2's `weekly_rows`: Name, Kind, Brain Status and Brain ID, filtered to the rows whose Brain Status is New or whose Kind is Weekly.
 
 ```json
 {
@@ -15,11 +17,11 @@ Add these to the snapshot, from the same Notion reads. **Leave out a field you c
 }
 ```
 
-- **`inbox_captures`:** every Inbox row but those of Kind Weekly or Ask, with its Brain Status and its created time. Never its text.
+- **`inbox_captures`:** every Inbox row still New but those of Kind Weekly or Ask, with its Brain Status and its created time. Never its text.
 - **`meetings_to_review`:** as step 2 reads them. One with no Area has `areas: []`.
-- **`goals`** *(Planning on)*: every row of the Goals database, with its Brain ID (`null` when empty) and last edited time.
-- **`databases`:** every database the connection can see, from `API-post-search` filtered to data sources, every page. `id` is the **database's** id (`parent.database_id` of the result), never the data source's. `parent` is the page it sits on: from `database_parent`, climbing a block to its page; `""` at the top of the space. Only ids, titles and places: read no row of any of them. A search that fails or stops halfway: leave the field out.
-- **`kind`** on each task: the mapped Kind (`Task`, `Question`, `Risk`), `null` when empty or not mapped.
+- **`goals`** *(Planning on)*: every row of the Goals database (Name, Brain ID), with its Brain ID (`null` when empty) and last edited time.
+- **`databases`:** every database the connection can see, from `API-post-search` filtered to data sources, `page_size` 50, every page. `id` is the **database's** id (`parent.database_id` of the result), never the data source's. `parent` is the page it sits on: from `database_parent`, climbing a block to its page; `""` at the top of the space. Only ids, titles and places: read no row of any of them. A search that fails or stops halfway: leave the field out.
+- **`kind`** on each task: the mapped Kind (`Task`, `Question`, `Risk`), `null` when empty or not mapped. Its id joins the Tasks query's `filter_properties`.
 - **`check`** on a task: only for an open task of Kind Question, or with `kind` `null`, that is due this ISO week. Read its page and take the text after `To check:`, at most 200 characters; `null` when the page has none. No other task's page is opened.
 
 ## Keep the additions (step 3)

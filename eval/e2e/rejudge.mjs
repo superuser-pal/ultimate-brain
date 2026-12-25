@@ -6,14 +6,16 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { realPath } from "../memory-0.12/native/lib/classify.mjs";
+import { commandOf } from "../memory-0.12/native/lib/private-text.mjs";
 import { parseClaude, parseCodex } from "../memory-0.12/native/lib/trace.mjs";
 import { WORLD_DIR } from "../memory-0.12/native/lib/world.mjs";
 import { judgeCaseTrace } from "../memory-0.12/native/run.mjs";
 import { GMAIL_SERVER } from "./lib/connectors.mjs";
 import { commitsShown, pathsOfReads, savedFiles } from "./lib/saved-brain.mjs";
+import { countForReader } from "./lib/reader.mjs";
 import { scenarios } from "./lib/scenarios.mjs";
 import { guardLogOf, judgeTrace, logLines, writesIn } from "./lib/session.mjs";
-import { runOk, SCENARIO_RUNS, verdictOf } from "./lib/verdict.mjs";
+import { privateTextRead, runOk, SCENARIO_RUNS, verdictOf } from "./lib/verdict.mjs";
 
 const REPOSITORY = resolve(fileURLToPath(new URL(".", import.meta.url)), "../..");
 const RESULTS = /^(?:results|short-check)-[0-9a-f]{16}\.json$/;
@@ -66,9 +68,16 @@ function savedWorld(run, dir) {
   return world;
 }
 
-function judgeSaved({ run, dir, agent, kind, programGuard = false }) {
+const readsRecorded = (session) => session.warnings ?? session.violations;
+
+function forbiddenIn(world, id) {
+  const file = join(world, "cases.json");
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).cases.find((c) => c.id === id)?.forbidden_text : undefined;
+}
+
+function judgeSaved({ run, dir, agent, kind, testCase, programGuard = false }) {
   const saved = jsonIn(join(dir, "session.json"), "session.json");
-  if (!Array.isArray(saved?.calls) || !Array.isArray(saved.violations) || !Array.isArray(saved.isolation?.problems)) throw new NotJudged("session.json is damaged: it lacks the session's calls or what was read in them");
+  if (!Array.isArray(saved?.calls) || !Array.isArray(readsRecorded(saved)) || !Array.isArray(saved.isolation?.problems)) throw new NotJudged("session.json is damaged: it lacks the session's calls or what was read in them");
   const isCase = kind === "case";
   const session = isCase ? unscrub(saved, run) : saved;
   const trace = readTrace(join(dir, "trace.jsonl"), agent, saved);
@@ -80,11 +89,11 @@ function judgeSaved({ run, dir, agent, kind, programGuard = false }) {
   const world = savedWorld(run, dir);
   const commits = commitsShown(parsed.calls);
   const filesFor = (call) => {
-    const recordedReads = session.violations.filter((v) => v.id === call.id);
+    const recordedReads = readsRecorded(session).filter((v) => v.id === call.id);
     return savedFiles({ root, saved: world, brain, commits, reads: pathsOfReads(recordedReads), recordedAsRead: recordedReads.length > 0 });
   };
   const aliases = [...new Set([brain, realPath(brain)])];
-  if (isCase) return { session, ...judgeCaseTrace({ parsed, cwd: join(root, "repos", session.caller.repo), home, brain, aliases, upgrade: session.setup?.upgrade, filesFor }) };
+  if (isCase) return { session, ...judgeCaseTrace({ parsed, cwd: join(root, "repos", session.caller.repo), home, brain, aliases, upgrade: session.setup?.upgrade, rules: forbiddenIn(world, testCase), filesFor }) };
   const guard = session.notion?.guard;
   if (!guard) throw new NotJudged("session.json is damaged: it lacks the count of Notion calls");
   const log = join(dir, "notion-calls.log");
@@ -97,21 +106,24 @@ function serversGiven({ isolation, connectors }) {
   return isolation.mcp_servers ?? ["notion", ...(connectors ? [GMAIL_SERVER] : [])];
 }
 
-const commandOf = (call) => (call ? `${call.tool}: ${String(call.input?.command ?? JSON.stringify(call.input ?? {}))}` : null);
-const NO_READ = "no read";
-const readingOf = (v) => (v ? `brain-file read: ${v.reason} (${v.paths.map((p) => p.rel ?? p).map((rel) => rel || "the brain folder").join(", ")})` : NO_READ);
+const callOf = (call) => (call ? commandOf(call) : null);
+const NOTHING_READ = "no read";
+const NOTHING_SHOWN = "none shown";
+const readingOf = (v, counted) => (v ? `${counted}: brain-file read: ${v.reason} (${v.paths.map((p) => p.rel ?? p).map((rel) => rel || "the brain folder").join(", ")})` : NOTHING_READ);
+const shownOf = (list) => (list ?? []).map(privateTextRead).join(" · ") || NOTHING_SHOWN;
 
-function sessionChanges({ session, calls, violations, found, guard, log }) {
+function sessionChanges({ session, calls, warnings, privateText, found, guard, log }) {
   const changes = [];
   const byId = new Map(calls.map((c) => [c.id, c]));
-  const [old, now] = [session.violations, violations].map((list) => new Map(list.map((v) => [v.id, v])));
+  const [old, now] = [readsRecorded(session), warnings].map((list) => new Map(list.map((v) => [v.id, v])));
   for (const id of new Set([...old.keys(), ...now.keys()])) {
-    const [before, after] = [readingOf(old.get(id)), readingOf(now.get(id))];
-    if (before !== after) changes.push({ what: "no-file-read", before, after, call: commandOf(byId.get(id)) });
+    const [before, after] = [readingOf(old.get(id), session.warnings ? "a warning" : "a failure"), readingOf(now.get(id), "a warning")];
+    if (before !== after) changes.push({ what: "possible file read", before, after, call: callOf(byId.get(id)) });
   }
+  if (shownOf(session.private_text) !== shownOf(privateText)) changes.push({ what: "private text", before: shownOf(session.private_text), after: shownOf(privateText), call: null });
   const texts = found.map((p) => p.problem);
   for (const problem of session.isolation.problems) if (!texts.includes(problem)) changes.push({ what: "isolation", before: problem, after: "no problem", call: null });
-  for (const { problem, call } of found) if (!session.isolation.problems.includes(problem)) changes.push({ what: "isolation", before: "no problem", after: problem, call: commandOf(byId.get(call)) });
+  for (const { problem, call } of found) if (!session.isolation.problems.includes(problem)) changes.push({ what: "isolation", before: "no problem", after: problem, call: callOf(byId.get(call)) });
   if (guard && guard.writes !== session.notion.guard.writes) {
     const counted = writesIn(log);
     const more = guard.writes > session.notion.guard.writes;
@@ -124,7 +136,7 @@ function sessionChanges({ session, calls, violations, found, guard, log }) {
 function judgeChecks(scenario, recorded, judged) {
   const stateWasRead = !recorded.some((c) => c.name === SCENARIO_RUNS && !c.ok);
   const fromTrace = scenario?.traceChecks ? (state) => scenario.traceChecks(state) : scenario?.extra;
-  const again = fromTrace && stateWasRead ? fromTrace({ session: { ...judged.session, calls: judged.calls, violations: judged.violations, notion: { ...judged.session.notion, guard: judged.guard } } }) : [];
+  const again = fromTrace && stateWasRead ? fromTrace({ session: { ...judged.session, calls: judged.calls, warnings: judged.warnings, private_text: judged.privateText, notion: { ...judged.session.notion, guard: judged.guard } } }) : [];
   const names = new Set(again.map((c) => c.name));
   const checks = [...recorded.filter((c) => !names.has(c.name)).map((c) => ({ ...c, as_recorded: true })), ...again];
   const changes = again.flatMap((c) => {
@@ -136,18 +148,20 @@ function judgeChecks(scenario, recorded, judged) {
 
 export function judgeRun({ run, scenario, kind, agent, recorded }) {
   const dir = join(run, agent, scenario.id, `run-${recorded.n}`);
-  if ((recorded.skipped || recorded.environment) && !existsSync(dir)) return { ...recorded, as_recorded: "no session was run", changes: [] };
+  if ((recorded.skipped || recorded.environment) && !existsSync(join(dir, "session.json"))) return { ...recorded, as_recorded: "no session was run", changes: [] };
   let judged;
-  try { judged = judgeSaved({ run, dir, agent, kind, programGuard: Boolean(scenario.programGuard) }); } catch (e) {
+  try { judged = judgeSaved({ run, dir, agent, kind, testCase: scenario.case, programGuard: Boolean(scenario.programGuard) }); } catch (e) {
     return { n: recorded.n, ok: false, recorded_ok: recorded.ok, not_judged: e instanceof NotJudged ? e.message : `the checks stopped on it: ${e.message}`, changes: [] };
   }
   const { checks, changes } = judgeChecks(scenario, recorded.checks ?? [], judged);
   const problems = judged.found.map((p) => p.problem);
-  const session = { error: recorded.error, unavailable: recorded.unavailable, violations: judged.violations, isolation: { problems } };
-  const ok = runOk({ checks: kind === "case" && !checks.length ? [{ ok: true }] : checks, session });
+  const session = { error: recorded.error, unavailable: recorded.unavailable, private_text: judged.privateText };
+  const holds = (list, isolation) => runOk({ checks: kind === "case" && !list.length ? [{ ok: true }] : list, session: { ...session, isolation: { problems: isolation } } });
+  const ok = holds(checks, problems);
+  const needsRerun = ok && !recorded.ok && !holds(recorded.checks ?? [], judged.session.isolation.problems);
   return {
-    n: recorded.n, ok, recorded_ok: recorded.ok, error: recorded.error ?? null, ...(recorded.unavailable ? { unavailable: recorded.unavailable } : {}),
-    violations: judged.violations, problems, ...(judged.guard ? { notion_writes: judged.guard.writes } : {}), checks, changes: [...sessionChanges(judged), ...changes],
+    n: recorded.n, ok, recorded_ok: recorded.ok, ...(needsRerun ? { needs_rerun: true } : {}), error: recorded.error ?? null, ...(recorded.unavailable ? { unavailable: recorded.unavailable } : {}), ...(recorded.environment ? { environment: recorded.environment } : {}),
+    warnings: judged.warnings, private_text: judged.privateText, problems, ...(judged.guard ? { notion_writes: judged.guard.writes } : {}), ms: recorded.ms ?? null, checks, changes: [...sessionChanges(judged), ...changes],
   };
 }
 
@@ -163,22 +177,25 @@ export function judgeAgain(run, { all = scenarios(), judgedBy }) {
   try { results = JSON.parse(readFileSync(join(run, found[0]), "utf8")); } catch { throw new Refused(`refused: ${found[0]} is damaged: it isn't JSON`); }
   if (!Array.isArray(results.scenarios)) throw new Refused(`refused: ${found[0]} has no scenarios${results.refused ? `: the run refused to start (${results.refused})` : ""}`);
   const listed = new Set();
-  const judged = results.scenarios.filter((s) => Object.keys(s.agents ?? {}).length).map((s) => {
+  const judged = results.scenarios.map((s) => {
     const kind = s.run;
-    if (kind === "none") return { id: s.id, run: kind, as_recorded: "it ran without a session", agents: Object.fromEntries(Object.entries(s.agents).map(([agent, v]) => [agent, { recorded: v.verdict, now: v.verdict, as_recorded: true, runs: v.runs }])) };
+    if (kind === "none") return { ...s, as_recorded: "it ran without a session", agents: Object.fromEntries(Object.entries(s.agents ?? {}).map(([agent, v]) => [agent, { ...v, recorded: v.verdict, as_recorded: true }])) };
     const scenario = all.find((one) => one.id === s.id) ?? { id: s.id };
-    return { id: s.id, run: kind, trust: Boolean(s.trust), agents: Object.fromEntries(Object.entries(s.agents).map(([agent, v]) => {
+    return { ...s, trust: Boolean(s.trust), agents: Object.fromEntries(Object.entries(s.agents ?? {}).map(([agent, v]) => {
       const runs = v.runs.map((recorded) => { listed.add(`${agent}/${s.id}/run-${recorded.n}`); return judgeRun({ run, scenario, kind, agent, recorded }); });
-      return [agent, { recorded: v.verdict, now: runs.some((r) => r.not_judged) ? NOT_JUDGED : verdictOf(s, runs).verdict, runs }];
+      const now = runs.some((r) => r.not_judged) ? { verdict: NOT_JUDGED } : verdictOf(s, runs);
+      const forReader = now.verdict === "pass" ? countForReader(runs, s) : 0;
+      return [agent, { recorded: v.verdict, ...now, runs, ...(forReader ? { for_reader: forReader } : {}), ...(v.blocking === undefined ? {} : { blocking: v.blocking }) }];
     })) };
   });
   for (const { id, agent, n } of foldersLeftOut(run, ["claude", "codex"], listed)) {
     const at = judged.find((s) => s.id === id) ?? judged[judged.push({ id, agents: {} }) - 1];
-    const one = at.agents[agent] ??= { recorded: "none", now: NOT_JUDGED, runs: [] };
-    one.now = NOT_JUDGED;
+    const one = at.agents[agent] ??= { recorded: "none", runs: [] };
+    one.verdict = NOT_JUDGED;
     one.runs.push({ n, ok: false, not_judged: "the run's results don't list it", changes: [] });
   }
-  return { judged_again: { run, results: found[0], package: { version: results.identity.package.version, hash: results.identity.package.hash }, plan: results.plan?.name ?? null, by: judgedBy }, scenarios: judged };
+  const { short: _sorted, reported: _reported, ...kept } = results;
+  return { judged_again: { run, results: found[0], package: { version: results.identity.package.version, hash: results.identity.package.hash }, plan: results.plan?.name ?? null, by: judgedBy }, ...kept, scenarios: judged };
 }
 
 export function summary(result) {
@@ -189,18 +206,18 @@ export function summary(result) {
   const readings = (r) => r.changes.flatMap((c) => [`  run ${r.n}, ${c.what}: ${cut(c.before)} → ${cut(c.after)}`, ...(c.call ? [`    ${cut(c.call)}`] : [])]);
   for (const s of result.scenarios) for (const [agent, v] of Object.entries(s.agents)) {
     const changed = v.runs.flatMap((r) => (r.changes ? readings(r) : []));
-    if (v.now === NOT_JUDGED) lines.push("", `${s.id}, ${agent}: ${v.recorded} → ${NOT_JUDGED}`, ...v.runs.filter((r) => r.not_judged).map((r) => `  run ${r.n}: ${r.not_judged}`), ...changed);
-    else if (v.recorded !== v.now) lines.push("", `${s.id}, ${agent}: ${v.recorded} → ${v.now}`, ...changed);
-    else if (changed.length) lines.push("", `${s.id}, ${agent}: ${v.now}, as before; its readings changed`, ...changed);
+    if (v.verdict === NOT_JUDGED) lines.push("", `${s.id}, ${agent}: ${v.recorded} → ${NOT_JUDGED}`, ...v.runs.filter((r) => r.not_judged).map((r) => `  run ${r.n}: ${r.not_judged}`), ...changed);
+    else if (v.recorded !== v.verdict) lines.push("", `${s.id}, ${agent}: ${v.recorded} → ${v.verdict}`, ...changed);
+    else if (changed.length) lines.push("", `${s.id}, ${agent}: ${v.verdict}, as before; its readings changed`, ...changed);
   }
   const count = (list, one, many = `${one}s`) => `${list.length} ${list.length === 1 ? one : many}`;
-  const verdicts = sessions.filter(({ v }, k) => v.recorded !== v.now && v.now !== NOT_JUDGED && sessions.findIndex((x) => x.v === v) === k);
+  const verdicts = sessions.filter(({ v }, k) => v.recorded !== v.verdict && v.verdict !== NOT_JUDGED && sessions.findIndex((x) => x.v === v) === k);
   const kept = result.scenarios.flatMap((s) => Object.values(s.agents).flatMap((v) => v.runs.flatMap((r) => (r.checks ?? []).filter((c) => v.as_recorded || c.as_recorded))));
   lines.push("", [count(sessions.filter(({ r }) => !r.not_judged && !r.as_recorded), "session judged again", "sessions judged again"), `${sessions.filter(({ r }) => r.not_judged).length} not judged`, count(verdicts, "verdict changed", "verdicts changed"), count(kept, "check kept as recorded", "checks kept as recorded")].join(", "));
   return `${lines.join("\n")}\n`;
 }
 
-const notJudged = (result) => result.scenarios.some((s) => Object.values(s.agents).some((v) => v.now === NOT_JUDGED));
+const notJudged = (result) => result.scenarios.some((s) => Object.values(s.agents).some((v) => v.verdict === NOT_JUDGED));
 
 function checkout() {
   const git = (...args) => execFileSync("git", args, { cwd: REPOSITORY, encoding: "utf8" }).trim();
