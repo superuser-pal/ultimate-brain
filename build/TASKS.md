@@ -138,7 +138,7 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 | Task | Work | Files | When |
 |---|---|---|---|
 | CC-715 | Close 0.23.0: its section to HISTORY.md, U-62 added, the record of its runs, #851's tasks | this plan, HISTORY.md, `eval/e2e/history/` | after 0.23.0 is released, before the first PR of 0.24.0 |
-| CC-716 | The scheduled weekly review finishes in a large Notion space | `spec/weekly-review.md`, `spec/cli/schedule.md`, `src/`, `brain/brain-weekly-review/` | before 0.24.0's first candidate, after the author's word on the limit |
+| CC-716 | The scheduled weekly review finishes in a large Notion space, at a low cost | `spec/weekly-review.md`, `spec/cli/schedule.md`, `src/`, `brain/brain-weekly-review/`, `brain/brain-catch-up/references/schedule.md` | before 0.24.0's first candidate |
 | CC-717 | "Take that email out" also asks whether to switch the app off | `brain/brain-apply/references/forget.md`, the guide | before 0.24.0's first candidate |
 | CC-718 | Two checks of the live test read what happened | `eval/e2e/lib/` | before 0.24.0's first candidate |
 | CC-674 | `AGENTS.md` holds only what every agent needs | `AGENTS.md`, `docs/roadmap.md`, `docs/releasing.md`, `.claude/agents/`, a decision | first in 0.24.0, before CC-354 |
@@ -170,21 +170,27 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 - [ ] Each item of issue #851 is in the acceptance of CC-716, CC-717 or CC-718.
 - [ ] `node scripts/task.mjs check`, the test of `eval/e2e/history.mjs` (`tests/e2e-short-check.test.mjs`), and the leak and PR format checks pass.
 
-### CC-716 · The scheduled weekly review finishes in a large Notion space · `todo`
+### CC-716 · The scheduled weekly review finishes in a large Notion space, at a low cost · `todo`
 **Release:** 0.24.0
-**Changelog:** A scheduled weekly review of a large Notion space goes on to the end: it judges, publishes its row to Notion and is recorded as complete.
+**Changelog:** A scheduled weekly review of a large Notion space goes on to the end and costs less: you set its spending limit when you schedule it, and it publishes its row to Notion within it.
 **Live-only:** on 0.24.0's first candidate, in Claude Code, on the reference brain with no saved Notion token: `r-scheduled-weekly` passes.
 **Found by:** the live test of 0.23.0-rc.3 (#851). The review read all 152 tasks and wrote and committed its report. It then left out its judging and the publication "to stay inside the spending limit", at 2.82 of 6 USD, although CC-713 had told it never to. It also wrote text after its `Run outcome: complete` line, so `run-due` recorded `failed` (`no-outcome`).
-**Output:** two repairs, spec first.
-- **The limit no longer shapes the work.** CC-713's words didn't hold: an agent that sees a ceiling saves for it. **Proposed, awaiting the author's word:** a weekly run gets no ceiling unless the brain's owner set one, as the catch-up already does, and the limit of 2 hours stays. It changes the 6 and 16 USD the author approved on 2026-12-25 with CC-713.
-- **`run-due` finds the outcome line when text follows it** (`src/lib/agent-start.ts`, spec/cli/schedule.md). With two such lines, the last one counts.
+**The author's word (2026-12-25)** on having no limit by default: "it should have a limit set by the user, and it should always aim to be low spending". So the limit stays and is the user's, and the run becomes cheap enough to finish well within it.
+**Where rc.3's money went:** 10.3 million of its 10.6 million tokens were its own context, read again at each of 43 turns, with every Notion reply still in it. It also typed the rows out again to make the snapshot, about 60,000 characters in one call, although the product had already saved each reply.
+**Output:** spec first (spec/weekly-review.md §10 and §12, spec/cli/schedule.md).
+- **The user sets the limit.** The one question of "schedule my brain" names the weekly review's limit with the proposed amount (6 USD, or 16 on Opus) and takes another. The brain keeps the answer, and the user can change it later by saying so. An amount the brain already holds stays.
+- **The run aims to spend little.** The program makes the weekly snapshot from the replies it saved, so the agent types no row again, and the replies don't stay in the context that every later turn reads. How is this task's to measure and choose: for example, a reading step of its own that hands over only its result.
+- **What must happen comes before what can be shorter.** Only the judging gets shorter when money or time is short. The report, the row and its publication always come.
+- **`run-due` finds the outcome line when text follows it** (`src/lib/agent-start.ts`). With two such lines, the last one counts.
 
 **Acceptance:**
-- [ ] The author's word on the limit is quoted here with its date, and the spec, the CLI, the two skills' schedule pages and the guides say the same.
-- [ ] An amount the brain already holds still stops a run, and the guides say how to remove it.
+- [ ] The schedule question names the weekly limit and records the user's amount; with no answer about it, the proposed amount is recorded and said in the closing summary.
+- [ ] A complete scheduled run on the reference brain, on Sonnet, costs no more than 1.86 USD, the dearer of 0.21.0's two complete runs. The PR gives the measured cost beside rc.3's 2.82.
+- [ ] No step of the weekly skill asks the agent to write Notion rows out by hand when their replies are saved.
+- [ ] The skill says which steps always run, the publication included, and that only the judging gets shorter.
 - [ ] A run whose last message goes on after `Run outcome: complete.` is recorded as complete; one with no such line still fails with `no-outcome`; one that names it inside a sentence doesn't count.
 - [ ] The daily catch-up's prompt and limit are as they were.
-- [ ] `r-scheduled-weekly` checks that the week's row was published, not only that the report exists.
+- [ ] `r-scheduled-weekly` checks that the week's row was published, not only that the report exists, and gives the run's cost.
 
 ### CC-717 · "Take that email out" also asks whether to switch the app off · `todo`
 **Release:** 0.24.0
