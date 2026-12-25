@@ -251,7 +251,7 @@ After the first month there is no fixed horizon. The next set is pulled from the
 |---|---|---|
 | 1 | **Trust and privacy, to get ready for full production** | Sensitivity tiers; the same capabilities on Mac and Windows; **Before you share**: what is in a page, what the brain couldn't read, and what to check yourself ([0167](../decisions/0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md) §6) |
 | 2 | **Shape my space** | One change at a time to your own space, with what it affects, your yes and an undo ([0167](../decisions/0167-your-own-changes-to-your-notion-space-and-a-list-before-you-share.md) §5). Its scope review first asks whether beta users need it |
-| 3 | **Later, if a need shows** (in no order) | Connectors to other databases; Select by a mention; the apps' own schedules; runs started from Notion; one brain on two computers; bookmarks and session artifacts; research dossiers; facts as separate records; typed relations; a search index |
+| 3 | **Later, if a need shows** (in no order) | Connectors to other databases; Select by a mention; the apps' own schedules; runs started from Notion; one brain on two computers; bookmarks and session artifacts; old chats from an export file; research dossiers; facts as separate records; typed relations; a search index |
 | On 2027-05-27 | **0116's exclusions reviewed** | Teams and hosting; a second interface; Hermes and other agent platforms |
 | The author's call | **The complete edition** | Outside this repository ([0116](../decisions/0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) §10) |
 
@@ -261,12 +261,13 @@ After the first month there is no fixed horizon. The next set is pulled from the
 
 ### 1.next backlog
 
-The author moved these four candidates past 1.0.0. Their release and order will be set in a future scope review. The [build plan](../build/TASKS.md#1next-backlog) carries their dependencies and acceptance criteria. [0170](../decisions/0170-narrow-0-23-0-and-move-four-features-to-1-next.md)
+The author placed these five candidates after 1.0.0. Their release and order will be set in a future scope review. The [build plan](../build/TASKS.md#1next-backlog) carries their dependencies and acceptance criteria. [0170](../decisions/0170-narrow-0-23-0-and-move-four-features-to-1-next.md), [0166](../decisions/0166-save-this-chat-a-short-handoff-you-approve-once.md)
 
 - Scheduled pulls from connected apps, subject to unattended checks in both agents on macOS and Windows.
 - Obsidian as an optional reading room.
 - “Think it through”, with cited evidence kept distinct from reasoning.
 - A one-time offer to wrap up when a session settles something worth keeping.
+- “Save this chat”: a short handoff from Claude or ChatGPT that you approve once.
 
 ### Full production
 

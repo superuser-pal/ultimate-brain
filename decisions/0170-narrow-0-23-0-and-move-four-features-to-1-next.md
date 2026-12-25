@@ -5,6 +5,7 @@
 **Release:** 0.23.0 (scope)
 **Amends:** [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6 and §10 and [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7 (the 0.23.0 feature set and order), [0150](0150-a-pulled-message-is-known-by-its-key-and-the-scheduled-pull-waits.md) §1 (scheduled app pulls), [0115](0115-obsidian-as-a-reading-room-in-0-19-0.md) (Obsidian), [0112](0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §9 (Think it through), and [0139](0139-a-wrap-up-offered-once-and-a-word-budget-before-the-rules-block-is-split.md) §1 (the wrap-up offer), on release placement.
 **Keeps:** [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §4 (the full functional test in both agents), [0162](0162-the-rules-block-split-moves-to-0-23-0.md) (the rules-block trial, its fallback and the author's approval), and [0145](0145-the-roadmap-in-one-document-1-0-0-is-the-beta-and-the-first-month-after-it.md) (1.0.0 is the beta and Upkeep and Doing is its first-month focus).
+**Amended by:** [0166](0166-save-this-chat-a-short-handoff-you-approve-once.md) (2026-12-24): 1.next holds one more candidate, "Save this chat"
 
 ## Context
 

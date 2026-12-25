@@ -6,6 +6,7 @@
 **Amends:** [0123](0123-the-access-layer-and-connected-sources-join-0-20-0.md) §4 (three marks on commands in place of two, §1; names pass the scan in the server's answers, §2); [0125](0125-the-scope-review-of-0-20-0-pulls-in-a-session-microsoft-and-calendars-in-0-21-0.md) §7 (the desktop extension refuses a version outside a range, not any difference, §4)
 **Keeps:** [0003](0003-proposal-review-flow.md); [0015](0015-notion-access-via-mcp.md); [0016](0016-typescript-on-node.md); [0074](0074-scoped-memory-handovers-and-bounded-recall.md); [0077](0077-trust-repair-in-0-13-0.md) (one eligibility rule for every read); [0104](0104-product-design-principles.md); [0116](0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) §3 and §4 (an app writes only as a capture; nothing rises without your yes); [0140](0140-rules-for-the-local-server-s-tools-numbers-and-dates-checked-and-readers-of-source-text-without-tools.md) §1, whose "To settle" lines §5 settles; [0142](0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §5.1 and §8
 **Amended by:** [0157](0157-one-field-keeps-a-note-on-your-computer.md) (2026-12-16): what `read_note` answers for a note that stays on your computer
+**Amended by:** [0166](0166-save-this-chat-a-short-handoff-you-approve-once.md) (2026-12-16; 1.next, once built): §3 and §5: a handoff you approved in the chat is taken in without a second question, and saving the same chat again is a new version
 
 ## Context
 
