@@ -34,4 +34,6 @@ One item per module, in the order above. `on` follows schema §12 (all `true` ex
 
 Turning a module on in Notion is the skill's job, with the user: it follows the module's steps in `notion/modules/<module>.md` (Notion AI prompts for its databases, buttons and layouts by hand, then `config set` for each id), and the next catch-up uses the module. Turning one off deletes nothing (schema §12).
 
+**Language** (0.24.0, [language.md](../language.md)): the human lines are in the brain's language; a module's name and the keys in `missing` are what `brain.json` holds, the same in both.
+
 Errors: `USAGE` (an unknown module, `core`, or `on`/`off` without one).

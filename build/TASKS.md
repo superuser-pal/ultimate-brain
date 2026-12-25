@@ -334,7 +334,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Output:** the 271 texts (2,399 words) of these files. An error before the brain is opened can't know the setting, so it stays English.
 **Acceptance:** with no language set, every existing test passes and no expected text changes; the English-unchanged check finds each moved text byte for byte; the files are listed in the task's hardcoded-text test, which passes; a text with a length limit fits it in Spanish; no Spanish outside `src/text/`; `brain upgrade` adds no language key; a problem report is the same in both languages.
 
-### CC-691 · Secrets, switches, context packs and sources in Spanish · `todo`
+### CC-691 · Secrets, switches, context packs and sources in Spanish · `in progress`
 **Release:** 0.24.0
 **Changelog:** Connecting sources, saving a secret and making a context pack speak Spanish when you choose it.
 **Output:** the 186 texts (1,969 words) of these files.

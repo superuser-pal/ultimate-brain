@@ -36,4 +36,6 @@ The registry of the databases you keep, `brain.json` `databases` (schema §12), 
 ```
 `action` is `added`, `id-recorded`, `connected`, `known`, `ignored`, `changed`, `removed` or `unchanged` (nothing written); `parent` only for `add` without `--id`, and for `change` of an entry with no `id`.
 
+**Language** (0.24.0, [language.md](../language.md)): the human line of a change is in the brain's language. `list` and `show` print the registry's own values, the same in both.
+
 Errors: `USAGE`, `INPUT_UNREADABLE`, `INPUT_INVALID`, `UNKNOWN_ID`, `DATABASE_NOT_FOUND`, `DATABASE_EXISTS`, `PARENT_NOT_PUBLISHED`, `BRAIN_CONFIG_INVALID` (`brain.json` would fail its schema).

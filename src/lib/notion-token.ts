@@ -2,6 +2,8 @@ import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import { ensureIgnored } from "../commands/schedule.ts";
+import { notionTokenTexts } from "../text/access.ts";
+import { staysEnglish } from "../text/language.ts";
 import { BrainError } from "./errors.ts";
 import { atomicWriteFile } from "./fs-safe.ts";
 import { isRecord } from "./input.ts";
@@ -35,12 +37,12 @@ export class NoAnswer extends Error {}
 
 export async function notionRequest(base: string, token: string, method: string, path: string, body?: unknown): Promise<NotionAnswer> {
   const headers: Record<string, string> = { "Notion-Version": NOTION_VERSION, "Content-Type": "application/json" };
-  if (token !== "") headers.Authorization = `Bearer ${token}`;
+  if (token !== "") headers.Authorization = staysEnglish(`Bearer ${token}`);
   let response: Response;
   try {
     response = await fetch(`${base}${path}`, { method, headers, signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error", ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   } catch (error) {
-    throw new NoAnswer(error instanceof Error ? error.name : "no answer");
+    throw new NoAnswer(error instanceof Error ? error.name : staysEnglish("no answer"));
   }
   const text = await response.text().catch(() => "");
   let parsed: unknown = null;
@@ -53,7 +55,7 @@ export async function notionRequest(base: string, token: string, method: string,
 }
 
 function unreachable(): BrainError {
-  return new BrainError("NOTION_UNREACHABLE", "Notion couldn't be reached to check the token, so it wasn't saved, and a token you saved before is still the one in use. Run brain notion token set again in a moment.");
+  return new BrainError("NOTION_UNREACHABLE", notionTokenTexts().unreachable);
 }
 
 export async function notionCall(root: string, access: Extract<NotionAccess, { path: "program" }>, method: string, path: string, body?: unknown, now: Date = new Date()): Promise<NotionAnswer> {
@@ -61,12 +63,12 @@ export async function notionCall(root: string, access: Extract<NotionAccess, { p
   try {
     answer = await notionRequest(access.base, access.token, method, path, body);
   } catch (error) {
-    if (error instanceof NoAnswer) throw new BrainError("NOTION_UNREACHABLE", "Notion didn't answer, so it isn't known whether the call reached it.", { method, path });
+    if (error instanceof NoAnswer) throw new BrainError("NOTION_UNREACHABLE", notionTokenTexts().noAnswer, { method, path });
     throw error;
   }
   if (answer.status === 401) {
     await recordRefusal(root, now, 401);
-    throw new BrainError("NOTION_TOKEN_REFUSED", `Notion refused the brain's token, so nothing more was sent. ${saysFor("refused")} In Notion, make a new secret for your integration, then in a terminal run brain notion token set.`);
+    throw new BrainError("NOTION_TOKEN_REFUSED", notionTokenTexts().refusedNow(saysFor("refused")));
   }
   return answer;
 }

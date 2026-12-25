@@ -1,13 +1,15 @@
+import { switchTexts } from "../text/access.ts";
+import { staysEnglish } from "../text/language.ts";
 import { BrainError } from "./errors.ts";
 import { isRecord } from "./input.ts";
 
 export const FIXED_SWITCHES = [
   { name: "gmail", label: "Gmail" },
-  { name: "drive", label: "Google Drive" },
+  { name: "drive", label: staysEnglish("Google Drive") },
   { name: "slack", label: "Slack" },
-  { name: "teams", label: "Microsoft Teams" },
-  { name: "calendar", label: "Google Calendar" },
-  { name: "claude-desktop", label: "Claude Desktop" },
+  { name: "teams", label: staysEnglish("Microsoft Teams") },
+  { name: "calendar", label: staysEnglish("Google Calendar") },
+  { name: "claude-desktop", label: staysEnglish("Claude Desktop") },
 ] as const;
 
 const DATABASE = /^database:([a-z0-9][a-z0-9-]*)$/;
@@ -28,7 +30,7 @@ export function switchLabel(name: string): string {
   const fixed = FIXED_SWITCHES.find((entry) => entry.name === name);
   if (fixed !== undefined) return fixed.label;
   const database = DATABASE.exec(name);
-  if (database !== null) return `the connected database ${database[1]}`;
+  if (database !== null) return switchTexts().database(database[1]!);
   throw unknownSwitch(name);
 }
 
@@ -59,15 +61,13 @@ export function withoutSwitch(config: Record<string, unknown>, name: string): Re
 }
 
 export function switchOffMessage(name: string): string {
-  const label = switchLabel(name);
-  const sentence = label.charAt(0).toUpperCase() + label.slice(1);
-  return `${sentence} is switched off, so nothing is read from it or sent to it. To switch it on, say "switch on ${label}" in your agent session, or run: brain switch on ${name}`;
+  return switchTexts().refused(switchLabel(name), name);
 }
 
 export function requireSwitch(config: Record<string, unknown>, name: string): void {
   if (!isSwitchName(name)) throw unknownSwitch(name);
   if (switchState(config, name) === "on") return;
-  throw new BrainError("SWITCH_OFF", switchOffMessage(name), { switch: name, label: switchLabel(name), turn_on: `brain switch on ${name}` });
+  throw new BrainError("SWITCH_OFF", switchOffMessage(name), { switch: name, label: switchLabel(name), turn_on: staysEnglish(`brain switch on ${name}`) });
 }
 
 export function unknownSwitch(name: string): BrainError {
