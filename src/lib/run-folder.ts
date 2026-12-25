@@ -65,15 +65,18 @@ const DROP_FOLDER = "List the drop folder with brain inputs list, without --only
 export function runPrompt(job: Job, prompt: string, folder: Pick<RunFolder, "files" | "replies" | "hooked">): string {
   if (!folder.hooked) return prompt;
   const notion = pathsOf(folder.files).join(folder.files, "notion");
-  const lines = [
+  const lines = job === "catch-up" ? [
     `Each Notion reply is saved for you by the product, in ${folder.replies}, and the result of each call names its file.`,
-    job === "catch-up"
-      ? `Copy each to the name brain-sync step 3 gives, in ${notion}, with brain run-due reply --name <name> <file>.`
-      : `Copy only the replies of a brain-sync pull, the one your publishing step makes, each to the name brain-sync step 3 gives, in ${notion}, with brain run-due reply --name <name> <file>; never copy the replies you read for the weekly snapshot.`,
+    `Copy each to the name brain-sync step 3 gives, in ${notion}, with brain run-due reply --name <name> <file>.`,
     "Never write a reply with the file tools.",
-    job === "catch-up"
-      ? DROP_FOLDER
-      : `Your pull folder is ${folder.files}: save the replies and the snapshot of the pull there, not in a folder beside weekly_snapshot.`,
+    DROP_FOLDER,
+  ] : [
+    "The product saves each Notion reply of this run and shows you one line of a long one.",
+    "Read Notion for the week with brain weekly snapshot: make each call it names, exactly as given and all of them side by side, then run it again until it names none.",
+    `Do the same with brain sync pull --output ${pathsOf(folder.files).join(folder.files, "pull", "snapshot.json")} when you publish.`,
+    "Never copy, retype or write a Notion reply or a row yourself.",
+    "Every step runs, the publication included, whatever it costs; only the judging gets shorter.",
+    "End with the Run outcome line and write nothing after it.",
   ];
   return `${prompt}. ${lines.join(" ")}`;
 }

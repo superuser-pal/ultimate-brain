@@ -2,8 +2,12 @@ import { execFile, spawn, type ChildProcess } from "node:child_process";
 
 import type { OutputWriter } from "./command.ts";
 import { cutSays, type FailReason, type Outcome } from "./run-log.ts";
+import { savingEnvironment } from "./saved-calls.ts";
 import type { Agent, Job } from "./schedule.ts";
 
+const NOT_RUN = /^Not run: ([a-z0-9][a-z0-9-]*)\.(?:\s|$)/;
+const RUN_OUTCOME = /^Run outcome: (complete|nothing|waiting)\.\s*(.*)$/;
+const SPENDING_LIMIT = /^Error: Exceeded USD budget\b/m;
 export const AGENT_LIMIT_MS = 2 * 3_600_000;
 const TAIL = 256 * 1024;
 const CLAUDE_SIGN_IN = /Not logged in|Login expired|Login reached its time limit/;
@@ -70,6 +74,7 @@ export interface AgentRun {
   slot: string;
   runId: string;
   folder: string;
+  savedReplies?: string;
   token: string | null;
   env: NodeJS.ProcessEnv;
   timeoutMs?: number;
@@ -77,8 +82,8 @@ export interface AgentRun {
   process?: AgentProcess;
 }
 
-export function agentEnvironment(run: Pick<AgentRun, "env" | "job" | "slot" | "runId" | "folder" | "token">): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...run.env, UB_RUN_JOB: run.job, UB_RUN_SLOT: run.slot, UB_RUN_ID: run.runId, UB_RUN_FOLDER: run.folder };
+export function agentEnvironment(run: Pick<AgentRun, "env" | "job" | "slot" | "runId" | "folder" | "savedReplies" | "token">): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...run.env, UB_RUN_JOB: run.job, UB_RUN_SLOT: run.slot, UB_RUN_ID: run.runId, UB_RUN_FOLDER: run.folder, ...(run.savedReplies === undefined ? {} : savingEnvironment(run.savedReplies)) };
   delete env.CLAUDE_CODE_OAUTH_TOKEN;
   if (run.token !== null) env.CLAUDE_CODE_OAUTH_TOKEN = run.token;
   return env;
@@ -107,11 +112,12 @@ export interface ReadOutcome {
 export function readOutcome(result: AgentResult): ReadOutcome {
   if (result.timedOut) return { outcome: "failed", reason: "timeout" };
   if (result.signIn) return { outcome: "failed", reason: "sign-in" };
+  if (result.code !== 0 && SPENDING_LIMIT.test(result.stdout)) return { outcome: "failed", reason: "spending-limit" };
   if (result.code !== 0) return { outcome: "failed", reason: "exit", exit: result.code ?? -1 };
-  const last = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "").at(-1) ?? "";
-  const notRun = /^Not run: ([a-z0-9][a-z0-9-]*)\.(?:\s|$)/.exec(last);
+  const last = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => NOT_RUN.test(line) || RUN_OUTCOME.test(line)).at(-1) ?? "";
+  const notRun = NOT_RUN.exec(last);
   if (notRun !== null) return { outcome: "not-run", reason: notRun[1]! };
-  const outcome = /^Run outcome: (complete|nothing|waiting)\.\s*(.*)$/.exec(last);
+  const outcome = RUN_OUTCOME.exec(last);
   if (outcome !== null) {
     const says = cutSays(outcome[2]!);
     if (outcome[1] === "waiting") return { outcome: "waiting", says };

@@ -54,7 +54,7 @@ const NOT_RUN_HERE: Readonly<Record<string, readonly string[]>> = {
     "init", "link", "repo add", "repo changes", "repo record", "repo refresh", "repo show", "repo tasks", "repo unlink", "source full-text", "source diff", "cleanup apply", "cleanup undo", "workflow find", "workflow show", "workflow render", "workflow summary",
     "factory read", "database known", "database show", "secrets scan", "secrets allow", "skills own", "skills changes", "skills looked", "skills product", "skills check", "memory retire", "memory keep", "memory review-on", "ack", "schedule dismiss", "status-line on", "status-line off",
   ],
-  "it reaches Notion or this computer's secure store": ["sync pull", "sync publish", "schedule token set", "schedule token remove", "notion token set", "notion token remove"],
+  "it reaches Notion or this computer's secure store": ["sync pull", "sync publish", "weekly snapshot", "schedule token set", "schedule token remove", "notion token set", "notion token remove"],
   "it prints data, or English for the agent, the log or the product's author": ["log find", "sync properties", "problem-report", "run-due reply"],
 };
 

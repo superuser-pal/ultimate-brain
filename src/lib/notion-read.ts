@@ -50,10 +50,10 @@ export interface ReadRequest {
 export interface QueryCount { database: string; query: string | null; pages: number; results: number; windows: number }
 export interface ReadSummary { calls: number; retries: number; waited_ms: number; ms: number; queries: QueryCount[] }
 
-type Schema = Record<string, { id?: string; type?: string; [key: string]: unknown }>;
-type Filter = Record<string, unknown>;
-interface Missing { property: string; options?: readonly string[] }
-type FilterOf = (schema: Schema) => { filter?: Filter; missing?: Missing } | null;
+export type Schema = Record<string, { id?: string; type?: string; [key: string]: unknown }>;
+export type Filter = Record<string, unknown>;
+export interface Missing { property: string; options?: readonly string[] }
+export type FilterOf = (schema: Schema) => { filter?: Filter; missing?: Missing } | null;
 
 interface Query { database: string; query: string | null; filter: FilterOf; asked: string[] | null }
 
@@ -71,14 +71,14 @@ function nonEmpty(name: string): FilterOf {
   };
 }
 
-function optionNames(property: Schema[string] | undefined): string[] {
+export function optionNames(property: Schema[string] | undefined): string[] {
   const type = property?.type;
   if (type !== "select" && type !== "status") return [];
   const inner = property?.[type];
   return isRecord(inner) && Array.isArray(inner.options) ? inner.options.filter(isRecord).map((option) => text(option.name)) : [];
 }
 
-function equalsAny(name: string, wanted: readonly string[]): FilterOf {
+export function equalsAny(name: string, wanted: readonly string[]): FilterOf {
   return (schema) => {
     const property = schema[name];
     const present = wanted.filter((option) => optionNames(property).includes(option));
@@ -183,7 +183,7 @@ function missingName(language: string, database: string, { property, options }: 
 function incomplete(language: string, database: string, query: string | null, pages: number, status: number | null, lacks?: string): BrainError {
   const say = spaceTexts();
   const missing = lacks === DATA_SOURCE ? say.data_source : lacks;
-  const why = missing !== undefined ? say.has_no(missing) : status === null ? say.no_answer : say.answered(status);
+  const why = missing !== undefined ? say.has_no(missing) : status === null || status === 0 ? say.no_answer : say.answered(status);
   return new BrainError("NOTION_READ_INCOMPLETE", say.incomplete(database, databaseName(language, database), query, pages, why), { database, query, pages, status, ...(missing === undefined ? {} : { missing: lacks }) });
 }
 
@@ -285,9 +285,9 @@ export class Reader {
 }
 
 export const ok = (answer: NotionAnswer | null): answer is NotionAnswer => answer !== null && answer.status >= 200 && answer.status < 300 && isRecord(answer.body);
-const statusOf = (answer: NotionAnswer | null): number | null => answer?.status ?? null;
+export const statusOf = (answer: NotionAnswer | null): number | null => answer?.status ?? null;
 
-function filterQuery(schema: Schema, asked: string[] | null): string {
+export function filterQuery(schema: Schema, asked: string[] | null): string {
   if (asked === null) return "";
   const ids = asked.map((name) => schema[name]?.id).filter((id): id is string => typeof id === "string" && id !== "");
   return ids.length === 0 ? "" : `?${ids.map((id) => `filter_properties=${encodeURIComponent(id)}`).join("&")}`;
@@ -299,7 +299,7 @@ function titleText(property: unknown): string | null {
   return joined === "" ? null : joined;
 }
 
-function statusGroups(property: Schema[string] | undefined): Map<string, string | null> {
+export function statusGroups(property: Schema[string] | undefined): Map<string, string | null> {
   const out = new Map<string, string | null>();
   if (property?.type !== "status" || !isRecord(property.status)) return out;
   const status = property.status as { options?: unknown[]; groups?: unknown[] };
@@ -311,62 +311,91 @@ function statusGroups(property: Schema[string] | undefined): Map<string, string 
   return out;
 }
 
+export interface OpenSource { source: string; schema: Schema }
+export interface PageCount { pages: number; results: number; windows: number }
+
+export class ReadStopped extends Error {
+  readonly why: "answer" | "source" | "limit";
+  readonly status: number | null;
+  readonly pages: number;
+
+  constructor(why: ReadStopped["why"], status: number | null, pages = 0) {
+    super(why);
+    this.why = why;
+    this.status = status;
+    this.pages = pages;
+  }
+}
+
+export async function openSource(reader: Reader, id: string): Promise<OpenSource> {
+  const db = await reader.request("GET", `/databases/${id}`);
+  if (!ok(db)) throw new ReadStopped("answer", statusOf(db));
+  const sources = (db.body as { data_sources?: unknown }).data_sources;
+  const source = Array.isArray(sources) && isRecord(sources[0]) ? text(sources[0].id) : "";
+  if (source === "") throw new ReadStopped("source", db.status);
+  const read = await reader.request("GET", `/data_sources/${source}`);
+  if (!ok(read)) throw new ReadStopped("answer", statusOf(read));
+  const properties = (read.body as { properties?: unknown }).properties;
+  return { source, schema: (isRecord(properties) ? properties : {}) as Schema };
+}
+
+export async function readRows(reader: Reader, { source, schema }: OpenSource, asked: string[] | null, shaped: Filter | undefined, onPage: (reply: { results: unknown[] }, answer: NotionAnswer, page: number) => Promise<void> | void): Promise<PageCount> {
+  const path = staysEnglish(`/data_sources/${source}/query${filterQuery(schema, asked)}`);
+  const count: PageCount = { pages: 0, results: 0, windows: 0 };
+  for (let from: string | null = null; ;) {
+    count.windows += 1;
+    const filter = createdSince(shaped, from);
+    let capped = false;
+    let last: string | null = null;
+    let status = 0;
+    for (let cursor: string | null = null; ;) {
+      const answer = await reader.request("POST", path, { page_size: 100, sorts: BY_CREATION, ...(filter === undefined ? {} : { filter }), ...(cursor === null ? {} : { start_cursor: cursor }) });
+      if (!ok(answer) || answer.body === null || !Array.isArray((answer.body as { results?: unknown }).results)) throw new ReadStopped("answer", statusOf(answer), count.pages);
+      const reply = answer.body as { results: unknown[]; has_more?: unknown; next_cursor?: unknown };
+      count.pages += 1;
+      count.results += reply.results.length;
+      capped ||= cappedReply(reply);
+      if (reply.results.length > 0) last = lastCreated(reply.results);
+      status = answer.status;
+      await onPage(reply, answer, count.pages);
+      if (reply.has_more !== true) break;
+      cursor = text(reply.next_cursor);
+      if (cursor === "") throw new ReadStopped("answer", answer.status, count.pages);
+    }
+    if (!capped) return count;
+    if (last === null || last === from) throw new ReadStopped("limit", status, count.pages);
+    from = last;
+  }
+}
+
 export async function readNotion(send: NotionSend, request: ReadRequest, timing: ReadTiming = NOTION_PACE, shared?: Reader): Promise<ReadSummary> {
   const reader = shared ?? new Reader(send, timing);
   const queries = readQueries(request);
   const language = spaceLanguage(request.config);
   const counts: QueryCount[] = [];
-  const schemas = new Map<string, { source: string; schema: Schema }>();
+  const schemas = new Map<string, OpenSource>();
+  const stopped = (error: unknown, database: string, query: string | null): unknown => !(error instanceof ReadStopped) ? error
+    : error.why === "limit" ? stuckAtLimit(language, database, query, error.pages, error.status!)
+      : incomplete(language, database, query, error.pages, error.status, error.why === "source" ? DATA_SOURCE : undefined);
 
-  async function sourceOf(database: string, query: string | null): Promise<{ source: string; schema: Schema }> {
+  async function sourceOf(database: string, query: string | null): Promise<OpenSource> {
     const known = schemas.get(database);
     if (known !== undefined) return known;
     const id = database === "tasks" ? text((request.config.notion as { tasks?: { database?: string } }).tasks?.database) : databaseId(request.config, database);
-    const db = await reader.request("GET", `/databases/${id}`);
-    if (!ok(db)) throw incomplete(language, database, query, 0, statusOf(db));
-    const sources = (db.body as { data_sources?: unknown }).data_sources;
-    const source = Array.isArray(sources) && isRecord(sources[0]) ? text(sources[0].id) : "";
-    if (source === "") throw incomplete(language, database, query, 0, db.status, DATA_SOURCE);
-    const read = await reader.request("GET", `/data_sources/${source}`);
-    if (!ok(read)) throw incomplete(language, database, query, 0, statusOf(read));
-    const properties = (read.body as { properties?: unknown }).properties;
-    const found = { source, schema: (isRecord(properties) ? properties : {}) as Schema };
+    const found = await openSource(reader, id).catch((error: unknown) => { throw stopped(error, database, query); });
     schemas.set(database, found);
     return found;
   }
 
   for (const query of queries) {
-    const { source, schema } = await sourceOf(query.database, query.query);
-    const shaped = query.filter(schema);
+    const source = await sourceOf(query.database, query.query);
+    const shaped = query.filter(source.schema);
     if (shaped === null) continue;
     if (shaped.missing !== undefined) throw incomplete(language, query.database, query.query, 0, null, missingName(language, query.database, shaped.missing));
-    const path = staysEnglish(`/data_sources/${source}/query${filterQuery(schema, query.asked)}`);
-    const count: QueryCount = { database: query.database, query: query.query, pages: 0, results: 0, windows: 0 };
-    for (let from: string | null = null; ;) {
-      count.windows += 1;
-      const filter = createdSince(shaped.filter, from);
-      let capped = false;
-      let last: string | null = null;
-      let status = 0;
-      for (let cursor: string | null = null; ;) {
-        const answer = await reader.request("POST", path, { page_size: 100, sorts: BY_CREATION, ...(filter === undefined ? {} : { filter }), ...(cursor === null ? {} : { start_cursor: cursor }) });
-        if (!ok(answer) || answer.body === null || !Array.isArray((answer.body as { results?: unknown }).results)) throw incomplete(language, query.database, query.query, count.pages, statusOf(answer));
-        const reply = answer.body as { results: unknown[]; has_more?: unknown; next_cursor?: unknown };
-        count.pages += 1;
-        count.results += reply.results.length;
-        capped ||= cappedReply(reply);
-        if (reply.results.length > 0) last = lastCreated(reply.results);
-        status = answer.status;
-        await writeFile(join(request.folder, `${query.database}${query.query === null ? "" : `.${query.query}`}.${count.pages}.json`), JSON.stringify(answer.raw ?? reply));
-        if (reply.has_more !== true) break;
-        cursor = text(reply.next_cursor);
-        if (cursor === "") throw incomplete(language, query.database, query.query, count.pages, answer.status);
-      }
-      if (!capped) break;
-      if (last === null || last === from) throw stuckAtLimit(language, query.database, query.query, count.pages, status);
-      from = last;
-    }
-    counts.push(count);
+    const count = await readRows(reader, source, query.asked, shaped.filter, async (reply, answer, page) => {
+      await writeFile(join(request.folder, `${query.database}${query.query === null ? "" : `.${query.query}`}.${page}.json`), JSON.stringify(answer.raw ?? reply));
+    }).catch((error: unknown) => { throw stopped(error, query.database, query.query); });
+    counts.push({ database: query.database, query: query.query, ...count });
   }
 
   if (request.tracked.length > 0) {

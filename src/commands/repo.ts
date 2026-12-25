@@ -416,6 +416,46 @@ export const repoHealthCommand: Command = {
   },
 };
 
+export async function repoRollup(brain: Brain, name: string, given: unknown, now: Date, home?: string) {
+  const { top, kit } = await entryKit(brain, findRepo(brain.config, name), home);
+  if (kit.tasks === undefined) throw new BrainError("NO_TASKS", `${name}'s kit tracks no tasks`);
+  if (kit.tasks.mode === "connected") throw new BrainError("MODE_CONNECTED", `${name}'s tasks are in Notion, through its connected workflow: it has no rollup`);
+  const source = kit.tasks.source;
+  const map = statusMap(kit);
+  const warnings: Warning[] = [];
+  let items: TaskItem[];
+  let asOf = now;
+  if (source.kind === "markdown") {
+    if (given !== undefined) throw new BrainError("USAGE", "A markdown task source is read from the repo: drop --input");
+    const text = await fileAtHead(top, source.path);
+    if (text === null) throw kitInvalid([{ pointer: "/tasks/source/path", message: `${source.path} doesn't exist at HEAD` }]);
+    if (await fileDirty(top, source.path)) warnings.push({ code: "REPO_DIRTY", message: repoTexts().uncommitted_rollup(source.path), path: source.path });
+    items = parseMarkdownTasks(text.toString("utf8"), source, map);
+  } else if (source.kind === "github" || source.kind === "gitlab") {
+    if (given === undefined) throw new BrainError("USAGE", `A ${source.kind} task source needs --input with the issues the skill fetched`);
+    const input = checkIssueInput(given, source.kind);
+    items = parseIssues(input, source.kind, map);
+    asOf = new Date(input.fetched_at);
+  } else throw new BrainError("MODE_CONNECTED", `${name}'s tasks are in Notion: it has no rollup`);
+  const counts = countItems(items);
+  const rollup = () => ({ heading: `${said(NOTION_TEXT.repo_tasks)} · ${name}`, markdown: rollupMarkdown(name, source, asOf, items) });
+  const printed = rollup();
+  return {
+    data: {
+      name,
+      target: projectsOf(kit.placement).length === 1 ? { project: projectsOf(kit.placement)[0] } : { area: kit.placement.area },
+      as_of: asOf.toISOString().replace(/\.\d{3}Z$/, "Z"),
+      counts,
+      percent: percentOf(counts.done, items.length, counts.dropped),
+      items,
+      unmapped: unmappedOf(items),
+      toggle: inLanguage(spaceLanguage(brain.config) as Language, rollup),
+    },
+    warnings,
+    human: `${printed.heading}\n${printed.markdown}`,
+  };
+}
+
 export const repoTasksCommand: Command = {
   name: "repo tasks",
   usage: "brain repo tasks <name> [--input <file|->] [--json]",
@@ -426,44 +466,9 @@ export const repoTasksCommand: Command = {
   async run({ args, brain, now, environment }) {
     const [name] = args.positionals;
     if (name === undefined) throw new BrainError("USAGE", "Name the repo: brain repo tasks <name>");
-    const repo = findRepo(brain!.config, name);
-    const { top, kit } = await entryKit(brain!, repo, environment.homeDirectory);
-    if (kit.tasks === undefined) throw new BrainError("NO_TASKS", `${name}'s kit tracks no tasks`);
-    if (kit.tasks.mode === "connected") throw new BrainError("MODE_CONNECTED", `${name}'s tasks are in Notion, through its connected workflow: it has no rollup`);
-    const source = kit.tasks.source;
-    const map = statusMap(kit);
-    const warnings: Warning[] = [];
-    let items: TaskItem[];
-    let asOf = now;
-    if (source.kind === "markdown") {
-      if (args.options.input !== undefined) throw new BrainError("USAGE", "A markdown task source is read from the repo: drop --input");
-      const text = await fileAtHead(top, source.path);
-      if (text === null) throw kitInvalid([{ pointer: "/tasks/source/path", message: `${source.path} doesn't exist at HEAD` }]);
-      if (await fileDirty(top, source.path)) warnings.push({ code: "REPO_DIRTY", message: repoTexts().uncommitted_rollup(source.path), path: source.path });
-      items = parseMarkdownTasks(text.toString("utf8"), source, map);
-    } else if (source.kind === "github" || source.kind === "gitlab") {
-      if (args.options.input === undefined) throw new BrainError("USAGE", `A ${source.kind} task source needs --input with the issues the skill fetched`);
-      const input = checkIssueInput(await readJsonInput(args.options.input as string, "repo tasks"), source.kind);
-      items = parseIssues(input, source.kind, map);
-      asOf = new Date(input.fetched_at);
-    } else throw new BrainError("MODE_CONNECTED", `${name}'s tasks are in Notion: it has no rollup`);
-    const counts = countItems(items);
-    const rollup = () => ({ heading: `${said(NOTION_TEXT.repo_tasks)} · ${name}`, markdown: rollupMarkdown(name, source, asOf, items) });
-    const printed = rollup();
-    return {
-      data: {
-        name,
-        target: projectsOf(kit.placement).length === 1 ? { project: projectsOf(kit.placement)[0] } : { area: kit.placement.area },
-        as_of: asOf.toISOString().replace(/\.\d{3}Z$/, "Z"),
-        counts,
-        percent: percentOf(counts.done, items.length, counts.dropped),
-        items,
-        unmapped: unmappedOf(items),
-        toggle: inLanguage(spaceLanguage(brain!.config) as Language, rollup),
-      },
-      warnings,
-      human: `${printed.heading}\n${printed.markdown}`,
-    };
+    findRepo(brain!.config, name);
+    const input = args.options.input as string | undefined;
+    return repoRollup(brain!, name, input === undefined ? undefined : await readJsonInput(input, "repo tasks"), now, environment.homeDirectory);
   },
 };
 

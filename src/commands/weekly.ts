@@ -35,12 +35,20 @@ import { buildRow, localProblems, MAX_WORDS, movedBody, nextState, notionNames, 
 import { waitingProposals } from "../lib/proposals.ts";
 import { findTidyItems } from "../lib/tidy.ts";
 import { computeSelection, selectProblems, type SelectInput, type Selection } from "../lib/weekly-select.ts";
-import { emptyState, handoffPaths, isoWeek, localDate, mondayOf, readState, serializeState, STATE_PATH } from "../lib/weekly-state.ts";
-import { optionShown, spaceLanguage } from "../lib/space-names.ts";
+import { emptyState, handoffPaths, isoWeek, localDate, mondayOf, readState, serializeState, STATE_PATH, weeklySnapshotPath } from "../lib/weekly-state.ts";
+import { optionShown, sendInEnglish, spaceLanguage } from "../lib/space-names.ts";
 import { Workspace } from "../lib/workspace.ts";
+import type { RepoEntry } from "../lib/assistant-findings.ts";
+import type { Brain } from "../lib/brain.ts";
+import { notionAccess, notionCall } from "../lib/notion-token.ts";
+import { NOTION_PACE, Reader } from "../lib/notion-read.ts";
+import { linkedRepos } from "../lib/repos.ts";
+import { firstReadAt, repliesOfRun, SavedReplies } from "../lib/saved-calls.ts";
+import { readWeekly } from "../lib/weekly-snapshot.ts";
 import { language, staysEnglish } from "../text/language.ts";
 import { weeklyTexts } from "../text/weekly.ts";
 import { readSnapshot } from "./assistant.ts";
+import { repoRollup } from "./repo.ts";
 
 function validated<T>(def: string, value: unknown): T {
   const validate = loadSchemas().weekly(def);
@@ -67,6 +75,63 @@ async function readHandoff<T extends { input_hash: string }>(path: string, def: 
   if ((value as T).input_hash !== hash) assertNoProblems([{ pointer: "/input_hash", message: `the saved ${what} is from another plan (${(value as T).input_hash}): ${again}` }]);
   return value as T;
 }
+
+const NO_ROLLUP: ReadonlySet<string> = new Set(["NO_KIT", "MODE_CONNECTED", "NO_TASKS"]);
+
+async function repoEntries(brain: Brain, given: unknown, now: Date, home: string | undefined): Promise<RepoEntry[]> {
+  const fetched = new Map((Array.isArray(given) ? given : []).filter(isRecord).map((entry) => [String(entry.name), entry as unknown as RepoEntry]));
+  const entries: RepoEntry[] = [];
+  for (const { name } of linkedRepos(brain.config)) {
+    const known = fetched.get(name);
+    if (known !== undefined) { entries.push(known); continue; }
+    try {
+      entries.push({ name, rollup: (await repoRollup(brain, name, undefined, now, home)).data });
+    } catch (error) {
+      if (!(error instanceof BrainError)) throw error;
+      if (!NO_ROLLUP.has(error.code)) entries.push({ name, error: error.code === "USAGE" ? staysEnglish("its issues weren't fetched") : error.message });
+    }
+  }
+  return entries;
+}
+
+export const weeklySnapshotCommand: Command = {
+  name: "weekly snapshot",
+  usage: "brain weekly snapshot [--repos <file|->] [--json]",
+  summary: "Make the weekly review's Notion snapshot: with the brain's token, or from the replies a scheduled run saved, naming the calls still to make. Writes only the snapshot file.",
+  options: { repos: "string" },
+  maxPositionals: 0,
+  needsBrain: true,
+  async run({ args, brain, environment, now }) {
+    const { root, config } = brain!;
+    const env = environment.env ?? process.env;
+    const access = await notionAccess(root, config, environment.secureStore, env);
+    const run = repliesOfRun(env);
+    const saved = access.path === "program" || run === null ? null : await SavedReplies.open(run.replies, run.run);
+    if (access.path !== "program" && saved === null) {
+      throw new BrainError("NOTION_TOKEN_NOT_IN_USE", weeklyTexts().command.no_read_here, { reason: access.reason });
+    }
+    const send = access.path === "program" ? (method: string, path: string, body?: unknown) => notionCall(root, access, method, path, body) : saved!.send;
+    const { notes } = await scanNotes(root);
+    const reader = new Reader(sendInEnglish(send, config), saved?.timing ?? environment.notionPace ?? NOTION_PACE);
+    const read = await readWeekly(reader, { config, notes, questions: reflectionNotes(notes, requireSuppressions(root)), local: localDate(now) });
+    const calls = saved === null || (read.failure !== null && read.failure.status !== null) ? [] : await saved.ask();
+    if (calls.length > 0) return { data: { calls, saved: saved!.saved }, human: weeklyTexts().command.calls_to_make(calls.length) };
+    const answered = saved !== null && saved.saved > 0;
+    const failure = read.failure === null ? null : { kind: answered && read.failure.kind === staysEnglish("Notion unreachable") ? staysEnglish("Notion read") : read.failure.kind, database: read.failure.database };
+    const given = args.options.repos === undefined ? undefined : await readJsonInput(args.options.repos as string, "weekly snapshot");
+    const as_of = saved === null ? formatTimestamp(now) : firstReadAt(saved, now);
+    const live = failure === null ? read.live : null;
+    const snapshot = { as_of, notion: live === null ? "unreachable" : "live", ...live, repos: await repoEntries(brain!, given, now, environment.homeDirectory) };
+    readSnapshot(snapshot, config);
+    const path = weeklySnapshotPath(root, environment.homeDirectory ?? homedir());
+    await saveHandoff(path, snapshot);
+    const rows = Object.fromEntries(Object.entries(live ?? {}).filter(([name]) => !name.endsWith("_statuses")).map(([name, list]) => [name, list.length]));
+    return {
+      data: { calls, snapshot: path, as_of, notion: snapshot.notion, rows, examples_left_out: read.examples_left_out, repeated: read.repeated, left_out: live === null ? [] : read.left_out, failure },
+      human: live === null ? weeklyTexts().command.snapshot_brain_only(path) : weeklyTexts().command.snapshot_written(path, live.tasks?.length ?? 0),
+    };
+  },
+};
 
 export const weeklyPlanCommand: Command = {
   name: "weekly plan",
@@ -415,4 +480,4 @@ export const weeklyCheckedCommand: Command = {
   },
 };
 
-export const WEEKLY_COMMANDS = [weeklyPlanCommand, weeklySelectCommand, weeklyRecordCommand, weeklyCorrectionsListCommand, weeklyCorrectionsDoneCommand, weeklyMarkCheckedCommand, weeklyCheckedCommand];
+export const WEEKLY_COMMANDS = [weeklySnapshotCommand, weeklyPlanCommand, weeklySelectCommand, weeklyRecordCommand, weeklyCorrectionsListCommand, weeklyCorrectionsDoneCommand, weeklyMarkCheckedCommand, weeklyCheckedCommand];

@@ -20,10 +20,11 @@ import { brainLabel } from "../lib/weekly-state.ts";
 import { compareCodePoints } from "../lib/notes.ts";
 import { ensureIgnored } from "./schedule.ts";
 import { requireMigration0027 } from "../lib/notion-migrations.ts";
-import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import type { Brain } from "../lib/brain.ts";
 import { NOTION_PACE, readNotion, Reader } from "../lib/notion-read.ts";
+import { repliesOfRun, SavedReplies, type RunReplies } from "../lib/saved-calls.ts";
 import { settledLines, settleWrites, unsureSettlement, type Settlement } from "../lib/notion-settle.ts";
 import { databaseId } from "../lib/modules.ts";
 import { notionAccess, notionCall, type NotionAccess } from "../lib/notion-token.ts";
@@ -135,10 +136,14 @@ export const syncPullCommand: Command = {
     if (output === undefined) throw new BrainError("USAGE", "sync pull needs --output");
     if (args.options.ready === true && args.options["catch-up"] === true) throw new BrainError("USAGE", "Pass --ready or --catch-up, not both: a catch-up reads what is Ready too");
     const config = brain!.config as Record<string, unknown>;
-    const access = programAccess(await notionAccess(brain!.root, config, environment.secureStore, environment.env ?? process.env), "read", "pull");
+    const env = environment.env ?? process.env;
+    const found = await notionAccess(brain!.root, config, environment.secureStore, env);
     const folder = join(dirname(resolve(output)), "notion");
-    await mkdir(folder, { recursive: true });
-    if ((await readdir(folder)).length > 0) throw new BrainError("USAGE", `Pass an --output in a new folder: ${folder} already holds files, and a reply from an earlier read is never taken as this one's`);
+    const asked = { ready: args.options.ready === true, catchUp: args.options["catch-up"] === true };
+    const run = repliesOfRun(env);
+    if (found.path !== "program" && run !== null) return pullFromReplies(brain!, run, output, folder, asked, now);
+    const access = programAccess(found, "read", "pull");
+    await requireNewFolder(folder);
     const modules = modulesOf(config);
     const tracked = modules.tasks ? trackedQuestions(await Workspace.open(brain!)) : [];
     const send = sendInEnglish(async (method, path, body) => notionCall(brain!.root, access, method, path, body), config);
@@ -147,12 +152,46 @@ export const syncPullCommand: Command = {
     const settlement = await settleFirst(brain!, reader, now);
     const properties = pullProperties(config);
     const since = cutOffs(config, await readPull(brain!.root), Object.keys(properties), formatTimestamp(now));
-    const notion = await readNotion(send, { config, properties, since, tracked, ready: args.options.ready === true, catchUp: args.options["catch-up"] === true, folder }, pace, reader);
+    const notion = await readNotion(send, { config, properties, since, tracked, ...asked, folder }, pace, reader);
     const { target, built, data } = await writeSnapshot(brain!, [folder], output, now, since);
     const settled = settledForSpace(spaceLanguage(config), settlement.settled);
     return { data: { ...data, replies: folder, notion, settled }, warnings: built.warnings, human: spaceTexts().rows_read(built.snapshot.rows.length, Math.round(notion.ms / 1000), target, built.examples_left_out, settledLines(settled)) };
   },
 };
+
+async function requireNewFolder(folder: string): Promise<void> {
+  await mkdir(folder, { recursive: true });
+  if ((await readdir(folder)).length > 0) throw new BrainError("USAGE", `Pass an --output in a new folder: ${folder} already holds files, and a reply from an earlier read is never taken as this one's`);
+}
+
+const answerNeeded = (details: unknown): boolean => isRecord(details) && details.status === null && details.missing === undefined;
+
+async function pullFromReplies(brain: Brain, run: RunReplies, output: string, folder: string, asked: { ready: boolean; catchUp: boolean }, now: Date): Promise<CommandResult> {
+  const config = brain.config as Record<string, unknown>;
+  const saved = await SavedReplies.open(run.replies, run.run);
+  const send = sendInEnglish(saved.send, config);
+  const tracked = modulesOf(config).tasks ? trackedQuestions(await Workspace.open(brain)) : [];
+  const properties = pullProperties(config);
+  const since = cutOffs(config, await readPull(brain.root), Object.keys(properties), formatTimestamp(now));
+  const read = (part: Record<string, string[]>, into: string) => readNotion(send, { config, properties: part, since, tracked, ...asked, folder: into }, saved.timing);
+  const trial = await mkdtemp(join(run.files, "read-"));
+  try {
+    for (const [database, names] of Object.entries(properties)) {
+      await read({ [database]: names }, trial).catch((error: unknown) => {
+        if (!(error instanceof BrainError) || error.code !== "NOTION_READ_INCOMPLETE" || !answerNeeded(error.details)) throw error;
+      });
+    }
+  } finally {
+    await rm(trial, { recursive: true, force: true });
+  }
+  const calls = await saved.ask();
+  if (calls.length > 0) return { data: { calls, saved: saved.saved }, human: spaceTexts().calls_to_make(calls.length) };
+  await requireNewFolder(folder);
+  const notion = await read(properties, folder);
+  if (saved.oldest !== null) for (const name of await readdir(folder)) await utimes(join(folder, name), saved.oldest, saved.oldest);
+  const { target, built, data } = await writeSnapshot(brain, [folder], output, now, since);
+  return { data: { ...data, calls, replies: folder, notion, settled: [] }, warnings: built.warnings, human: spaceTexts().rows_written(built.snapshot.rows.length, target, built.examples_left_out) };
+}
 
 function settledForSpace(language: string, settled: Settlement["settled"]): Settlement["settled"] {
   if (language === ENGLISH) return settled;

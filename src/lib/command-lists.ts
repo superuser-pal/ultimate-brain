@@ -90,6 +90,7 @@ export const WRITING_COMMANDS: readonly string[] = [
   "weekly plan",
   "weekly record",
   "weekly select",
+  "weekly snapshot",
   "workflow adopt apply",
   "workflow artifact put",
   "workflow item claim",

@@ -401,7 +401,7 @@ const OTHER_NAMES: Record<string, string> = {
   "proposal settle": "proposal ids", "pull plan": "ids and times of another app", "database connect": "properties of a database you keep", "migration record": "page ids",
 };
 const NO_ROWS = new Set(["apply", "area brief", "assistant dismiss", "audit questions write", "factory", "factory overview", "note new", "proposal new", "pull record", "pull rule", "question drop", "repo health", "repo tasks",
-  "report new", "source check", "weekly select", "weekly record", "weekly corrections done", "weekly mark-checked", "workflow adopt preview", "workflow adopt apply", "workflow new", "workflow set", "workflow resolve", "workflow item put", "workflow artifact put"]);
+  "report new", "source check", "weekly select", "weekly record", "weekly snapshot", "weekly corrections done", "weekly mark-checked", "workflow adopt preview", "workflow adopt apply", "workflow new", "workflow set", "workflow resolve", "workflow item put", "workflow artifact put"]);
 
 const CALL = /\b(?:readJsonInput|inputObject)\((?!path: |args: )/g;
 const NAMED_BY_THE_CALLER = ["commands/sync-closed.ts", "commands/sync.ts", "commands/workflow.ts"];

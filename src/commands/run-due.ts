@@ -3,6 +3,7 @@ import { homedir, hostname } from "node:os";
 import { dirname, join } from "node:path";
 
 import { agentCommand, agentNames, readOutcome, startAgent, type ReadOutcome } from "../lib/agent-start.ts";
+import { weeklyReached, type Reached } from "../lib/weekly-reached.ts";
 import type { Command, CommandContext } from "../lib/command.ts";
 import { leftOutBy } from "../lib/inputs-outcome.ts";
 import { interruptedWrite } from "../lib/journal.ts";
@@ -154,6 +155,7 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
     await updateRunLog(root, job, (log) => ({ ...log, runs: [...log.runs, running] }));
     const ended = await attempt(context, setting, job, slot, id);
     let outcome = ended.outcome;
+    if (job === "weekly-review" && outcome.reason === "spending-limit") outcome = { ...outcome, ...(await weeklyReached(root, started).then((reached) => ({ reached }), () => ({}))) };
     const checked = ended.baseline === undefined ? null : await checkRun(root, job, id, ended.baseline, slot, formatTimestamp(clock()));
     if (job === "catch-up" && outcome.outcome === "complete" && checked?.check === "passed") {
       const leftOut = await leftOutBy(root, running);
@@ -175,7 +177,7 @@ async function markDied(root: string, lock: Lock, now: Date): Promise<void> {
   }));
 }
 
-type Ended = ReadOutcome & { paths?: string[]; open?: number; places?: string[]; skill?: string; why?: string; review?: string };
+type Ended = ReadOutcome & { paths?: string[]; open?: number; places?: string[]; skill?: string; why?: string; review?: string; reached?: Reached };
 
 interface Attempted {
   outcome: Ended;
@@ -199,6 +201,7 @@ function recordOf(outcome: Ended): Partial<Run> {
   if (outcome.skill !== undefined) out.skill = outcome.skill;
   if (outcome.why !== undefined) out.why = outcome.why;
   if (outcome.review !== undefined) out.review = outcome.review;
+  if (outcome.reached !== undefined) out.reached = outcome.reached;
   return out;
 }
 
@@ -277,7 +280,7 @@ async function launch(context: CommandContext, setting: ScheduleObject, job: Job
   });
   try {
     const running = startAgent({
-      agent: setting.agent, command, root, job, slot, runId, folder: folder.files, token, env, output: process.stderr,
+      agent: setting.agent, command, root, job, slot, runId, folder: folder.files, token, ...(job === "weekly-review" && folder.hooked ? { savedReplies: folder.replies } : {}), env, output: process.stderr,
       ...(context.environment.agentProcess === undefined ? {} : { process: context.environment.agentProcess }),
     });
     token = null;

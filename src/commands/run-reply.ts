@@ -5,6 +5,7 @@ import type { Command, InputSource } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { isRecord } from "../lib/input.ts";
 import { REPLY_COMMAND } from "../lib/run-folder.ts";
+import { recordCall, shortReply, type NotionToolCall } from "../lib/saved-calls.ts";
 
 export const REPLY_LIMIT_BYTES = 64 * 1024 * 1024;
 const READ_MS = 60_000;
@@ -16,6 +17,7 @@ const REPLY_NAME = /^[a-z_]+(?:\.[a-z0-9-]+)?\.[1-9]\d*\.json$/;
 
 const REPLACED_AS_TOO_LARGE = /^[^\n]*\bexceeds maximum allowed tokens\b/;
 const SAVE_OR_STOP = "Save it as brain-sync step 3 says, or stop the pull and say so in the run's report.";
+const RUN_AGAIN = "Run the same brain command again: it names the smaller call to make";
 const ASK_FOR_LESS = "Send the same query again with the same start_cursor and a smaller page_size (15, then fewer), and with filter_properties when the tool takes it (none on a Ready query), then follow next_cursor. If one row alone is too large, stop the pull and say so in the run's report.";
 
 function notSaved(reason: string, next = SAVE_OR_STOP): BrainError {
@@ -38,7 +40,9 @@ async function runRepliesFolder(into: string | undefined): Promise<string> {
   return into;
 }
 
-function replyText(raw: string): { tool: string; text: string } {
+interface HookReply { call: NotionToolCall; text: string | null }
+
+function replyText(raw: string): HookReply {
   if (Buffer.byteLength(raw, "utf8") > REPLY_LIMIT_BYTES) throw notSaved("it is larger than 64 MiB");
   let input: unknown;
   try {
@@ -50,10 +54,11 @@ function replyText(raw: string): { tool: string; text: string } {
   const tool = input.tool_name;
   if (typeof tool !== "string" || !tool.startsWith(TOOL_PREFIX)) throw notSaved("the tool is not the notion server's");
   const response = input.tool_response;
-  if (typeof response === "string" && REPLACED_AS_TOO_LARGE.test(response)) throw notSaved("it was too large for your agent", tool.includes("query") ? ASK_FOR_LESS : SAVE_OR_STOP);
+  const call = { tool: tool.slice(TOOL_PREFIX.length), input: isRecord(input.tool_input) ? input.tool_input : {} };
+  if (typeof response === "string" && REPLACED_AS_TOO_LARGE.test(response)) return { call, text: null };
   const block = Array.isArray(response) && response.length === 1 ? response[0] : undefined;
   if (!isRecord(block) || block.type !== "text" || typeof block.text !== "string") throw notSaved("the reply is not one text block");
-  return { tool: tool.slice(TOOL_PREFIX.length), text: block.text };
+  return { call, text: block.text };
 }
 
 function toolPart(tool: string): string {
@@ -110,6 +115,15 @@ async function saveNew(folder: string, tool: string, text: string): Promise<stri
   throw notSaved(`no free name in ${folder}`);
 }
 
+function weeklyReply(tool: string, text: string, path: string): Record<string, unknown> {
+  const short = shortReply(tool, text, path);
+  return {
+    hookEventName: "PostToolUse",
+    additionalContext: `The product saved this reply whole as ${path}. brain weekly snapshot and brain sync pull read it there by themselves: don't copy it, and don't write it with the file tools.`,
+    ...(short === null ? {} : { updatedToolOutput: [{ type: "text", text: short }] }),
+  };
+}
+
 function processInput(): InputSource {
   return {
     isTTY: process.stdin.isTTY === true,
@@ -148,10 +162,17 @@ export const runReplyCommand: Command = {
     const folder = await runRepliesFolder(args.options.into as string | undefined);
     const stdin = environment.stdin ?? processInput();
     if (stdin.isTTY === true) throw notSaved("no hook's input on standard input");
-    const { tool, text } = replyText(await stdin.read(REPLY_LIMIT_BYTES, READ_MS));
-    const path = await saveNew(folder, tool, text);
+    const { call, text } = replyText(await stdin.read(REPLY_LIMIT_BYTES, READ_MS));
+    const env = environment.env ?? process.env;
+    const weekly = env.UB_RUN_JOB === "weekly-review";
+    const run = weekly ? env.UB_RUN_ID : undefined;
+    if (text === null) {
+      const noted = run !== undefined && await recordCall(folder, call, run, null);
+      throw notSaved("it was too large for your agent", noted ? RUN_AGAIN : call.tool.includes("query") ? ASK_FOR_LESS : SAVE_OR_STOP);
+    }
+    const path = await saveNew(folder, call.tool, text);
+    if (run !== undefined && await recordCall(folder, call, run, { path, bytes: Buffer.byteLength(text, "utf8") })) return { data: { path }, human: `${JSON.stringify({ hookSpecificOutput: weeklyReply(call.tool, text, path) })}\n` };
     const notion = dirname(folder);
-    const weekly = (environment.env ?? process.env).UB_RUN_JOB === "weekly-review";
     const additionalContext = `The product saved this reply as ${path}. ${weekly ? "Only a reply of a brain-sync pull is copied," : "Copy it"} to its name in ${notion} with brain run-due reply --name <name> ${path}; don't write it with the file tools.`;
     return { data: { path }, human: `${JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext } })}\n` };
   },

@@ -139,6 +139,10 @@ export const weeklyTexts = texts({
     queued: (title: string, old: string, value: string) => `${title}: ${old} → ${value} (queued from an earlier week).`,
   },
   command: {
+    calls_to_make: (calls: number) => `${plural(calls, "Notion call", "Notion calls")} to make first; then run this again.\n`,
+    no_read_here: "The brain has no Notion token it can use here, and no scheduled run's hook saves its replies: read Notion through your agent and write the snapshot as ultimate-assistant's references/snapshot.md says",
+    snapshot_written: (path: string, tasks: number) => `Notion read: ${plural(tasks, "task", "tasks")}; the snapshot is in ${path}.\n`,
+    snapshot_brain_only: (path: string) => `Notion couldn't be read whole, so the snapshot in ${path} holds only what the brain knows.\n`,
     quiet: (week: string) => `${week}: quiet, nothing to write.\n`,
     planned: (week: string, changes: number, findings: number, clusters: number, left: number) => `${week}: ${changes} changes, ${findings} findings to consider, ${clusters} clusters to judge${left > 0 ? ` (${left} beyond the budget)` : ""}.\n`,
     selected: (actions: number, doubtful: number, session: number, queued: number, coverage: string) => `${actions} actions, ${doubtful} doubtful items, ${session} session items, ${queued} queued, coverage ${coverage}.\n`,
@@ -275,6 +279,10 @@ export const weeklyTexts = texts({
     queued: (title, old, value) => `${title}: ${old} → ${value} (pendiente de una semana anterior).`,
   },
   command: {
+    calls_to_make: (calls) => `Primero hay que hacer ${cuantos(calls, "llamada")} a Notion; después, repite este comando.\n`,
+    no_read_here: "El cerebro no tiene aquí un token de Notion que pueda usar, y ninguna ejecución programada guarda las respuestas: lee Notion con tu agente y escribe los datos como dice references/snapshot.md de ultimate-assistant",
+    snapshot_written: (path, tasks) => `Notion leído: ${cuantos(tasks, "tarea")}; los datos están en ${path}.\n`,
+    snapshot_brain_only: (path) => `No se pudo leer todo Notion, así que ${path} solo tiene lo que sabe el cerebro.\n`,
     quiet: (week) => `${week}: sin novedades, no hay nada que escribir.\n`,
     planned: (week, changes, findings, clusters, left) => `${week}: ${cuantos(changes, "cambio")}, ${cuantos(findings, "hallazgo")} por considerar, ${cuantos(clusters, "grupo")} por evaluar${left > 0 ? ` (${left} fuera del límite)` : ""}.\n`,
     selected: (actions, doubtful, session, queued, coverage) => `${cuantos(actions, "acción", "acciones")}, ${cuantos(doubtful, "cambio dudoso", "cambios dudosos")}, ${session} para la sesión, ${queued} en cola, cobertura ${coverage === "complete" ? "completa" : "parcial"}.\n`,
