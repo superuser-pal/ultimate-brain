@@ -69,6 +69,19 @@ test("every reference that carries them is linked from its skill, and each says 
   }
 });
 
+test("forgetting leads to the guide's withdrawal steps before its own, and asks about the app's switch in its one question", async () => {
+  const text = await skill("brain-apply/references/forget.md");
+  const heading = "Taking something out of your brain";
+  assert.ok((await skill("brain-howto/references/guide.md")).includes(`\n## ${heading}\n`));
+  const lead = text.slice(0, text.indexOf("## Steps"));
+  assert.match(lead, /names the guide or the app[^\n]*Before step 1, read/);
+  assert.ok(lead.includes(`"${heading}" in brain-howto references/guide.md`));
+  const ask = text.slice(text.indexOf("3. **Ask once,**"), text.indexOf("4. **After the yes:**"));
+  assert.match(ask, /the same question also asks whether to stop new ones/);
+  assert.match(ask, /Any other request, or an app already off: leave that line out\. Ask nothing the request already answers/);
+  assert.match(ask, /```[\s\S]*for good\?[\s\S]*Stop reading Gmail too\?[\s\S]*```/);
+});
+
 test("the report instructions give the sections the CLI checks, by subject", async () => {
   const text = await skill("brain-query/references/report.md");
   const [general, about] = text.slice(text.indexOf("**Write the body:**"), text.indexOf("A section with nothing says")).split("**One person or one organisation**");
