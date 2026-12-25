@@ -223,7 +223,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] No step of the weekly skill asks the agent to write Notion rows out by hand when their replies are saved.
 - [ ] The skill says which steps always run, the publication included, and that only the judging gets shorter.
 - [ ] A run whose last message goes on after `Run outcome: complete.` is recorded as complete; one with no such line still fails with `no-outcome`; one that names it inside a sentence doesn't count.
-- [ ] The daily catch-up's prompt and limit are as they were.
+- [ ] The daily catch-up's prompt and limit are as they were, but for the one sentence CC-719 gives every scheduled run.
 - [ ] `r-scheduled-weekly` checks that the week's row was published, not only that the report exists, and gives the run's cost.
 
 ### CC-717 · "Take that email out" also asks whether to switch the app off · `done` (#854)
@@ -615,7 +615,7 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 
 **Acceptance:**
 - [ ] Each documented wording of a refused sign-in, on standard output or standard error, gives `failed`, `sign-in`; the same words quoted in a run's text, a 403, an account on hold and another server's 401 don't.
-- [ ] Codex's login that couldn't be refreshed gives `sign-in` too, and only Codex's last error counts.
+- [ ] Codex's login that couldn't be refreshed gives `sign-in` too, and only Codex's last error counts. The PR says that these wordings come from Codex's public source and that no run has shown them.
 - [ ] A run refused this way isn't tried again an hour later.
 - [ ] `status` and `brain schedule test` say the same sentence, with the step, in English and in Spanish.
 - [ ] Both jobs and the test, with each agent, are told once to run each command in a call of its own; the sentences of CC-716's prompts are as they were.
