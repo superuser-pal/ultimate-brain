@@ -2,7 +2,6 @@ import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path";
 
 import { agentCommand, startAgent, type AgentProcess, type AgentResult } from "./agent-start.ts";
-import { signInStep } from "./attention.ts";
 import type { OutputWriter } from "./command.ts";
 import { isRecord } from "./input.ts";
 import { notionAccess } from "./notion-access.ts";
@@ -15,6 +14,7 @@ import { brainLabel } from "./weekly-state.ts";
 import { changedSince, takeBaseline } from "./write-list.ts";
 import { language, staysEnglish } from "../text/language.ts";
 import { scheduleTestTexts } from "../text/schedule.ts";
+import { signInStep } from "../text/status.ts";
 
 export const TEST_PROMPT = staysEnglish("test the schedule unattended. This is a read-only test: change nothing in the brain, in Git or in Notion, and save no file. 1. Run brain status --json, then git status --short, then read brain.json with the Read tool; if any of these is refused or blocked, the tools check failed. 2. Read one thing from Notion with your Notion tool, a search for the word Brain; if no Notion tool is there or the call fails, the notion check failed. 3. Run git ls-remote origin HEAD; if it fails or there is no origin, the backup check failed. End with exactly three lines: Check tools: <passed|failed|unknown>. <one sentence>, then Check notion: … and Check backup: …, in that order.");
 export const CHECKS_IN_ENGLISH = staysEnglish("The program reads these three lines: write the words Check tools, Check notion, Check backup, passed, failed and unknown in English as they are here, and only the sentence after them in the brain's language.");

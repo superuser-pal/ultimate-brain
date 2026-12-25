@@ -195,6 +195,10 @@ export const attentionTexts = texts({
   no_minutes_prompt: "El prompt de las notas de reunión: sin configurar (tus reuniones no usan Notion AI).",
 });
 
+export function signInStep(agent: string | null): string {
+  return agent === "codex" ? attentionTexts().codex_sign_in : attentionTexts().claude_sign_in;
+}
+
 export const backupTexts = texts({
   reasons: {
     no_backup: "no backup is set up",

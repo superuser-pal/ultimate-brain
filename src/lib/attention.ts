@@ -18,7 +18,7 @@ import type { VersionResult } from "./version-check.ts";
 import { atClock, dayMonth, weekdayDay } from "../text/dates.ts";
 import { inLanguage, language, staysEnglish } from "../text/language.ts";
 import { weeklySettings } from "./weekly-state.ts";
-import { attentionTexts, type InBoth } from "../text/status.ts";
+import { attentionTexts, signInStep, type InBoth } from "../text/status.ts";
 
 export interface AttentionWarning {
   key: string;
@@ -114,10 +114,6 @@ function problemWords(job: Job, input: AttentionInput): { words: string; when: s
 function checkWords(check: string | undefined, paths: readonly string[]): string | null {
   if (check === "outside") return attentionTexts().outside(paths.join(", "));
   return check === "unknown" ? attentionTexts().unchecked : null;
-}
-
-export function signInStep(agent: string | null): string {
-  return agent === "codex" ? attentionTexts().codex_sign_in : attentionTexts().claude_sign_in;
 }
 
 function signInWarning(input: AttentionInput): string | null {
