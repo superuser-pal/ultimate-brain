@@ -1,5 +1,5 @@
 import { texts } from "./language.ts";
-import { CLEANUP_VERBS, PHRASES, SCOPE } from "./words.ts";
+import { CLEANUP_VERBS, PHRASES, RUN_FAILURES, SCOPE } from "./words.ts";
 
 const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 const quoted = (text: string): string => `"${text}"`;
@@ -268,7 +268,7 @@ export const findingsTexts = texts({
     open: (n: number, detail: string) => `${n} open${detail === "" ? "" : ` (${detail})`}`,
     first_five: (entries: readonly string[]) => `${entries.slice(0, 5).join("; ")}${entries.length > 5 ? `; and ${entries.length - 5} more` : ""}`,
     failed: (message: string | undefined) => `failed: ${message ?? "unknown error"}`,
-    unreachable: "Notion unreachable",
+    unreachable: RUN_FAILURES.unreachable.en,
     waits_answer: "waiting for an answer",
     waits_run: "waiting for the next run",
     not_in_notion: (n: number, list: string) => `Not yet in Notion: ${n}: ${list}`,
@@ -475,7 +475,7 @@ export const findingsTexts = texts({
     open: (n, detail) => `${count(n, "abierta")}${detail === "" ? "" : ` (${detail})`}`,
     first_five: (entries) => `${entries.slice(0, 5).join("; ")}${entries.length > 5 ? `; y ${entries.length - 5} más` : ""}`,
     failed: (message) => `falló: ${message ?? "error desconocido"}`,
-    unreachable: "no se pudo conectar con Notion",
+    unreachable: RUN_FAILURES.unreachable.es,
     waits_answer: "espera una respuesta",
     waits_run: "espera la próxima ejecución",
     not_in_notion: (n, list) => `Aún sin pasar a Notion: ${n}: ${list}`,

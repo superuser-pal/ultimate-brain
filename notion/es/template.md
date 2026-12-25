@@ -592,10 +592,22 @@ Reading only, but for the five pages of C3.
 | C1 | every property's options | they are the manifest's `es` labels, in the order they had, and no English one is left. Those of part B have the ids they had |
 | C2 | every view's filter, and Tareas · Estado's `default_option` | each filter names the same options as before, in Spanish. The default is Por hacer. A filter that lost an option is written again from [views-guide.md](../views-guide.md), and read back |
 | C3 | the five pages your clicks made | Captura rápida: Tipo Captura, Estado del cerebro Listo. Consultar al cerebro: Consulta, Nuevo. Nueva reunión: today, Nuevo. Nuevo proyecto: Planificado. Nueva tarea: Tarea, Por hacer. Then the five pages go to the trash, and every database is empty again |
-| C4 | a snapshot of the copy, with `"language": "es"`, through `brain notion check --input` ([spec](../../spec/cli/notion-check.md)) in a throwaway brain that is connected to nothing | nothing missing, nothing ambiguous |
+| C4 | a snapshot of the copy, with `"language": "es"`, through `brain notion check --input` ([spec](../../spec/cli/notion-check.md)) in a throwaway brain set up as [below](#the-throwaway-brain-of-c4) | `checked.databases` holds the thirteen databases, `drift` is empty and `not_checked` names no database |
 | C5 | every text of the copy | no English but the names in A1 and A4 that stay, `Template version: 0034`, and what [Not known yet](#not-known-yet) found and the author kept |
 
 What the API can't read is the author's to look at: the buttons' labels, texts and messages, and the layouts.
+
+### The throwaway brain of C4
+
+The check leaves out, without a word, a database whose module is off, and Tareas while the brain has no id for it. A new brain has Domains, Planning and Factories off and no id, so Dominios, Objetivos, Resultados clave, Fábricas and Tareas would pass unread. Before the check, in this order, each command after the first with `--brain <the new folder>`:
+
+1. `brain init <a new folder outside every brain> --owner Test --no-git`, never with `--set-default`.
+2. `brain config set notion.language '"es"'`, before any id.
+3. `brain modules on domains`, `brain modules on planning` and `brain modules on factories`. The other modules are on in a new brain.
+4. The copy's ids: `brain config set notion.databases.<key> '"<id>"'` for each key of the manifest but `tasks` and `skills`, and `brain config set notion.tasks.database '"<id>"'` for Tareas. Habilidades has no key in the brain: the check knows it by its title.
+5. Each `notion.tasks` name of the column "Spanish space" in [spanish-space.md](../../brain/brain-connect-notion/references/spanish-space.md), `properties.factory` included.
+
+The check calls no Notion and writes nothing there. In Tareas it reads only the properties that step 5 names, so compare these five with the manifest yourself, by name and type: Dominio, Tiempo restante, Alerta, Guardar, Última edición. Then delete the folder.
 
 ## Part D · Not in the template
 

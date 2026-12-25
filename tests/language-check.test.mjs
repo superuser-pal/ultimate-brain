@@ -122,9 +122,11 @@ test("the word list for the agent is what words.ts gives, and brain-query links 
   assert.match(readFileSync(join(REPO, "brain/brain-query/SKILL.md"), "utf8"), /\]\(references\/words-es\.md\)/);
 });
 
-test("the word list keeps every word that is read back and every phrase, and leaves out only words the glossary has", () => {
+const WRITTEN_IN_ENGLISH_ONLY = "RUN_FAILURES";
+
+test("the word list keeps every word that is read back and every phrase, but for the log's failures, and leaves out only words the glossary has", () => {
   const list = wordsList();
-  const groups = Object.entries(words).filter(([name, group]) => typeof group === "object" && !Array.isArray(group) && !["ADDRESSES", "PHRASES", "MONTHS", "WEEKDAYS"].includes(name));
+  const groups = Object.entries(words).filter(([name, group]) => typeof group === "object" && !Array.isArray(group) && !["ADDRESSES", "PHRASES", "MONTHS", "WEEKDAYS", WRITTEN_IN_ENGLISH_ONLY].includes(name));
   assert.ok(groups.length >= 13);
   const read = groups.flatMap(([, group]) => Object.values(group));
   for (const { en, es } of [...read, ...WEEKLY_LINES, ...Object.values(words.PHRASES).map((phrase) => (typeof phrase === "function" ? phrase("…") : phrase))]) assert.ok(list.includes(`${en.trim()} → ${es.trim()}`), en);

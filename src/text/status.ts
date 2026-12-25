@@ -1,5 +1,5 @@
 import { inLanguage, texts } from "./language.ts";
-import { PHRASES } from "./words.ts";
+import { PHRASES, RUN_FAILURES } from "./words.ts";
 
 export interface InBoth { message: string; english: string }
 
@@ -277,8 +277,8 @@ export const versionTexts = texts({
 
 export const inputsTexts = texts({
   places: {
-    login: "Notion login",
-    unreachable: "Notion unreachable",
+    login: RUN_FAILURES.login.en,
+    unreachable: RUN_FAILURES.unreachable.en,
     not_listed: "Notion not listed",
     drop_folder: "drop folder",
     linked_repo: "linked repo",
@@ -291,8 +291,8 @@ export const inputsTexts = texts({
   incomplete: (parts: string) => `didn't account for everything: ${parts}`,
 }, {
   places: {
-    login: "inicio de sesión en Notion",
-    unreachable: "no se pudo conectar con Notion",
+    login: RUN_FAILURES.login.es,
+    unreachable: RUN_FAILURES.unreachable.es,
     not_listed: "Notion sin consultar",
     drop_folder: "carpeta de entrada",
     linked_repo: "repositorio enlazado",

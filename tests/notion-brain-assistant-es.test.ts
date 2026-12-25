@@ -61,6 +61,14 @@ test("where the Spanish says the next catch-up applies the ticks, it says a chan
   for (const { at, es } of applied) assert.match(es, /el próximo Ponte al día (?:lo aplica|aplica lo que marcaste); un dato que cambia puede esperar a (?:mi|tu) próxima sesión en Claude Code o Codex\./, at);
 });
 
+test("this week's review is found by its name in either language, by the rule and by the step of both texts", () => {
+  const names = [`${WEEKLY.week_of.en} `, `${WEEKLY.week_of.es} `];
+  const rules = lines.filter(({ en }) => en.startsWith("- Answer in the language I write in."));
+  const steps = lines.filter(({ name, en }) => name === "Weekly review" && en.startsWith("1. Find the review:"));
+  assert.deepEqual([rules.length, steps.length], [1, 1]);
+  for (const { at, en, es } of [...rules, ...steps]) for (const name of names) for (const text of [en, es]) assert.ok(text.includes(name), `${at}: ${name}`);
+});
+
 type Entry = Parameters<typeof label>[0];
 function labels(): { en: string; es: string }[] {
   const found: { en: string; es: string }[] = [];

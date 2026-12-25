@@ -32,6 +32,7 @@ const FILES = [
   ...["schedule", "run-due"].map((name) => `src/commands/${name}.ts`),
   ...["run-changes", "schedule-test", "job-table", "schedule-status", "run-retry", "inputs-log"].map((name) => `src/lib/${name}.ts`),
 ];
+const READS_WORDS_ONLY = "src/lib/run-retry.ts";
 const FOR_THE_AGENT = "src/commands/run-reply.ts";
 const SPANISH = /[áéíóúñ¿¡«»]/i;
 const MODEL = "claude-sonnet-5-5";
@@ -130,7 +131,7 @@ test("the files of this area hold no text of their own and no Spanish, and what 
   assert.deepEqual((await hardcoded()).filter(({ path }) => FILES.includes(path)), []);
   for (const path of [...FILES, "spec/cli/schedule.md", "spec/cli/run-due.md"]) {
     const text = await readFile(join(ROOT, path), "utf8");
-    if (path.endsWith(".ts")) assert.ok(usesCatalog(text), path);
+    if (path.endsWith(".ts")) assert.equal(usesCatalog(text), path !== READS_WORDS_ONLY, path);
     assert.doesNotMatch(text, SPANISH, path);
   }
   assert.ok(!usesCatalog(await readFile(join(ROOT, FOR_THE_AGENT), "utf8")));
@@ -264,6 +265,25 @@ test("a refused sign-in names the same step in status and in the schedule's test
     await writeResult(w.home, w.dir, (await cli(w, ["schedule", "test"], { agent })).json.data);
     const read = await inLanguage(other(language), () => readResult(w.home, w.dir));
     assert.equal(read!.checks["sign-in"].says, attentionTexts.all[other(language)][key]);
+  }
+});
+
+test("each agent a Spanish brain schedules receives the sentence that keeps the program's words in English, and an English brain's doesn't", async (context) => {
+  const w = await world(context, "en");
+  const env: NodeJS.ProcessEnv = { ...w.env, UB_TEST_NOTION_API: "http://127.0.0.1:9/v1" };
+  let day = 21;
+  for (const [name, model] of [["claude", MODEL], ["codex", "gpt-5.2-codex"]] as const) {
+    await scheduled(w, "--agent", name, "--model", model);
+    for (const language of LANGUAGES) {
+      await speak(w.dir, language);
+      const agent = agentThat("Run outcome: complete. Listo.");
+      assert.equal((await cli(w, ["run-due"], { now: at(day++, 8, 0), env, agent: agent.process })).json.data.done, "ran");
+      const [spawn] = agent.calls;
+      assert.match(spawn!.command[0]!, new RegExp(`${name}$`));
+      const prompt = spawn!.command.find((part) => part.includes("catch up unattended"));
+      assert.ok(prompt, name);
+      assert.equal(prompt.includes(OUTCOME_IN_ENGLISH), language === "es", `${name} in ${language}`);
+    }
   }
 });
 
