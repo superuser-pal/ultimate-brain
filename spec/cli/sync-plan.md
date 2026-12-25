@@ -148,3 +148,5 @@ Other brain-owned properties (Project and Area on Documents) are not correctable
 - Every array is sorted by database (in the order of the snapshot `database` list above, `tasks` last), then `page_id`, then `field` or `property`; `withdrawn` by `proposal`, `tracked_tasks` by `question`, `orphans_held` by database, `task_documents`, `task_areas` and `task_areas_unset` by `page_id`. `sync apply` echoes `document_requests`, `task_documents`, `task_areas`, `task_areas_unset`, `refresh_requests` and `report_fixes` without executing them.
 
 Errors: `INPUT_UNREADABLE`, `INPUT_INVALID` (unknown database key, bad value shape), `SNAPSHOT_NOT_CURRENT`, `SNAPSHOT_INCOMPLETE`.
+
+**A space that isn't in English** (0.24.0, CC-694; [notion-manifest.md](../notion-manifest.md) §7): `property` and `notion_value` in `corrections`, `conflicts` and `ignored` are the space's names. Everything else is as in English, `binding` included: the plan's id is that of the English plan.

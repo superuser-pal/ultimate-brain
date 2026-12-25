@@ -9,7 +9,9 @@ import {
   type SendEntry,
 } from "../lib/task-sends.ts";
 import { withPublishLock } from "../lib/records-lock.ts";
+import { taskForSpace } from "../lib/space-names.ts";
 import { Workspace } from "../lib/workspace.ts";
+import { sendsTexts, spaceTexts } from "../text/space.ts";
 
 const START_GROUP = 10;
 const compact = (id: string): string => id.replaceAll("-", "").toLowerCase();
@@ -56,7 +58,7 @@ export const syncSendsCommand: Command = {
   async run({ args, brain, now, environment }): Promise<CommandResult> {
     const options = args.options;
     const form = formOf(options);
-    if (!modulesOf(brain!.config).tasks) throw new BrainError("MODULE_OFF", "The Tasks module is off: brain modules on tasks");
+    if (!modulesOf(brain!.config).tasks) throw new BrainError("MODULE_OFF", spaceTexts().tasks_off);
     const job = (environment.env ?? process.env).UB_RUN_JOB;
     const flag = form === "body" ? "body-written" : form;
     if ((form === "answer" || form === "drop" || form === "body") && job !== undefined && job !== "") throw new BrainError("NOT_IN_A_JOB", `Nothing was changed: brain sync sends --${flag} records what only a session with you says or writes, and the scheduled job ${job} is running. Leave it for a session with the user.`, { command: `sync sends --${flag}`, job });
@@ -68,13 +70,13 @@ export const syncSendsCommand: Command = {
       const workspace = await Workspace.open(brain!);
       const sends = listing(entries, writes, clock(), (entry) => orphaned(workspace, entry, clock()));
       const lines = sends.filter((entry) => entry.state !== "ready" || entry.orphaned === true).map((entry) => entry.orphaned === true
-        ? `${String(entry.note)}: "${String(entry.title)}" was kept over a day ago and its note isn't in the brain. Drop it? (brain sync sends --drop ${String(entry.key)})`
+        ? sendsTexts().orphaned(String(entry.note), String(entry.title), String(entry.key))
         : entry.state === "unsure"
-        ? `${String(entry.note)}: is ${((entry.candidates as Array<{ title: string | null }> | undefined) ?? []).map((candidate) => `'${candidate.title ?? "(no title)"}'`).join(" or ")} the task "${String(entry.title)}" the brain made? (brain sync sends --answer ${String(entry.key)})`
-        : `${String(entry.note)}: "${String(entry.title)}" was sent and isn't confirmed yet`);
+        ? sendsTexts().unsure(String(entry.note), sendsTexts().candidates(((entry.candidates as Array<{ title: string | null }> | undefined) ?? []).map((candidate) => candidate.title ?? sendsTexts().no_title)), String(entry.title), String(entry.key))
+        : sendsTexts().unconfirmed(String(entry.note), String(entry.title)));
       const warnings = entries.filter((entry) => orphaned(workspace, entry, clock())).map((entry) => orphanWarning(orphanOf(entry)));
       const bodies = waitingBodies(writes);
-      return { data: { sends, bodies, summary: summaryOf(entries) }, warnings, human: `${entries.length} tasks kept\n${[...lines, ...bodyLines(bodies)].map((line) => `${line}\n`).join("")}` };
+      return { data: { sends, bodies, summary: summaryOf(entries) }, warnings, human: sendsTexts().kept(entries.length, [...lines, ...bodyLines(bodies)].map((line) => `${line}\n`).join("")) };
     }
     return withPublishLock(root, async () => {
       const workspace = await Workspace.open(brain!);
@@ -96,7 +98,7 @@ async function start(root: string, workspace: Workspace, given: SendEntry[], wri
   const open = writes.open().filter(isTaskWrite);
   if (open.length > 0) {
     const settleFirst = listing(entries, writes, new Date()).filter((entry) => entry.state === "sending");
-    return { data: { started: [], waiting: [], dropped: [], settle_first: settleFirst, records: first.records }, exitCode: 1, human: `${open.length} tasks sent earlier aren't confirmed: settle them first (brain sync sends --settle)\n` };
+    return { data: { started: [], waiting: [], dropped: [], settle_first: settleFirst, records: first.records }, exitCode: 1, human: sendsTexts().settle_first(open.length) };
   }
   const mapping = tasksMapping(config);
   const started: Array<Record<string, unknown>> = [];
@@ -110,10 +112,10 @@ async function start(root: string, workspace: Workspace, given: SendEntry[], wri
     if ("dropped" in rendered) { gone.add(entry.key); dropped.push({ key: entry.key, ...rendered.dropped }); continue; }
     if ("waiting" in rendered) { waiting.push({ key: entry.key, waiting: rendered.waiting, ...("pending_relations" in rendered ? { pending_relations: rendered.pending_relations } : {}), ...(orphaned(workspace, entry, new Date()) ? { orphaned: true } : {}) }); continue; }
     const write = await noteSending(root, entries, index, writes, sendingLine(rendered.rendered, mapping, entry.item), new Date());
-    started.push({ key: entry.key, write, database_id: rendered.rendered.database_id, properties: rendered.rendered.properties });
+    started.push({ key: entry.key, write, database_id: rendered.rendered.database_id, properties: taskForSpace(config, rendered.rendered.properties) });
   }
   await writeSends(root, entries.filter((entry) => !gone.has(entry.key)));
-  return { data: { started, waiting, dropped, settle_first: [], records: first.records, bodies: waitingBodies(writes) }, warnings: entries.filter((entry) => !gone.has(entry.key) && orphaned(workspace, entry, new Date())).map((entry) => orphanWarning(orphanOf(entry))), exitCode: dropped.length > 0 ? 1 : 0, human: `${started.length} tasks to create, ${waiting.length} waiting, ${dropped.length} no longer wanted\n` };
+  return { data: { started, waiting, dropped, settle_first: [], records: first.records, bodies: waitingBodies(writes) }, warnings: entries.filter((entry) => !gone.has(entry.key) && orphaned(workspace, entry, new Date())).map((entry) => orphanWarning(orphanOf(entry))), exitCode: dropped.length > 0 ? 1 : 0, human: sendsTexts().started(started.length, waiting.length, dropped.length) };
 }
 
 function openEntry(entries: readonly SendEntry[], writes: WriteRecord, key: string, write?: string) {
@@ -142,15 +144,15 @@ async function end(root: string, workspace: Workspace, entries: SendEntry[], wri
 async function settle(root: string, workspace: Workspace, entries: SendEntry[], writes: WriteRecord, options: Record<string, unknown>, now: Date): Promise<CommandResult> {
   const { entry, record } = openEntry(entries, writes, String(options.settle));
   const when = settleable(record, new Date());
-  if (when === "recent") return { data: { key: entry.key, write: record.write, result: "left", reason: "RECENT", records: [] }, exitCode: 1, human: `${entry.key}: sent less than 10 minutes ago, left for now\n` };
+  if (when === "recent") return { data: { key: entry.key, write: record.write, result: "left", reason: "RECENT", records: [] }, exitCode: 1, human: sendsTexts().recent(entry.key) };
   let judged;
   if (when === "page") judged = { outcome: "written" as const, page_id: record.page_id! };
   else {
     const { complete, rows } = parseRows(await readJsonInput(String(options.rows), "sync sends"), String(record.sending?.at ?? record.at));
-    if (!complete) return { data: { key: entry.key, write: record.write, result: "left", reason: "NOT_READ", records: [] }, exitCode: 1, human: `${entry.key}: the reply wasn't read to its last page, so nothing is settled\n` };
+    if (!complete) return { data: { key: entry.key, write: record.write, result: "left", reason: "NOT_READ", records: [] }, exitCode: 1, human: sendsTexts().not_read(entry.key) };
     const judging = judgingOf(record, rows);
     judged = judgeAll([judging], heldPages(workspace, writes)).get(record.write)!;
-    if (tooSoonToResend(judging, judged, new Date())) return { data: { key: entry.key, write: record.write, result: "left", reason: "RECENT", records: [] }, exitCode: 1, human: `${entry.key}: not found yet, and sent less than 10 minutes ago: left for now\n` };
+    if (tooSoonToResend(judging, judged, new Date())) return { data: { key: entry.key, write: record.write, result: "left", reason: "RECENT", records: [] }, exitCode: 1, human: sendsTexts().not_found_yet(entry.key) };
   }
   await settledLine(writes, record, judged);
   const done = await settleAndSave(root, workspace, entries, writes, now);
@@ -165,19 +167,19 @@ async function answer(root: string, workspace: Workspace, entries: SendEntry[], 
   if (yes !== null && heldPages(workspace, writes).has(compact(yes))) throw new BrainError("INPUT_INVALID", `${yes} is already recorded as another task: nothing was changed`, [{ pointer: "/yes", message: "is another task's page" }]);
   await writes.add({ write: entry.write, event: "answered", answer: yes === null ? "no" : "yes", page_id: yes });
   const done = await settleAndSave(root, workspace, entries, writes, now);
-  return { data: { key: entry.key, answer: yes === null ? "no" : "yes", ...(yes === null ? {} : { page_id: yes }), records: done.records }, human: yes === null ? `${entry.key}: it will be made again at the next publication\n` : `${entry.key}: recorded as that task\n` };
+  return { data: { key: entry.key, answer: yes === null ? "no" : "yes", ...(yes === null ? {} : { page_id: yes }), records: done.records }, human: yes === null ? sendsTexts().again(entry.key) : sendsTexts().as_that_task(entry.key) };
 }
 
 async function drop(root: string, workspace: Workspace, entries: SendEntry[], key: string): Promise<CommandResult> {
   const entry = entryOf(entries, key);
   if (entry.state !== "ready" || workspace.get(entry.note) !== undefined) throw new BrainError("INPUT_INVALID", `${key} isn't a kept task whose note is missing: nothing was changed`);
   await writeSends(root, entries.filter((candidate) => candidate.key !== key));
-  return { data: { key, dropped: true }, human: `${key}: dropped\n` };
+  return { data: { key, dropped: true }, human: sendsTexts().dropped(key) };
 }
 
 async function bodyWritten(writes: WriteRecord, write: string): Promise<CommandResult> {
   const waiting = waitingBodies(writes).find((body) => body.write === write);
   if (waiting === undefined) throw new BrainError("INPUT_INVALID", `${write} has no task body waiting to be written: nothing was changed`);
   await writes.add({ write, event: "body-written", page_id: waiting.page_id });
-  return { data: { write, key: waiting.key, page_id: waiting.page_id, body: "written" }, human: `${waiting.key}: its Scope is recorded as written\n` };
+  return { data: { write, key: waiting.key, page_id: waiting.page_id, body: "written" }, human: sendsTexts().scope_written(waiting.key) };
 }
