@@ -324,13 +324,13 @@
         },
         {
           "path": "references/words-es.md",
-          "sha256": "5ead8e7c2f1e974aeb71d098e08511d1885752aca0560587c52cfab58398e6ff",
-          "bytes": 6888
+          "sha256": "f3aacd1843e4a21fc80f3c5f8720374efb7f2041c9f4f4981e73af825d21b56f",
+          "bytes": 7112
         },
         {
           "path": "references/writing.md",
-          "sha256": "cd94580127fcfad7ab29158cc4012df60208912b1a882017f880195f232a965d",
-          "bytes": 2868
+          "sha256": "398caed7e1a1c6825ad3997797a727d61bb710de02d3114fb9edd7f0d8edff2d",
+          "bytes": 3396
         }
       ]
     },
@@ -514,8 +514,8 @@
         },
         {
           "path": "references/judging.md",
-          "sha256": "7bea6af88ee78b6a933853241fcb56da27050efe2b49b265499747e5e5585e2d",
-          "bytes": 9611
+          "sha256": "e704e223fc6544154e9549691150f886647e7aaffe2f16f42f7c8766297ca9aa",
+          "bytes": 9724
         },
         {
           "path": "references/more.md",

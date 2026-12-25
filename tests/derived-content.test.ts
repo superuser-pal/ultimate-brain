@@ -224,6 +224,50 @@ test("sync render publishes a withheld report as a notice, and a decision with a
   assert.ok(String(project.sections["Decision log"]).includes(`decision ${note.id}, title withheld: awaiting cleanup`));
 });
 
+test("notices, marks and the digest's line on a Notion page are in the space's language, whatever language you are spoken to in (language.md §7)", async (context) => {
+  const dir = await fixtureCopy(context);
+  const speak = async (replies: string, space: string) => {
+    const config = JSON.parse(await readFile(join(dir, "brain.json"), "utf8"));
+    config.settings = { ...config.settings, language: replies };
+    config.notion.language = space;
+    config.notion.databases = { ...config.notion.databases, documents: "a1000000-0000-4000-8000-00000000000d", inbox: "a1000000-0000-4000-8000-00000000000c" };
+    await writeFile(join(dir, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
+  };
+  const { note, exclude } = await excludableDecision(dir, SYNC, PROJECT, true);
+  await approveNote(dir, note.path);
+  assert.equal((await run(dir, ["views", "--project", PROJECT])).code, 0);
+  const made = async (title: string, link: string, now: string) => (await run(dir, ["report", "new"], { title, question: "Q?", body: reportBody("One guess. ^[inferred]", [link]) }, now)).json.data as { id: string; path: string };
+  const { id: excluded } = await made("Price", `Priced ([Pricing call](../${note.path}))`, NOW);
+  const capture = "sources/chats/2026-12-10-note.md";
+  await mkdir(join(dir, "sources/chats"), { recursive: true });
+  await writeFile(join(dir, capture), `---\nid: src-cap1a2b3\ntype: source\ntitle: A pasted chat\nkind: chat\ncaptured: 2026-12-10\ncontent_hash: ${"c".repeat(64)}\ndigest: Two points.\n---\nOne two three.\n`);
+  await exclude();
+  await captureAt(dir, "2026-12-10T10:00:00Z");
+  const { id: fresh, path: freshPath } = await made("Auth", `Auth ([Use Supabase for auth](../${LIVE_PATH}))`, "2026-12-10T11:00:00Z");
+  const item = async (id: string) => { const made = await run(dir, ["sync", "render", "--ids", id]); assert.equal(made.code, 0, made.stdout); return made.json.data.items[0]; };
+  const shown = async () => {
+    const [report, project, guess, digest] = [await item(excluded), await item(PROJECT), await item(fresh), await item("src-cap1a2b3")];
+    return [report.properties.Name?.value ?? report.properties.Nombre.value, report.body, JSON.stringify(project.sections), guess.body, digest.body].map(String);
+  };
+  const expected = {
+    en: [/, withheld: /, /^Withheld: this report rests on/, /Withheld: this view rests on a note/, /\(AI inference\)/, / 3 words\*/],
+    es: [/, retenido: /, /^Retenido: este reporte se basa/, /Retenida: esta vista se basa en una nota/, /\(inferencia de IA\)/, / 3 palabras\*/],
+  };
+  for (const [replies, space] of [["es", "en"], ["en", "es"]] as const) {
+    await speak(replies, space);
+    (await shown()).forEach((text, at) => assert.match(text, expected[space][at]!, `replies in ${replies}, Notion in ${space}`));
+  }
+
+  const local = join(dir, LIVE_PATH);
+  await writeFile(local, (await readFile(local, "utf8")).replace("lifecycle: ", "reach: local\nlifecycle: "));
+  const onNotion = join(dir, freshPath);
+  await writeFile(onNotion, (await readFile(onNotion, "utf8")).replace("view_kind: ", "notion: e1000000-0000-4000-8000-000000000001\nview_kind: "));
+  for (const [replies, space, notice] of [["es", "en", /^Withheld: this report is out of date/], ["en", "es", /^Retenido: este reporte no está al día/]] as const) {
+    await speak(replies, space);
+    assert.match(String((await item(fresh)).body), notice, `a report on a local note, Notion in ${space}`);
+  }
+});
+
 test("a live line's link to a note in the awaiting-cleanup form, or restricted whole, keeps its text and loses its target on every surface; a link to an eligible note is unchanged (cli §5.13, CC-176's question 4)", async (context) => {
   const dir = await fixtureCopy(context);
   const { note: part, exclude } = await excludableDecision(dir, SYNC, PROJECT, true);

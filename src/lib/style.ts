@@ -28,7 +28,7 @@ const LINES: Record<Dial, Record<string, string>> = {
   },
 };
 
-const SPANISH = "Answer in Spanish, with «tú». When a skill gives a sentence, a question or a screen in English for the user, say it in Spanish: same content, order, numbers, names, `code` and Markdown. The product's words are in `.agents/skills/brain-query/references/words-es.md`: use those, and never translate a command, a key, a file name or what you write to a file for `brain`.";
+const SPANISH = "Answer in Spanish, with «tú». When a skill gives a sentence, a question or a screen in English for the user, say it in Spanish: same content, order, numbers, names, `code` and Markdown. Sentences you write for a person are in Spanish too, also inside a file for `brain`: a review, a report, a proposal's title and reason. A note is in the language of the brain's `Language:` line, and a quote in its own. The product's words are in `.agents/skills/brain-query/references/words-es.md`: use those, and never translate a command, a key, an option, a mark like `Source:`, a path or a file name.";
 const settingsOf = (lines: readonly string[]): string => (lines.includes(SPANISH) ? "`settings.style` and `settings.language`" : "`settings.style`");
 
 export const STYLE_START = "<!-- ultimate-brain:style:start -->";

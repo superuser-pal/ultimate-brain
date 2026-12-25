@@ -253,6 +253,7 @@ export const GLOSSARY: readonly Term[] = [
   term("proposal", "propuesta", "sugerencia"),
   term("decision, decision log", "decisión, registro de decisiones", "log"),
   term("draft / reviewed / disputed", "borrador / revisado / en duda", "disputado"),
+  term("*(not reviewed)*", "*(sin revisar)*"),
   term("meeting minutes", "notas de la reunión", "minuta, acta"),
   term("transcript", "transcripción"),
   term("weekly review", WEEKLY_REVIEW, "review"),
