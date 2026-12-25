@@ -69,7 +69,7 @@ test("the owner's token steps are the contract's, the same on macOS and Windows,
 
 test("what the guide quotes of the token's messages is what the brain says", async () => {
   const token = section(await read("docs/setup.md"), "## Your Notion token, for the workspace's owner");
-  const said = (await Promise.all(["src/commands/notion.ts", "src/lib/notion-token.ts", "src/lib/attention.ts"].map(read))).join("\n");
+  const said = (await Promise.all(["src/text/access.ts", "src/text/status.ts"].map(read))).join("\n");
   for (const quoted of ["That token can't open your brain's top page", "That isn't a token the brain can use", "Notion couldn't be reached", "Notion stopped accepting the brain's token", "Your Notion token isn't saved on this computer"]) {
     assert.ok(token.includes(quoted), `guide: ${quoted}`);
     assert.ok(said.includes(quoted), `src: ${quoted}`);

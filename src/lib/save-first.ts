@@ -7,6 +7,7 @@ import type { Job } from "./schedule.ts";
 import { allowedFingerprints, scanAddedLines, scanStoppedMessage, stagedAddedLines } from "./secret-scan.ts";
 import { commitOnly, GitFailure, gitContext, gitOperation, headCommit, indexEntries, readStatus, restoreIndex, stageOnly, type GitContext } from "./upgrade-git.ts";
 import { MAX_PATHS } from "./write-list.ts";
+import { staysEnglish } from "../text/language.ts";
 
 export type NotSavedWhy = "merge" | "rebase" | "cherry-pick" | "revert" | "bisect" | "conflicts" | "secret" | "broken" | "commit" | "hook";
 export type BeforeLaunch =
@@ -15,11 +16,11 @@ export type BeforeLaunch =
   | { go: false; reason: "not-saved"; why: NotSavedWhy; paths: string[]; saved: null }
   | { go: false; reason: "review-needed"; paths: string[]; review: string; saved: null };
 
-const JOB_WORDS: Record<Job, string> = { "catch-up": "the catch-up", "weekly-review": "the weekly review" };
+const JOB_WORDS: Record<Job, string> = { "catch-up": staysEnglish("the catch-up"), "weekly-review": staysEnglish("the weekly review") };
 const unreadable: BeforeLaunch = { go: false, reason: "state-unreadable", saved: null };
 const first = (paths: readonly string[]): string[] => paths.slice(0, MAX_PATHS);
 
-export const savedMessage = (job: Job): string => `Your changes, saved before ${JOB_WORDS[job]}`;
+export const savedMessage = (job: Job): string => staysEnglish(`Your changes, saved before ${JOB_WORDS[job]}`);
 
 export async function saveYourChanges(root: string, job: Job, config: Record<string, unknown>): Promise<BeforeLaunch> {
   try {

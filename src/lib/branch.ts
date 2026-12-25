@@ -4,6 +4,7 @@ import { promisify } from "node:util";
 
 import type { Warning } from "./command.ts";
 import { workTreeTop } from "./repos.ts";
+import { branchTexts, withEnglish, type InBoth } from "../text/status.ts";
 
 const exec = promisify(execFile);
 
@@ -54,23 +55,23 @@ async function readBranches(root: string): Promise<{ branch: BranchStatus; count
   return { branch: { working, from, current, on_working: current !== null && current === working, unmerged }, count: branches.length };
 }
 
-export async function branchCheck(root: string): Promise<{ branch: BranchStatus | null; warning: Warning | null }> {
+export type BranchWarning = Warning & InBoth;
+
+export async function branchCheck(root: string): Promise<{ branch: BranchStatus | null; warning: BranchWarning | null }> {
   const found = await readBranches(root);
   return found === null ? { branch: null, warning: null } : { branch: found.branch, warning: branchWarning(found.branch, found.count) };
 }
 
-function branchWarning(branch: BranchStatus, count: number): Warning | null {
-  const fix = 'Say "fix my backup".';
-  const warn = (message: string): Warning => ({ code: "BRAIN_OFF_WORKING_BRANCH", message });
-  if (branch.working === null) {
-    return warn(`Can't tell which branch is the brain's working branch: ${count} branches, none of them main or master. ${fix}`);
-  }
-  if (branch.current === null) return warn(`The brain is on a detached HEAD, not its working branch ${branch.working}. ${fix}`);
-  if (!branch.on_working) return warn(`The brain is on branch ${branch.current}, not its working branch ${branch.working}. ${fix}`);
+function branchWarning(branch: BranchStatus, count: number): BranchWarning | null {
+  const warn = (make: (said: ReturnType<typeof branchTexts>) => string): BranchWarning => ({ code: "BRAIN_OFF_WORKING_BRANCH", ...withEnglish(() => make(branchTexts())) });
+  const { working, current } = branch;
+  if (working === null) return warn((said) => said.no_working(count, said.fix));
+  if (current === null) return warn((said) => said.detached(working, said.fix));
+  if (!branch.on_working) return warn((said) => said.elsewhere(current, working, said.fix));
   const named = branch.unmerged.filter((entry) => entry.branch !== null);
   if (named.length === 0) return null;
-  const more = named.length > 1 ? ` (and ${named.length - 1} more branches)` : "";
-  return warn(`Branch ${named[0].branch} has ${named[0].commits} commit(s) that ${branch.working} lacks${more}. ${fix}`);
+  const [first] = named;
+  return warn((said) => said.unmerged(String(first!.branch), first!.commits, working, named.length > 1 ? said.more(named.length - 1) : "", said.fix));
 }
 
 function byName(a: string, b: string): number {

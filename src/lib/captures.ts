@@ -4,6 +4,8 @@ import { isAbsolute, join, relative, sep } from "node:path";
 
 import { stringify } from "yaml";
 
+import { captureTexts } from "../text/access.ts";
+import { staysEnglish } from "../text/language.ts";
 import { BrainError } from "./errors.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
 import { ensureDirectory } from "./fs-safe.ts";
@@ -20,7 +22,7 @@ export interface Capture { key: string; title: string; text: string }
 export interface SavedCapture { alreadySaved: boolean; waits: boolean; sameWordsWaiting: boolean }
 export interface FileSystem { link: typeof link; rename: typeof rename }
 
-const nameFor = (key: string): string => `capture-${createHash("sha256").update(key).digest("hex").slice(0, 16)}.md`;
+const nameFor = (key: string): string => staysEnglish(`capture-${createHash("sha256").update(key).digest("hex").slice(0, 16)}.md`);
 const bodyOf = (text: string): string => `${text.replace(/\r\n?/g, "\n").replace(/\n$/, "")}\n`;
 const codeOf = (error: unknown): string => String((error as NodeJS.ErrnoException).code ?? "");
 const sameWords = (left: Omit<Capture, "key">, right: Omit<Capture, "key">): boolean => left.title === right.title && bodyOf(left.text) === bodyOf(right.text);
@@ -61,10 +63,10 @@ export async function waitingCaptures(root: string, home?: string): Promise<stri
 async function captureRoot(root: string, home?: string): Promise<string> {
   const folder = await dropFolder(root, home);
   const metadata = folder === null ? null : await stat(folder).catch(() => null);
-  if (folder === null || metadata === null || !metadata.isDirectory()) throw new BrainError("DROP_FOLDER_NOT_SET", "The brain has no drop folder on this computer");
+  if (folder === null || metadata === null || !metadata.isDirectory()) throw new BrainError("DROP_FOLDER_NOT_SET", captureTexts().noFolder);
   const real = await realpath(folder);
   const place = relative(await realpath(root), real);
-  if (!(place === ".." || place.startsWith(`..${sep}`) || isAbsolute(place))) throw new BrainError("DROP_FOLDER_NOT_SET", "The drop folder is inside the brain");
+  if (!(place === ".." || place.startsWith(`..${sep}`) || isAbsolute(place))) throw new BrainError("DROP_FOLDER_NOT_SET", captureTexts().insideBrain);
   return real;
 }
 

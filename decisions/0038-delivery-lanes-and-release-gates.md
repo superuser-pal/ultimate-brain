@@ -4,6 +4,7 @@
 **Date:** 2026-10-18
 **Amended by 0118:** [0118](0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) (2026-11-30): one release per planned set; a same-day patch only for a trust, data-loss or recovery fault; `main` is released only through a candidate that passed the end-to-end run
 **Amended by:** [0103](0103-first-things-first-and-upgrades-with-unrelated-work.md) (2026-11-17; 0.16.1): an upgrade preserves unrelated uncommitted work and refuses only conflicting changes, naming the exact paths
+**Amended by:** [0183](0183-tasks-of-0-24-0-that-do-one-kind-of-work-share-a-pr.md) (2026-12-25; 0.24.0): in 0.24.0 only, some tasks share a branch and a PR
 
 ## Context
 The user builds the product with two agents and uses it every day in their own brain. An audit on 2026-10-18, after 0.2.1, found the delivery process leaking:

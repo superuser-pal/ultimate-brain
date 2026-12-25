@@ -1,17 +1,21 @@
 import { posix } from "node:path";
 
+import { LANGUAGES } from "../text/language.ts";
+import { ORG_REPORT, PERSON_REPORT, REPORT, said, type Word, type Words } from "../text/words.ts";
 import type { Note } from "./notes.ts";
 
-export const REPORT_SECTIONS = ["Where it stands", "Timeline", "Decisions in force", "Open questions and risks", "People involved", "Gaps"];
-export const PERSON_REPORT_SECTIONS = ["Who", "Agreed", "Open", "What they said and when", "Last contact", "Gaps"];
-export const ORG_REPORT_SECTIONS = ["Who", "People involved", "Agreed", "Open", "What they said and when", "Last contact", "Gaps"];
+const english = (headings: Words): string[] => Object.values(headings).map(({ en }) => en);
+export const REPORT_SECTIONS = english(REPORT);
+export const PERSON_REPORT_SECTIONS = english(PERSON_REPORT);
+export const ORG_REPORT_SECTIONS = english(ORG_REPORT);
 
-export function reportSections(subject?: unknown): readonly string[] {
-  if (typeof subject !== "string") return REPORT_SECTIONS;
-  if (subject.startsWith("per-")) return PERSON_REPORT_SECTIONS;
-  if (subject.startsWith("org-")) return ORG_REPORT_SECTIONS;
-  return REPORT_SECTIONS;
+function headingsFor(subject: unknown): readonly Word[] {
+  if (typeof subject === "string" && subject.startsWith("per-")) return Object.values(PERSON_REPORT);
+  if (typeof subject === "string" && subject.startsWith("org-")) return Object.values(ORG_REPORT);
+  return Object.values(REPORT);
 }
+
+export const reportSections = (subject?: unknown): readonly string[] => headingsFor(subject).map(said);
 
 export function sectionHeadings(body: string): string[] {
   const headings: string[] = [];
@@ -28,8 +32,8 @@ export function sectionHeadings(body: string): string[] {
 
 export function hasReportShape(body: string, subject?: unknown): boolean {
   const headings = sectionHeadings(body);
-  const sections = reportSections(subject);
-  return body.startsWith("## ") && headings.length === sections.length && headings.every((heading, index) => heading === sections[index]);
+  const wanted = headingsFor(subject);
+  return body.startsWith("## ") && headings.length === wanted.length && LANGUAGES.some((language) => headings.every((heading, index) => heading === wanted[index]![language]));
 }
 
 export function reportLinks(workspace: { notes: readonly Note[] }, body: string, resolveMentions = false): { linked: string[]; broken: string[] } {

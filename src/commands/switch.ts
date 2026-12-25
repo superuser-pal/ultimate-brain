@@ -3,6 +3,8 @@ import { BrainError } from "../lib/errors.ts";
 import { atomicWriteFile } from "../lib/fs-safe.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { isSwitchName, listSwitches, requireSwitch, switchLabel, switchState, unknownSwitch, withSwitch, type SwitchState } from "../lib/switches.ts";
+import { switchTexts } from "../text/access.ts";
+import { staysEnglish } from "../text/language.ts";
 
 const listCommand: Command = {
   name: "switch",
@@ -13,13 +15,13 @@ const listCommand: Command = {
   needsBrain: true,
   async run({ brain }) {
     const switches = listSwitches(brain!.config);
-    return { data: { switches }, human: switches.map((entry) => `${entry.state} ${entry.label}\n`).join("") };
+    return { data: { switches }, human: switches.map((entry) => switchTexts().listed(entry.label, entry.state)).join("") };
   },
 };
 
 function setCommand(state: SwitchState): Command {
   return {
-    name: `switch ${state}`,
+    name: staysEnglish(`switch ${state}`),
     usage: `brain switch ${state} <name> [--json]`,
     summary: `Switch ${state} something that reaches outside the computer.`,
     options: {},
@@ -30,13 +32,13 @@ function setCommand(state: SwitchState): Command {
       const config = brain!.config;
       const label = switchLabel(name);
       if (switchState(config, name) === state) {
-        return { data: { name, label, state, changed: false }, human: `${label} is already ${state}\n` };
+        return { data: { name, label, state, changed: false }, human: switchTexts().already(label, state) };
       }
       const next = withSwitch(config, name, state);
       const schemas = loadSchemas();
       if (!schemas.brain(next)) throw new BrainError("BRAIN_CONFIG_INVALID", `brain.json would be invalid: ${describeErrors(schemas.brain.errors).join("; ")}`);
       await atomicWriteFile(brain!.root, "brain.json", `${JSON.stringify(next, null, 2)}\n`);
-      return { data: { name, label, state, changed: true }, human: `${label}: ${state}\n` };
+      return { data: { name, label, state, changed: true }, human: switchTexts().now(label, state) };
     },
   };
 }
@@ -51,7 +53,7 @@ const checkCommand: Command = {
   async run({ args, brain }) {
     const name = nameOf(args.positionals, "check");
     requireSwitch(brain!.config, name);
-    return { data: { name, label: switchLabel(name), state: "on" }, human: `${switchLabel(name)} is on\n` };
+    return { data: { name, label: switchLabel(name), state: "on" }, human: switchTexts().isOn(switchLabel(name)) };
   },
 };
 
