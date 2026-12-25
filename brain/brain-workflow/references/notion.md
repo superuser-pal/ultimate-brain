@@ -2,6 +2,8 @@
 
 spec/connected-workflows.md §6, §8–§10. Through the Notion MCP. Page ids are UUIDs (with or without dashes). Never write to a page beyond what a step names. A skill named here that this folder doesn't have (brain-sync, brain-ingest, brain-apply) is read in the brain's own `.agents/skills/` (every command's reply gives the brain's path, `brain`).
 
+**In a Spanish space** (`notion.language` is `es`), the names here are the English ones: every query and write takes the space's own, from `names` in `brain sync properties` (for Tasks, the mapped ones).
+
 ## The snapshot (input to `reconcile`)
 
 Read Notion and the folder, then pass:

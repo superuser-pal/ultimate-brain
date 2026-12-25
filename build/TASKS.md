@@ -224,7 +224,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 
 ### CC-717 · "Take that email out" also asks whether to switch the app off · `done` (#854)
 **Release:** 0.24.0
-**Changelog:** When you take an email, file or message out of your brain for good, your agent also follows the guide's first step and asks whether to stop reading that app.
+**Changelog:** When you take something out of your brain for good and your request names the guide or the app, covers a whole app, or wants it gone from everywhere or no more of its kind, your agent also asks whether to stop reading that app.
 **Live-only:** on 0.24.0's first candidate, in Claude Code: `r-withdrawal-drill` passes.
 **Found by:** the live test of 0.23.0-rc.3 (#851). Asked to take an email out by the guide, the agent used `brain-apply`'s `references/forget.md` and never opened the guide. The email left every answer, report and pack, but Gmail stayed switched on, which is the guide's first step.
 **Output:** `forget.md` names the guide's page for a withdrawal that goes beyond one item, and carries the question about the app's switch, so the result is the same whichever page the agent opens first. No new command and no second question when the request already says it.

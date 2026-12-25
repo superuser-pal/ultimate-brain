@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -80,6 +80,25 @@ test("forgetting leads to the guide's withdrawal steps before its own, and asks 
   assert.match(ask, /the same question also asks whether to stop new ones/);
   assert.match(ask, /Any other request, or an app already off: leave that line out\. Ask nothing the request already answers/);
   assert.match(ask, /```[\s\S]*for good\?[\s\S]*Stop reading Gmail too\?[\s\S]*```/);
+});
+
+test("a Spanish reply about the app has its question, and the section it leads to is in the Spanish guide (CC-702)", async () => {
+  const text = await skill("brain-apply/references/forget.md");
+  assert.ok(text.includes("«¿Dejo también de leer Gmail? Con “sí” hago las dos cosas; con “solo el correo”, Gmail sigue activado.»"));
+  const heading = /in Spanish, «([^»]+)» in references\/es\/guide\.md/.exec(text)![1]!;
+  assert.match(await skill("brain-howto/references/es/guide.md"), new RegExp(`^## ${heading}$`, "m"));
+});
+
+const NAMES_IN_A_CALL = /(?:through the MCP|[Qq]uery|[Ll]ook)[^.\n]{0,160}(?:Brain ID|Brain Status|Kind (?:Capture|Weekly|Report))/;
+const NAMES_GIVEN_ELSEWHERE = ["brain-sync/references/formats.md", "brain-catch-up/references/read-only-pass.md"];
+
+test("each reference whose own call names a Notion property says where a Spanish space's names are (CC-702)", async () => {
+  const files = (await readdir(SKILLS, { recursive: true })).map((file) => file.replaceAll("\\", "/"))
+    .filter((file) => /^(?!brain-(?:howto|setup|connect-notion)\/)[^/]+\/references\/[^/]+\.md$/.test(file) && !NAMES_GIVEN_ELSEWHERE.includes(file));
+  const naming: string[] = [];
+  for (const file of files) if (NAMES_IN_A_CALL.test(await skill(file))) naming.push(file);
+  assert.ok(naming.includes("brain-sync/references/by-hand.md") && naming.length >= 8, naming.join(", "));
+  for (const file of naming) assert.match(await skill(file), /`names` in `brain sync properties`/, file);
 });
 
 test("the report instructions give the sections the CLI checks, by subject", async () => {

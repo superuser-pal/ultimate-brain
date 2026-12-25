@@ -7,7 +7,7 @@ For an email, a file, a message, a calendar event or a database row that a pull 
 - A note that should stay in the brain but off Notion and out of packs: [local-note.md](local-note.md).
 - A memory or a rule: brain-query references/memory.md.
 
-**The request names the guide or the app, or wants it gone from everywhere?** Before step 1, read "Taking something out of your brain" in brain-howto references/guide.md and follow its order to the end: stop the app, take the item out, its notes, the reports, the packs. The steps below do the first three.
+**The request names the guide or the app, or wants it gone from everywhere?** Before step 1, read "Taking something out of your brain" in brain-howto references/guide.md (in Spanish, «Sacar algo de tu cerebro» in references/es/guide.md) and follow its order to the end: stop the app, take the item out, its notes, the reports, the packs. The steps below do the first three.
 
 ## Steps
 
@@ -19,6 +19,7 @@ For an email, a file, a message, a calendar event or a database row that a pull 
    What stays: its file in the brain's folder and its Git history and backup, the email in Gmail, any pack you already uploaded (make it again and delete the old one), and the history of a Notion page that used it.
    Stop reading Gmail too? "Yes" does both; "only the email" leaves Gmail on.
    ```
+   In Spanish, that last line is: «¿Dejo también de leer Gmail? Con “sí” hago las dos cosas; con “solo el correo”, Gmail sigue activado.»
 4. **After the yes:** the app's switch first, if it was a yes to that too, then the same command without `--dry-run`. Then for each `input` in `forgotten` **and in `already`**, `brain source cleanup-propose --input "<input>"`: it proposes what to remove from the notes built on it. `already` holds what an earlier session forgot, perhaps without getting this far: `NOTHING_TO_CLEAN` means that one is finished, and `PENDING_EXISTS` names a clean-up that still waits; ask that one in step 5 too. It can be another item's, which already asks about that note. `TURNED_DOWN` means the user said no to that clean-up: don't ask it again. Add `--again` only when the user asks for it.
 5. **Ask the clean-up as one question,** across all those proposals: each item lettered, Remove, or Keep where the list allows it (SKILL.md, "Each kind of question", a cleanup `review_notes`). Name every input in an item's `inputs`: one answer holds for all of them. Until it is answered, a note that rested only on the forgotten item stays out of answers. "Later" leaves it waiting.
 6. **Finish** as SKILL.md step 4 says, the commit naming no title, `brain.json` included when its switch changed: `forget: <n> items`. A report written before is withheld until it is refreshed: offer it when the user uses that report. End with one line: `Forgotten: <n>. <n> notes cleaned, <n> wait. Its file, Git history and the original stay.`
