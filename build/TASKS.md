@@ -328,7 +328,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Output:** the 244 texts (1,875 words) of these files move into their catalog, with their Spanish. A silenced warning's fingerprint is made from the English message whatever the setting. "Notion unreachable" and "Notion login" stay English where they are written to the log, which CC-697 reads.
 **Acceptance:** with no language set, every existing test passes and no expected text changes; the English-unchanged check finds each moved text byte for byte; the files are listed in the task's hardcoded-text test, which passes; a text with a length limit fits it in Spanish; no Spanish outside `src/text/`; a warning silenced in English stays silent in Spanish, and today's fingerprints still match; the status line stays within 60 characters.
 
-### CC-690 · Upgrade, your own skills, recovery and the first run in Spanish · `todo`
+### CC-690 · Upgrade, your own skills, recovery and the first run in Spanish · `in progress`
 **Release:** 0.24.0
 **Changelog:** Upgrading, recovering and connecting a repository speak Spanish when you choose it.
 **Output:** the 271 texts (2,399 words) of these files. An error before the brain is opened can't know the setting, so it stays English.

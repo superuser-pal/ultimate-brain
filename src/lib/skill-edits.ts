@@ -6,6 +6,7 @@ import { WRITE_PATH, type InstalledProduct } from "./skills.ts";
 import { byteOrder, packageSnapshot, TREES } from "./skills-snapshot.ts";
 import { isNoise } from "./tree-files.ts";
 import { git } from "./upgrade-git.ts";
+import { skillEditTexts } from "../text/upgrade.ts";
 
 export interface RefusedEdit { path: string; skill: string | null }
 
@@ -70,20 +71,15 @@ export const refusedName = (edit: RefusedEdit): string => edit.skill ?? edit.pat
 export function refusedMessage(edits: readonly RefusedEdit[]): string {
   const skills = [...new Set(edits.flatMap((edit) => edit.skill ?? []))];
   const files = edits.filter((edit) => edit.skill === null).map((edit) => edit.path);
-  const changed = edits.every((edit) => edit.path === WRITE_PATH) ? "the writing rules" : "a skill";
+  const say = skillEditTexts();
   return [
-    `The brain stopped this commit: it changes ${changed} Ultimate Brain ships, and an upgrade would ask you about it.`,
+    say.stopped(edits.every((edit) => edit.path === WRITE_PATH) ? say.writing_rules : say.a_skill),
     ...edits.map((edit) => `  ${edit.path}`),
     ...skills.flatMap((skill) => [
-      `To keep the change as your own version, which no upgrade overwrites: brain skills own ${skill}, then commit again.`,
-      `To drop it: git restore --staged --worktree ${TREES.filter((tree) => edits.some((edit) => edit.path.startsWith(`${tree}/${skill}/`))).map((tree) => `${tree}/${skill}`).join(" ")}`,
+      say.keep_skill(skill),
+      say.drop(TREES.filter((tree) => edits.some((edit) => edit.path.startsWith(`${tree}/${skill}/`))).map((tree) => `${tree}/${skill}`).join(" ")),
     ]),
-    ...files.flatMap((path) => [
-      path === WRITE_PATH
-        ? 'To keep the change, put it as a rule of yours under "My rules" in AGENTS.md, then drop this one.'
-        : "To keep the change, save the file in .claude/agents/ under another file name, with another name: in it, then drop this one.",
-      `To drop it: git restore --staged --worktree ${path}`,
-    ]),
-    'If the product is wrong, say "report this problem".',
+    ...files.flatMap((path) => [path === WRITE_PATH ? say.keep_rules : say.keep_sub_agent, say.drop(path)]),
+    say.report,
   ].join("\n");
 }
