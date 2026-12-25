@@ -17,13 +17,31 @@ const exec = promisify(execFile);
 const NOW = "2026-12-20T09:00:00Z";
 const NOTION_VALUE = `ntn_${"Synthetic7Rollback".repeat(3)}`;
 const CLAUDE_VALUE = `sk-ant-oat01-${"Synthetic8Schedule".repeat(4)}`;
-const SCHEMA_0_21_0 = join(import.meta.dirname, "fixtures", "brain-0.21.0.schema.json");
+const schemaPath = (version: string) => join(import.meta.dirname, "fixtures", `brain-${version}.schema.json`);
 const BINDING = { projects: { key_facts: "prop-synthetic-key-facts" }, tasks: { status: "prop-synthetic-status" } };
 
-const validator0210 = async () => {
-  const ajv = new Ajv2020({ allErrors: true, strict: false });
-  return ajv.compile(JSON.parse(await readFile(SCHEMA_0_21_0, "utf8")));
-};
+const NEWER_THAN_0_22_0 = ["notion.tasks.properties.agent", "settings.unattended.max_usd", "settings.schedule.catch_up.model", "settings.schedule.weekly_review.model"];
+const NEWER_THAN_0_21_0 = ["notion.token", "notion.properties", ...NEWER_THAN_0_22_0];
+
+const validatorOf = async (version: string) => new Ajv2020({ allErrors: true, strict: false }).compile(JSON.parse(await readFile(schemaPath(version), "utf8")));
+const validator0210 = () => validatorOf("0.21.0");
+
+interface Schema { $ref?: string; $defs?: Record<string, Schema>; properties?: Record<string, Schema>; anyOf?: Schema[]; oneOf?: Schema[]; allOf?: Schema[]; then?: Schema; else?: Schema; items?: Schema; additionalProperties?: Schema | boolean }
+
+function keysOf(schema: Schema, root: Schema = schema, at = "", open: string[] = []): Set<string> {
+  const keys = new Set<string>();
+  const add = (part: Schema | undefined, path: string, trail = open) => { if (part) for (const key of keysOf(part, root, path, trail)) keys.add(key); };
+  if (schema.$ref !== undefined && !open.includes(schema.$ref)) add(root.$defs![schema.$ref.replace("#/$defs/", "")]!, at, [...open, schema.$ref]);
+  for (const [name, part] of Object.entries(schema.properties ?? {})) {
+    const path = at === "" ? name : `${at}.${name}`;
+    keys.add(path);
+    add(part, path);
+  }
+  for (const part of [...(schema.anyOf ?? []), ...(schema.oneOf ?? []), ...(schema.allOf ?? []), schema.then, schema.else]) add(part, at);
+  add(schema.items, `${at}[]`);
+  if (typeof schema.additionalProperties === "object") add(schema.additionalProperties, `${at}.*`);
+  return keys;
+}
 
 function memoryStore(): { store: SecureStore; items: Map<string, string>; key: (item: StoreItem) => string } {
   const items = new Map<string, string>();
@@ -95,10 +113,30 @@ async function filesUnder(root: string): Promise<string[]> {
   return entries.filter((entry) => entry.isFile() && !join(entry.parentPath, entry.name).includes(`${join(root, ".git")}`)).map((entry) => join(entry.parentPath, entry.name));
 }
 
-test("the vendored schema is the published 0.21.0 one, which refuses each 0.22.0 Notion setting and accepts a brain without them", async (context) => {
-  const tagged = await exec("git", ["show", "v0.21.0:spec/schemas/brain.schema.json"], { cwd: join(import.meta.dirname, "..") }).catch(() => null);
-  if (tagged === null) context.diagnostic("the v0.21.0 tag isn't in this clone: the byte comparison is skipped");
-  else assert.equal(await readFile(SCHEMA_0_21_0, "utf8"), tagged.stdout);
+for (const version of ["0.21.0", "0.22.0"]) {
+  test(`the vendored ${version} schema is the published one`, async (context) => {
+    const tagged = await exec("git", ["show", `v${version}:spec/schemas/brain.schema.json`], { cwd: join(import.meta.dirname, "..") }).catch(() => null);
+    if (tagged === null) context.diagnostic(`the v${version} tag isn't in this clone: the byte comparison is skipped`);
+    else assert.equal(await readFile(schemaPath(version), "utf8"), tagged.stdout);
+  });
+}
+
+test("every key today's brain.json can hold that 0.22.0 or 0.21.0 refuses is named where going back is explained", async () => {
+  const root = join(import.meta.dirname, "..");
+  const read = (path: string) => readFile(join(root, path), "utf8");
+  const today = keysOf(JSON.parse(await read("spec/schemas/brain.schema.json")));
+  const newerThan = async (version: string) => { const known = keysOf(JSON.parse(await readFile(schemaPath(version), "utf8"))); return [...today].filter((key) => !known.has(key)).sort(); };
+  assert.deepEqual(await newerThan("0.22.0"), [...NEWER_THAN_0_22_0].sort());
+  assert.deepEqual(await newerThan("0.21.0"), [...NEWER_THAN_0_21_0].sort());
+  const part = (text: string, heading: string) => { const from = text.indexOf(`\n${heading}`); assert.ok(from >= 0, heading); return text.slice(from, text.indexOf("\n##", from + heading.length)); };
+  const releasing = await read("docs/releasing.md");
+  for (const [where, text] of [["spec", part(await read("spec/skills-delivery.md"), "### 8.1 ")], ["setup", part(await read("docs/setup.md"), "### Settings to remove before going back")], ["releasing", releasing.slice(releasing.indexOf("**To roll back** an upgrade"))]] as const) {
+    for (const key of NEWER_THAN_0_22_0) assert.ok(text.includes(`brain config unset ${key}`), `${where}: ${key}`);
+    for (const command of ["brain notion token remove", "brain config unset notion.properties"]) assert.ok(text.includes(command), `${where}: ${command}`);
+  }
+});
+
+test("0.21.0's schema refuses each 0.22.0 Notion setting and accepts a brain without them", async (context) => {
   const valid = await validator0210();
   for (const which of CASES) {
     const { dir } = await brainFor(context, which);
@@ -141,6 +179,33 @@ for (const which of CASES) {
     assert.equal(await readFile(join(dir, "brain.json"), "utf8"), after);
   });
 }
+
+test("going back before 0.23.0: each of its four settings is refused by 0.22.0's schema, and removing them keeps every other setting", async (context) => {
+  const { dir, prior, memory } = await brainFor(context, { name: "both 0.22.0 settings", token: true, properties: true });
+  const file = join(dir, "brain.json");
+  const saved = JSON.parse(await readFile(file, "utf8"));
+  const newer = structuredClone(saved);
+  newer.notion.tasks.properties.agent = "Agent";
+  newer.settings.unattended = { max_inputs: 5, max_usd: 4 };
+  newer.settings.schedule.catch_up.model = "claude-sonnet-5-5";
+  newer.settings.schedule.weekly_review = { at: ["08:00"], days: ["mon"], model: "claude-opus-5-6" };
+  await writeFile(file, `${JSON.stringify(newer, null, 2)}\n`);
+  const valid = await validatorOf("0.22.0");
+  for (const path of NEWER_THAN_0_22_0) {
+    assert.equal(valid(JSON.parse(await readFile(file, "utf8"))), false, `before ${path}`);
+    const unset = await cli(dir, memory.store, ["config", "unset", path]);
+    assert.equal(unset.code, 0, unset.text);
+    assert.notEqual(unset.json.data.previous, null, path);
+  }
+  const recovered = JSON.parse(await readFile(file, "utf8"));
+  assert.ok(valid(recovered), JSON.stringify(valid.errors));
+  assert.deepEqual(recovered, { ...saved, settings: { ...saved.settings, unattended: { max_inputs: 5 }, schedule: { ...saved.settings.schedule, weekly_review: { at: ["08:00"], days: ["mon"] } } } });
+  await recover(dir, memory.store);
+  const oldest = await readFile(file, "utf8");
+  assert.ok((await validator0210())(JSON.parse(oldest)));
+  assert.deepEqual(JSON.parse(oldest).notion, prior.notion);
+  for (const path of NEWER_THAN_0_22_0) assert.deepEqual((await cli(dir, memory.store, ["config", "unset", path])).json.data, { path, previous: null });
+});
 
 test("a second computer, whose brain.json already lost the token's name, still has its own token deleted", async (context) => {
   const { dir, prior, memory } = await brainFor(context, { name: "a second computer", token: false, properties: false });
