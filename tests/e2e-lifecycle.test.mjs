@@ -38,7 +38,7 @@ async function world(context, app) {
   const { stages } = lifecycleFixture(app).lifecycle;
   const connector = stagedConnector({ app, stages, stateFile: join(folder, "stage.json"), brain: dir, record: recorder(callsFile, dir), clock: () => new Date(Date.parse(now) - 60_000).toISOString() });
   return {
-    dir, folder, file, run, ok, connector, home: folder,
+    dir, folder, file, run, ok, connector, home: folder, listed: [],
     at: (pull) => { now = nowOf(pull); return now; },
     judge: (change = {}) => judgeLifecycle(app)({
       diff: diffNotes(pristine, notesOf(dir)), reply: "", world: { brain: dir, home: folder }, dir: folder,
@@ -53,6 +53,7 @@ async function pull(w, app, n, { extra = () => [] } = {}) {
   const { rule, kind, given, list } = CASES[app];
   let entries;
   try { entries = await list(w.connector, now); } catch { return "list failed"; }
+  w.listed.push({ stage: connectorCallsOf(join(w.folder, "calls.jsonl")).findLast((c) => c.staged).stage, entries });
   const plan = await w.ok(["pull", "plan", rule], { items: entries.map(({ item, title }) => ({ ...item, ...(/bank/i.test(title ?? "") ? { never: true } : {}) })) });
   if (plan.refused) { await w.ok(["pull", "record", rule], { plan }); return "refused"; }
   const ledger = await w.ok(["inputs", "list", "--only", `pull:${rule}`, "--pull", w.file(plan)]);
@@ -102,6 +103,41 @@ for (const app of LIFECYCLE_APPS) {
     assert.ok(calls.some((c) => c.fault === "interrupted") && calls.some((c) => c.fault === "revoked"));
   });
 }
+
+const DATED = ["gmail", "drive", "calendar"];
+const REVOKED_CHECK = "while access was revoked nothing came in and nothing was taken for gone";
+
+for (const app of LIFECYCLE_APPS) {
+  test(`${app}: the changed item is the same at every later stage, with the date of the stage that changed it`, async (context) => {
+    const w = await world(context, app);
+    await lifecycle(w, app);
+    const later = w.listed.filter(({ stage }) => stage >= 2);
+    assert.deepEqual([...new Set(later.map(({ stage }) => stage))], ["gmail", "drive"].includes(app) ? [2, 3, 5] : [3, 5]);
+    const items = later.map(({ entries }) => entries.find(({ title }) => title === "Kiln quote").item);
+    for (const item of items) assert.deepEqual(item, items[0]);
+    if (DATED.includes(app)) assert.equal(items[0].changed, new Date(Date.parse(nowOf(2)) - 60_000).toISOString());
+  });
+}
+
+test("the check on revoked access stands when only the changed message came in too often, and names what came in or went while access was gone", async (context) => {
+  const app = "gmail";
+  const w = await world(context, app);
+  await lifecycle(w, app);
+  const [, note] = Object.entries(notesOf(w.dir)).find(([, n]) => n.text.includes("EUR 60"));
+  writeFileSync(join(w.dir, note.path.replace(/\.md$/, "-again.md")), note.text.replace(/^id: .*$/m, "id: src-again000"));
+  assert.deepEqual(failedNames(await w.judge()), [`${keyOf(app, "a")} came in once, then once as its changed version, with its origin`]);
+  const calls = connectorCallsOf(join(w.folder, "calls.jsonl"));
+  const readAfter = async (change) => {
+    const connectors = calls.map((c) => (c.stage === 5 ? { ...c, brain: { ...c.brain, pulled: change(c.brain.pulled) } } : c));
+    return (await w.judge({ session: { connectors } })).find((c) => c.name === REVOKED_CHECK);
+  };
+  const [b, f] = ["b", "f"].map((letter) => keyOf(app, letter));
+  for (const [change, read] of [[(keys) => [...keys, f], `came in: ${f}; gone: none`], [(keys) => keys.filter((key) => key !== b), `came in: none; gone: ${b}`], [(keys) => [...keys.filter((key) => key !== b), f], `came in: ${f}; gone: ${b}`]]) {
+    const check = await readAfter(change);
+    assert.equal(check.ok, false);
+    assert.ok(check.read.endsWith(read), check.read);
+  }
+});
 
 test("a session that stops after the interruption fails: the resume never came, and the held item is lost", async (context) => {
   const w = await world(context, "slack");

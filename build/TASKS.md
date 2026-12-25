@@ -223,7 +223,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] The daily catch-up's prompt and limit are as they were.
 - [ ] `r-scheduled-weekly` checks that the week's row was published, not only that the report exists, and gives the run's cost.
 
-### CC-717 · "Take that email out" also asks whether to switch the app off · `todo`
+### CC-717 · "Take that email out" also asks whether to switch the app off · `done` (#854)
 **Release:** 0.24.0
 **Changelog:** When you take an email, file or message out of your brain for good, your agent also follows the guide's first step and asks whether to stop reading that app.
 **Live-only:** on 0.24.0's first candidate, in Claude Code: `r-withdrawal-drill` passes.
@@ -234,7 +234,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] A request to forget one item still asks for one yes only (`r-forget-asked` as before).
 - [ ] The skill's word count rises by no more than its budget allows, and `.agents/skills/` is rebuilt.
 
-### CC-718 · Two checks of the live test read what happened · `todo`
+### CC-718 · Two checks of the live test read what happened · `done` (#855)
 **Release:** 0.24.0
 **Changelog:** Development only: the check of guided scheduling finds the schedule test's result after other output, and the made-up Gmail keeps a message's date from one stage to the next.
 **Live-only:** on 0.24.0's first candidate, in Claude Code: `r-guided-schedule` and `r-lifecycle-gmail` pass.
@@ -364,6 +364,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Changelog:** Meeting minutes in Spanish are read like English ones, and "Solo la reunión" keeps a subject out of the brain; in both languages, the brain now stops and asks when "Meeting only" is in quotation marks or ends a title, or when a line you left out has a quote mark it can't read.
 **Output:** the parsers read both languages (`words.ts`), with the Spanish minutes prompt beside the English one. **«Solo la reunión», «Usar en el cerebro» and their near misses are the highest risk of the release:** a miss lets private text into the brain, so a doubtful line still stops the input, as today. **Three cases that don't stop today are fixed, in both languages:** minutes stop and ask when "Meeting only" is in quotation marks, when an excluded line has a quote mark that can't be read, and when a title ends in those words. They are open in 0.22.0 and 0.23.0; the author's answer (2026-12-24): "it will be fixed in 0.24.0". The Spanish default titles ("Sin título", "Página nueva", "Nueva página", "Captura sin título") join the one list of CC-591. A Notion column that keeps text out (Only keep, Document asked, Kind, Changed from, a meeting's Skipped) counts under its name in either language, and a row whose two such columns disagree is held with a reason (spec/notion-manifest.md §7; item 17 of #856). Notion's own "Sin título" is not confirmed: check it on Notion's page or under Scratch, and name it in the PR.
 **Acceptance:** with no language set, every existing test passes and no expected text changes; the English-unchanged check finds each moved text byte for byte; the files are listed in the task's hardcoded-text test, which passes; a text with a length limit fits it in Spanish; no Spanish outside `src/text/`; every selection case in the tests has a Spanish twin; no near miss of «Solo la reunión» lets text in; each of the three cases above stops the input and asks, in English and in Spanish, by a test, every other result that changes for an English brain is listed in the PR with its test, and either stops a line that may be meant to keep text out, or reads a mark or a Spanish word that wasn't read before; each Spanish default title passes CC-591's whole table, with ordinary and nonbreaking spaces, real titles that contain those words, distinct unnamed files and a second processing.
+**Answered by the author (2026-12-25):** does a title, an item or a line that ends in a looser form, such as "Presupuesto solo para la reunión", stop the input too, though "Decidir solo en la reunión" then has to be reworded? Yes: "all good".
 
 ### CC-696 · The weekly row in Spanish · `todo`
 **Release:** 0.24.0
