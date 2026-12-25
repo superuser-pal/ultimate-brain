@@ -181,8 +181,8 @@ test("a weekly reply whose call can't be kept is shown whole with the line it ha
 test("the weekly review never ends, skips or shortens itself over its cost, and only its judging has a limit (CC-713)", async () => {
   const skill = await readFile(join(import.meta.dirname, "..", "brain", "brain-weekly-review", "SKILL.md"), "utf8");
   const run = skill.slice(skill.indexOf("\n## The run\n"), skill.indexOf("\n1. **Preconditions.**"));
-  assert.match(run, /\*\*Read every page and run every step, whatever it costs\.\*\* Never stop, skip or shorten anything because of what the run has spent or may spend: its spending ceiling stops it by itself\./);
-  assert.match(run, /Only its judging is limited, as steps 6 and 9a say: `weekly\.minutes`, `weekly\.max_judged`, 12 new Area reads\./);
+  assert.match(run, /\*\*Every step runs, whatever it costs:\*\* the whole Notion read, the plan, the clean-up, the report and its commit, the pull and the publication, the push\./);
+  assert.match(run, /\*\*Only the judging gets shorter\*\*, as steps 6 and 9a say: `weekly\.minutes`, `weekly\.max_judged`, 12 new Area reads\. Never stop, skip or shorten anything else because of what the run has spent or may spend: the user's limit stops it by itself\./);
   assert.match(await readFile(join(import.meta.dirname, "..", "brain", "brain-weekly-review", "references", "area-read.md"), "utf8"), /At most \*\*12\*\* Areas get a new read in one run/);
   assert.match(skill, /\*\*When the run may end\.\*\* Only at step 1's or step 4's own stop, or after `weekly record` returned the report's `path` and step 10 is done\./);
 });

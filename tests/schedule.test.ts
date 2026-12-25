@@ -399,7 +399,7 @@ test("the weekly review's budgets are the same in the CLI, the schema, the spec,
   for (const job of ["brain-weekly-review", "brain-catch-up"]) {
     const offer = await read(`brain/${job}/references/schedule.md`);
     assert.match(offer, new RegExp(`\\b${sonnet} on Sonnet\\b`), job);
-    assert.ok(offer.includes(`\`brain config set settings.weekly.max_usd ${opus}\``), job);
+    assert.match(offer, new RegExp(`\\b${opus} on Opus\\b`), job);
     assert.match(offer, /an amount `brain\.json` already holds kept as it is/, job);
   }
   for (const guide of ["brain/brain-howto/references/guide.md", "docs/setup.md"]) {

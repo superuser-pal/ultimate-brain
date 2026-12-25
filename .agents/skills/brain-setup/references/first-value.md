@@ -75,10 +75,10 @@ Offered only once first value passes (decision 0078 §2), on macOS and on Window
 **In Codex,** say first: "A scheduled run in Codex isn't ready yet: use Claude Code for the schedule." When `brain status`'s `notion_token.path` is `agent` (no token), add once: "A scheduled run in Codex reads Notion with your token. Without it, schedule with Claude Code, or say catch up yourself." Offer the schedule with Claude Code as its agent, when it is installed. Install one with Codex only if the user still asks, and turn off nothing already set up.
 
 Follow brain-catch-up's [schedule reference](../../brain-catch-up/references/schedule.md), sections 1 to 4, for **both jobs at once** (#720):
-1. **One question in plain words:** the recommended setup with its times, what the computer needs (on, and you logged in), and the daily run's cost. `brain schedule show`'s full text, the model and the tools stay behind "show me the details". A time in the answer says which job it is for.
+1. **One question in plain words:** the recommended setup with its times, what the computer needs (on, and you logged in), the daily run's cost, and with Claude Code what each weekly review may spend, which the user sets. `brain schedule show`'s full text, the model and the tools stay behind "show me the details". A time in the answer says which job it is for.
 2. **Install** after the yes, with the tools the runs may use and publishing, as its section 2 says: `brain schedule install <job> …` for each kept slot (the first with `--agent` and `--model`), `brain schedule remove <job>` for a declined one once the object exists, and with both declined `brain config set settings.schedule '"off"'`. Commit `brain.json` (and `.claude/settings.json` when it changed).
 3. **At most one step for the user,** with Claude Code: `brain schedule sign-in` in their own terminal (section 3), with the trust step before it only when `install` warned `FOLDER_TRUST`.
-4. **The test run and the end checklist** (section 4): `brain schedule test`, then the computer, the sign-in, Notion and the next run, each done or to do.
+4. **The test run and the end checklist** (section 4): `brain schedule test`, then the computer, the sign-in, Notion and the next run, each done or to do, and the weekly limit recorded, said as one the user didn't choose when they named no amount.
 
 - **Done** (one slot or both installed): log `step=schedule result=done`, commit.
 - **Both declined:** log `step=schedule result=declined`, commit. Never asked again; "schedule my brain" turns it on later.
