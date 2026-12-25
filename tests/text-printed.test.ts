@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { appendFile, mkdir, readFile, realpath, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { pathToFileURL } from "node:url";
 
 import { minutesCheckText } from "../src/lib/minutes-check.ts";
 import { inputsPrintedTexts, proposalPrintedTexts, sourcePrintedTexts, writePrintedTexts } from "../src/text/findings.ts";
@@ -23,7 +24,7 @@ const PAGE = "c5000000-0000-4000-8000-000000000001";
 const TRANSCRIPT = "The plan is public.\n\nThe launch is in May.";
 
 test("no file whose printed lines moved holds a text of its own", async () => {
-  const check = await import(join(ROOT, "scripts/language-check.mjs"));
+  const check = await import(pathToFileURL(join(ROOT, "scripts/language-check.mjs")).href);
   const read = (path: string) => readFile(join(ROOT, path), "utf8");
   const rules = { codes: check.personCodes(await read("spec/language.md")), names: new Set(check.manifestNames(JSON.parse(await read("notion/manifest.json")))) };
   const found = [];
