@@ -1,17 +1,16 @@
 {
   "format": 1,
   "name": "ultimate-brain-skills",
-  "version": "1.19.0-rc.2",
-  "cli": ">=0.23.0-0 <0.24.0",
+  "version": "0.0.0-local",
+  "cli": ">=0.23.0-rc.2 <0.24.0",
   "source": {
-    "repository": "https://github.com/superuser-pal/ultimate-brain",
-    "commit": "ec12a87cdbfe2b2c39244e7533ea139a1fa83943"
+    "repository": "https://github.com/superuser-pal/ultimate-brain-skills",
+    "commit": "c2845eddc08f54b5751a41c9f98d15a3137b1397"
   },
   "upstream": {
     "repository": "https://github.com/mattpocock/skills",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
-  "integrity": "sha256-ecbd31a76f0ce8ee455d8cde2df857117de9c4bf607894fe9292e8c7dcb9a0c3",
   "skills": [
     {
       "name": "brain-apply",
@@ -480,8 +479,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "e0b728d6fc8b1a116551a63b11affe3e35006bc1b2d0c669a2bc20f249cf2140",
-          "bytes": 24491
+          "sha256": "cc7dfbbaf2dc384268e2e3b10ff4af722c47ae504e55f4d2ed35883c0abb06ce",
+          "bytes": 24437
         },
         {
           "path": "references/additions.md",

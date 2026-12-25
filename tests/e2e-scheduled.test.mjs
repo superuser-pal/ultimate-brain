@@ -181,19 +181,20 @@ test("a weekly review that didn't read every Tasks row fails by name, whatever i
   const home = mkdtempSync(join(tmpdir(), "ub-e2e-weekly-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const folder = join(home, ".ultimate-brain", "weekly");
-  const verdict = (snapshot, rows = TASK_ROWS) => {
+  const verdict = (snapshot, rows = TASK_ROWS, session = undefined) => {
     rmSync(folder, { recursive: true, force: true });
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, "brain-2026-W49.plan.json"), "{}");
     if (snapshot) writeFileSync(join(folder, "brain-2026-W49.json"), JSON.stringify(snapshot));
-    const { ok, read } = tasksReadCheck(check, { world: { home }, rows });
+    const { ok, read } = tasksReadCheck(check, { session, world: { home }, rows });
     return [ok, read];
   };
   const tasks = TASK_PAGES.map((page_id) => ({ page_id }));
   assert.deepEqual(verdict({ notion: "live", tasks }), [true, "Notion live; 2 of 2 Tasks rows"]);
   assert.deepEqual(verdict({ notion: "unreachable" }), [false, "Notion unreachable; 0 of 2 Tasks rows"]);
   assert.deepEqual(verdict({ notion: "live", tasks: tasks.slice(1) }), [false, "Notion live; 1 of 2 Tasks rows"]);
-  assert.deepEqual(verdict(null), [false, "no snapshot"]);
+  assert.deepEqual(verdict(null), [false, "the run ended before its snapshot; its last line: nothing said"]);
+  assert.deepEqual(verdict(null, TASK_ROWS, { reply: "I read every Tasks row.\n\nThe rest won't fit in the remaining budget, so I stopped here.\n" }), [false, "the run ended before its snapshot; its last line: The rest won't fit in the remaining budget, so I stopped here."]);
   assert.equal(verdict({ notion: "live", tasks }, [])[0], false, "a space without Tasks proves nothing");
 });
 
