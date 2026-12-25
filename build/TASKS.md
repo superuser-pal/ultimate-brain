@@ -151,7 +151,7 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 
 **Added by the architecture review (CC-579, 2026-12-16).** CC-598 decides whether the prepared-edit shortcut that CC-565 (#687) implements can be enabled here. CC-354 takes the Spanish part of CC-530 and CC-591.
 
-### CC-715 · Close 0.23.0: move it to HISTORY and keep the record of its runs · `in progress`
+### CC-715 · Close 0.23.0: move it to HISTORY and keep the record of its runs · `done` (#852)
 **Release:** 0.24.0
 **Changelog:** development only: the 0.23.0 section moves to the build history, and the results of its runs are kept in the repository so later releases can be compared with it.
 **Output:** planning and bookkeeping only, as CC-657 (#797) did for 0.22.0 (no CLI, spec, skill, live Notion, brain or CHANGELOG change). 0.23.0 was released on 2026-12-25 (tag `v0.23.0`, release commit f9142aea, skills `ultimate-brain-skills 1.19.0`, on npm's `latest`, its GitHub release with the Claude Desktop extension and one known issue).
