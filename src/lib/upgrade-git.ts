@@ -9,6 +9,7 @@ import { NOTE_FOLDERS } from "./notes.ts";
 import { PRODUCT_FILES } from "./skills.ts";
 import { gitUnreadable, insideRepository } from "./unreadable.ts";
 import { waitForIndex } from "./workflow-store.ts";
+import { gitTexts } from "../text/upgrade.ts";
 
 export type UncommittedState = "staged" | "unstaged" | "partly_staged" | "untracked";
 export interface Uncommitted { path: string; state: UncommittedState }
@@ -41,7 +42,7 @@ export class GitFailure extends Error {
   readonly stderr: string;
   readonly exitCode: number | null;
   constructor(command: string, stderr: string, stdout: string, exitCode: number | null) {
-    const reason = firstLine(stderr) ?? firstLine(stdout) ?? `git ${command} failed`;
+    const reason = firstLine(stderr) ?? firstLine(stdout) ?? gitTexts().command_failed(command);
     super(reason);
     this.name = "GitFailure";
     this.stderr = stderr;
@@ -158,9 +159,8 @@ export async function gitOperation(root: string, unmerged: boolean): Promise<str
 }
 
 export function gitOperationMessage(operation: string, command = "brain upgrade"): string {
-  return operation === "conflicts"
-    ? `Git has unresolved conflicts. Finish it or abort it, then run ${command} again.`
-    : `Git is in the middle of a ${operation}. Finish it or abort it, then run ${command} again.`;
+  const say = gitTexts();
+  return operation === "conflicts" ? say.conflicts(command) : say.in_operation(operation, command);
 }
 
 async function gitPath(root: string, name: string): Promise<string> {
@@ -217,7 +217,7 @@ export async function restoreIndex(root: string, context: GitContext, paths: rea
 
 export function unstageCommand(left: ReadonlyArray<{ path: string; reason: string }>, noHead: boolean): string {
   const paths = left.filter(({ reason }) => reason === "still-staged").map(({ path }) => `"${path}"`).join(" ");
-  return paths === "" ? "" : `Run \`git ${noHead ? "rm --cached" : "restore --staged"} -- ${paths}\` in the brain's folder`;
+  return paths === "" ? "" : gitTexts().unstage(noHead, paths);
 }
 
 export async function stageOnly(root: string, context: GitContext, paths: readonly string[]): Promise<Map<string, string>> {
@@ -257,8 +257,6 @@ export interface Footprint {
 
 export interface InputConflict { path: string; affects: string[] }
 
-const VERBS = { created: "creates", updated: "replaces", removed: "removes" } as const;
-
 export function compareUncommitted(
   uncommitted: readonly Uncommitted[],
   footprint: Footprint,
@@ -266,6 +264,7 @@ export function compareUncommitted(
   ignored: ReadonlySet<string>,
   ignoreCase: boolean,
 ): UncommittedReport {
+  const say = gitTexts().resolution;
   const key = (path: string) => (ignoreCase ? path.toLowerCase() : path);
   const files = new Map([...footprint.files].map(([path, action]) => [key(path), { path, action }]));
   const all = [...footprint.files.keys(), ...footprint.folders];
@@ -276,18 +275,17 @@ export function compareUncommitted(
     const file = files.get(own);
     let conflict: Pick<Conflict, "reason" | "affects" | "resolution"> | undefined;
     if (file?.action === "log") {
-      conflict = { reason: "log", affects: [file.path], resolution: `Commit ${path} first: the upgrade adds its own line to it.` };
+      conflict = { reason: "log", affects: [file.path], resolution: say.log(path) };
     } else if (file !== undefined) {
-      const verb = footprint.moved.has(file.path) ? "moves" : VERBS[file.action as keyof typeof VERBS];
-      conflict = { reason: "changed", affects: [file.path], resolution: `The upgrade ${verb} this file. Commit your change first (Git keeps your version), or move the file somewhere else.` };
+      conflict = { reason: "changed", affects: [file.path], resolution: say.changed(footprint.moved.has(file.path) ? "moved" : file.action) };
     } else {
       const colliding = all.filter((other) => key(other).startsWith(`${own}/`) || (own.startsWith(`${key(other)}/`) && footprint.files.has(other))).sort(compare);
       if (colliding.length > 0) {
-        conflict = { reason: "collision", affects: colliding, resolution: `The upgrade needs ${colliding[0]} here. Move this file somewhere else.` };
+        conflict = { reason: "collision", affects: colliding, resolution: say.collision(colliding[0]!) };
       } else {
         const affects = inputs.get(path);
         if (affects !== undefined && affects.length > 0) {
-          conflict = { reason: "input", affects: [...affects].sort(compare), resolution: `${joinAnd([...affects].sort(compare))} ${affects.length === 1 ? "is" : "are"} built from this file. Commit your change first, or undo it.` };
+          conflict = { reason: "input", affects: [...affects].sort(compare), resolution: say.input(joinAnd([...affects].sort(compare)), affects.length) };
         }
       }
     }
@@ -295,7 +293,7 @@ export function compareUncommitted(
     else conflicts.push({ path, state, ...conflict });
   }
   for (const path of ignored) {
-    conflicts.push({ path, state: "ignored", reason: "ignored", affects: [path], resolution: "Your .gitignore ignores this file, so the upgrade can't commit it. Remove the rule that ignores it." });
+    conflicts.push({ path, state: "ignored", reason: "ignored", affects: [path], resolution: say.ignored });
   }
   conflicts.sort((a, b) => compare(a.path, b.path));
   unrelated.sort(compare);
@@ -303,24 +301,19 @@ export function compareUncommitted(
 }
 
 function joinAnd(items: readonly string[]): string {
-  return items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
-}
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
+  return items.length <= 1 ? items.join("") : gitTexts().and(items.slice(0, -1).join(", "), items.at(-1)!);
 }
 
 export function conflictLines(report: UncommittedReport): string[] {
+  const say = gitTexts();
   const { conflicts, unrelated } = report;
-  const lines = [`${plural(conflicts.length, "uncommitted file conflicts", "uncommitted files conflict")} with it.`];
-  for (const conflict of conflicts) lines.push(`  ${conflict.path} (${conflict.state}): ${conflict.resolution}`);
-  if (unrelated.length > 0) lines.push(`${plural(unrelated.length, "other uncommitted file is", "other uncommitted files are")} unrelated to the upgrade and would be left as they are.`);
+  const lines = [say.conflict_count(conflicts.length)];
+  for (const conflict of conflicts) lines.push(say.conflict(conflict.path, conflict.state, conflict.resolution));
+  if (unrelated.length > 0) lines.push(say.unrelated(unrelated.length));
   return lines;
 }
 
-export function leftAsTheyWere(count: number): string {
-  return `Left as they were: ${plural(count, "uncommitted file", "uncommitted files")} unrelated to the upgrade (not in its commit).`;
-}
+export const leftAsTheyWere = (count: number): string => gitTexts().left(count);
 
 export async function fingerprint(root: string, extra: readonly string[]): Promise<Map<string, string | null>> {
   const prints = new Map<string, string | null>();

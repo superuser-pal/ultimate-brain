@@ -26,12 +26,14 @@ import { normalizeTimestamp } from "../lib/time.ts";
 import { installedProduct } from "../lib/skills.ts";
 import { homeOf, statusSkills } from "../lib/skills-pin.ts";
 import { readAgentsMarkdown } from "../lib/structure.ts";
+import { inLanguage } from "../text/language.ts";
+import { statusTexts } from "../text/status.ts";
 
 const NOTE_TYPES = ["domain", "area", "project", "person", "org", "meeting", "decision", "question", "source", "view", "goal", "memory", "reference"];
 const PROPOSAL_STATUSES = ["pending", "approved", "edited", "rejected", "applied", "closed"];
 
-const SENDS_UNREADABLE: Warning = { code: "SENDS_UNREADABLE", message: "The list of tasks kept for Notion (_runs/sends.json) can't be read, so whether one waits for a note that was never saved isn't known." };
-const CAPTURES_UNREADABLE: Warning = { code: "CAPTURES_UNREADABLE", message: "The folder of your captures from Claude Desktop can't be read, so how many wait isn't known." };
+const sendsUnreadable = (): Warning => ({ code: "SENDS_UNREADABLE", message: statusTexts().sends_unreadable });
+const capturesUnreadable = (): Warning => ({ code: "CAPTURES_UNREADABLE", message: statusTexts().captures_unreadable });
 
 export const statusCommand: Command = {
   name: "status",
@@ -79,7 +81,9 @@ export const statusCommand: Command = {
 
     const notion = readNotion(brain!.config);
     const snapshotPath = args.options["tasks-schema"] as string | undefined;
-    const taskNote = snapshotPath === undefined ? null : tasksStatusNote(brain!.config, await readJsonInput(snapshotPath, "status"), now);
+    const snapshot = snapshotPath === undefined ? undefined : await readJsonInput(snapshotPath, "status");
+    const noteOnTasks = () => snapshotPath === undefined ? null : tasksStatusNote(brain!.config, snapshot, now);
+    const taskNote = noteOnTasks();
     const settings = readSettings(brain!.config);
     const lastLog = await findLastLogLine(brain!.root);
     const repos = await Promise.all(linkedRepos(brain!.config).map(async (repo) => ({ name: repo.name, area: repo.area, commit: repo.commit, found: (await workTreeTop(expandPath(repo.path, environment.homeDirectory))) !== null })));
@@ -99,7 +103,8 @@ export const statusCommand: Command = {
     const home = environment.homeDirectory ?? homedir();
     const skills = statusSkills(brain!.root, installedProduct(), homeOf(environment.env));
     const facts = await scheduleFacts(brain!.root, brain!.config, env, home, now, environment.secureStore, environment.hostname);
-    const { attention, input } = await collectAttention({ root: brain!.root, config: brain!.config, env, home, now, ...(environment.secureStore === undefined ? {} : { store: environment.secureStore }), ...(environment.hostname === undefined ? {} : { host: environment.hostname }), notes, tasksStatusNote: taskNote, skills, branch: branchResult, schedule: facts });
+    const { attention: collected, input } = await collectAttention({ root: brain!.root, config: brain!.config, env, home, now, ...(environment.secureStore === undefined ? {} : { store: environment.secureStore }), ...(environment.hostname === undefined ? {} : { host: environment.hostname }), notes, tasksStatusNote: inLanguage("en", noteOnTasks), skills, branch: branchResult, schedule: facts });
+    const attention = { ...collected, warnings: collected.warnings.map((item) => item.key === "tasks-status" && taskNote !== null ? { ...item, message: taskNote } : item) };
     const data = {
       schema_version: brain!.config.schema_version,
       owner: (brain!.config.owner as Record<string, unknown>).name,
@@ -133,11 +138,12 @@ export const statusCommand: Command = {
       backup: input.backup === null ? null : { ...input.backup, worst: worstBackup(attention.warnings) },
       attention,
     };
+    const said = statusTexts();
     const setup = setupLine(data.setup);
     const shown = attention.warnings.slice(0, 3).map((item) => item.message);
-    const more = attention.warnings.length > 3 ? [`${attention.warnings.length - 3} more: say "show my brain's warnings".`] : [];
+    const more = attention.warnings.length > 3 ? [said.more(attention.warnings.length - 3)] : [];
     const first = [setup, ...shown, ...more].filter((line) => line !== null).map((line) => `${line}\n`).join("");
-    return { data, warnings: [...(warning === null ? [] : [warning]), ...(input.captures === null ? [CAPTURES_UNREADABLE] : []), ...(input.orphanedTasks === null ? [SENDS_UNREADABLE] : [])], human: `${first}Owner: ${data.owner}\nNotes: ${notes.length}\n${reportFreshness.map((entry) => `Report ${String(notes.find((note) => note.id === entry.id)?.attributes.title ?? entry.id)} (${entry.id}): ${entry.message}\n`).join("")}${taskNote === null ? "" : `${taskNote}\n`}` };
+    return { data, warnings: [...(warning === null ? [] : [{ code: warning.code, message: warning.message }]), ...(input.captures === null ? [capturesUnreadable()] : []), ...(input.orphanedTasks === null ? [sendsUnreadable()] : [])], human: said.summary(first, String(data.owner), notes.length, reportFreshness.map((entry) => said.report(String(notes.find((note) => note.id === entry.id)?.attributes.title ?? entry.id), entry.id, entry.message)).join(""), taskNote) };
   },
 };
 
@@ -200,5 +206,5 @@ export function tasksStatusNote(config: Record<string, unknown>, input: unknown,
     throw new BrainError("INPUT_INVALID", "Tasks schema snapshot is invalid or does not match the configured database and status property");
   }
   const option = typeof tasks.wont_do_status === "string" ? tasks.wont_do_status : "Won't Do";
-  return modulesOf(config).tasks && !input.options.includes(option) ? `Tasks status option "${option}" was absent in the Notion schema snapshot as of ${input.as_of}.` : null;
+  return modulesOf(config).tasks && !input.options.includes(option) ? statusTexts().tasks_status(option, String(input.as_of)) : null;
 }

@@ -11,6 +11,8 @@ import { checkNoteInput, stageNotes, type NoteInput } from "../lib/note-new.ts";
 import { requireSuppressions } from "../lib/suppressions.ts";
 import { stageViews, viewTargets } from "../lib/views-write.ts";
 import { Workspace } from "../lib/workspace.ts";
+import { staysEnglish } from "../text/language.ts";
+import { extractTexts, recoveryTexts } from "../text/upgrade.ts";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -35,7 +37,7 @@ export const sourceExtractCommand: Command = {
     const workspace = await Workspace.open(brain!);
     const plan = buildExtractPlan(workspace.notes, { page, summary: await read(summaryPath), transcript: await read(transcriptPath), previous: opt("previous") });
     if (!plan.ok) throw new BrainError("INPUT_INVALID", `The input is blocked: ${plan.problems.map((problem) => `${problem.code} ${problem.id ?? ""} ${problem.reason}`).join("; ")}`, plan.problems.map((problem) => ({ pointer: "", message: `${problem.code} ${problem.id ?? ""} ${problem.reason}` })));
-    if (!plan.write_required) return { data: { result: "UNCHANGED", created: [], suppression: null, views: [], version: plan.previous?.version ?? null }, human: "UNCHANGED\n" };
+    if (!plan.write_required) return { data: { result: "UNCHANGED", created: [], suppression: null, views: [], version: plan.previous?.version ?? null }, human: extractTexts().unchanged };
 
     const previous = plan.previous === undefined ? undefined : workspace.get(plan.previous.id);
     const chain = previous === undefined ? [] : chainOf(previous, workspace.notes);
@@ -58,7 +60,7 @@ export const sourceExtractCommand: Command = {
     const staged = stageNotes(workspace, [item], () => "/notes/0", { now });
     const created = staged.created[0]!;
 
-    const suppressionPath = `_suppressions/${page}.json`;
+    const suppressionPath = staysEnglish(`_suppressions/${page}.json`);
     let suppression: string | null = null;
     let appended: Record<string, unknown> | undefined;
     if (plan.previous !== undefined && (plan.previous.suppressed.length > 0 || plan.previous.kind === "full")) {
@@ -80,12 +82,12 @@ export const sourceExtractCommand: Command = {
     const errors = workspace.newErrors(workspace.changedPaths);
     if (errors.length > 0) throw new BrainError("INPUT_INVALID", `The extract fails lint: ${errors.map((issue) => `${issue.rule}: ${issue.message}`).join("; ")}`);
     const data = { result: "WRITTEN", created: [created.id], path: created.path, suppression: suppression === null ? null : suppressionPath, views: [...views.created, ...views.written], version };
-    if (args.options["dry-run"] === true) return { data: { ...data, result: "DRY_RUN" }, human: "dry run: nothing written\n" };
+    if (args.options["dry-run"] === true) return { data: { ...data, result: "DRY_RUN" }, human: extractTexts().dry_run };
 
     await assertCleanTree(brain!.root);
     const entries = stagedEntries(workspace);
     if (suppression !== null) entries.push({ path: suppressionPath, hash: sha(suppression), new: !workspace.exists(suppressionPath) });
-    const op = await writeJournaled(brain!.root, { entries, now, subject: `extract: ${title} v${version}`, what: "The extract write" }, async () => {
+    const op = await writeJournaled(brain!.root, { entries, now, subject: staysEnglish(`extract: ${title} v${version}`), what: recoveryTexts().what.extract }, async () => {
       await workspace.commit([], now, { journaled: true });
       if (suppression !== null) { await ensureDirectory(brain!.root, "_suppressions"); await atomicWriteFile(brain!.root, suppressionPath, suppression); }
     });
@@ -103,6 +105,7 @@ export const recoverCommand: Command = {
   needsBrain: true,
   async run({ brain }) {
     const done = await recoverAll(brain!.root);
-    return { data: { recovered: done }, human: done.length === 0 ? "nothing to recover\n" : `${done.map((entry) => `RECOVERED ${entry.op} (${entry.action})`).join("\n")}\n` };
+    const say = recoveryTexts();
+    return { data: { recovered: done }, human: done.length === 0 ? say.nothing : `${done.map((entry) => say.recovered(entry.op, entry.action)).join("\n")}\n` };
   },
 };

@@ -9,6 +9,7 @@ import { isRecord } from "./input.ts";
 import { withRecordsLock } from "./records-lock.ts";
 import { RUNS_DIR } from "./run-log.ts";
 import { normalizeTimestamp } from "./time.ts";
+import { findingsTexts } from "../text/findings.ts";
 
 export const LEDGER_PATH = `${RUNS_DIR}/inputs.json`;
 export const MAX_LEDGERS = 30;
@@ -156,7 +157,7 @@ export function ledgerFileReadable(raw: string | null): boolean {
 
 const HELD_OPEN =new Set(["EPERM", "EACCES", "EBUSY"]);
 const WAITS_MS = [20, 60, 180];
-const conflict = () => new BrainError("WRITE_CONFLICT", "The run ledger changed while this command ran: run the command again");
+const conflict = () => new BrainError("WRITE_CONFLICT", findingsTexts().files.ledger_changed);
 
 export async function writeWhenFree(write: () => Promise<void>, platform: NodeJS.Platform = process.platform): Promise<void> {
   for (const wait of [...WAITS_MS, null]) {

@@ -6,6 +6,7 @@ import { BrainError } from "./errors.ts";
 import type { Note } from "./notes.ts";
 import { viewLinks } from "./report-body.ts";
 import { PASSAGE_REF } from "./selection.ts";
+import { staysEnglish } from "../text/language.ts";
 
 export interface Restore { input: string; extract_version: number; items: { note: string; n: number }[] }
 export interface Loaded { suppressions: Suppression[]; restores: Restore[]; problems: string[] }
@@ -15,7 +16,7 @@ export function loadSuppressions(root: string, overlay?: ReadonlyMap<string, str
   const loaded: Loaded = { suppressions: [], restores: [], problems: [] };
   let names: string[] = [];
   try { names = readdirSync(dir).filter((name) => name.endsWith(".json")).sort(); } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") loaded.problems.push(`_suppressions: unreadable directory (${(error as NodeJS.ErrnoException).code ?? "error"})`);
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") loaded.problems.push(staysEnglish(`_suppressions: unreadable directory (${(error as NodeJS.ErrnoException).code ?? "error"})`));
     if (overlay === undefined) return loaded;
   }
   if (overlay !== undefined) {
@@ -31,20 +32,20 @@ export function loadSuppressions(root: string, overlay?: ReadonlyMap<string, str
       const valid = typeof value.input === "string" && records !== null && records.every((record) => record.kind === "restore"
         ? Number.isInteger(record.extract_version) && Array.isArray(record.items) && (record.items as unknown[]).every((item) => item !== null && typeof item === "object" && typeof (item as { note?: unknown }).note === "string" && Number.isInteger((item as { n?: unknown }).n))
         : (record.kind === undefined || (record.kind === "forget" && typeof record.written === "string")) && Number.isInteger(record.version) && Array.isArray(record.passages) && (record.passages as unknown[]).every((passage) => passage !== null && typeof passage === "object" && Number.isInteger((passage as { n?: unknown }).n)) && (record.status === "active" || record.status === "reconciled"));
-      if (!valid) { loaded.problems.push(`_suppressions/${name}: not a suppression record`); continue; }
+      if (!valid) { loaded.problems.push(staysEnglish(`_suppressions/${name}: not a suppression record`)); continue; }
       for (const record of records!) {
         if (record.kind === "restore") loaded.restores.push({ input: value.input as string, extract_version: record.extract_version as number, items: record.items as Restore["items"] });
         else loaded.suppressions.push({ ...(record as unknown as Suppression), input: value.input as string });
       }
     } catch {
-      loaded.problems.push(`_suppressions/${name}: unreadable`);
+      loaded.problems.push(staysEnglish(`_suppressions/${name}: unreadable`));
     }
   }
   return loaded;
 }
 
 export function suppressionFile(input: string): string {
-  return `_suppressions/${[...Buffer.from(input, "utf8")].map((byte) => /[A-Za-z0-9._-]/.test(String.fromCharCode(byte)) ? String.fromCharCode(byte) : `%${byte.toString(16).toUpperCase().padStart(2, "0")}`).join("")}.json`;
+  return staysEnglish(`_suppressions/${[...Buffer.from(input, "utf8")].map((byte) => /[A-Za-z0-9._-]/.test(String.fromCharCode(byte)) ? String.fromCharCode(byte) : `%${byte.toString(16).toUpperCase().padStart(2, "0")}`).join("")}.json`);
 }
 
 export function inputSources(notes: readonly Note[], input: string): Note[] {
@@ -474,5 +475,5 @@ export function titleWithheld(note: Note): boolean {
 }
 
 export function citeLabel(note: Note): string {
-  return `${note.type} ${note.id}, title withheld: awaiting cleanup`;
+  return staysEnglish(`${note.type} ${note.id}, title withheld: awaiting cleanup`);
 }

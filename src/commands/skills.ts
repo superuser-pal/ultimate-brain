@@ -7,6 +7,7 @@ import { TREES } from "../lib/skills-snapshot.ts";
 import { refusedEdits, refusedMessage, refusedName } from "../lib/skill-edits.ts";
 import { recordRefusals } from "../lib/skill-refusals.ts";
 import { isGitWorkTree } from "../lib/secret-scan.ts";
+import { ownSkillTexts } from "../text/upgrade.ts";
 
 function skillName({ args }: CommandContext, command: string): string {
   const name = args.positionals[0];
@@ -15,7 +16,6 @@ function skillName({ args }: CommandContext, command: string): string {
 }
 
 const base = { needsBrain: true, allowInvalidBrainConfig: true } as const;
-const countOf = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
 
 const ownCommand: Command = {
   ...base,
@@ -32,8 +32,9 @@ const ownCommand: Command = {
     const data = await makeOwn(context.brain!.root, name, {
       ...(unattended === undefined ? {} : { unattended: unattended === "yes" }), ...(from === undefined ? {} : { from: from as Tree }),
     }, installedProduct());
-    const text = { kept: `It started from the product's ${data.baseline}.`, unknown: `The text of ${data.baseline} isn't in your brain, so later changes of the product's show its whole skill.`, none: "It was never a copy of the product's." }[data.base];
-    return { data, human: `${name} is your own version now: no upgrade overwrites it. ${text}\nScheduled runs ${data.unattended ? "use it" : "don't use it yet"}. ${countOf(data.files.length, "file")} changed.\n` };
+    const say = ownSkillTexts().made_own;
+    const text = data.base === "none" ? say.none : say[data.base](data.baseline);
+    return { data, human: say.done(name, text, data.unattended, data.files.length) };
   },
 };
 
@@ -48,14 +49,13 @@ const changesCommand: Command = {
     const name = skillName(context, "changes");
     const { files, ...found } = await productChanges(context.brain!.root, name, installedProduct());
     const listed = files.map(({ path, change, before, after }) => ({ path, change, diff: change === "changed" && before !== null && after !== null ? unifiedDiff(before, after) : null }));
-    const unseen = found.base === "kept" ? [] : [found.base === "unknown"
-      ? `The text of ${found.baseline} isn't in your brain, so this is the product's whole skill.`
-      : "Yours was never a copy of it, so this is the product's whole skill."];
+    const say = ownSkillTexts().changes;
+    const unseen = found.base === "kept" ? [] : [found.base === "unknown" ? say.unknown(found.baseline) : say.none];
     const lines = found.to === null
-      ? [`The product no longer has ${name}: yours stays.`]
+      ? [say.gone(name)]
       : listed.length === 0
-        ? [`The product's ${name} hasn't changed since ${found.baseline}.`]
-        : [...unseen, `The product's ${name}, ${found.base === "kept" ? `${found.baseline} to ${found.to}` : found.to}:`, ...listed.flatMap(({ path, change, diff }) => [`${path} (${change})`, ...(diff === null ? [] : [diff])])];
+        ? [say.same(name, found.baseline)]
+        : [...unseen, say.head(name, found.base === "kept" ? found.baseline : null, found.to), ...listed.flatMap(({ path, change, diff }) => [say.file(path, change), ...(diff === null ? [] : [diff])])];
     return { data: { ...found, files: listed }, human: `${lines.join("\n")}\n` };
   },
 };
@@ -72,7 +72,7 @@ const lookedCommand: Command = {
     const version = context.args.positionals[1];
     if (version === undefined) throw new BrainError("USAGE", "brain skills looked needs the version brain skills changes showed");
     const data = await moveBaseline(context.brain!.root, name, version, installedProduct());
-    return { data, human: `Your ${name} has seen the product's ${version}.\n` };
+    return { data, human: ownSkillTexts().looked(name, version) };
   },
 };
 
@@ -86,8 +86,8 @@ const productCommand: Command = {
   async run(context) {
     const name = skillName(context, "product");
     const data = await takeProduct(context.brain!.root, name, installedProduct());
-    const first = data.version === null ? `The product no longer has ${name}, so its folders are gone.` : `${name} is the product's ${data.version}.`;
-    return { data, human: `${first}${data.back === null ? "" : `\nYours is in Git at ${data.yours_in}: ${data.back}`}\n` };
+    const say = ownSkillTexts().took;
+    return { data, human: say.done(data.version === null ? say.gone(name) : say.version(name, data.version), data.yours_in, data.back) };
   },
 };
 
@@ -100,7 +100,7 @@ const checkCommand: Command = {
   maxPositionals: 0,
   async run({ brain, now }) {
     const root = brain!.root;
-    if (!(await isGitWorkTree(root))) throw new BrainError("BRAIN_NOT_GIT", "The brain isn't a Git working tree, so there is no commit to check.");
+    if (!(await isGitWorkTree(root))) throw new BrainError("BRAIN_NOT_GIT", ownSkillTexts().not_git);
     const edits = await refusedEdits(root, installedProduct());
     if (edits.length > 0) {
       await recordRefusals(root, [...new Set(edits.map(refusedName))], now);

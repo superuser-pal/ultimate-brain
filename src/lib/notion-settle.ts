@@ -1,6 +1,8 @@
 import { isRecord } from "./input.ts";
 import { ok, type Reader } from "./notion-read.ts";
 import { isTaskWrite, openWriteRecord, readValue, sameField, type OpenWrite } from "./notion-write.ts";
+import { staysEnglish } from "../text/language.ts";
+import { settleTexts } from "../text/status.ts";
 
 export type Placement = "sent" | "before" | "other" | "absent" | "unreadable";
 export type Outcome = "written" | "not-written" | "part-written" | "edited" | "unclear" | "gone" | "duplicate";
@@ -131,7 +133,7 @@ export async function settleWrites(reader: Reader, request: SettleRequest, settl
       if (databaseId === null) return "NO_DATABASE";
       const source = await sourceOf(databaseId);
       if (source === null) return "NOT_READ";
-      const look = await reader.request("POST", `/data_sources/${source.source}/query`, { page_size: 10, filter: { property: "Brain ID", [source.brainId]: { equals: open.note } } });
+      const look = await reader.request("POST", staysEnglish(`/data_sources/${source.source}/query`), { page_size: 10, filter: { property: "Brain ID", [source.brainId]: { equals: open.note } } });
       if (!ok(look) || !Array.isArray((look.body as { results?: unknown }).results) || (look.body as { has_more?: unknown }).has_more === true) return "NOT_READ";
       const pages = ((look.body as { results: unknown[] }).results).filter((page): page is Record<string, unknown> => isRecord(page) && page.in_trash !== true && page.archived !== true);
       if (pages.length === 0 && !oldEnough(sending.at, request.now())) return "RECENT";
@@ -157,12 +159,13 @@ function placeAll(database: string, fields: Record<string, SentField>, propertie
 }
 
 export function settledLines(settled: ReadonlyArray<SettledWrite | LeftWrite>): string {
+  const said = settleTexts();
   const lines: string[] = [];
   for (const entry of settled) {
-    if ("result" in entry) { lines.push(entry.reason === "NO_DATABASE" ? `${entry.id}: needs you: a page made for it may be in Notion, but its database is no longer in brain.json, so it can't be looked up; set the database again` : `${entry.id}: a write not confirmed is left for the next run (${entry.reason === "RECENT" ? "sent less than 10 minutes ago" : "Notion couldn't be read"})`); continue; }
+    if ("result" in entry) { lines.push(entry.reason === "NO_DATABASE" ? said.no_database(entry.id) : said.left(entry.id, entry.reason === "RECENT")); continue; }
     if (entry.outcome === "written" || entry.outcome === "not-written" || entry.outcome === "part-written") continue;
-    const named = [...(entry.fields.other ?? []).map((name) => `${name} is yours`), ...(entry.fields.absent ?? []).map((name) => `${name} is absent`), ...(entry.fields.unreadable ?? []).map((name) => `${name} can't be read whole`)];
-    lines.push(`${entry.id}: a write not confirmed was read back: ${entry.outcome}${named.length > 0 ? `, ${named.join(", ")}, kept` : ""}`);
+    const named = [...(entry.fields.other ?? []).map(said.yours), ...(entry.fields.absent ?? []).map(said.absent), ...(entry.fields.unreadable ?? []).map(said.not_whole)];
+    lines.push(said.read_back(entry.id, said.outcomes[entry.outcome], named));
   }
   return lines.map((line) => `${line}\n`).join("");
 }

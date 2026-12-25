@@ -7,6 +7,7 @@ import { checkIssueInput, parseIssues, parseMarkdownTasks, statusMap, unmappedOf
 import { assertAncestor, fileAtHead, filesAtHead, lastTouched, openRepo, projectsOf, repoChanges, resolveCommit, type LinkedRepo } from "./repos.ts";
 import { headCommit } from "./upgrade-git.ts";
 import { listWorkflows, type WorkflowSummary } from "./workflow-store.ts";
+import { repoHealthTexts } from "../text/status.ts";
 
 export interface Check { code: string; severity: "error" | "warning" | "info"; message: string; path?: string }
 
@@ -25,30 +26,30 @@ export async function repoHealth(repo: LinkedRepo, hub: HubContext, brainRoot: s
   } catch (error) {
     if (!(error instanceof BrainError)) throw error;
     if (error.code !== "REPO_NOT_FOUND") return [unreadable(error)];
-    return [{ code: "PATH_MISSING", severity: "error", message: `${repo.path} doesn't exist or isn't the top of a Git working tree: move it back, or record where it is now with brain repo refresh ${repo.name} --path <path>` }];
+    return [{ code: "PATH_MISSING", severity: "error", message: repoHealthTexts().path_missing(repo.path, repo.name) }];
   }
 
   let kit: Kit | null = null;
   if (repo.kit !== undefined) {
     const bytes = await checked(checks, () => kitBytesIfAny(path));
-    if (bytes === null) checks.push({ code: "KIT_MISSING", severity: "error", message: `${KIT_FILE} is gone from ${repo.name}`, path: KIT_FILE });
+    if (bytes === null) checks.push({ code: "KIT_MISSING", severity: "error", message: repoHealthTexts().kit_missing(KIT_FILE, repo.name), path: KIT_FILE });
     else if (bytes !== undefined) {
       const read = parseKitBytes(bytes);
       const problems = [...read.problems, ...(read.kit === null ? [] : await kitProblems(read.kit, hub, { entry: repo }))];
       for (const problem of problems) checks.push({ code: "KIT_INVALID", severity: "error", message: `${problem.pointer || "/"} ${problem.message}`, path: KIT_FILE });
       if (problems.length === 0) {
         kit = read.kit as Kit;
-        if (read.sha256 !== repo.kit.sha256) checks.push({ code: "KIT_CHANGED", severity: "warning", message: `${KIT_FILE} changed since it was applied: run brain repo refresh ${repo.name}`, path: KIT_FILE });
+        if (read.sha256 !== repo.kit.sha256) checks.push({ code: "KIT_CHANGED", severity: "warning", message: repoHealthTexts().kit_changed(KIT_FILE, repo.name), path: KIT_FILE });
         const committed = await fileAtHead(path, KIT_FILE);
-        if (committed === null || !committed.equals(bytes)) checks.push({ code: "KIT_UNCOMMITTED", severity: "info", message: `${KIT_FILE} isn't committed in ${repo.name}: commit it there`, path: KIT_FILE });
+        if (committed === null || !committed.equals(bytes)) checks.push({ code: "KIT_UNCOMMITTED", severity: "info", message: repoHealthTexts().kit_uncommitted(KIT_FILE, repo.name), path: KIT_FILE });
       }
     }
-  } else checks.push({ code: "NO_KIT", severity: "info", message: `${repo.name} has no link kit: the skill can write one, and brain repo refresh ${repo.name} applies it` });
+  } else checks.push({ code: "NO_KIT", severity: "info", message: repoHealthTexts().no_kit(repo.name) });
 
   if (kit !== null) {
     const byId = new Map(hub.notes.map((note) => [note.id, note]));
     for (const id of [kit.placement.area, ...projectsOf(kit.placement)]) {
-      if (isArchived(byId.get(id))) checks.push({ code: "PLACEMENT_ARCHIVED", severity: "warning", message: `${id} is archived: place ${repo.name} elsewhere or unlink it` });
+      if (isArchived(byId.get(id))) checks.push({ code: "PLACEMENT_ARCHIVED", severity: "warning", message: repoHealthTexts().placement_archived(id, repo.name) });
     }
   }
 
@@ -60,56 +61,56 @@ export async function repoHealth(repo: LinkedRepo, hub: HubContext, brainRoot: s
       await assertAncestor(path, repo.commit, head);
     } catch {
       commitKnown = false;
-      checks.push({ code: "COMMIT_UNKNOWN", severity: "error", message: `The recorded commit ${repo.commit.slice(0, 12)} isn't an ancestor of HEAD (rewritten history): run brain repo record ${repo.name} --reset` });
+      checks.push({ code: "COMMIT_UNKNOWN", severity: "error", message: repoHealthTexts().commit_unknown(repo.commit.slice(0, 12), repo.name) });
     }
   }
   if (head !== null && commitKnown) {
     const { files } = await repoChanges(path, repo.patterns, repo.commit, head);
     const waiting = files.filter((file) => file.path !== KIT_FILE && !matchesAny(repo.never_read, file.path)).length;
-    if (waiting > 0) checks.push({ code: "CHANGES_WAITING", severity: "info", message: `${waiting} file(s) changed since the last ingest` });
+    if (waiting > 0) checks.push({ code: "CHANGES_WAITING", severity: "info", message: repoHealthTexts().changes_waiting(waiting) });
   }
   const atHead = (await filesAtHead(path)).filter((file) => file !== KIT_FILE);
   for (const pattern of repo.patterns) {
-    if (!atHead.some((file) => globMatch(pattern, file))) checks.push({ code: "PATTERN_MATCHES_NOTHING", severity: "warning", message: `${pattern} matches no file at HEAD` });
+    if (!atHead.some((file) => globMatch(pattern, file))) checks.push({ code: "PATTERN_MATCHES_NOTHING", severity: "warning", message: repoHealthTexts().pattern_matches_nothing(pattern) });
   }
   for (const note of hub.notes) {
     if (note.type !== "source" || note.attributes.repo !== repo.name || typeof note.attributes.repo_path !== "string") continue;
-    if (matchesAny(repo.never_read, note.attributes.repo_path)) checks.push({ code: "NEVER_READ_INGESTED", severity: "warning", message: `${note.id} came from ${note.attributes.repo_path}, which never_read now excludes; nothing was removed`, path: note.attributes.repo_path });
+    if (matchesAny(repo.never_read, note.attributes.repo_path)) checks.push({ code: "NEVER_READ_INGESTED", severity: "warning", message: repoHealthTexts().never_read(note.id, note.attributes.repo_path), path: note.attributes.repo_path });
   }
 
   if (kit !== null) {
     for (const file of kit.methodology.files ?? []) {
-      if (await fileAtHead(path, file) === null) checks.push({ code: "METHODOLOGY_FILE_MISSING", severity: "warning", message: `${file} doesn't exist at HEAD`, path: file });
+      if (await fileAtHead(path, file) === null) checks.push({ code: "METHODOLOGY_FILE_MISSING", severity: "warning", message: repoHealthTexts().file_missing(file), path: file });
     }
     for (const file of kit.plan ?? []) {
-      if (await fileAtHead(path, file) === null) checks.push({ code: "PLAN_FILE_MISSING", severity: "warning", message: `${file} doesn't exist at HEAD`, path: file });
+      if (await fileAtHead(path, file) === null) checks.push({ code: "PLAN_FILE_MISSING", severity: "warning", message: repoHealthTexts().file_missing(file), path: file });
     }
     const source = kit.tasks?.source;
     let text: Buffer | null = null;
     if (source?.kind === "markdown") {
       text = await fileAtHead(path, source.path);
-      if (text === null) checks.push({ code: "TASK_SOURCE_MISSING", severity: "error", message: `The task source ${source.path} doesn't exist at HEAD`, path: source.path });
+      if (text === null) checks.push({ code: "TASK_SOURCE_MISSING", severity: "error", message: repoHealthTexts().task_source_missing(source.path), path: source.path });
     }
     if (kit.tasks?.mode === "tracked-in-repo" && source !== undefined) {
       const map = statusMap(kit);
       let items = null;
       if (source.kind === "markdown" && text !== null) items = parseMarkdownTasks(text.toString("utf8"), source, map);
       else if ((source.kind === "github" || source.kind === "gitlab") && options.issues !== undefined) items = parseIssues(checkIssueInput(options.issues, source.kind), source.kind, map);
-      for (const group of items === null ? [] : unmappedOf(items)) checks.push({ code: "STATUS_UNMAPPED", severity: "warning", message: `"${group.raw}" (${group.count}) maps to no status meaning: map it in ${KIT_FILE}` });
+      for (const group of items === null ? [] : unmappedOf(items)) checks.push({ code: "STATUS_UNMAPPED", severity: "warning", message: repoHealthTexts().status_unmapped(group.raw, group.count, KIT_FILE) });
     }
     const workflows = await checked<WorkflowSummary[]>(checks, () => listWorkflows(brainRoot));
     const open = workflows?.filter((workflow) => workflow.folder?.repo === repo.name && (workflow.state === "connected" || workflow.state === "paused"));
-    if (kit.tasks?.mode === "connected" && open?.length === 0) checks.push({ code: "CONNECTED_WITHOUT_WORKFLOW", severity: "warning", message: `${repo.name}'s tasks are connected, but no connected workflow names it: set one up or adopt the repo` });
+    if (kit.tasks?.mode === "connected" && open?.length === 0) checks.push({ code: "CONNECTED_WITHOUT_WORKFLOW", severity: "warning", message: repoHealthTexts().connected_without_workflow(repo.name) });
     const elsewhere = open?.find((workflow) => workflow.destination.factory === undefined);
-    if (kit.tasks?.mode !== "connected" && elsewhere !== undefined) checks.push({ code: "WORKFLOW_WITHOUT_CONNECTED", severity: "warning", message: `${elsewhere.id} runs in ${repo.name}, but the kit's mode isn't connected` });
+    if (kit.tasks?.mode !== "connected" && elsewhere !== undefined) checks.push({ code: "WORKFLOW_WITHOUT_CONNECTED", severity: "warning", message: repoHealthTexts().workflow_without_connected(elsewhere.id, repo.name) });
     const link = await readDotBrain(path);
-    if (link !== null && (link.area !== kit.placement.area || projectElsewhere(link.project, projectsOf(kit.placement)))) checks.push({ code: "BRAIN_LINK_STALE", severity: "info", message: `.brain in ${repo.name} places it elsewhere than the kit: run brain link again`, path: ".brain" });
+    if (link !== null && (link.area !== kit.placement.area || projectElsewhere(link.project, projectsOf(kit.placement)))) checks.push({ code: "BRAIN_LINK_STALE", severity: "info", message: repoHealthTexts().link_stale(repo.name), path: ".brain" });
     if (kit.tasks?.mode === "tracked-in-repo" && options.rollupAsOf !== undefined && !modulesOf(hub.config).factories) {
       const asOf = options.rollupAsOf;
       if (source?.kind === "markdown") {
         const touched = await lastTouched(path, source.path);
-        if (touched !== null && touched.getTime() > asOf.getTime()) checks.push({ code: "ROLLUP_STALE", severity: "warning", message: `${source.path} changed after the rollup: rebuild it with brain repo tasks ${repo.name}`, path: source.path });
-      } else if (options.now.getTime() - asOf.getTime() > 24 * 3600 * 1000) checks.push({ code: "ROLLUP_STALE", severity: "warning", message: `The rollup is more than 24 hours old: rebuild it with brain repo tasks ${repo.name}` });
+        if (touched !== null && touched.getTime() > asOf.getTime()) checks.push({ code: "ROLLUP_STALE", severity: "warning", message: repoHealthTexts().rollup_changed(source.path, repo.name), path: source.path });
+      } else if (options.now.getTime() - asOf.getTime() > 24 * 3600 * 1000) checks.push({ code: "ROLLUP_STALE", severity: "warning", message: repoHealthTexts().rollup_old(repo.name) });
     }
   }
   return checks;

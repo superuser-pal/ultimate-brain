@@ -8,19 +8,9 @@ import { atomicWriteFile } from "../lib/fs-safe.ts";
 import { readJsonInput } from "../lib/input.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { formatTimestamp } from "../lib/time.ts";
+import { inLanguage } from "../text/language.ts";
+import { ackTexts } from "../text/status.ts";
 import { tasksStatusNote } from "./status.ts";
-
-const NEVER_FIX: Array<[RegExp, string]> = [
-  [/^off-working-branch$/, 'it is about trust: say "fix my backup"'],
-  [/^suppressions-unreadable$/, "restricted text stays hidden until the records are fixed: brain lint names them"],
-  [/^skills-invalid$/, "the brain's skills need repair: run brain upgrade"],
-  [/^backup-push-failed$/, 'your latest work may be on this computer only: say "fix my backup"'],
-  [/^backup-unreadable$/, 'nobody can tell whether your work is backed up: say "fix my backup"'],
-  [/^migration-open$/, 'a Notion space left halfway speaks until the migration is continued or undone: say "continue Notion migration" and its number'],
-  [/^agent-sign-in$/, "scheduled runs can't sign in until it is fixed: in a terminal, run brain schedule token set, or codex login with Codex"],
-  [/^run-problem:/, "a failed run speaks until the next good run of the job"],
-  [/^run-missed:/, 'a missed run speaks until it runs, or until you say "skip it" (brain schedule dismiss)'],
-];
 
 export const ackCommand: Command = {
   name: "ack",
@@ -42,15 +32,17 @@ export const ackCommand: Command = {
         delete acknowledged[key];
         await write(root, config, acknowledged);
       }
-      return { data: { key, removed }, human: removed ? `${key} speaks again.\n` : `${key} wasn't acknowledged.\n` };
+      return { data: { key, removed }, human: removed ? ackTexts().speaks(key) : ackTexts().not_acknowledged(key) };
     }
 
     if (neverAcknowledged(key)) {
-      const fix = NEVER_FIX.find(([pattern]) => pattern.test(key))?.[1] ?? "it can't be silenced";
-      throw new BrainError("NOT_ACKNOWLEDGEABLE", `${key} can't be acknowledged: ${fix}`);
+      const said = ackTexts();
+      const fixes: Readonly<Record<string, string>> = said.never;
+      throw new BrainError("NOT_ACKNOWLEDGEABLE", said.refused(key, fixes[key.split(":")[0]!] ?? said.no_silence));
     }
     const snapshot = args.options["tasks-schema"] as string | undefined;
-    const tasksNote = snapshot === undefined ? null : tasksStatusNote(config, await readJsonInput(snapshot, "ack"), now);
+    const schema = snapshot === undefined ? undefined : await readJsonInput(snapshot, "ack");
+    const tasksNote = snapshot === undefined ? null : inLanguage("en", () => tasksStatusNote(config, schema, now));
     const { all } = await collectAttention({
       root, config, env: environment.env ?? process.env, home: environment.homeDirectory ?? homedir(), now, tasksStatusNote: tasksNote,
       ...(environment.secureStore === undefined ? {} : { store: environment.secureStore }),
@@ -63,7 +55,7 @@ export const ackCommand: Command = {
     const at = formatTimestamp(now);
     kept[key] = { fingerprint: warning.fingerprint, at };
     await write(root, config, kept);
-    return { data: { key, fingerprint: warning.fingerprint, at }, human: `Noted: ${key} stays quiet until something about it changes.\n` };
+    return { data: { key, fingerprint: warning.fingerprint, at }, human: ackTexts().noted(key) };
   },
 };
 

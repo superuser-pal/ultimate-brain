@@ -130,7 +130,8 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 1. CC-354, this plan.
 2. CC-688 alone. The author approved [docs/names-es.md](../docs/names-es.md) on 2026-12-24, its row 36 included.
 3. CC-689 to CC-695, the only Spanish rows that may run at once: no file of `src/`, `spec/`, `docs/` or `brain/` is in two of them.
-4. One at a time, each on the one before, since many of them share a file: CC-710, CC-696, CC-698, CC-704, CC-697, CC-699, CC-700, CC-703, CC-598, CC-711, CC-712, CC-705, CC-706, CC-701, CC-707, CC-708, CC-709 and CC-702. U-40 comes after CC-703 and CC-700.
+4. One at a time, each on the one before, since many of them share a file: CC-710, CC-696, CC-698, CC-704, CC-697, CC-699, CC-703, CC-700, CC-598, CC-711, CC-712, CC-705, CC-706, CC-701, CC-707, CC-708, CC-709 and CC-702. U-40 comes after CC-703 and CC-700.
+   **Grouped PRs ([0183](../decisions/0183-tasks-of-0-24-0-that-do-one-kind-of-work-share-a-pr.md)):** CC-689 to CC-693 share one, and so do CC-699 with CC-703, CC-711 with CC-712, CC-705 with CC-706, and CC-707 with CC-708 and CC-709.
 5. The repairs of 0.23.0's live test (#851). CC-717 and CC-718 stand alone and may run beside any row above, but CC-718 merges before CC-702, which also changes `eval/e2e/lib/guided-schedule.mjs`. CC-716 comes after CC-702: it changes files of CC-696, CC-697, CC-702 and CC-704. A program message it adds or changes is in both languages (0106 §5.4) and joins what the author reads.
 6. Last, once U-40's template is published and before the candidate: CC-714, with the author's read of the Spanish and the template's link.
 
@@ -147,7 +148,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 | U-40 | The Spanish Notion template, in four steps with the agent | the published Spanish template | after CC-703, CC-699, CC-700 and U-62's step 7 |
 | CC-411 | The release-management and language discussion (0116 §8) | this plan, a decision if it changes 0106 §5 or how releases are cut | when the author opens it |
 | CC-680 | The moved sections leave the rules block, or the trial ends | `templates/brain/`, `scripts/word-budget.mjs` | after `r-write-path` passes on a candidate in both agents, run by hand since it isn't on `core` (0180), and the author's yes |
-| CC-598 | A prepared approval is proven before it can apply a change (AR-04): it can't be | `src/lib/notion-read.ts`, `spec/cli/{sync-pull,sync}.md`, `brain/brain-sync/`, a test | after CC-703; CC-694 changes `notion-read.ts` and both specs before it |
+| CC-598 | A prepared approval is proven before it can apply a change (AR-04): it can't be | `src/lib/notion-read.ts`, `spec/cli/{sync-pull,sync}.md`, `brain/brain-sync/`, a test | after CC-700; CC-694 changes `notion-read.ts` and both specs before it |
 | CC-688 | The language contract: two settings, one catalog and the words read in both languages | new `spec/language.md`; `spec/skills-delivery.md` §8.1 and §8.3, `docs/setup.md`, `docs/releasing.md` and `tests/rollback-before-0-22-0.test.ts` (going back), `spec/cli/config.md`, `spec/schema.md`, `spec/schemas/brain.schema.json`; new `src/text/{language,words,dates,setup}.ts`; `src/lib/{command,setup,style}.ts`, `src/commands/config.ts`; new `scripts/language-check.mjs`, `scripts/words-list.mjs`, `package.json`; `brain/brain-query/SKILL.md` and its new `references/words-es.md`; tests | after CC-354, alone; `docs/names-es.md` is approved (2026-12-24) |
 | CC-689 | Status and warnings in Spanish | `src/lib/{attention,backup,branch,brief-failure,version-check,inputs-counts,scan-warnings,orphans,tracked-tasks,save-first,repo-health,notion-settle,notion-tasks,skills-competing,report-freshness,unreadable}.ts`, `src/commands/{status,status-line,ack}.ts`; `src/text/status.ts`; `spec/cli/{status,status-line,ack}.md`; `tests/text-status.test.ts` | after CC-688; beside CC-690 to CC-695 |
 | CC-690 | Upgrade, your own skills, recovery and the first run in Spanish | `src/commands/{upgrade,skills,migration,extract,init,link,repo}.ts`, `src/lib/{upgrade-needs,upgrade-git,upgrade-projects,own-skills,own-skills-write,skills-pin,skill-edits,notion-migrations,migration-record,journal,restoration,brain-path,brain,wrong-brain,agent-settings,fs-safe,tree-files}.ts`; `src/text/upgrade.ts`; `spec/cli/{upgrade,skills,pinned-skills,migration,recover,init,link,repo}.md`; `tests/text-upgrade.test.ts` | after CC-688; beside CC-689 and CC-691 to CC-695 |
@@ -160,10 +161,10 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 | CC-697 | Scheduled runs in Spanish | `src/commands/{schedule,run-due,run-reply}.ts`, `src/lib/{run-changes,schedule-test,job-table,schedule-status,run-retry,inputs-log}.ts`; `src/text/schedule.ts`; `spec/cli/{schedule,run-due}.md`; `tests/text-schedule.test.ts` | after CC-704 |
 | CC-698 | Setup and connecting Notion in Spanish | `brain/brain-setup/` with a new `references/es.md`, `brain/brain-connect-notion/`, `spec/setup.md`; tests | after CC-696 |
 | CC-699 | Notion Brain Assistant in Spanish | new `notion/es/brain-assistant.md`, `notion/brain-assistant.md` (a pointer), `notion/prompts/09-assistant-and-guide.md`, `scripts/skills-pages-check.mjs`; tests | after CC-697; it needs CC-694 and CC-695 |
-| CC-700 | How it works and the Everyday Guide in Spanish | `brain/brain-howto/` (Spanish `guide.md` and `everyday-guide.md`, and the choice of file), `docs/guide.md`; tests | after CC-699, whose line it quotes |
+| CC-700 | How it works and the Everyday Guide in Spanish | `brain/brain-howto/` (Spanish `guide.md` and `everyday-guide.md`, and the choice of file), `docs/guide.md`; tests | after CC-699, whose line it quotes, and CC-703 |
 | CC-701 | The Claude Desktop extension in Spanish | `src/mcp/tools.ts`, `src/text/desktop.ts`, `scripts/build-extension.mjs`, `scripts/test-extension.mjs`, `spec/cli/mcp.md`; tests | after CC-706 |
 | CC-702 | Español closed: the whole product read in Spanish, and the check on the candidate | `brain/{brain-weekly-review,brain-catch-up,ultimate-assistant,brain-sync}/` where a word that is read is named; `spec/assistant.md` §13; `brain/brain-query/` for one example; `eval/e2e/core.json`, `eval/e2e/lib/core.mjs`, `eval/e2e/README.md` and three new files in `eval/e2e/lib/scenarios/`, `0150-r-scheduled-catch-up.mjs`, `eval/e2e/lib/{scheduled,scheduled-claude}.mjs`; `tests/e2e-core.test.mjs`; `docs/releasing.md`, `.claude/agents/pr-reviewer.md`, `.github/pull_request_template.md`; `notion/TEMPLATE.md` (where the link goes); `docs/names-es.md` (deleted); tests | after CC-709, so after every row that writes Spanish, CC-598, CC-674 and CC-718; only CC-716 and CC-714 come later |
-| CC-703 | The Spanish template's list: what the agent changes and what you do by hand | new `notion/es/template.md`; `notion/TEMPLATE.md`; a test | after CC-700; U-40 waits for it |
+| CC-703 | The Spanish template's list: what the agent changes and what you do by hand | new `notion/es/template.md`; `notion/TEMPLATE.md`; a test | after CC-699; U-40 waits for it |
 | CC-704 | In a space others can edit, a ticked change to a fact waits for your session | `src/commands/cleanup.ts`, `src/text/shared-space.ts`; `spec/weekly-review.md`, `spec/cli/cleanup.md`, `spec/schema.md`, `spec/schemas/brain.schema.json`, `spec/skills-delivery.md` §8.1, `docs/setup.md`, `docs/releasing.md` and `tests/rollback-before-0-22-0.test.ts` (going back), `spec/setup.md`; `brain/brain-catch-up/references/{weekly-ticks,unattended}.md`, `brain/brain-connect-notion/SKILL.md`; tests | after CC-698; it shares files with CC-692, CC-696 and CC-698 |
 | CC-705 | A memory is ranked by its own areas (#554) | `src/lib/query.ts`, `src/lib/recall.ts`, `tests/recall.test.ts` | after CC-712 |
 | CC-706 | A question in Spanish finds your notes | `spec/retrieval.md`, `spec/cli/query.md`, `spec/cli/mcp.md`; new `eval/retrieval-0.24-es/`; new `src/lib/spanish.ts`; `src/lib/{query,answers}.ts`; `tests/query-search.test.ts`, new `tests/{spanish,spanish-retrieval}.test.*` | after CC-705 |
@@ -322,31 +323,31 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - **Going back:** both keys join skills-delivery §8.1's table and recovery, and the lists of the two guides that repeat them (`docs/setup.md`, `docs/releasing.md`). Since #848 (CC-687), `tests/rollback-before-0-22-0.test.ts` fails on a key of `brain.json` that these three don't name. §8.3 keeps only what is special to them: a Spanish space can't go back below 0.24.0.
 **Acceptance:** the spec commit comes first; each rule of 0181 §6 to §8 is in one contract place (a table in the PR); a missing key, an extra key and a wrong placeholder each fail `tsc`; a brain with no key keeps `AGENTS.md` byte for byte after set and unset; changing the setting changes the next command's texts and the agent's line with no other step; `notion.language` is refused once databases are connected; 0.23.0's published schema accepts a brain after §8.1's steps; every word of `words.ts` is read with the setting in the other language, all four pairs; `brain-query`'s `SKILL.md` grows by one link; macOS and Windows behave alike.
 
-### CC-689 · Status and warnings in Spanish · `todo`
+### CC-689 · Status and warnings in Spanish · `done` (#862)
 **Release:** 0.24.0
 **Changelog:** What the brain warns you about, and its status line, are in Spanish when you choose it.
 **Output:** the 244 texts (1,875 words) of these files move into their catalog, with their Spanish. A silenced warning's fingerprint is made from the English message whatever the setting. "Notion unreachable" and "Notion login" stay English where they are written to the log, which CC-697 reads.
 **Acceptance:** with no language set, every existing test passes and no expected text changes; the English-unchanged check finds each moved text byte for byte; the files are listed in the task's hardcoded-text test, which passes; a text with a length limit fits it in Spanish; no Spanish outside `src/text/`; a warning silenced in English stays silent in Spanish, and today's fingerprints still match; the status line stays within 60 characters.
 
-### CC-690 · Upgrade, your own skills, recovery and the first run in Spanish · `todo`
+### CC-690 · Upgrade, your own skills, recovery and the first run in Spanish · `done` (#862)
 **Release:** 0.24.0
 **Changelog:** Upgrading, recovering and connecting a repository speak Spanish when you choose it.
 **Output:** the 271 texts (2,399 words) of these files. An error before the brain is opened can't know the setting, so it stays English.
 **Acceptance:** with no language set, every existing test passes and no expected text changes; the English-unchanged check finds each moved text byte for byte; the files are listed in the task's hardcoded-text test, which passes; a text with a length limit fits it in Spanish; no Spanish outside `src/text/`; `brain upgrade` adds no language key; a problem report is the same in both languages.
 
-### CC-691 · Secrets, switches, context packs and sources in Spanish · `todo`
+### CC-691 · Secrets, switches, context packs and sources in Spanish · `done` (#862)
 **Release:** 0.24.0
 **Changelog:** Connecting sources, saving a secret and making a context pack speak Spanish when you choose it.
 **Output:** the 186 texts (1,969 words) of these files.
 **Acceptance:** with no language set, every existing test passes and no expected text changes; the English-unchanged check finds each moved text byte for byte; the files are listed in the task's hardcoded-text test, which passes; a text with a length limit fits it in Spanish; no Spanish outside `src/text/`; the secret scan's commit hook runs under both languages, and an English brain's hook file keeps its bytes.
 
-### CC-692 · Findings, clean-up and decisions in Spanish · `todo`
+### CC-692 · Findings, clean-up and decisions in Spanish · `done` (#862)
 **Release:** 0.24.0
 **Changelog:** What the brain finds, cleans up and asks you to decide is in Spanish when you choose it.
 **Output:** the 251 texts (1,358 words) of these files. Clean-up titles are saved in Git and read again ("Merge X" becomes "Merged X"), so both languages' verbs are read for good. The headings of a note stay English.
 **Acceptance:** with no language set, every existing test passes and no expected text changes; the English-unchanged check finds each moved text byte for byte; the files are listed in the task's hardcoded-text test, which passes; a text with a length limit fits it in Spanish; no Spanish outside `src/text/`; a clean-up title saved in either language is shown as done in both.
 
-### CC-693 · Reports, briefs and other files the brain writes in Spanish · `todo`
+### CC-693 · Reports, briefs and other files the brain writes in Spanish · `done` (#862)
 **Release:** 0.24.0
 **Changelog:** Reports and briefs are written in Spanish when you choose it.
 **Output:** the 97 texts (387 words) of these files. A report's headings are one full set, English or Spanish, never a mix. Saved reports are not rewritten; generated briefs change at their next rebuild.

@@ -120,3 +120,5 @@ Each written note logs `note-new <id> "<title>"`.
 Skipped item: `{ "input_index": 0, "reason": "DUPLICATE_SOURCE", "existing": "src-7w3c9k5m" }` (or `ALREADY_KEPT` with a `ref-` id, or `WITHHELD_MATCH` with a `per-` or `org-` id and, when its title is withheld, `cite`).
 
 Errors: `INPUT_UNREADABLE`, `INPUT_INVALID` (incl. refused type, forbidden key, missing reference, lint error in a new file, a bad `distinct_from`, an empty capture), `ID_IN_USE`, `SUPPRESSIONS_UNREADABLE` (exit 5; a batch with a `person` or `org` item), `SWITCH_OFF` (a source with `pulled_by`, 0.20.0).
+
+**In a Spanish brain** (0.24.0, [language.md](../language.md)) `MODULE_OFF` is Spanish, and nothing else changes: a problem with its pointer is for the agent and stays English, and the headings of a note's `body` are written as given.
