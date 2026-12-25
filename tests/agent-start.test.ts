@@ -7,30 +7,32 @@ import { keychainArgs, noStore, tokenItem, windowsScripts } from "../src/lib/sec
 const result = (answer: Partial<AgentResult>): AgentResult => ({ code: 0, stdout: "", stderr: "", timedOut: false, signIn: false, ...answer });
 
 test("readOutcome reads timeout, sign-in, the exit code, Not run, Run outcome, then no outcome, from the last line that is one", () => {
-  assert.deepEqual(readOutcome(result({ timedOut: true, signIn: true, stdout: "Run outcome: complete. Done." })), { outcome: "failed", reason: "timeout" });
-  assert.deepEqual(readOutcome(result({ signIn: true, stdout: "Run outcome: complete. Done." })), { outcome: "failed", reason: "sign-in" });
-  assert.deepEqual(readOutcome(result({ stdout: "work\nNot run: skill-missing.\n\n" })), { outcome: "not-run", reason: "skill-missing" });
-  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: waiting. Two rows need you." })), { outcome: "waiting", says: "Two rows need you." });
-  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: nothing. Nothing new." })), { outcome: "complete", nothing: true, says: "Nothing new." });
-  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: complete. Done.\n\nThe week's row is in Notion.\n", code: 0 })), { outcome: "complete", nothing: false, says: "Done." });
-  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: complete. First.\nmore\nRun outcome: waiting. Two rows need you.\nBye." })), { outcome: "waiting", says: "Two rows need you." }, "the last of two counts");
+  assert.deepEqual(readOutcome(result({ timedOut: true, signIn: true, stdout: "Run outcome: complete. Done." }), "catch-up"), { outcome: "failed", reason: "timeout" });
+  assert.deepEqual(readOutcome(result({ signIn: true, stdout: "Run outcome: complete. Done." }), "catch-up"), { outcome: "failed", reason: "sign-in" });
+  assert.deepEqual(readOutcome(result({ stdout: "work\nNot run: skill-missing.\n\n" }), "catch-up"), { outcome: "not-run", reason: "skill-missing" });
+  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: waiting. Two rows need you." }), "catch-up"), { outcome: "waiting", says: "Two rows need you." });
+  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: nothing. Nothing new." }), "catch-up"), { outcome: "complete", nothing: true, says: "Nothing new." });
+  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: complete. Done.\n\nThe week's row is in Notion.\n", code: 0 }), "catch-up"), { outcome: "complete", nothing: false, says: "Done." });
+  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: complete. First.\nmore\nRun outcome: waiting. Two rows need you.\nBye." }), "catch-up"), { outcome: "waiting", says: "Two rows need you." }, "the last of two counts");
   for (const text of ["", "All done.", "I end with Run outcome: complete. as asked.", "The line `Run outcome: complete.` comes next.", "Run outcome: complete"]) {
-    assert.deepEqual(readOutcome(result({ stdout: text })), { outcome: "failed", reason: "no-outcome" }, text);
+    assert.deepEqual(readOutcome(result({ stdout: text }), "catch-up"), { outcome: "failed", reason: "no-outcome" }, text);
   }
-  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: complete. Done.\nthen more", code: 2 })), { outcome: "failed", reason: "exit", exit: 2 });
+  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: complete. Done.\nthen more", code: 2 }), "catch-up"), { outcome: "failed", reason: "exit", exit: 2 });
   for (const line of ["Run outcome: complete. Done.", "Run outcome: nothing. Nothing new.", "Run outcome: waiting. Which one?", "Not run: off-working-branch. Elsewhere."]) {
-    assert.deepEqual(readOutcome(result({ stdout: line, code: 1 })), { outcome: "failed", reason: "exit", exit: 1 }, line);
-    assert.deepEqual(readOutcome(result({ stdout: line, code: null })), { outcome: "failed", reason: "exit", exit: -1 }, line);
+    assert.deepEqual(readOutcome(result({ stdout: line, code: 1 }), "catch-up"), { outcome: "failed", reason: "exit", exit: 1 }, line);
+    assert.deepEqual(readOutcome(result({ stdout: line, code: null }), "catch-up"), { outcome: "failed", reason: "exit", exit: -1 }, line);
   }
-  assert.deepEqual(readOutcome(result({ code: null })), { outcome: "failed", reason: "exit", exit: -1 });
-  const long = readOutcome(result({ stdout: `Run outcome: complete. ${"word ".repeat(80)}` }));
+  assert.deepEqual(readOutcome(result({ code: null }), "catch-up"), { outcome: "failed", reason: "exit", exit: -1 });
+  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: incomplete. The report; not published: no plan." }), "weekly-review"), { outcome: "failed", reason: "not-published", says: "The report; not published: no plan." });
+  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: incomplete. Half." }), "catch-up"), { outcome: "failed", reason: "no-outcome" }, "only the weekly review has that word");
+  const long = readOutcome(result({ stdout: `Run outcome: complete. ${"word ".repeat(80)}` }), "catch-up");
   assert.ok(long.says!.length <= 200 && long.says!.endsWith("…"));
 });
 
 test("a run its spending limit stopped is read from Claude Code's own line, never from a sentence that names it (CC-716)", () => {
-  assert.deepEqual(readOutcome(result({ stdout: "Error: Exceeded USD budget (6)\n", code: 1 })), { outcome: "failed", reason: "spending-limit" });
-  assert.deepEqual(readOutcome(result({ stdout: "It said Error: Exceeded USD budget (6)", code: 1 })), { outcome: "failed", reason: "exit", exit: 1 });
-  assert.deepEqual(readOutcome(result({ stdout: "Error: Exceeded USD budget (6)\nRun outcome: complete. Done.", code: 0 })), { outcome: "complete", nothing: false, says: "Done." });
+  assert.deepEqual(readOutcome(result({ stdout: "Error: Exceeded USD budget (6)\n", code: 1 }), "catch-up"), { outcome: "failed", reason: "spending-limit" });
+  assert.deepEqual(readOutcome(result({ stdout: "It said Error: Exceeded USD budget (6)", code: 1 }), "catch-up"), { outcome: "failed", reason: "exit", exit: 1 });
+  assert.deepEqual(readOutcome(result({ stdout: "Error: Exceeded USD budget (6)\nRun outcome: complete. Done.", code: 0 }), "catch-up"), { outcome: "complete", nothing: false, says: "Done." });
 });
 
 test("startAgent reads each agent's sign-in failure from its own words", async () => {

@@ -5,7 +5,7 @@ import type { Command, InputSource } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { isRecord } from "../lib/input.ts";
 import { REPLY_COMMAND } from "../lib/run-folder.ts";
-import { recordCall, shortReply, type NotionToolCall } from "../lib/saved-calls.ts";
+import { programAsked, recordCall, shortReply, type NotionToolCall } from "../lib/saved-calls.ts";
 
 export const REPLY_LIMIT_BYTES = 64 * 1024 * 1024;
 const READ_MS = 60_000;
@@ -115,8 +115,8 @@ async function saveNew(folder: string, tool: string, text: string): Promise<stri
   throw notSaved(`no free name in ${folder}`);
 }
 
-function weeklyReply(tool: string, text: string, path: string): Record<string, unknown> {
-  const short = shortReply(tool, text, path);
+function weeklyReply(tool: string, text: string, path: string, asked: boolean): Record<string, unknown> {
+  const short = shortReply(tool, text, path, asked);
   return {
     hookEventName: "PostToolUse",
     additionalContext: `The product saved this reply whole as ${path}. brain weekly snapshot and brain sync pull read it there by themselves: don't copy it, and don't write it with the file tools.`,
@@ -171,7 +171,8 @@ export const runReplyCommand: Command = {
       throw notSaved("it was too large for your agent", noted ? RUN_AGAIN : call.tool.includes("query") ? ASK_FOR_LESS : SAVE_OR_STOP);
     }
     const path = await saveNew(folder, call.tool, text);
-    if (run !== undefined && await recordCall(folder, call, run, { path, bytes: Buffer.byteLength(text, "utf8") })) return { data: { path }, human: `${JSON.stringify({ hookSpecificOutput: weeklyReply(call.tool, text, path) })}\n` };
+    const asked = run !== undefined && await programAsked(folder, call, run);
+    if (run !== undefined && await recordCall(folder, call, run, { path, bytes: Buffer.byteLength(text, "utf8") })) return { data: { path }, human: `${JSON.stringify({ hookSpecificOutput: weeklyReply(call.tool, text, path, asked) })}\n` };
     const notion = dirname(folder);
     const additionalContext = `The product saved this reply as ${path}. ${weekly ? "Only a reply of a brain-sync pull is copied," : "Copy it"} to its name in ${notion} with brain run-due reply --name <name> ${path}; don't write it with the file tools.`;
     return { data: { path }, human: `${JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext } })}\n` };

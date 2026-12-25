@@ -23,15 +23,28 @@ export const callsOf = (replies: string): string => join(dirname(replies), "call
 const refused = (body: Record<string, unknown>): boolean => body.object === "error" || body.object === undefined;
 const notFound = (body: Record<string, unknown>): boolean => body.object === "error" && body.code === "object_not_found";
 
-export function shortReply(tool: string, text: string, path: string): string | null {
-  if (!SHORTENED.test(tool)) return null;
+export function shortReply(tool: string, text: string, path: string, asked: boolean): string | null {
+  if (!asked && !SHORTENED.test(tool)) return null;
   const body = objectIn(text);
   if (body === null || refused(body)) return null;
-  if (Array.isArray(body.results) && body.results.length <= SHOWN_WHOLE_ROWS && body.has_more !== true) return null;
+  if (!asked && Array.isArray(body.results) && body.results.length <= SHOWN_WHOLE_ROWS && body.has_more !== true) return null;
   const facts = body.object === "list" && Array.isArray(body.results)
     ? { rows: body.results.length, has_more: body.has_more === true, next_cursor: body.next_cursor ?? null }
     : { id: body.id, ...(Array.isArray(body.data_sources) ? { data_sources: body.data_sources.filter(isRecord).map((source) => source.id) } : {}) };
-  return JSON.stringify({ object: body.object, ...facts, saved_whole_in: path });
+  const short = JSON.stringify({ object: body.object, ...facts, saved_whole_in: path });
+  return asked && short.length >= text.length ? null : short;
+}
+
+export async function programAsked(replies: string, call: NotionToolCall, run: string): Promise<boolean> {
+  const folder = callsOf(replies);
+  const key = keyOf(call);
+  const asked = objectIn(await readFile(join(folder, ASKED), "utf8").catch(() => "")) ?? {};
+  if (!Object.keys(asked).some((name) => name.slice(0, name.lastIndexOf(" ")) === key)) return false;
+  for (const name of (await readdir(folder).catch(() => [])).filter((entry) => entry !== ASKED && entry.endsWith(".json"))) {
+    const record = objectIn(await readFile(join(folder, name), "utf8").catch(() => "")) as CallRecord | null;
+    if (record?.run === run && !record.too_large && typeof record.tool === "string" && isRecord(record.input) && keyOf({ tool: record.tool, input: record.input }) === key) return false;
+  }
+  return true;
 }
 
 export async function recordCall(replies: string, call: NotionToolCall, run: string, saved: { path: string; bytes: number } | null): Promise<boolean> {

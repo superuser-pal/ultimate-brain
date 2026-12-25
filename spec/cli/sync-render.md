@@ -10,7 +10,11 @@ brain sync render --pending <render.json> [--plan <plan.json> [--skip-conflicted
 brain sync render --unpublish-drafts --plan <plan.json>
 ```
 
-Builds Notion payloads; writes nothing. From 0.22.0, with the brain's Notion token, `sync publish` writes a publication render's properties and records them (§5.14.16); the agent writes the rest as below.
+Every form takes `--output <file>` (below).
+
+Builds Notion payloads; writes nothing in the brain or in Notion. From 0.22.0, with the brain's Notion token, `sync publish` writes a publication render's properties and records them (§5.14.16); the agent writes the rest as below.
+
+**`--output <file>`** (0.24.0, CC-716) saves the whole `data` there, as `--pending` here and `sync publish --render` take it, with the rules of `sync plan --output` ([sync-plan.md](sync-plan.md)): an absolute path outside the brain, a new file, readable by this user only. `data` is then `{ "output", "counts", "errors", "skipped" }` (no `errors` or `skipped` with `--unpublish-drafts`). A scheduled run has no other sure way to hand a render on: its list holds no JSON filter, and `sync publish` and `--pending` refuse the whole reply that a redirect saves.
 
 **Which pull a publication needs (0.20.0, [0142](../../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.3).** A render whose payloads will be written to Notion needs the run's pull: `--plan` with a plan made from the pull record's snapshot (§5.14), whose `read_from` is **at most 3 hours** before now and not after it (the **pull limit**, one constant). The plan need not be applied, but when a plan of that snapshot was started, the one given is the last started, and its apply reached its end (`finished`; a `failed` item doesn't stop a publication). One pull serves every publication made within the limit, in any flow and for any number of notes. This holds wherever a contract or a skill names `sync render` for a publication, also where it shows no `--plan`.
 

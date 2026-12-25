@@ -47,6 +47,9 @@ export const attentionTexts = texts({
     const again = job === "weekly-review" ? `; say "${PHRASES.change_weekly_limit(more).en}" for more, or "${PHRASES.weekly_review.en}" to do it now` : '; say "catch up" to go on now';
     return `reached the spending limit you set and stopped${reached === undefined ? "" : ` ${done[reached] ?? ""}`}${again}`;
   },
+  not_published: (reached: string | undefined) => reached === "report"
+    ? `wrote this week's report in your brain, but the week's row isn't in Notion; the next catch-up publishes it, or say "${PHRASES.catch_up.en}" to do it now`
+    : `ended without this week's ${reached === "nothing" ? "report" : "row in Notion"}; say "${PHRASES.weekly_review.en}" to do it now`,
   agent_not_found: (agent: string) => `didn't find ${agent}: say "schedule my brain"`,
   skill_not_allowed: (skill: string, named: string) => `didn't run: your version of ${skill} isn't allowed in scheduled runs yet; say "let my ${named} run on schedule"`,
   skill_duplicate: (skill: string) => `didn't run: two skills are named ${skill}; say "check my skills"`,
@@ -137,6 +140,9 @@ export const attentionTexts = texts({
     const otraVez = job === "weekly-review" ? `; di «${PHRASES.change_weekly_limit(more).es}» para darle más, o «${PHRASES.weekly_review.es}» para hacerla ahora` : `; di «${PHRASES.catch_up.es}» para seguir ahora`;
     return `llegó al límite de gasto que pusiste y se detuvo${reached === undefined ? "" : ` ${hecho[reached] ?? ""}`}${otraVez}`;
   },
+  not_published: (reached) => reached === "report"
+    ? `escribió el reporte de esta semana en tu cerebro, pero la fila de la semana no está en Notion; se publica la próxima vez que Ponte al día se ejecute, o di «${PHRASES.catch_up.es}» para hacerlo ahora`
+    : `terminó sin ${reached === "nothing" ? "el reporte de esta semana" : "la fila de esta semana en Notion"}; di «${PHRASES.weekly_review.es}» para hacerla ahora`,
   agent_not_found: (agent) => `no encontró ${agent}: di «${PHRASES.schedule_my_brain.es}»`,
   skill_not_allowed: (skill, named) => `no se ejecutó: tu versión de ${skill} aún no tiene permiso en las ejecuciones programadas; di «${PHRASES.let_skill_run(named).es}»`,
   skill_duplicate: (skill) => `no se ejecutó: hay dos habilidades que se llaman ${skill}; di «${PHRASES.check_my_skills.es}»`,

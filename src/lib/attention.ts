@@ -91,12 +91,15 @@ function problemWords(job: Job, input: AttentionInput): { words: string; when: s
     if (reason === "wrote-outside") words = said.wrote_outside((last.paths ?? []).join(", "));
     if (reason === "incomplete") words = leftOutWords(last.open ?? 0, last.places ?? ["all"]);
     if (reason === "spending-limit") words = said.spending_limit(job, last.reached, String(Math.ceil((weeklySettings(input.config).max_usd * 4) / 3)));
+    if (reason === "not-published") words = said.not_published(last.reached);
     if (reason === "agent-not-found") words = said.agent_not_found(agent);
     if (reason === "skill-not-allowed") words = said.skill_not_allowed(last.skill ?? said.its_skill, last.skill ?? said.skill);
     if (reason === "skill-duplicate") words = said.skill_duplicate(last.skill ?? said.alike);
     if (reason === "not-saved") words = said.changes_not_saved(notSaved[last.why ?? "commit"] ?? said.git_busy(String(last.why)), (last.paths ?? []).join(", "));
     if (reason === "review-needed") words = said.review_needed((last.paths ?? []).join(", "));
     if (words === undefined) words = last.outcome === "not-run" ? said.did_not_run : said.problems.exit;
+    const line = facts.lineFailures[job];
+    if (reason === "not-published" && line !== null && line.failed > 0) words = said.and_also(words, said.had_failures(line.failed, saidFailures(line.failures)));
     return { words: checked === null ? words : said.and_also(words, checked), when: last.slot };
   }
   if (last !== null && checked !== null) return { words: checked, when: last.slot };

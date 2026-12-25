@@ -6,7 +6,8 @@ import { savingEnvironment } from "./saved-calls.ts";
 import type { Agent, Job } from "./schedule.ts";
 
 const NOT_RUN = /^Not run: ([a-z0-9][a-z0-9-]*)\.(?:\s|$)/;
-const RUN_OUTCOME = /^Run outcome: (complete|nothing|waiting)\.\s*(.*)$/;
+const RUN_OUTCOME = /^Run outcome: (complete|nothing|waiting|incomplete)\.\s*(.*)$/;
+const ONLY_WEEKLY = /^Run outcome: incomplete\./;
 const SPENDING_LIMIT = /^Error: Exceeded USD budget\b/m;
 export const AGENT_LIMIT_MS = 2 * 3_600_000;
 const TAIL = 256 * 1024;
@@ -109,17 +110,18 @@ export interface ReadOutcome {
   says?: string;
 }
 
-export function readOutcome(result: AgentResult): ReadOutcome {
+export function readOutcome(result: AgentResult, job: Job): ReadOutcome {
   if (result.timedOut) return { outcome: "failed", reason: "timeout" };
   if (result.signIn) return { outcome: "failed", reason: "sign-in" };
   if (result.code !== 0 && SPENDING_LIMIT.test(result.stdout)) return { outcome: "failed", reason: "spending-limit" };
   if (result.code !== 0) return { outcome: "failed", reason: "exit", exit: result.code ?? -1 };
-  const last = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => NOT_RUN.test(line) || RUN_OUTCOME.test(line)).at(-1) ?? "";
+  const last = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => NOT_RUN.test(line) || (RUN_OUTCOME.test(line) && (job === "weekly-review" || !ONLY_WEEKLY.test(line)))).at(-1) ?? "";
   const notRun = NOT_RUN.exec(last);
   if (notRun !== null) return { outcome: "not-run", reason: notRun[1]! };
   const outcome = RUN_OUTCOME.exec(last);
   if (outcome !== null) {
     const says = cutSays(outcome[2]!);
+    if (outcome[1] === "incomplete") return { outcome: "failed", reason: "not-published", says };
     if (outcome[1] === "waiting") return { outcome: "waiting", says };
     return { outcome: "complete", nothing: outcome[1] === "nothing", says };
   }

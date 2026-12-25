@@ -8,8 +8,10 @@ import { taskPage, projectPage, areaPage, area, note, project, world } from "./a
 import {
   agentCalls, box, cli, date, options, page, paragraph, relation, scheduledRun, schema, select, sourceOf, status, TASK_STATUS, text, title, untilWhole, type Call, type Fake,
 } from "./saved-replies-world.ts";
-import { bodies, configure, homeOf, plan } from "./weekly-world.ts";
+import { refusedInRun } from "./run-permissions.ts";
+import { bodies, configure, homeOf, plan, runWeek } from "./weekly-world.ts";
 import { weeklySnapshotPath } from "../src/lib/weekly-state.ts";
+import { weeklyReached } from "../src/lib/weekly-reached.ts";
 import { NOTION_PACE, Reader } from "../src/lib/notion-read.ts";
 import { databaseNames, taskOption } from "../src/lib/space-names.ts";
 import { readWeekly } from "../src/lib/weekly-snapshot.ts";
@@ -273,4 +275,98 @@ test("the pull of a weekly run is made from its saved replies too, whole or not 
   const target = join(gone.files, "pull", "snapshot.json");
   const stopped = await untilWhole(fake, gone, root, ["sync", "pull", "--output", target], new Date().toISOString().replace(/\.\d{3}Z$/, "Z"));
   assert.deepEqual([stopped.json.error.code, stopped.json.error.details.database, existsSync(target)], ["NOTION_READ_INCOMPLETE", "areas", false]);
+});
+
+const nowStamp = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+
+test("a scheduled run publishes the week from the plan the program saved: no redirect, no retyping, and only then is the week published (CC-716)", async (context) => {
+  const root = await brainWith(context, (config) => { config.notion.databases.people = ""; config.notion.tasks.properties.document_asked = ""; config.settings = { ...config.settings, publish: "auto" }; });
+  await bodies(root, {});
+  const run = await scheduledRun(context);
+  const fake = space(130);
+  const started = nowStamp();
+  const inRun = async (...args: string[]) => {
+    const command = ["brain", ...args.map((arg) => (/\s/.test(arg) ? `"${arg}"` : arg)), "--brain", ".", "--json"].join(" ");
+    assert.equal(refusedInRun(command, run.files), false, command);
+    return cli(args, run.env, root);
+  };
+  assert.equal((await untilWhole(fake, run, root, SNAPSHOT, started)).code, 0);
+  assert.equal(await weeklyReached(root, started), "nothing");
+  const week = await runWeek(root, await made(root), nowStamp(), { publish: true });
+  assert.equal(week.record!.code, 0, week.record!.stdout + week.record!.stderr);
+  assert.equal(await weeklyReached(root, started), "report");
+  const report = week.record!.json.data.id;
+
+  const snapshot = join(run.files, "pull", "snapshot.json");
+  const planFile = join(run.files, "pull", "plan.json");
+  assert.equal((await untilWhole(fake, run, root, ["sync", "pull", "--output", snapshot], nowStamp())).code, 0);
+  const planned = await inRun("sync", "plan", "--input", snapshot, "--output", planFile);
+  assert.equal(planned.code, 0, planned.stdout);
+  assert.ok(planned.stdout.length < 1500, `the plan isn't shown: ${planned.stdout.length} characters`);
+  const rendered = await inRun("sync", "render", "--ids", report, "--plan", planFile);
+  assert.equal(rendered.code, 0, rendered.stdout);
+  const [item] = rendered.json.data.items;
+  assert.deepEqual([item.id, item.action, item.database], [report, "create", "inbox"]);
+  assert.equal(await weeklyReached(root, started), "report", "a render writes nothing");
+  const renderFile = join(run.files, "pull", "render-1.json");
+  const kept = await inRun("sync", "render", "--ids", report, "--plan", planFile, "--output", renderFile);
+  assert.deepEqual(kept.json.data, { output: renderFile, counts: { items: 1, errors: 0, skipped: 0 }, errors: [], skipped: [] });
+  assert.deepEqual(JSON.parse(await readFile(renderFile, "utf8")).items, rendered.json.data.items);
+  assert.equal((await inRun("sync", "render", "--pending", renderFile)).code, 0, "the next command takes the file as it is");
+  const records = join(run.files, "records.json");
+  await writeFile(records, JSON.stringify({ records: [{ id: report, notion: row(40), synced_at: nowStamp(), published: item.published }] }));
+  const recorded = await inRun("sync", "record", "--input", records);
+  assert.equal(recorded.code, 0, recorded.stdout);
+  assert.equal(await weeklyReached(root, started), "published");
+});
+
+test("a scheduled run's refusals are Claude Code's own, recorded by eval/e2e/refusals.mjs (CC-716)", async () => {
+  const { commands } = JSON.parse(await readFile(join(import.meta.dirname, "fixtures", "run-refusals.json"), "utf8")) as { commands: Array<{ command: string; refused: boolean }> };
+  for (const { command, refused } of commands) assert.equal(refusedInRun(command.replace(/<(\w+)>/g, "/run/$1"), "/run/files"), refused, command);
+  assert.ok(commands.some(({ command, refused }) => refused && /sync plan .*; echo \$\?$/.test(command)), "the call the measured run of 2026-12-25 gave up on");
+});
+
+test("sync plan --output saves the same plan it prints, outside the brain, in a new file only (CC-716)", async (context) => {
+  const root = await brainWith(context, (config) => { config.notion.databases.people = ""; config.notion.tasks.properties.document_asked = ""; });
+  await bodies(root, {});
+  const run = await scheduledRun(context);
+  const snapshot = join(run.files, "pull", "snapshot.json");
+  await untilWhole(space(5), run, root, ["sync", "pull", "--output", snapshot], nowStamp());
+  const target = join(run.files, "pull", "plan.json");
+  const saved = await cli(["sync", "plan", "--input", snapshot, "--output", target], run.env, root);
+  const plan = JSON.parse(await readFile(target, "utf8"));
+  const printed = (await cli(["sync", "plan", "--input", snapshot], run.env, root)).json.data;
+  assert.deepEqual(Object.keys(plan), Object.keys(printed));
+  assert.deepEqual(saved.json.data, { output: target, counts: Object.fromEntries(Object.entries(printed).filter(([, list]) => Array.isArray(list)).map(([name, list]) => [name, (list as unknown[]).length])) });
+  if (process.platform !== "win32") assert.equal((await stat(target)).mode & 0o777, 0o600);
+  const before = await readFile(target, "utf8");
+  for (const [output, why] of [[target, /there already/], [join(root, "plan.json"), /outside the brain/], [join(root, "reports", "plan.json"), /outside the brain/], ["plan.json", /absolute/], [join(run.files, "none", "plan.json"), /isn't there/]] as const) {
+    const refused = await cli(["sync", "plan", "--input", snapshot, "--output", output], run.env, root);
+    assert.deepEqual([refused.code, refused.json.error.code], [2, "USAGE"], output);
+    assert.match(refused.json.error.message, why);
+  }
+  assert.equal(await readFile(target, "utf8"), before);
+  assert.ok(!existsSync(join(root, "plan.json")) && !existsSync(join(root, "reports", "plan.json")));
+});
+
+test("a reply the program asked for is one line whatever its tool; the agent's own call, or the same one again, stays whole (CC-716)", async (context) => {
+  const root = await brainWith(context);
+  await bodies(root, {});
+  const run = await scheduledRun(context);
+  const fake = space(130);
+  await untilWhole(fake, run, root, SNAPSHOT, NOW);
+  const asked = fake.calls.find((call) => call.tool === "API-get-block-children")!;
+  fake.blocks[taskPage(2)] = Array.from({ length: 30 }, (_, index) => paragraph(`Line ${index}`));
+  assert.ok(!(await agentCalls(fake, run, asked))!.includes("updatedToolOutput"), "already answered, so this one is the agent's own");
+  const other = await scheduledRun(context, "run-b2c3d4e5");
+  const shown: string[] = [];
+  for (let turn = 0; turn < 10; turn += 1) {
+    const { calls = [] } = (await cli([...SNAPSHOT, "--now", NOW], other.env, root)).json.data as { calls?: Call[] };
+    for (const call of calls) if (call.tool === "API-get-block-children") shown.push((await agentCalls(fake, other, call))!); else await agentCalls(fake, other, call);
+    if (calls.length === 0) break;
+  }
+  assert.equal(shown.length, 1);
+  assert.match(shown[0]!, /updatedToolOutput.*rows\\":30/);
+  const own = await agentCalls(fake, other, { tool: "API-retrieve-a-page", input: { page_id: taskPage(3) } });
+  assert.ok(!own!.includes("updatedToolOutput"));
 });

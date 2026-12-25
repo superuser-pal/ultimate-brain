@@ -73,13 +73,13 @@
         },
         {
           "path": "references/publish.md",
-          "sha256": "4689236a387c7d99dd0be7437b4cd66f7a9cb8b564b0061f413b10a93c7a70ad",
-          "bytes": 17247
+          "sha256": "a550e48999991d8a44281b1ff1e7261a03666407165d1c5c7b302bba538ffc0e",
+          "bytes": 17236
         },
         {
           "path": "references/read-only-pass.md",
-          "sha256": "8d198464d8f5d686210bbec0ef612a06e3b85936025d19c51e51f5c20fa08fa1",
-          "bytes": 18258
+          "sha256": "c28ab1e307ba98cb90b20ea79ef6a9212527429df937739a50ffb4e9171fbbb5",
+          "bytes": 18314
         },
         {
           "path": "references/run-steps.md",
@@ -456,8 +456,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "f99037b078801584c66a357b5352a91db1d7dd4f00574f396a433539096f62ef",
-          "bytes": 16499
+          "sha256": "e6acb8f834754e8e22b1f5603c65f41cddd2e05128c4db1bab77746e550fcf91",
+          "bytes": 16489
         },
         {
           "path": "references/accepted-wording.md",
@@ -481,8 +481,8 @@
         },
         {
           "path": "references/publishing.md",
-          "sha256": "a12676d2a9894b74018e6f2326c0a12c6363d3a4fcb9e77713b1177d1a9020d6",
-          "bytes": 2218
+          "sha256": "caacca004fde974d8fea3e3240b9532f0f98c1e7534fd2b3953f197b92674daa",
+          "bytes": 2203
         },
         {
           "path": "references/writes.md",
@@ -499,8 +499,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "95ccbcf525cf98f7853129435cd1223113d4bbb6b1d0a5b71d99b96c9b6bf620",
-          "bytes": 24837
+          "sha256": "72d0f183b0be76119cace4e760b1d99b701cd2e2503219ebdd0874382b1e1ebc",
+          "bytes": 24852
         },
         {
           "path": "references/additions.md",
@@ -529,8 +529,8 @@
         },
         {
           "path": "references/pull.md",
-          "sha256": "c19e833faace98df079b10248f4448208413a5d2740fc5634501135ad6d68c40",
-          "bytes": 3634
+          "sha256": "334dc450289bd64dd1ee277a479b71d79431f3c95b718e3ca7ba4c076fd5e13a",
+          "bytes": 4247
         },
         {
           "path": "references/row.md",

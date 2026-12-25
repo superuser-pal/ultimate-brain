@@ -17,7 +17,7 @@ export const SAYS_CHARS = 200;
 export const LOCK_HOURS = 3;
 
 export type Outcome = "running" | "complete" | "waiting" | "failed" | "not-run" | "paused";
-export type FailReason = "sign-in" | "secret-store" | "agent-not-found" | "skill-missing" | "skill-duplicate" | "skill-not-allowed" | "run-folder" | "timeout" | "exit" | "spending-limit" | "no-outcome" | "died" | "wrote-outside" | "git-unreadable" | "notion-token" | "incomplete";
+export type FailReason = "sign-in" | "secret-store" | "agent-not-found" | "skill-missing" | "skill-duplicate" | "skill-not-allowed" | "run-folder" | "timeout" | "exit" | "spending-limit" | "no-outcome" | "died" | "wrote-outside" | "git-unreadable" | "notion-token" | "incomplete" | "not-published";
 
 export interface Run {
   id: string;

@@ -1090,6 +1090,55 @@ test("a weekly review its limit stopped says so in plain words, with what was an
   }
 });
 
+const MEASURED_RUN = [
+  "Partial: 23 checks not done (budget).",
+  "Failed: publication. `brain sync render` needs the pull's plan as a `plan.json` file. My shell can't write that file, and I did not type the plan out by hand, so nothing was published to Notion.",
+  "Not backed up: `git push` failed because no remote is set. The work is committed locally. Say \"fix my backup\".",
+  "Run outcome: complete. Weekly review 2026-W52: 4 actions and 2 clean-up items to tick, 3 area reads written, 2 decisions waiting in the session; not published: the next catch-up publishes it.",
+].join("\n");
+
+test("a weekly review that should publish and didn't is never complete, whatever its last line says: the measured run of 2026-12-25 (CC-716)", async (context) => {
+  const weekNote = (published: string) => `---\nid: view-7k2m9q4x\ntype: view\ntitle: Week 48\nstatus: draft\nview_kind: weekly_review\ngenerated_at: 2099-01-01T08:00:00Z\n${published}---\nThe week.\n`;
+  const inNotion = "last_synced: 2099-01-01T08:05:00Z\nnotion_published:\n  Name: Week 48\n";
+  const incomplete = MEASURED_RUN.replace("Run outcome: complete.", "Run outcome: incomplete.");
+  const quiet = "Run outcome: nothing. Quiet week: nothing written.";
+  const reportOnly = "wrote this week's report in your brain, but the week's row isn't in Notion; the next catch-up publishes it, or say \"catch up\" to do it now";
+  const noReport = "ended without this week's report; say \"weekly review\" to do it now";
+  const cases: Array<[string, string, string | null, string, string | undefined, string | undefined, string | null]> = [
+    ["the measured run", MEASURED_RUN, weekNote(""), "auto", "not-published", "report", reportOnly],
+    ["the same run, said as it is", incomplete, weekNote(""), "auto", "not-published", "report", reportOnly],
+    ["complete with no report at all", "Run outcome: complete. Done.", null, "auto", "not-published", "nothing", noReport],
+    ["nothing, with a report left unpublished", quiet, weekNote(""), "auto", "not-published", "report", reportOnly],
+    ["a published week", MEASURED_RUN, weekNote(inNotion), "auto", undefined, undefined, null],
+    ["incomplete, but its row is in Notion", incomplete, weekNote(inNotion), "auto", undefined, undefined, null],
+    ["a quiet week", quiet, null, "auto", undefined, undefined, null],
+    ["publish: ask", MEASURED_RUN, weekNote(""), "ask", undefined, undefined, null],
+  ];
+  for (const [name, stdout, note, publish, reason, reached, words] of cases) {
+    const w = await world(context, { job: "weekly-review" });
+    const config = JSON.parse(await readFile(join(w.dir, "brain.json"), "utf8"));
+    config.settings = { ...config.settings, publish };
+    config.notion.databases.inbox = "a1000000-0000-4000-8000-00000000000c";
+    await writeFile(join(w.dir, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
+    await git(w.dir, "commit", "-q", "-am", "settings");
+    const agent = fakeAgent({ stdout }, async ({ cwd }) => {
+      if (note === null) return;
+      await mkdir(join(cwd, "reports"), { recursive: true });
+      await writeFile(join(cwd, "reports", "2026-11-23-weekly-review.md"), note);
+      await git(cwd, "add", "-A");
+      await git(cwd, "commit", "-q", "-m", "weekly");
+    });
+    const { run } = (await runDue(w, iso(2026, 11, 23, 8, 10), { agent: agent.process })).json.data;
+    assert.deepEqual([run.outcome, run.reason, run.reached], [reason === undefined ? "complete" : "failed", reason, reached], name);
+    assert.equal(run.says, (stdout.split("\n").at(-1)!.replace(/^Run outcome: \w+\. /, "")).slice(0, 200), name);
+    const { warnings } = (await cli(w, ["status"], { now: iso(2026, 11, 23, 9, 0) })).json.data.attention;
+    const problem = warnings.find((warning: any) => warning.key === "run-problem:weekly-review");
+    assert.equal(problem === undefined, words === null, name);
+    if (words !== null) assert.ok(problem.message.includes(words), problem.message);
+    if (reason !== undefined) assert.notEqual((await runDue(w, iso(2026, 11, 23, 9, 30), { agent: agent.process })).json.data.done, "ran", "the next catch-up publishes it");
+  }
+});
+
 test("a real agent process reads UB_RUN_SLOT back from its environment, under each agent", async (context) => {
   for (const agentName of ["claude", "codex"] as const) {
     const w = await world(context, { agent: agentName });

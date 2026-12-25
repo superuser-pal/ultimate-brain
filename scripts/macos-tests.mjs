@@ -60,6 +60,7 @@ export const MACOS_FILES = [
   "src/lib/link-kit.ts",
   "src/lib/managed-block.ts",
   "src/lib/notion-access.ts",
+  "src/lib/plan-file.ts",
   "src/lib/problem-report.ts",
   "src/lib/repos.ts",
   "src/lib/run-folder.ts",
