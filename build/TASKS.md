@@ -271,7 +271,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] The PR lists each rule that left `AGENTS.md` with the one file that now holds it, or the reason it was dropped.
 - [ ] No script, test or decision still points to a line that moved.
 
-### CC-354 · Plan 0.18.0 Español after its opening grill · `in progress`
+### CC-354 · Plan 0.18.0 Español after its opening grill · `done` (#853)
 **Release:** 0.24.0
 **Changelog:** development only: 0.24.0 Español is broken into tasks after its opening scope review.
 **Moved:** from 0.18.0 to 0.19.0 by [0112](../decisions/0112-0-18-0-fourteen-features-and-espanol-in-0-19-0.md) §F (2026-11-22), then to 0.20.0 by [0113](../decisions/0113-factories-and-domain-homes-in-0-18-0-the-fourteen-features-in-0-19-0-espanol-in-0-20-0.md) §C (2026-11-23), then to 0.21.0 by [0116](../decisions/0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) §8 (2026-11-27): Español ships in 0.21.0; where this row says 0.18.0, read 0.21.0.
