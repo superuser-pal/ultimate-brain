@@ -145,6 +145,7 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 | CC-716 | The scheduled weekly review finishes in a large Notion space, at a low cost | `spec/weekly-review.md`, `spec/cli/schedule.md`, `src/`, `brain/brain-weekly-review/`, `brain/brain-catch-up/references/schedule.md` | before 0.24.0's first candidate |
 | CC-717 | "Take that email out" also asks whether to switch the app off | `brain/brain-apply/references/forget.md`, the guide | before 0.24.0's first candidate |
 | CC-718 | Two checks of the live test read what happened | `eval/e2e/lib/` | before 0.24.0's first candidate |
+| CC-720 | One command runs the checks that otherwise fail only in the full suite | `scripts/guards.mjs`, `package.json`, `.claude/agents/builder.md` | now, for the builders of 0.24.0 |
 | CC-674 | `AGENTS.md` holds only what every agent needs | `AGENTS.md`, `docs/roadmap.md`, `docs/releasing.md`, `.claude/agents/`, a decision | first in 0.24.0, before CC-354 |
 | CC-565 | Save a prepared project fact once from Inbox receipts | CLI, spec, `brain/` and replay scenario | after CC-642 is on `main`, from #687's head |
 | CC-354 | Plan 0.24.0 after its opening grill | this plan, a decision if the grill changes 0106 §5 | its opening grill, after 0.23.0's contracts are merged |
@@ -284,6 +285,18 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 **Moved:** to 0.24.0 by the author's answer of 2026-12-21 (CC-668): "CC-565 moves to 0.24.0 (its text was meant to stay dormant until then) and is rebuilt on brain/ there. #687 closes with a pointer." #687 built it against the vendored skills, before CC-642 moved their source into `brain/`; it closes unmerged. The rebuild starts from #687's head (c7173b86, branch `claude/CC-565-save-a-prepared-context-edit-once-from-its-inbox-receipts`), writes its skill text in `brain/` in place of `.agents/skills/`, and takes its decision number from `node scripts/task.mjs next-id` if 0159 is taken by then. CC-598 still decides whether the shortcut is enabled.
 **Output:** A locally bound proposal, receipt intake through sync, and replay checks under the prepared-edit decision of #687.
 **Acceptance:** Two receipts of one edit apply one proposal. A later pull and restart preserve its terminal state. Unknown receipts and changed facts cannot overwrite knowledge.
+
+### CC-720 · One command runs the checks that otherwise fail only in the full suite · `in progress`
+**Release:** 0.24.0
+**Changelog:** Development only: one command, `npm run guards`, runs in about 20 seconds the checks of the whole repository that a change can break without its own tests showing it.
+**Why:** on 2026-12-24 and 25, builders of 0.24.0 failed the full suite again and again on a new test file missing from the macOS list and on a skill over its word budget. Neither shows in the tests of the change. The owner accepted this task on 2026-12-25.
+**Output:** `scripts/guards.mjs`, which runs the existing checks at the same time: types, comments, private text, the skills copy and style, task rows, the macOS list, the word budget, where test files are, the command index, the public names and the guides. A check is one line of its list, so CC-688's `npm run language` joins with one. The package test stays CI's: it takes minutes. `.claude/agents/builder.md` tells builders when to run it. The hooks are unchanged.
+**Acceptance:**
+- [ ] `npm run guards` prints one line per check, with the repair on a failed one, and exits non-zero on any failure.
+- [ ] A test file missing from the macOS list and a skill over its word budget each fail it.
+- [ ] It takes about 20 seconds on the author's Mac, and needs no new dependency.
+- [ ] Its own test runs on Windows, and a check whose tests are all skipped there says that it was not run.
+- [ ] `builder.md` says to run it before every push and before saying "ready".
 
 ## 0.25.0 — From GitHub to your first answer, and the beta opens on it (decision 0163)
 

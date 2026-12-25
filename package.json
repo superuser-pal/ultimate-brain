@@ -52,6 +52,7 @@
     "test": "node --experimental-strip-types --test tests/*.test.ts tests/*.test.mjs",
     "typecheck": "tsc --noEmit",
     "lint:comments": "node scripts/comments.mjs check",
+    "guards": "node scripts/guards.mjs",
     "manifest": "node --experimental-strip-types scripts/notion-manifest.ts"
   },
   "engines": {
