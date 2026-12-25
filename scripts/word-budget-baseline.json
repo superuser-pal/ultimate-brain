@@ -34,7 +34,7 @@
     {
       "operation": "pull Notion edits and new rows, republish notes",
       "skill": "brain-sync",
-      "words": 2643
+      "words": 2628
     },
     {
       "operation": "answer a question from the brain, write a report on a subject, or \"make my context pack\"",
@@ -44,7 +44,7 @@
     {
       "operation": "link a repo with its kit, show, change or unlink a link, check its health, show its tasks, start a new repo",
       "skill": "brain-repos",
-      "words": 2560
+      "words": 2615
     },
     {
       "operation": "track and run the work in a folder, standard or connected to a Notion Project or Area: set it up, run a session, pause or end it",
@@ -69,7 +69,7 @@
     {
       "operation": "tidy the brain: contradictions, duplicates, stale facts and recurring themes in your notes",
       "skill": "brain-reflect",
-      "words": 2180
+      "words": 2187
     },
     {
       "operation": "review the week: your week, at most five actions and the clean-up, ticked in the week's Inbox row (\"weekly review\"); the rest that waited, the notes that still say a corrected value, or its schedule",
@@ -79,7 +79,7 @@
     {
       "operation": "learn how the system works (\"how do I…\", \"why didn't…\"), or \"report this problem\"",
       "skill": "brain-howto",
-      "words": 1663
+      "words": 1659
     },
     {
       "operation": "change the Notion structure (databases, properties, views)",
