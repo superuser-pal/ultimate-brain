@@ -15,9 +15,12 @@ import { appendLog, type LogEntry } from "../lib/log.ts";
 import { scanNotes, type Note } from "../lib/notes.ts";
 import { expandPath, folderKey, isAbsoluteOrHome, linkedRepos } from "../lib/repos.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
+import { sectionName } from "../lib/space-names.ts";
 import { formatTimestamp } from "../lib/time.ts";
 import { waitForIndex } from "../lib/workflow-store.ts";
 import { Workspace } from "../lib/workspace.ts";
+import { staysEnglish } from "../text/language.ts";
+import { factoryTexts } from "../text/written.ts";
 
 function withEntry(brain: Brain, factories: readonly Factory[], entry: Factory): string {
   const list = factories.some((other) => other.id === entry.id) ? factories.map((other) => (other.id === entry.id ? entry : other)) : [...factories, entry];
@@ -33,7 +36,7 @@ async function writeEntry(brain: Brain, factories: readonly Factory[], entry: Fa
 }
 
 function assertOn(brain: Brain): void {
-  if (!factoriesOn(brain.config)) throw new BrainError("MODULE_OFF", "The Factories module is off: brain modules on factories");
+  if (!factoriesOn(brain.config)) throw new BrainError("MODULE_OFF", factoryTexts().moduleOff);
 }
 
 async function named({ args, brain, environment }: CommandContext, usage: string): Promise<{ notes: Note[]; factories: Factory[]; entry: Factory }> {
@@ -104,10 +107,11 @@ export const factoryListCommand: Command = {
   needsBrain: true,
   async run({ brain, environment }) {
     const factories = (await readFactories(brain!, undefined, environment.homeDirectory)).map((entry) => shown(brain!, entry));
+    const say = factoryTexts();
     const human = factories.map((entry) => {
       const workflow = entry.workflow as { state: string } | null;
       const overview = entry.overview as { as_of: string } | null;
-      return `${String(entry.name)}${entry.archived === true ? " · archived" : ""} · ${workflow === null ? "not connected" : workflow.state} · ${overview === null ? "no overview" : `overview ${overview.as_of}`}\n`;
+      return say.listed(String(entry.name), entry.archived === true, workflow === null ? null : workflow.state, overview === null ? null : overview.as_of);
     }).join("");
     return { data: { factories }, human };
   },
@@ -133,7 +137,7 @@ export const factoryAddCommand: Command = {
     const { archived: _archived, ...kept } = archived ?? { id: newFactoryId(factories) } as Factory;
     const entry = orderedFactory({ ...kept, name: checkName(factories, name, kept.id), path, area, projects, plan: plan.length > 0 ? plan : undefined });
     await writeEntry(brain!, factories, entry, "factory-add", now);
-    return { data: { ...entry, reused: archived !== undefined }, human: `${entry.id} ${entry.name}${archived === undefined ? "" : " (again)"}\n` };
+    return { data: { ...entry, reused: archived !== undefined }, human: `${entry.id} ${entry.name}${archived === undefined ? "" : factoryTexts().again}\n` };
   },
 };
 
@@ -151,7 +155,7 @@ export const factorySetCommand: Command = {
     const plan = args.options["no-plan"] === true ? [] : list(args.options.plan);
     if ((args.options["no-projects"] === true && args.options.project !== undefined) || (args.options["no-plan"] === true && args.options.plan !== undefined)) throw new BrainError("USAGE", "brain factory set takes --project or --no-projects, and --plan or --no-plan, not both");
     if ([name, path, area, projects, plan].every((value) => value === undefined)) throw new BrainError("USAGE", "brain factory set needs something to change");
-    const { notes, factories, entry } = await named(context, "brain factory set <factory>");
+    const { notes, factories, entry } = await named(context, staysEnglish("brain factory set <factory>"));
     if (entry.repo !== undefined && [path, area, projects, plan].some((value) => value !== undefined)) throw new BrainError("USAGE", `${entry.name} is the linked repo ${entry.repo}: its Area, Projects and plan are changed in its kit, and only its --name here`);
     if (path !== undefined) {
       const other = await checkFolder(brain!, factories, path, environment.homeDirectory, entry.id);
@@ -167,7 +171,7 @@ export const factorySetCommand: Command = {
     });
     const changed = !isDeepStrictEqual(next, orderedFactory(entry));
     if (changed) await writeEntry(brain!, factories, next, "factory-set", now);
-    return { data: { entry: next, changed }, human: `${next.id} ${next.name}: ${changed ? "changed" : "nothing to change"}\n` };
+    return { data: { entry: next, changed }, human: factoryTexts().set(next.id, next.name, changed) };
   },
 };
 
@@ -180,13 +184,13 @@ export const factoryArchiveCommand: Command = {
   needsBrain: true,
   async run(context) {
     const { brain, now } = context;
-    const { factories, entry } = await named(context, "brain factory archive <factory>");
+    const { factories, entry } = await named(context, staysEnglish("brain factory archive <factory>"));
     if (entry.repo !== undefined) throw new BrainError("USAGE", `${entry.name} is the linked repo ${entry.repo}: unlink it with brain repo unlink ${entry.repo}`);
     const workflow = factoryWorkflow(brain!.root, entry.id);
     if (workflow !== null) throw new BrainError("DESTINATION_TAKEN", `${entry.name} has the workflow ${workflow.id} (${workflow.state}): end it, which archives the Factory`);
     const next = orderedFactory({ ...entry, archived: true });
     if (entry.archived !== true) await writeEntry(brain!, factories, next, "factory-archive", now);
-    return { data: next, human: `${next.id} ${next.name}: archived\n` };
+    return { data: next, human: factoryTexts().archived(next.id, next.name) };
   },
 };
 
@@ -203,9 +207,9 @@ export const factoryReadCommand: Command = {
   maxPositionals: 1,
   needsBrain: true,
   async run(context) {
-    const { entry } = await named(context, "brain factory read <factory>");
+    const { entry } = await named(context, staysEnglish("brain factory read <factory>"));
     const { warnings, ...data } = await reading(context, entry);
-    return { data: { factory: shown(context.brain!, entry), ...data }, warnings, human: `${entry.name}: ${!data.found ? "not on this machine" : `${data.plan!.where.length === 0 ? "plan not found" : `plan in ${data.plan!.where.join(", ")}`} · ${data.changed ? "changed" : "unchanged"}`}\n` };
+    return { data: { factory: shown(context.brain!, entry), ...data }, warnings, human: factoryTexts().read(entry.name, data.found ? { where: data.plan!.where.join(", "), changed: data.changed } : null) };
   },
 };
 
@@ -219,14 +223,14 @@ export const factoryOverviewCommand: Command = {
   async run(context) {
     const { args, brain, now } = context;
     if (args.options.input === undefined) throw new BrainError("USAGE", "brain factory overview needs --input <file|->");
-    const { factories, entry } = await named(context, "brain factory overview <factory>");
+    const { factories, entry } = await named(context, staysEnglish("brain factory overview <factory>"));
     const { warnings, ...read } = await reading(context, entry);
     const input = checkOverviewInput(await readJsonInput(args.options.input as string, "factory overview"), { ...read, warnings }, now);
     const { markdown, sha256 } = overviewText({ ...read, warnings }, input, now);
     const asOf = formatTimestamp(now);
     const unchanged = entry.overview?.sha256 === sha256;
     const written = args.options.written as string | undefined;
-    if (written === undefined) return { data: { heading: "Overview", markdown, sha256, as_of: asOf, folder: read.folder, tasks: read.tasks, unchanged }, warnings, human: markdown };
+    if (written === undefined) return { data: { heading: sectionName(brain!.config, "factories", "Overview"), markdown, sha256, as_of: asOf, folder: read.folder, tasks: read.tasks, unchanged }, warnings, human: markdown };
 
     const hexOf = (hash: string) => hash.replace(/^sha256:/, "");
     if (hexOf(written) !== hexOf(sha256)) throw new BrainError("STALE_RECORD", `--written ${written} isn't this overview's hash (${sha256}): build it and write it again`);
@@ -237,9 +241,9 @@ export const factoryOverviewCommand: Command = {
       workspace.writeText("brain.json", withEntry(brain!, factories, next));
       const log: LogEntry[] = unchanged ? [] : [{ op: "factory-overview", id: "-", title: entry.name, pairs: [["factory", entry.id], ["by", input.by]] }];
       await waitForIndex(brain!.root);
-      await commitJournaled(brain!.root, workspace, log, now, `factory: overview ${entry.id}`);
+      await commitJournaled(brain!.root, workspace, log, now, staysEnglish(`factory: overview ${entry.id}`));
     }
-    return { data: { entry: next }, warnings, human: `${entry.name}: overview ${unchanged ? "unchanged" : "recorded"}\n` };
+    return { data: { entry: next }, warnings, human: factoryTexts().overview(entry.name, unchanged) };
   },
 };
 

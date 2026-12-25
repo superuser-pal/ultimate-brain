@@ -4,9 +4,14 @@ import { isDeepStrictEqual } from "node:util";
 import { assertNoProblems, escapePointer, isRecord, type InputProblem } from "./input.ts";
 import { compareCodePoints } from "./notes.ts";
 import { cappedReply } from "./notion-read.ts";
-import { isReadyDatabase, ReadyRows, type SnapshotInputs } from "./ready-inputs.ts";
+import { readControls } from "./intake-controls.ts";
+import { isReady, isReadyDatabase, ReadyRows, type SnapshotInputs } from "./ready-inputs.ts";
 import { requireEveryRead, snapshotDigest, type DatabaseRead, type SnapshotBinding } from "./sync-pull.ts";
-import { propertyLabels } from "./notion-manifest.ts";
+import { ENGLISH, propertyLabels } from "./notion-manifest.ts";
+import { englishPage, englishRow, propertyName, taskOption } from "./space-names.ts";
+import { warningTexts } from "../text/remaining.ts";
+import { spaceTexts } from "../text/space.ts";
+import { NOTION_TEXT, spellings } from "../text/words.ts";
 import { DATABASES, parseSnapshot } from "./sync.ts";
 
 export interface SnapshotInput {
@@ -20,6 +25,7 @@ export interface SnapshotConfig {
   taskProperties: Record<string, string>;
   factories: boolean;
   brain: string;
+  language?: string;
   expected: readonly string[];
   since?: Readonly<Record<string, string | null>>;
 }
@@ -33,7 +39,7 @@ export interface BuiltSnapshot {
 
 type Row = Record<string, unknown> & { database: string; page_id: string; last_edited: string | null; properties: Record<string, unknown> };
 
-const EXAMPLE = "Example · ";
+const EXAMPLES = spellings(NOTION_TEXT.example);
 const READY_QUERY = "ready";
 const SNAPSHOT_DATABASES = new Set<string>(DATABASES);
 
@@ -118,6 +124,11 @@ function shape(database: string, properties: Record<string, unknown>, config: Sn
   return properties;
 }
 
+function finishedGroup(row: Row, config: SnapshotConfig, language: string): { status_group?: string } {
+  if (language === ENGLISH || row.database !== "tasks" || (row.status_group !== undefined && row.status_group !== null)) return {};
+  return row.properties[config.taskProperties.status ?? ""] === taskOption(language, "Status", "Done") ? { status_group: "complete" } : {};
+}
+
 const isReply = (value: unknown): value is { results: unknown[]; has_more?: unknown } => isRecord(value) && value.object === "list" && Array.isArray(value.results);
 const isRows = (value: unknown): value is { rows: unknown[] } => isRecord(value) && Object.keys(value).length === 1 && Array.isArray(value.rows);
 
@@ -171,6 +182,7 @@ class Reads {
 export function buildSnapshot(inputs: readonly SnapshotInput[], config: SnapshotConfig, asOf: string): BuiltSnapshot {
   const problems: InputProblem[] = [];
   const warnings: BuiltSnapshot["warnings"] = [];
+  const language = config.language ?? ENGLISH;
   const keys = databaseKeys(config);
   const fromReplies = new Map<string, Row>();
   const reads = new Reads();
@@ -178,6 +190,7 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
   let readFrom = asOf;
   const extra: Array<{ row: Row; pointer: string }> = [];
   let examples = 0;
+  const heldPages = new Map<string, string>();
 
   for (const input of inputs) {
     const at = `${input.path}#`;
@@ -189,7 +202,13 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
         else throw error;
         continue;
       }
-      input.value.rows.forEach((row, index) => extra.push({ row: structuredClone(row) as Row, pointer: `${at}/rows/${index}` }));
+      input.value.rows.forEach((given, index) => {
+        const row = structuredClone(given) as Row;
+        const { row: english, twice } = englishRow(language, row.database === "references" ? "documents" : row.database, row.properties);
+        const { properties, unclear } = readControls(row.database, row.properties, english);
+        problems.push(...[...twice, ...unclear.map((names) => names.at(-1)!).filter((name) => !twice.includes(name))].map((name) => ({ pointer: `${at}/rows/${index}/properties/${escapePointer(name)}`, message: "is the same property as another one of this row, under its other name" })));
+        extra.push({ row: { ...row, properties, ...finishedGroup(row, config, language) }, pointer: `${at}/rows/${index}` });
+      });
       continue;
     }
     if (!isReply(input.value)) { problems.push({ pointer: at, message: "is neither a Notion query reply (\"object\": \"list\" with results) nor a rows file ({ \"rows\": [...] } only)" }); continue; }
@@ -211,17 +230,24 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
       if (name === undefined) reads.addUnnamed(database, more);
       else if (name.database !== database) return problems.push({ pointer: `${p}/parent/database_id`, message: `is the ${database} database, and the file is named as a page of ${name.database}` });
       if (page.in_trash === true || page.archived === true) return;
-      const properties: Record<string, unknown> = {};
+      const held = englishPage(language, database, page.properties);
+      const inEnglish: Record<string, unknown> = {};
       let title: string | null = null;
-      for (const [name, value] of Object.entries(page.properties)) {
+      for (const [name, value] of Object.entries(held)) {
         if (!isRecord(value)) continue;
-        const normalized = normalize(value, () => database !== "meetings" && warnings.push({ code: "RELATION_TRUNCATED", message: `Page ${page.id}: Notion returned only part of ${name}; it is left out and not compared. Read the property in full to compare it.` }));
+        const normalized = normalize(value, () => database !== "meetings" && warnings.push({ code: "RELATION_TRUNCATED", message: warningTexts().relation_cut(String(page.id), propertyName(language, database, name)) }));
         if (value.type === "title") title = typeof normalized === "string" ? normalized : null;
-        if (normalized !== undefined) properties[name] = normalized;
+        if (normalized !== undefined) inEnglish[name] = normalized;
       }
-      if (title !== null && title.startsWith(EXAMPLE)) { examples += 1; return; }
+      if (title !== null && EXAMPLES.some((mark) => title.startsWith(mark))) { examples += 1; return; }
+      const given = Object.fromEntries(Object.entries(page.properties).filter((entry): entry is [string, Record<string, unknown>] => isRecord(entry[1])).map(([name, value]) => [name, normalize(value, () => {})]));
+      const { properties, unclear } = readControls(database, given, inEnglish);
       if (isReadyDatabase(database)) {
-        const problem = readyRows.add(database, page, properties, title, p);
+        if (unclear.length > 0 && (isReady(database, properties) || (properties["Document asked"] === true && !blank(properties["Brain ID"])))) {
+          heldPages.set(compactId(page.id), spaceTexts().control_held(page.id, unclear));
+          delete properties["Document asked"];
+        }
+        const problem = readyRows.add(database, { ...page, properties: held }, properties, title, p, unclear.length > 0);
         if (problem !== undefined) return problems.push(problem);
       }
       if (database === "meetings") return;
@@ -261,6 +287,7 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
   }
 
   assertNoProblems(problems);
+  warnings.push(...[...heldPages.values()].map((message) => ({ code: "CONTROL_HELD", message })));
   const finished = reads.finished(config.expected, config.since);
   requireEveryRead(config.expected, finished);
   const sorted = [...rows.values()].sort((a, b) => a.database === b.database ? (a.page_id < b.page_id ? -1 : a.page_id > b.page_id ? 1 : 0) : a.database < b.database ? -1 : 1);

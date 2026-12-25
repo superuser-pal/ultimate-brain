@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { BrainError } from "./errors.ts";
 import { atomicWriteFile, ensureDirectory, resolveWritableTarget } from "./fs-safe.ts";
 import { isMissing, pathUnreadable } from "./unreadable.ts";
+import { recoveryTexts } from "../text/upgrade.ts";
 
 export type UnresolvedReason = "changed" | "missing" | "staged" | "committed-since" | "no-proof" | "not-undone" | "still-staged" | "unreadable";
 export interface Unresolved { path: string; reason: UnresolvedReason }
@@ -14,20 +15,12 @@ export interface Attempt { result: Restoration; failure?: unknown }
 export interface Kept { path: string; hash: string | null; before: Buffer | null }
 export interface Written { kept: Kept[]; folders: string[] }
 
-const REASONS: Record<UnresolvedReason, string> = {
-  changed: "changed after the interrupted operation",
-  missing: "not there any more, and the operation didn't remove it",
-  staged: "something else is staged for it",
-  "committed-since": "committed, or taken out of Git, since the operation began",
-  "no-proof": "differs from the last commit, and this older journal doesn't say what the operation left",
-  "not-undone": "could not be put back",
-  "still-staged": "the new version is still staged",
-  unreadable: "can't be read",
-};
-
 export const sha = (content: string | Buffer): string => createHash("sha256").update(content).digest("hex");
 export const told = (error: unknown): string => error instanceof Error ? error.message : String(error);
-export const namedPaths = (paths: readonly Unresolved[]): string => paths.map(({ path, reason }) => `${path}: ${REASONS[reason]}`).join("; ");
+export function namedPaths(paths: readonly Unresolved[]): string {
+  const reasons: Record<UnresolvedReason, string> = recoveryTexts().reason;
+  return paths.map(({ path, reason }) => `${path}: ${reasons[reason]}`).join("; ");
+}
 
 export async function bytesOf(root: string, path: string): Promise<Buffer | null> {
   try {
@@ -41,7 +34,7 @@ export async function bytesOf(root: string, path: string): Promise<Buffer | null
 
 export function unknownAfter(error: unknown): Unfinished {
   const path = error instanceof BrainError ? (error.details as { path?: string } | undefined)?.path : undefined;
-  return { outcome: "unknown", paths: [{ path: path ?? "the brain", reason: "unreadable" }] };
+  return { outcome: "unknown", paths: [{ path: path ?? recoveryTexts().place.brain, reason: "unreadable" }] };
 }
 
 export async function checkKept(root: string, kept: readonly Kept[]): Promise<{ undo: Kept[]; unresolved: Unresolved[] }> {
@@ -100,16 +93,15 @@ async function putFilesBack(root: string, kept: readonly Kept[]): Promise<Restor
 export const causeOf = (error: unknown): { code: string; message: string } =>
   ({ code: error instanceof BrainError ? error.code : (error as NodeJS.ErrnoException | null)?.code ?? "INTERNAL", message: told(error) });
 
-export const nextAfter = (op: string | null): string => op === null
-  ? "No journal could be left, so nothing holds other commands back: look at these files before anything else writes to them"
-  : "Every other command waits until `brain recover` has put them back";
+export const nextAfter = (op: string | null): string => op === null ? recoveryTexts().no_journal : recoveryTexts().others_wait;
 
 export function writeFailed(what: string, error: unknown, restoration: Restoration, op: string | null, next: string = nextAfter(op)): BrainError {
   const cause = causeOf(error);
+  const say = recoveryTexts();
   if (restoration.outcome === "restored") {
     if (error instanceof BrainError && error.code !== "INTERNAL") return error;
-    return new BrainError("INTERNAL", `${what} failed and was rolled back: ${cause.message}`, { outcome: "restored", cause });
+    return new BrainError("INTERNAL", say.rolled_back(what, cause.message), { outcome: "restored", cause });
   }
-  const state = restoration.outcome === "unknown" ? "Whether its files are back as they were isn't known" : "Not every file is back as it was";
-  return new BrainError(op === null ? "INTERNAL" : "RECOVERY_NEEDED", `${what} failed: ${cause.message}. ${state}. ${namedPaths(restoration.paths)}. ${next}`, { op, outcome: restoration.outcome, paths: restoration.paths, cause });
+  const state = restoration.outcome === "unknown" ? say.state_unknown : say.state_not_back;
+  return new BrainError(op === null ? "INTERNAL" : "RECOVERY_NEEDED", say.failed(what, cause.message, state, namedPaths(restoration.paths), next), { op, outcome: restoration.outcome, paths: restoration.paths, cause });
 }

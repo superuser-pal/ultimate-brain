@@ -13,6 +13,8 @@ import { sha } from "./restoration.ts";
 import { appendLog, type LogEntry } from "./log.ts";
 import { loadSchemas } from "./schemas.ts";
 import { isMissing, reasonOf } from "./unreadable.ts";
+import { findingsTexts } from "../text/findings.ts";
+import { staysEnglish } from "../text/language.ts";
 
 export const WORKFLOWS_DIR = "_workflows";
 
@@ -36,15 +38,15 @@ function readRecord(root: string, path: string): Json | undefined {
   try {
     value = JSON.parse(text);
   } catch {
-    throw unreadable(path, "not readable JSON");
+    throw unreadable(path, staysEnglish("not readable JSON"));
   }
-  if (!isRecord(value)) throw unreadable(path, "not a record");
+  if (!isRecord(value)) throw unreadable(path, staysEnglish("not a record"));
   return value;
 }
 
 function readIdentified(root: string, path: string): Json | undefined {
   const record = readRecord(root, path);
-  if (record !== undefined && typeof record.id !== "string") throw unreadable(path, "not a record");
+  if (record !== undefined && typeof record.id !== "string") throw unreadable(path, staysEnglish("not a record"));
   return record;
 }
 
@@ -227,7 +229,7 @@ export class Records {
     const entries: JournalEntry[] = changes.map(([path, record]) => ({ path, hash: record === null ? null : sha(serialize(record)), new: !this.original.has(path) || this.original.get(path) === null, ...(record === null ? { removed: true as const } : {}) }));
     if (this.brainJson !== null) entries.push({ path: "brain.json", hash: sha(this.brainJson), new: false });
     entries.push(await logEntry(this.root, now, log));
-    const op = await writeJournaled(this.root, { entries, now, subject: `workflow: ${command} ${this.id}` }, async () => {
+    const op = await writeJournaled(this.root, { entries, now, subject: staysEnglish(`workflow: ${command} ${this.id}`) }, async () => {
       for (const [path, record] of changes) {
         if (record === null) { await unlink(join(this.root, path)); continue; }
         await ensureDirectory(this.root, posix.dirname(path));
@@ -253,7 +255,7 @@ export async function waitForIndex(root: string): Promise<void> {
   try { lock = (await exec("git", ["rev-parse", "--git-path", "index.lock"], { cwd: root })).stdout.trim(); } catch { return; }
   const path = isAbsolute(lock) ? lock : join(root, lock);
   for (let waited = 0; existsSync(path); waited += 200) {
-    if (waited >= 10_000) throw new BrainError("BRAIN_BUSY", "Git's index is locked by another writer: try again in a moment");
+    if (waited >= 10_000) throw new BrainError("BRAIN_BUSY", findingsTexts().files.index_locked);
     await sleep(200);
   }
 }
@@ -267,18 +269,18 @@ export function workflowRecordProblems(root: string): RecordProblem[] {
   const schemas = loadSchemas();
   const check = (path: string, def: string): Json | null => {
     let value: unknown;
-    try { value = JSON.parse(readFileSync(join(root, path), "utf8")); } catch { problems.push({ path, message: "is not readable JSON" }); return null; }
+    try { value = JSON.parse(readFileSync(join(root, path), "utf8")); } catch { problems.push({ path, message: staysEnglish("is not readable JSON") }); return null; }
     const validate = schemas.workflow(def);
     if (!validate(value)) {
       const first = (validate.errors ?? []).find((error) => !["if", "anyOf", "allOf", "oneOf"].includes(error.keyword)) ?? validate.errors?.[0];
-      problems.push({ path, message: `fails the ${def} schema: ${first?.instancePath || "/"} ${first?.message ?? ""}`.trim() });
+      problems.push({ path, message: staysEnglish(`fails the ${def} schema: ${first?.instancePath || "/"} ${first?.message ?? ""}`.trim()) });
       return null;
     }
     return value as Json;
   };
   for (const wf of readdirSync(dir).sort()) {
     const base = `${WORKFLOWS_DIR}/${wf}`;
-    if (!existsSync(join(root, base, "workflow.json"))) { problems.push({ path: base, message: "has no workflow.json" }); continue; }
+    if (!existsSync(join(root, base, "workflow.json"))) { problems.push({ path: base, message: staysEnglish("has no workflow.json") }); continue; }
     check(`${base}/workflow.json`, "workflow");
     const records: Record<string, Map<string, Json>> = { items: new Map(), artifacts: new Map(), ops: new Map() };
     const defs: Record<string, string> = { items: "item", artifacts: "artifact", ops: "op" };
@@ -289,16 +291,16 @@ export function workflowRecordProblems(root: string): RecordProblem[] {
         const path = `${base}/${sub}/${file}`;
         const value = check(path, defs[sub]!);
         if (value === null) continue;
-        if (`${value.id}.json` !== file) problems.push({ path, message: `holds ${String(value.id)}, not ${file.replace(/\.json$/, "")}` });
+        if (`${value.id}.json` !== file) problems.push({ path, message: staysEnglish(`holds ${String(value.id)}, not ${file.replace(/\.json$/, "")}`) });
         records[sub]!.set(value.id, value);
       }
     }
-    for (const [id, item] of records.items!) for (const dep of item.depends_on as string[]) if (!records.items!.has(dep)) problems.push({ path: `${base}/items/${id}.json`, message: `depends_on names ${dep}, which doesn't exist` });
-    for (const [id, artifact] of records.artifacts!) if (artifact.item !== null && !records.items!.has(artifact.item)) problems.push({ path: `${base}/artifacts/${id}.json`, message: `item names ${String(artifact.item)}, which doesn't exist` });
-    for (const [id, op] of records.ops!) if (!records.items!.has(op.target) && !records.artifacts!.has(op.target)) problems.push({ path: `${base}/ops/${id}.json`, message: `target names ${String(op.target)}, which doesn't exist` });
+    for (const [id, item] of records.items!) for (const dep of item.depends_on as string[]) if (!records.items!.has(dep)) problems.push({ path: staysEnglish(`${base}/items/${id}.json`), message: staysEnglish(`depends_on names ${dep}, which doesn't exist`) });
+    for (const [id, artifact] of records.artifacts!) if (artifact.item !== null && !records.items!.has(artifact.item)) problems.push({ path: staysEnglish(`${base}/artifacts/${id}.json`), message: staysEnglish(`item names ${String(artifact.item)}, which doesn't exist`) });
+    for (const [id, op] of records.ops!) if (!records.items!.has(op.target) && !records.artifacts!.has(op.target)) problems.push({ path: staysEnglish(`${base}/ops/${id}.json`), message: staysEnglish(`target names ${String(op.target)}, which doesn't exist`) });
     if (existsSync(join(root, base, "adoption.json"))) {
       const adoption = check(`${base}/adoption.json`, "adoption");
-      for (const entry of (adoption?.map as Json[] | undefined) ?? []) if (!records.items!.has(entry.item)) problems.push({ path: `${base}/adoption.json`, message: `the map names ${String(entry.item)}, which doesn't exist` });
+      for (const entry of (adoption?.map as Json[] | undefined) ?? []) if (!records.items!.has(entry.item)) problems.push({ path: `${base}/adoption.json`, message: staysEnglish(`the map names ${String(entry.item)}, which doesn't exist`) });
     }
   }
   return problems;

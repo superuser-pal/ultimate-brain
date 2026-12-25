@@ -11,13 +11,16 @@ import { Workspace } from "../lib/workspace.ts";
 import { hasReportShape, reportLinks, reportSections } from "../lib/report-body.ts";
 import { reportInputs } from "../lib/report-freshness.ts";
 import { contextFor, nothingRestricted, requireSuppressions } from "../lib/suppressions.ts";
+import { staysEnglish } from "../text/language.ts";
+import { reportTexts } from "../text/written.ts";
 
 function staysLocal(workspace: Workspace, ids: readonly unknown[], body: string): Warning[] {
   const local = localNotes(workspace.notes);
   const count = new Set(ids.filter(local.has)).size;
   if (count === 0 && !local.names(body)) return [];
-  const rests = count === 0 ? "it names a note" : `it rests on ${count} note${count === 1 ? "" : "s"}`;
-  return [{ code: "REPORT_STAYS_LOCAL", message: `This report isn't published to Notion: ${rests} that stay${count > 1 ? "" : "s"} on your computer (reach: local)` }];
+  const say = reportTexts();
+  const rests = count === 0 ? say.namesLocal : say.restsOnLocal(count);
+  return [{ code: "REPORT_STAYS_LOCAL", message: say.staysLocal(rests, count) }];
 }
 
 export const reportNewCommand: Command = {
@@ -95,11 +98,11 @@ export const reportNewCommand: Command = {
       const errors = workspace.newErrors();
       if (errors.length > 0) assertNoProblems(errors.map((issue) => ({ pointer: "", message: `${issue.path}: ${issue.rule}: ${issue.message}` })));
       await workspace.commit([{ op: "report-refresh", id: report.id, title: String(a.title) }], now);
-      return { data: { id: report.id, path: report.path, generated_from: a.generated_from }, warnings, human: `refreshed ${report.path}\n` };
+      return { data: { id: report.id, path: report.path, generated_from: a.generated_from }, warnings, human: reportTexts().refreshed(report.path) };
     }
     const id = generateId("vw", workspace.ids());
-    let path = `reports/${date}-${slugify(item.title as string)}.md`;
-    for (let n = 2; workspace.exists(path); n += 1) path = `reports/${date}-${slugify(item.title as string)}-${n}.md`;
+    let path = staysEnglish(`reports/${date}-${slugify(item.title as string)}.md`);
+    for (let n = 2; workspace.exists(path); n += 1) path = staysEnglish(`reports/${date}-${slugify(item.title as string)}-${n}.md`);
     const attributes: Record<string, unknown> = {
       id, type: "view", title: item.title, view_kind: "report",
       ...(item.area === undefined ? {} : { area: item.area }),
@@ -117,7 +120,7 @@ export const reportNewCommand: Command = {
     const errors = workspace.newErrors();
     if (errors.length > 0) assertNoProblems(errors.map((issue) => ({ pointer: "", message: `${issue.path}: ${issue.rule}: ${issue.message}` })));
     await workspace.commit([{ op: "report-new", id, title: item.title as string }], now);
-    return { data: { id, path, generated_from: attributes.generated_from }, warnings, human: `created ${path}\n` };
+    return { data: { id, path, generated_from: attributes.generated_from }, warnings, human: reportTexts().created(path) };
   },
 };
 
@@ -149,6 +152,6 @@ export const reportFixCommand: Command = {
     const errors = workspace.newErrors();
     if (errors.length > 0) assertNoProblems(errors.map((issue) => ({ pointer: "", message: `${issue.path}: ${issue.rule}: ${issue.message}` })));
     await workspace.commit([{ op: "report-fix", id: report.id, title: String(document.attributes.title) }], now);
-    return { data: { id: report.id, fixes: fixes.length }, human: `recorded fix ${fixes.length} on ${report.path}\n` };
+    return { data: { id: report.id, fixes: fixes.length }, human: reportTexts().fixed(fixes.length, report.path) };
   },
 };

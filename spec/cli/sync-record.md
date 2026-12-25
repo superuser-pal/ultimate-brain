@@ -27,3 +27,5 @@ Stores what the skill published. Input: `{ "records": [ { "id": "per-3h8w2n6c", 
 
 
 > **0.8.0 (decision 0055):** the plan items for selected captures and exclusion cleanup are specified in [capture-and-review.md](../capture-and-review.md) §4 and §5 and added here by CC-78 and CC-79. Per-item decisions are given in the session since 0.16.0 (capture-and-review §7.6).
+
+**A space that isn't in English** (0.24.0, CC-694; [notion-manifest.md](../notion-manifest.md) §7): `published` is stored in English. A name or an option given in the space's language is turned into English first.

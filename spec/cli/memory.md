@@ -37,3 +37,5 @@ Then:
 **Attended only.** The three writes record what only the user can say, so they are governing commands (§4.2): a scheduled job gets `NOT_IN_A_JOB` and only counts.
 
 Errors: `USAGE`, `UNKNOWN_ID`, `INPUT_INVALID`, `MEMORY_CHANGED`, `SUPPRESSIONS_UNREADABLE`, `NOT_IN_A_JOB`.
+
+**In a Spanish brain** (0.24.0, [language.md](../language.md)) `MEMORY_CHANGED` and the output are Spanish. The memory's text is shown as it was written; `reasons`, `result`, the log lines and the commit messages stay English.

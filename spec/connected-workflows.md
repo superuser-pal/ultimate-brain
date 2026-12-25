@@ -292,7 +292,7 @@ A Factory's row carries one setting, **Workflow**, with the same options and the
 - **Its body** has a brain-owned toggle heading **Work record**. Its text is normative (below).
 
 **Writing a workflow or rollup toggle** (Work record, Workflow, `Repo tasks · <repo>`). The rule is normative and the same for all three:
-1. The skill finds the toggle heading by its exact name and replaces its children.
+1. The skill finds the toggle heading by its exact name, the `heading` the command gives (0.24.0: the space's own, §12), and replaces its children.
 2. When the page has none, it appends the toggle heading at the end of the page, whatever other toggles the page has. (A Factory's **Overview** goes at the top instead, §9.1.)
 
 These toggles are not `sync render` sections, so cli.md §5.14.4's `SECTION_NOT_FOUND` rule for Brief and Decision log doesn't apply to them and doesn't change. That rule appends Brief and Decision log only to a page with no toggle headings at all. So before appending one of these toggles to a **Project** page with no toggle headings at all, the skill first appends empty "Brief" and "Decision log" toggle headings, which the next render fills. Otherwise the page would later be `SECTION_NOT_FOUND` for the Brief.
@@ -443,7 +443,7 @@ Reconciliation runs at the start of every run, before publishing, and at complet
 - **`tasks`** holds **every** Task related to the destination (the workflow's and any others), plus any task found by the Brain ID of an item whose page isn't related any more.
 - **`documents`** holds the Documents of the workflow's published artifacts.
 - **`artifacts`** holds the current hash of each artifact file in the working folder that still exists. A missing file is left out, and that changes nothing.
-- **Values** are labels as Notion shows them (§4).
+- **Values** are labels as Notion shows them (§4). In a Spanish space (0.24.0) the destination's are its Spanish ones, and are turned into English before the comparison; a task's status stays as it is, since `status_map` names it as you see it.
 - **The destination's settings** are mapped through §4's table:
   - a value that differs from `settings` is copied in (routine `settings_changed`, one per key, `target` the `wf-` id, `from` and `to` `{ <key>: value }`), and `settings.read_at` is set to the snapshot's `read_at`;
   - `workflow` Standard or empty makes the state `paused` (routine `state_changed`);
@@ -459,7 +459,7 @@ Reconciliation runs at the start of every run, before publishing, and at complet
 | Title | Adopt N (routine `title_adopted`) | `update_task` | Needs you `BOTH_CHANGED` |
 
 **Adopting a Notion status:**
-- A `done` meaning with no `accepted` sets `accepted: { at: <task edited>, statement: "Set to Done in Notion" }`.
+- A `done` meaning with no `accepted` sets `accepted: { at: <task edited>, statement: "Set to Done in Notion" }`, with the name of Done in the space (`Completado` in a Spanish one, 0.24.0).
 - `dropped` and `done` clear the claim.
 - An option in neither map is Needs you `STATUS_UNMAPPED`, and the item keeps its status until it is answered.
 
@@ -776,7 +776,7 @@ On the user's yes to the preview, `brain workflow adopt apply` takes the same in
 - **For each selected new key, an item:**
   - `title`; `scope` = `body`, or the title when the body is empty; `acceptance: []`;
   - `approved_at` = now: the yes to the preview approves the adopted scope;
-  - `status` = `meaning`; a `done` item gets `accepted: { at: now, statement: "Done before adoption" }`;
+  - `status` = `meaning`; a `done` item gets `accepted: { at: now, statement: "Done before adoption" }`, in the brain's language, as the text of `progress` below (0.24.0, [language.md](language.md));
   - `origin`, and `depends_on` resolved to `wi-` ids;
   - `progress`: `[{ at: now, text: "Adopted from <where> (<status> there)" }]`, in words a person reads (CC-130): `<where>` is `<ref> <key>` for `github` and `gitlab` (`acme/acme-api #17`), `Notion` for `notion`, and `<ref>` otherwise (the file path for `markdown`, the system's name for `other`); `<status>` is `raw_status` (`In review`, `Doing`), except for `markdown`, whose `raw_status` is a checkbox marker: there it is the item's status in words, `to do`, `in progress`, `waiting`, `in review`, `done` or `dropped`. So `Adopted from PLAN.md (in progress there)`, never a raw key or marker.
   - With origin `notion`, the item also gets `notion: { page: <key>, title, status: <the option>, read_at: now }`, and an `update_task` operation when the Brain ID is empty. Otherwise it gets a `create_task` operation.
@@ -843,7 +843,7 @@ brain workflow publish-history <wf>
   - Create: no `id`, no `--rev`; the input has `item`, `category`, `title`, `format` and `location`.
   - Update: a patch, which may hold `approve: true` with `sha256` (the approved content's hash, required with it), `override`, and `note`.
   - Before approval its `publication` is `{ state: pending, at: null, error: null }`. On approval it computes `publish` and `local_reason` (§5.3) and sets `publication` to `local` or `pending`. An `override` on a decided artifact replaces `publish` with `by: artifact`.
-- **`render`:** read-only. `data` = `{ payload: { database_id, page_id, properties, pending_relations }, the Task payload in the form of sync tasks, toggle: { heading: "Work record", markdown } }`. It works for an item with or without a page.
+- **`render`:** read-only. `data` = `{ payload: { database_id, page_id, properties, pending_relations }, the Task payload in the form of sync tasks, toggle: { heading: "Work record", markdown } }`. From 0.24.0 every `heading` a command gives is the one of the space (`notion.language`, notion-manifest.md): `Registro de trabajo` here, `Flujo de trabajo` for `summary` and `Vista general` for `factory overview` in a Spanish space. It works for an item with or without a page.
 - **`op state`:**
   - `data` = `{ op, target }`: the operation as recorded (its last state when its file was deleted) and the target record.
   - Moves an operation through `pending → in_flight → done | failed | pending`, `failed → pending`, `uncertain → done | pending`, and any open state `→ dropped`. Another move, a missing `--page` or `--error`, or an `--error` that isn't `{ code, message, lasting }` is `INPUT_INVALID`.

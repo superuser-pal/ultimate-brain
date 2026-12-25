@@ -19,6 +19,8 @@ import { competingCopies } from "../lib/skills-competing.ts";
 import { homeOf, LOCK, pinState, serializeLock, snapshotInvalid } from "../lib/skills-pin.ts";
 import { packageProblem, packageSnapshot, TREES } from "../lib/skills-snapshot.ts";
 import { hookWarnings, installSecretScanHook } from "../lib/secret-scan.ts";
+import { staysEnglish } from "../text/language.ts";
+import { identityTexts, initTexts, upgradeTexts } from "../text/upgrade.ts";
 
 const exec = promisify(execFile);
 const TEMPLATE_ROOT = fileURLToPath(new URL("../../templates/brain/", import.meta.url));
@@ -37,12 +39,13 @@ export const initCommand: Command = {
   needsBrain: false,
   async run({ args, now, environment }) {
     const [requested] = args.positionals;
+    const say = initTexts();
     if (requested === undefined) throw new BrainError("USAGE", "brain init needs a target path");
     const home = environment.homeDirectory ?? homedir();
     if (args.options["no-git"] !== true) await assertGitIdentity();
     const target = resolve(expandHomePath(requested, home));
     const present = await inspectTarget(target);
-    if (present.kind === "file") throw new BrainError("TARGET_NOT_EMPTY", `Brain target is not a directory: ${target}`);
+    if (present.kind === "file") throw new BrainError("TARGET_NOT_EMPTY", say.not_a_folder(target));
     const product = installedProduct();
     const pkg = packageSnapshot(product.root, product.version);
     const problem = packageProblem(pkg);
@@ -51,13 +54,13 @@ export const initCommand: Command = {
     if (!present.exists) await mkdir(target, { recursive: true });
     const root = await realpath(target);
     if (await isProductRepository(root)) {
-      throw new BrainError("BRAIN_IS_PRODUCT_REPO", `Refusing to initialize the Ultimate Brain product repository: ${root}`);
+      throw new BrainError("BRAIN_IS_PRODUCT_REPO", say.product_repo(root));
     }
     if (await exists(join(root, "brain.json"))) {
-      throw new BrainError("ALREADY_A_BRAIN", `Target already contains brain.json: ${root}`);
+      throw new BrainError("ALREADY_A_BRAIN", say.already(root));
     }
     if (present.entries.length > 0 && args.options.force !== true) {
-      throw new BrainError("TARGET_NOT_EMPTY", `Brain target is not empty: ${root}`);
+      throw new BrainError("TARGET_NOT_EMPTY", say.not_empty(root));
     }
     if (problem !== null) throw snapshotInvalid(problem, product.version);
     const manifest = pkg.manifest!;
@@ -115,7 +118,7 @@ export const initCommand: Command = {
       created.push(AGREED_PATH);
     }
 
-    const logPath = `log/${now.toISOString().slice(0, 7)}.md`;
+    const logPath = staysEnglish(`log/${now.toISOString().slice(0, 7)}.md`);
     const hadLog = await exists(join(root, logPath));
     await appendLog(root, now, [{ op: "init", id: "-", title: owner, pairs: [["schema", 1]] }]);
     if (!hadLog) created.push(logPath);
@@ -123,7 +126,7 @@ export const initCommand: Command = {
     const warnings: Warning[] = [];
     const pin = pinState(root, () => product.version, { drift: true });
     const competing = competingCopies({ treeRoot: root, names: manifest.skills.map((skill) => skill.name), home: homeOf(environment.env), brainRoot: root });
-    if (competing.length > 0) warnings.push({ code: "SKILLS_COMPETING", message: `${competing.length} competing skill copies; see data.skills.competing and remove them.` });
+    if (competing.length > 0) warnings.push({ code: "SKILLS_COMPETING", message: upgradeTexts().competing(competing.length) });
     const git = await initializeGit(root, args.options["no-git"] === true, warnings);
     const hook = git.initialized ? await installSecretScanHook(root, false) : null;
     const secretScan = hook?.result ?? { state: "not_git" as const, reason: null };
@@ -149,7 +152,7 @@ export const initCommand: Command = {
         secret_scan: secretScan,
         skills: { state: pin.state, name: pin.lock?.snapshot.name ?? null, version: pin.lock?.snapshot.version ?? null, competing },
       },
-      human: `Initialized Ultimate Brain at ${root}\nNext: open Claude Code or Codex in ${root} and say "set up my brain"\n`,
+      human: say.done(root),
     };
   },
 };
@@ -209,15 +212,14 @@ async function defaultOwner(): Promise<string> {
 }
 
 export const IDENTITY_COMMANDS = [
-  '  git config --global user.name "Your Name"',
-  '  git config --global user.email "you@example.com"',
+  staysEnglish('  git config --global user.name "Your Name"'),
+  staysEnglish('  git config --global user.email "you@example.com"'),
 ] as const;
 
-const IDENTITY_MESSAGE = [
-  "Git doesn't know your name and email yet, and the brain saves every change with them. Run these two lines, with your own name and email:",
-  ...IDENTITY_COMMANDS,
-  "Then run the same brain init command again. Nothing was written.",
-].join("\n");
+function identityMessage(): string {
+  const say = identityTexts();
+  return [say.init, ...IDENTITY_COMMANDS, say.init_again].join("\n");
+}
 
 export function expandHomePath(path: string, home: string, platform: NodeJS.Platform = process.platform): string {
   if (path === "~") return home;
@@ -236,7 +238,7 @@ async function assertGitIdentity(): Promise<void> {
     await exec("git", ["var", "GIT_AUTHOR_IDENT"], { cwd: folder });
     await exec("git", ["var", "GIT_COMMITTER_IDENT"], { cwd: folder });
   } catch {
-    throw new BrainError("GIT_IDENTITY_MISSING", IDENTITY_MESSAGE);
+    throw new BrainError("GIT_IDENTITY_MISSING", identityMessage());
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
@@ -248,14 +250,14 @@ async function initializeGit(root: string, noGit: boolean, warnings: Warning[]):
     await exec("git", ["init"], { cwd: root });
     await exec("git", ["add", "--all"], { cwd: root });
   } catch {
-    warnings.push({ code: "GIT_COMMIT_SKIPPED", message: "Git initialization or staging failed; brain files were kept." });
+    warnings.push({ code: "GIT_COMMIT_SKIPPED", message: initTexts().git_failed });
     return { initialized: false, committed: false };
   }
   try {
-    await exec("git", ["commit", "-m", "init: ultimate brain (schema v1)"], { cwd: root });
+    await exec("git", ["commit", "-m", staysEnglish("init: ultimate brain (schema v1)")], { cwd: root });
     return { initialized: true, committed: true };
   } catch {
-    warnings.push({ code: "GIT_COMMIT_SKIPPED", message: "Git commit was skipped; configure a Git identity and commit the brain files." });
+    warnings.push({ code: "GIT_COMMIT_SKIPPED", message: initTexts().commit_skipped });
     return { initialized: true, committed: false };
   }
 }

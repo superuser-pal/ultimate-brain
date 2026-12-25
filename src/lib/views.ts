@@ -1,6 +1,9 @@
 import { posix } from "node:path";
 
+import { staysEnglish } from "../text/language.ts";
+import { viewTexts } from "../text/written.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
+import { optionShown } from "./space-names.ts";
 import { citeLabel, titleWithheld } from "./suppressions.ts";
 
 export type ViewKind = "brief" | "decision_log" | "area_brief";
@@ -13,16 +16,14 @@ export interface DerivedView {
 
 const CURRENT_ASSESSMENTS = new Set(["accepted", "provisional", "contested"]);
 export const RECENT_DECISIONS = 5;
-const WAITING = "waiting for your decision";
 const SOMEONE_ELSES = new Map([["decision", ["fact", "conclusion"]], ["question", ["recommendation"]]]);
-const UNNAMED_DOCUMENT = "someone else's document";
 const DOCUMENT_TITLE_MAX = 50;
 
 export function someoneElses(note: Note): boolean {
   return (SOMEONE_ELSES.get(note.type) ?? []).includes(String(note.attributes.stance));
 }
 
-export function deriveView(project: Note, kind: ViewKind, notes: readonly Note[], options: { documents?: boolean } = {}): DerivedView {
+export function deriveView(project: Note, kind: ViewKind, notes: readonly Note[], options: { documents?: boolean; space?: string } = {}): DerivedView {
   const canonical = notes.filter((note) => note.type !== "view");
   const byId = new Map(canonical.map((note) => [note.id, note]));
   const generated = new Set<string>([project.id]);
@@ -35,15 +36,16 @@ export function deriveView(project: Note, kind: ViewKind, notes: readonly Note[]
   const whose = (note: Note): string | undefined => {
     if (!someoneElses(note)) return undefined;
     const document = documentOf(note, byId);
-    if (document === undefined) return `from ${UNNAMED_DOCUMENT}`;
+    if (document === undefined) return viewTexts().from(viewTexts().unnamedDocument);
     for (const source of document.sources) generated.add(source.id);
-    return `from ${document.title}`;
+    return viewTexts().from(document.title);
   };
 
+  const shown: Shown = (property, value) => optionShown(options.space ?? "en", "projects", property, value);
   const sections = kind === "brief"
-    ? briefSections(project, canonical, byId, title, add, whose)
+    ? briefSections(project, canonical, byId, title, add, whose, shown)
     : kind === "area_brief"
-      ? areaBriefSections(project, canonical, byId, title, add, whose)
+      ? areaBriefSections(project, canonical, byId, title, add, whose, shown)
       : decisionLogSections(project, canonical, byId, title, add, link, whose);
   if (options.documents === true && kind !== "decision_log") {
     const belongs = kind === "brief" ? (note: Note) => belongsToProject(note, project) : belongsToArea(project, byId);
@@ -54,7 +56,7 @@ export function deriveView(project: Note, kind: ViewKind, notes: readonly Note[]
 }
 
 export function areaBriefPath(area: Note): string {
-  return `areas/briefs/${posix.basename(area.path, ".md")}.md`;
+  return staysEnglish(`areas/briefs/${posix.basename(area.path, ".md")}.md`);
 }
 
 export function projectViewPath(project: Note, kind: ViewKind): string {
@@ -75,33 +77,35 @@ function briefSections(
   title: (note: Note) => string,
   add: (note: Note) => string,
   whose: Whose,
+  shown: Shown,
 ): string[][] {
-  const status: string[] = ["## Status"];
+  const say = viewTexts();
+  const status: string[] = [say.heading.status];
   const notionFields = record(project.attributes.notion_fields);
   const statusValue = scalar(notionFields.status);
   const priority = scalar(notionFields.priority);
   const asOf = scalar(notionFields.as_of);
   if (statusValue !== undefined || priority !== undefined) {
-    const parts = [statusValue === undefined ? undefined : `Status: ${statusValue}`, priority === undefined ? undefined : `Priority: ${priority}`]
+    const parts = [statusValue === undefined ? undefined : say.status(shown("Status", statusValue)), priority === undefined ? undefined : say.priority(shown("Priority", priority))]
       .filter((value): value is string => value !== undefined);
-    const suffix = asOf === undefined ? "" : ` (as of ${asOf.slice(0, 10)})`;
-    status.push(`- ${parts.join(" · ")}${suffix} ([project](project.md))`);
+    const suffix = asOf === undefined ? "" : say.asOf(asOf.slice(0, 10));
+    status.push(say.fromProject(`${parts.join(" · ")}${suffix}`));
   }
   for (const [key, value] of Object.entries(record(project.attributes.facts)).sort(([left], [right]) => compareCodePoints(left, right))) {
     const person = typeof value === "string" ? byId.get(value) : undefined;
     const rendered = person?.type === "person" ? add(person) : String(value);
-    status.push(`- ${formatFactKey(key)}: ${rendered} ([project](project.md))`);
+    status.push(say.fromProject(`${formatFactKey(key)}: ${rendered}`));
   }
-  if (status.length === 1) status.push("- None");
+  if (status.length === 1) status.push(say.none);
 
   const goal = typeof project.attributes.goal === "string" ? byId.get(project.attributes.goal) : undefined;
-  const goalSection = ["## Goal", goal?.type === "goal" ? `- ${add(goal)}` : "- None"];
+  const goalSection = [say.heading.goal, goal?.type === "goal" ? `- ${add(goal)}` : say.none];
 
   const people = list(project.attributes.people)
     .map((id) => typeof id === "string" ? byId.get(id) : undefined)
     .filter((note): note is Note => note?.type === "person")
     .sort((left, right) => compareCodePoints(title(left), title(right)) || compareCodePoints(left.id, right.id));
-  const peopleSection = ["## People", ...(people.length === 0 ? ["- None"] : people.map((person) => {
+  const peopleSection = [say.heading.people, ...(people.length === 0 ? [say.none] : people.map((person) => {
     const role = scalar(record(person.attributes.facts).role);
     return `- ${add(person)}${role === undefined ? "" : ` — ${role}`}`;
   }))];
@@ -113,7 +117,7 @@ function briefSections(
     .filter((note) => note.type === "meeting" && belongsToProject(note, project))
     .sort(sortDescendingBy("date"))
     .slice(0, 5);
-  const meetingsSection = ["## Recent meetings", ...(meetings.length === 0 ? ["- None"] : meetings.map((meeting) =>
+  const meetingsSection = [say.heading.meetings, ...(meetings.length === 0 ? [say.none] : meetings.map((meeting) =>
     `- ${text(meeting.attributes.date)} — ${add(meeting)}`))];
 
   return [status, goalSection, peopleSection, decisionsSection, questionsSection, meetingsSection];
@@ -126,13 +130,15 @@ function areaBriefSections(
   title: (note: Note) => string,
   add: (note: Note) => string,
   whose: Whose,
+  shown: Shown,
 ): string[][] {
   const projects = notes
     .filter((note) => note.type === "project" && note.attributes.area === area.id && record(note.attributes.notion_fields).archived !== true)
     .sort((left, right) => compareCodePoints(title(left), title(right)) || compareCodePoints(left.id, right.id));
-  const projectsSection = ["## Projects", ...(projects.length === 0 ? ["- None"] : projects.map((project) => {
+  const say = viewTexts();
+  const projectsSection = [say.heading.projects, ...(projects.length === 0 ? [say.none] : projects.map((project) => {
     const status = scalar(record(project.attributes.notion_fields).status);
-    return `- ${add(project)}${status === undefined ? "" : ` — ${status}`}`;
+    return `- ${add(project)}${status === undefined ? "" : ` — ${shown("Status", status)}`}`;
   }))];
   const belongs = belongsToArea(area, byId);
   return [projectsSection, recentDecisions(notes, belongs, add, whose), openQuestions(notes, belongs, add, whose, 10)];
@@ -151,14 +157,15 @@ export function unansweredQuestions(notes: readonly Note[], belongs: (note: Note
 }
 
 function recentDecisions(notes: readonly Note[], belongs: (note: Note) => boolean, add: (note: Note) => string, whose: Whose): string[] {
-  return reviewedSection("## Recent decisions", currentDecisions(notes, belongs), RECENT_DECISIONS, (decision) =>
+  return reviewedSection(viewTexts().heading.decisions, currentDecisions(notes, belongs), RECENT_DECISIONS, (decision) =>
     `- ${text(decision.attributes.date)} — ${add(decision)} (${standing(decision, whose)})`);
 }
 
 function openQuestions(notes: readonly Note[], belongs: (note: Note) => boolean, add: (note: Note) => string, whose: Whose, limit: number): string[] {
-  return reviewedSection("## Open questions and risks", unansweredQuestions(notes, belongs), limit, (question) => {
-    const task = typeof question.attributes.task === "string" && question.attributes.task !== "" ? ` · [task](${taskUrl(question.attributes.task)})` : "";
-    const label = [question.attributes.kind === "risk" ? "risk" : undefined, whose(question)].filter((part) => part !== undefined).join(", ");
+  const say = viewTexts();
+  return reviewedSection(say.heading.questions, unansweredQuestions(notes, belongs), limit, (question) => {
+    const task = typeof question.attributes.task === "string" && question.attributes.task !== "" ? say.task(taskUrl(question.attributes.task)) : "";
+    const label = [question.attributes.kind === "risk" ? say.risk : undefined, whose(question)].filter((part) => part !== undefined).join(", ");
     return `- ${add(question)}${label === "" ? "" : ` (${label})`}${task}`;
   });
 }
@@ -171,7 +178,7 @@ function reviewedSection(heading: string, candidates: readonly Note[], limit: nu
   const reviewed = candidates.filter((note) => note.attributes.lifecycle === "reviewed").slice(0, limit);
   if (reviewed.length > 0) return [heading, ...reviewed.map(line)];
   const waiting = candidates.filter((note) => note.attributes.lifecycle === "draft").length;
-  return [heading, waiting === 0 ? "- None" : `- Nothing reviewed yet: ${waiting} note${waiting === 1 ? "" : "s"} waiting for your decision`];
+  return [heading, waiting === 0 ? viewTexts().none : viewTexts().nothingReviewed(waiting)];
 }
 
 function decisionLogSections(
@@ -189,28 +196,33 @@ function decisionLogSections(
   const superseded = decisions.filter((note) => note.attributes.assessment === "superseded").sort(sortDescendingBy("valid_until"));
 
   const draft = (decision: Note) => decision.attributes.lifecycle === "draft";
-  const currentSection = ["## Current", ...(current.length === 0 ? ["- None"] : current.map((decision) => {
+  const say = viewTexts();
+  const currentSection = [say.heading.current, ...(current.length === 0 ? [say.none] : current.map((decision) => {
     const older = relationTarget(decision, "supersedes", byId);
-    const state = draft(decision) ? WAITING : standing(decision, whose);
-    return `- ${text(decision.attributes.date)} — ${add(decision)} — ${state}${older === undefined ? "" : ` — supersedes ${link(older)}`}`;
+    const state = draft(decision) ? say.waiting : standing(decision, whose);
+    return say.current(text(decision.attributes.date), add(decision), state, older === undefined ? undefined : link(older));
   }))];
-  const supersededSection = ["## Superseded", ...(superseded.length === 0 ? ["- None"] : superseded.map((decision) => {
+  const supersededSection = [say.heading.superseded, ...(superseded.length === 0 ? [say.none] : superseded.map((decision) => {
     const replacement = relationTarget(decision, "superseded_by", byId);
     const from = scalar(decision.attributes.valid_from) ?? text(decision.attributes.date);
     const until = text(decision.attributes.valid_until);
-    const state = draft(decision) ? WAITING : whose(decision);
-    return `- ${from} → ${until} — ${add(decision)}${state === undefined ? "" : ` — ${state}`} — superseded by ${replacement === undefined ? "(unknown)" : link(replacement)}`;
+    const state = draft(decision) ? say.waiting : whose(decision);
+    return say.superseded(from, until, add(decision), state, replacement === undefined ? undefined : link(replacement));
   }))];
   return [currentSection, supersededSection];
 }
 
+type Shown = (property: "Status" | "Priority", value: string) => string;
 type Whose = (note: Note) => string | undefined;
+
+const wordFor = (names: Readonly<Record<string, string>>, value: string): string => names[value] ?? value;
 
 function standing(decision: Note, whose: Whose): string {
   const assessment = text(decision.attributes.assessment);
+  const shown = wordFor(viewTexts().assessment, assessment);
   const from = whose(decision);
-  if (from === undefined) return assessment;
-  return assessment === "accepted" ? from : `${from}, ${assessment}`;
+  if (from === undefined) return shown;
+  return assessment === "accepted" ? from : `${from}, ${shown}`;
 }
 
 function documentOf(note: Note, byId: ReadonlyMap<string, Note>): { title: string; sources: Note[] } | undefined {
@@ -244,18 +256,19 @@ function belongsToArea(area: Note, byId: ReadonlyMap<string, Note>): (note: Note
 }
 
 function documentsSection(notes: readonly Note[], belongs: (note: Note) => boolean, add: (note: Note) => string): string[] {
+  const say = viewTexts();
   const updated = (note: Note) => text(note.attributes.updated ?? note.attributes.created);
   const candidates = notes
     .filter((note) => note.type === "reference" && belongs(note) && note.attributes.lifecycle !== "archived")
     .sort((left, right) => compareCodePoints(updated(right), updated(left)) || compareCodePoints(left.id, right.id));
   const reviewed = candidates.filter((note) => note.attributes.lifecycle === "reviewed");
-  if (reviewed.length === 0) return reviewedSection("## Documents", candidates, 10, () => "");
+  if (reviewed.length === 0) return reviewedSection(say.heading.documents, candidates, 10, () => "");
   const lines = reviewed.slice(0, 10).map((document) => {
     const origin = scalar(document.attributes.origin);
-    return `- ${add(document)}${origin === undefined ? "" : ` — ${origin}`}`;
+    return `- ${add(document)}${origin === undefined ? "" : ` — ${wordFor(say.origin, origin)}`}`;
   });
-  if (reviewed.length > 10) lines.push(`- ${reviewed.length - 10} more`);
-  return ["## Documents", ...lines];
+  if (reviewed.length > 10) lines.push(say.more(reviewed.length - 10));
+  return [say.heading.documents, ...lines];
 }
 
 export function belongsToProject(note: Note, project: { id: string }): boolean {

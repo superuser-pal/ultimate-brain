@@ -8,6 +8,7 @@ import { test, type TestContext } from "node:test";
 import { buildExtractPlan } from "../src/lib/extract.ts";
 import { fixtureCopy } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
+import { assertSameInSpanish } from "./spanish-minutes.ts";
 
 const FIXTURES = join(import.meta.dirname, "fixtures", "minutes-0079");
 const fixture = (name: string): string => readFileSync(join(FIXTURES, name), "utf8");
@@ -16,7 +17,10 @@ const TRANSCRIPT = fixture("transcript.md");
 const PAGE = "0a0b0c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";
 const NOW = "2027-03-10T09:00:00Z";
 
-const plan = (summary: string, transcript = TRANSCRIPT) => buildExtractPlan([], { page: PAGE, summary, transcript });
+const plan = (summary: string, transcript = TRANSCRIPT) => {
+  assertSameInSpanish(summary, transcript);
+  return buildExtractPlan([], { page: PAGE, summary, transcript });
+};
 const codes = (data: { problems: { code: string }[] }) => data.problems.map((problem) => problem.code);
 const swap = (text: string, from: string, to: string): string => {
   assert.ok(text.includes(from), `the fixture holds ${from}`);

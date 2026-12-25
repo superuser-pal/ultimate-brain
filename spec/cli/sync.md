@@ -49,7 +49,7 @@ brain sync record --input results.json  → stores page ids and what was publish
   - the database has no entry in `databases`, or its entry's `id` isn't its id now: a module turned on since, or a database replaced;
   - its `whole` is more than 7 days before **this read**, whenever the last applied pull was. A row whose own edit time doesn't move is still read within a week. A change made through a two-way relation from the other page is one such case. The time of this read is `sync pull`'s own `--now`, or, on the agent's path, `sync properties`' `--now`. Only those two commands count the week. `sync snapshot --since` takes their answer as it was given and never counts it again, so a slow session can't record a read from the cut-off as whole;
   - it is `goals` or `key_results`. A goal's Key Results list is rebuilt from the whole Key Results read (§5.14.2), and a goal's Progress is a rollup, whose change doesn't move the goal's edit time;
-  - it is read by a query with a filter of its own: the tracked tasks, which are read by page id, the Tasks queries, and the `ready` and `receipts` queries;
+  - it is read by a query with a filter of its own: the tracked tasks, which are read by page id, the Tasks queries, and the `ready` queries;
   - it is `tasks`. Its queries select rows by what they hold now (Document asked ticked, an empty Area on an open task), not by when they were edited, and the weekly plan and the assistant's findings count open tasks: a task left as it is must still be found.
 - **A request left ticked is read again.** When the Inbox or Documents is read since the cut-off, an `asked` query of that database, read whole, also returns every row whose Document asked, Refresh asked or Refresh box is ticked or whose What to fix isn't empty (§5.14.15). A request a run skipped keeps its box ticked, and the next pull sees it again, as it does after a whole read.
 - **A row not sent is unchanged.** `sync plan` compares only the rows it is given (§5.14.2). A note whose row was not read keeps its values, its corrections and its links. A row is never taken as removed because it is missing.
@@ -94,3 +94,5 @@ N, S and B are compared in the normalized Notion form of §5.14.1 (B is the brai
 | ultimate-assistant: a new project, and a change to a brain-owned field | `--ids` | as above |
 | brain-setup's seeding | `--ids` | `--first`, then `--pending` (§5.14.4). A seeding publish that stopped after a page was created pulls instead, so that page is linked and not created twice |
 | brain-notion-change, draft pages to the trash | `--unpublish-drafts` | with the `--plan` of the attended sync it already runs first |
+
+**A space that isn't in English** (0.24.0, CC-694): the commands above translate its names at the two edges, by [notion-manifest.md](../notion-manifest.md) §7; the order and the rules are the same. The person's lines of these commands follow `settings.language` ([language.md](../language.md)), whatever the space's language.

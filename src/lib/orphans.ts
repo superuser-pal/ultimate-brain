@@ -8,6 +8,7 @@ import { atomically, namedTitle, type Withdrawn } from "./notion-corrections.ts"
 import { compactDatabaseId, type CutOff } from "./sync-pull.ts";
 import type { LogEntry } from "./log.ts";
 import type { Workspace } from "./workspace.ts";
+import { orphanTexts } from "../text/status.ts";
 
 export type OrphanKind = "no_page" | "no_note";
 
@@ -134,8 +135,9 @@ export function writeOrphan(workspace: Workspace, item: PlannedOrphan, now: Date
   const held = heldOrphan(workspace, item);
   if (held !== undefined) return { ...head, result: "skipped", reason: "ASKED", proposal: held.id, changed: [] };
   const gone = item.orphan === "no_page";
-  const title = cut(gone ? `${item.title}: its page is gone from Notion or out of reach` : `${item.title}: its note is gone from the brain`);
-  const why = gone ? `${item.title} is no longer in Notion, or the brain can no longer reach it, and its note is in the brain` : `${item.title} is in Notion, and its note ${String(item.brain_id)} is gone from the brain`;
+  const said = orphanTexts();
+  const title = cut(said[item.orphan].title(item.title));
+  const why = gone ? said.no_page.why(item.title) : said.no_note.why(item.title, String(item.brain_id));
   const written = atomically(workspace, () => {
     const { id } = writeProposal(workspace, {
       kind: "orphan", title, orphan: item.orphan, ...(gone ? { target: item.note } : { brain_id: item.brain_id }),

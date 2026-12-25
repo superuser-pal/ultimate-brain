@@ -248,6 +248,16 @@ test("a link that can't be put back names the file and the command that finishes
   assert.deepEqual(JSON.parse(await read(w.repo, ".brain")).skills.names, ["brain-query"]);
 });
 
+test("in a Spanish brain, a link that can't be put back says so in Spanish from its first word to its last", async (context) => {
+  const w = await linked(context);
+  const config = JSON.parse(await read(w.brain, "brain.json"));
+  await writeFile(join(w.brain, "brain.json"), `${JSON.stringify({ ...config, settings: { ...config.settings, language: "es" } }, null, 2)}\n`);
+  const fault = stuckAfter(context, CLAUDE_QUERY, ["AGENTS.md"]);
+  const { error } = (await w.link()).json;
+  fault.stop();
+  assert.match(error.message, /^El enlace falló: no more room\. .* En esta carpeta no queda nada con lo que recuperar los archivos\. .* ejecuta brain link ".+" otra vez con las mismas opciones: vuelve a escribir sus propios archivos y conserva el resto de AGENTS\.md y CLAUDE\.md$/);
+});
+
 test("a file edited while a link was failing survives and is named, and so is one that changed before it was written", async (context) => {
   const w = await linked(context);
   const edited = `${USERS}Edited meanwhile.\n`;

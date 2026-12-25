@@ -22,7 +22,11 @@ import { assertAncestor, expandPath, isAbsoluteOrHome, fileAtHead, fileDirty, fi
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { guardPin, PIN_EXEMPT } from "../lib/skills-pin.ts";
 import { installedProduct } from "../lib/skills.ts";
+import { spaceLanguage } from "../lib/space-names.ts";
 import { openWorkflowForRepo } from "../lib/workflow-store.ts";
+import { inLanguage, languageOf, staysEnglish, type Language } from "../text/language.ts";
+import { repoTexts } from "../text/upgrade.ts";
+import { NOTION_TEXT, said } from "../text/words.ts";
 
 const exec = promisify(execFile);
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -120,7 +124,7 @@ export const repoAddCommand: Command = {
     const linked = factoriesOn(brain!.config) ? linkFactory(await readFactories(brain!, undefined, environment.homeDirectory), repo, environment.homeDirectory) : null;
     await writeRepos(brain!, [...repos, repo], linked?.factories);
     await appendLog(brain!.root, now, [{ op: "repo-add", id: "-", title: name }]);
-    return { data: { ...repo, ...(linked === null ? {} : { factory: linked.id }) }, human: `linked ${name} (${expandPath(path, environment.homeDirectory)}) to ${repo.area}${linked === null ? "" : `; Factory ${linked.id}`}\n` };
+    return { data: { ...repo, ...(linked === null ? {} : { factory: linked.id }) }, human: repoTexts().added(name, expandPath(path, environment.homeDirectory), repo.area, linked?.id ?? null) };
   },
 };
 
@@ -136,11 +140,11 @@ export const repoChangesCommand: Command = {
     if (name === undefined) throw new BrainError("USAGE", "Name the repo: brain repo changes <name>");
     const repo = findRepo(brain!.config, name);
     const { path, to, files, deleted } = await changesToIngest(repo, environment.homeDirectory);
-    const warnings = (await isDirty(path)) ? [{ code: "REPO_DIRTY", message: `${name} has uncommitted changes; only committed files are listed` }] : [];
+    const warnings = (await isDirty(path)) ? [{ code: "REPO_DIRTY", message: repoTexts().uncommitted_listed(name) }] : [];
     return {
       data: { name, area: repo.area, from: repo.commit, to, files, deleted },
       warnings,
-      human: `${files.length} file(s) to ingest, ${deleted.length} deleted\n${files.map((file) => `  ${file.status} ${file.path}\n`).join("")}`,
+      human: repoTexts().to_ingest(files.length, deleted.length, files.map((file) => `  ${file.status} ${file.path}\n`).join("")),
     };
   },
 };
@@ -167,7 +171,7 @@ export const repoRecordCommand: Command = {
     }
     await writeRepos(brain!, repos.map((entry) => (entry.name === name ? { ...entry, commit } : entry)));
     await appendLog(brain!.root, now, [{ op: "repo-record", id: "-", title: name, pairs: [["commit", commit]] }]);
-    return { data: { name, previous: repo.commit, commit }, human: `${name}: ${repo.commit || "(none)"} → ${commit || "(none)"}\n` };
+    return { data: { name, previous: repo.commit, commit }, human: `${name}: ${repo.commit || repoTexts().no_commit} → ${commit || repoTexts().no_commit}\n` };
   },
 };
 
@@ -179,9 +183,11 @@ async function optionalBrain(args: { options: Record<string, unknown> }, environ
     if (error instanceof BrainError && (error.code === "BRAIN_NOT_CONFIGURED" || error.code === "BRAIN_NOT_FOUND")) return null;
     throw error;
   }
-  refuseInterruptedWrite(brain.root);
-  if (!PIN_EXEMPT.has("repo kit check")) guardPin(brain.root, () => installedProduct().version);
-  return brain;
+  return inLanguage(languageOf(brain.config), () => {
+    refuseInterruptedWrite(brain.root);
+    if (!PIN_EXEMPT.has("repo kit check")) guardPin(brain.root, () => installedProduct().version);
+    return brain;
+  });
 }
 
 export const repoKitCheckCommand: Command = {
@@ -211,7 +217,7 @@ export const repoKitCheckCommand: Command = {
     return {
       data: { kit: read.kit, sha256: read.sha256, confirm_sha256: confirm, canonical: confirm === read.sha256, problems },
       resolvedBrain: brain?.root ?? null,
-      human: problems.length === 0 ? `${KIT_FILE} is valid (${read.sha256})\n` : problems.map((problem) => `${problem.pointer || "/"} ${problem.message}\n`).join(""),
+      human: problems.length === 0 ? inLanguage(languageOf(brain?.config ?? {}), () => repoTexts().kit_valid(KIT_FILE, read.sha256)) : problems.map((problem) => `${problem.pointer || "/"} ${problem.message}\n`).join(""),
     };
   },
 };
@@ -258,7 +264,7 @@ export const repoKitWriteCommand: Command = {
     const action = current === null ? "created" : current.equals(Buffer.from(bytes, "utf8")) ? "unchanged" : "updated";
     if (action !== "unchanged") await atomicWriteFile(top, KIT_FILE, bytes);
     await appendLog(brain!.root, now, [{ op: "repo-kit", id: "-", title: kit.name, pairs: [["sha", shortHash(sha256)]] }]);
-    return { data: { path_abs: join(top, KIT_FILE), sha256, action }, human: `${KIT_FILE} ${action} in ${top} (${sha256})\n` };
+    return { data: { path_abs: join(top, KIT_FILE), sha256, action }, human: repoTexts().kit_written(KIT_FILE, action, top, sha256) };
   },
 };
 
@@ -333,10 +339,11 @@ export const repoRefreshCommand: Command = {
       if (path !== repo.path) pairs.push(["path", path]);
       await appendLog(brain!.root, now, [{ op: "repo-refresh", id: "-", title: name, pairs }]);
     }
+    const say = repoTexts().refresh;
     const done: string[] = [];
-    if (read !== null && read.sha256 !== repo.kit?.sha256) done.push(repo.kit === undefined ? "kit adopted" : "kit applied");
-    if (path !== repo.path) done.push(`path now ${path}`);
-    const human = done.length === 0 ? `${name}: nothing to change\n` : `${name}: ${done.join("; ")}; commit kept${data.reingest ? "; run brain repo record --reset to read the newly readable files" : ""}\n`;
+    if (read !== null && read.sha256 !== repo.kit?.sha256) done.push(repo.kit === undefined ? say.adopted : say.applied);
+    if (path !== repo.path) done.push(say.path(path));
+    const human = done.length === 0 ? say.nothing(name) : say.done(name, done.join("; "), data.reingest);
     return { data, human };
   },
 };
@@ -373,7 +380,7 @@ export const repoShowCommand: Command = {
     }
     const factory = factoriesOf(brain!.config).find((entry) => entry.repo === name) ?? null;
     const workflow = openWorkflowForRepo(brain!.root, name, factory?.id);
-    return { data: { entry: repo, kit, kit_sha256: kitSha, kit_status: status, workflow, factory }, human: `${name}: ${expandPath(repo.path, environment.homeDirectory)} · kit ${status}${workflow === null ? "" : ` · workflow ${workflow.id} (${workflow.state})`}\n` };
+    return { data: { entry: repo, kit, kit_sha256: kitSha, kit_status: status, workflow, factory }, human: repoTexts().shown(name, expandPath(repo.path, environment.homeDirectory), status, workflow) };
   },
 };
 
@@ -399,11 +406,12 @@ export const repoHealthCommand: Command = {
     const hub = await hubOf(brain!, environment.homeDirectory);
     const results = [];
     for (const repo of repos) results.push({ name: repo.name, checks: await repoHealth(repo, hub, brain!.root, { issues, rollupAsOf, now }) });
+    const say = repoTexts();
     const failed = results.some((result) => result.checks.some((check) => check.severity === "error"));
     return {
       data: { repos: results },
       exitCode: failed ? 1 : 0,
-      human: results.map((result) => `${result.name}: ${result.checks.length === 0 ? "healthy" : result.checks.map((check) => `\n  ${check.severity} ${check.code}: ${check.message}`).join("")}\n`).join(""),
+      human: results.map((result) => `${result.name}: ${result.checks.length === 0 ? say.healthy : result.checks.map((check) => `\n  ${say.severity[check.severity]} ${check.code}: ${check.message}`).join("")}\n`).join(""),
     };
   },
 };
@@ -431,7 +439,7 @@ export const repoTasksCommand: Command = {
       if (args.options.input !== undefined) throw new BrainError("USAGE", "A markdown task source is read from the repo: drop --input");
       const text = await fileAtHead(top, source.path);
       if (text === null) throw kitInvalid([{ pointer: "/tasks/source/path", message: `${source.path} doesn't exist at HEAD` }]);
-      if (await fileDirty(top, source.path)) warnings.push({ code: "REPO_DIRTY", message: `${source.path} has uncommitted changes; the rollup reads it at HEAD`, path: source.path });
+      if (await fileDirty(top, source.path)) warnings.push({ code: "REPO_DIRTY", message: repoTexts().uncommitted_rollup(source.path), path: source.path });
       items = parseMarkdownTasks(text.toString("utf8"), source, map);
     } else if (source.kind === "github" || source.kind === "gitlab") {
       if (args.options.input === undefined) throw new BrainError("USAGE", `A ${source.kind} task source needs --input with the issues the skill fetched`);
@@ -440,7 +448,8 @@ export const repoTasksCommand: Command = {
       asOf = new Date(input.fetched_at);
     } else throw new BrainError("MODE_CONNECTED", `${name}'s tasks are in Notion: it has no rollup`);
     const counts = countItems(items);
-    const heading = `Repo tasks · ${name}`;
+    const rollup = () => ({ heading: `${said(NOTION_TEXT.repo_tasks)} · ${name}`, markdown: rollupMarkdown(name, source, asOf, items) });
+    const printed = rollup();
     return {
       data: {
         name,
@@ -450,10 +459,10 @@ export const repoTasksCommand: Command = {
         percent: percentOf(counts.done, items.length, counts.dropped),
         items,
         unmapped: unmappedOf(items),
-        toggle: { heading, markdown: rollupMarkdown(name, source, asOf, items) },
+        toggle: inLanguage(spaceLanguage(brain!.config) as Language, rollup),
       },
       warnings,
-      human: `${heading}\n${rollupMarkdown(name, source, asOf, items)}`,
+      human: `${printed.heading}\n${printed.markdown}`,
     };
   },
 };
@@ -476,7 +485,7 @@ export const repoUnlinkCommand: Command = {
     const workflow = openWorkflowForRepo(brain!.root, name, factories.find((entry) => entry.repo === name)?.id);
     await writeRepos(brain!, linkedRepos(brain!.config).filter((entry) => entry.name !== name), archived?.factories);
     await appendLog(brain!.root, now, [{ op: "repo-unlink", id: "-", title: name }]);
-    return { data: { name, removed, sources, workflow, factory: archived?.id ?? null }, human: `unlinked ${name}; ${sources} source(s) kept${archived === null ? "" : `; Factory ${archived.id} archived`}${workflow === null ? "" : `; workflow ${workflow.id} still runs in the repo`}\n` };
+    return { data: { name, removed, sources, workflow, factory: archived?.id ?? null }, human: repoTexts().unlinked(name, sources, archived?.id ?? null, workflow?.id ?? null) };
   },
 };
 
@@ -493,9 +502,9 @@ const STARTER_FILES: Record<StarterName, ReadonlyArray<readonly [string, string]
 const starterFolder = (starter: StarterName): URL => new URL(`../../templates/repo/${starter}/`, import.meta.url);
 
 const TASK_LINES: Record<string, string> = {
-  "tracked-in-repo": 'Tasks are in TASKS.md: one line "- [ ] title" each; "[x]" when done.',
-  connected: "Tasks are in Notion, through the connected workflow.",
-  none: "This repo tracks no tasks.",
+  "tracked-in-repo": staysEnglish('Tasks are in TASKS.md: one line "- [ ] title" each; "[x]" when done.'),
+  connected: staysEnglish("Tasks are in Notion, through the connected workflow."),
+  none: staysEnglish("This repo tracks no tasks."),
 };
 
 async function assertOutsideBrain(brain: Brain, target: string): Promise<void> {
@@ -543,7 +552,7 @@ export const repoNewCommand: Command = {
     await assertOutsideBrain(brain!, target);
     if (existsSync(target)) {
       const stats = await lstat(target);
-      if (!stats.isDirectory() || (await readdir(target)).length > 0) throw new BrainError("TARGET_NOT_EMPTY", `${path} exists and isn't an empty folder`);
+      if (!stats.isDirectory() || (await readdir(target)).length > 0) throw new BrainError("TARGET_NOT_EMPTY", repoTexts().not_empty(path));
     }
 
     const value = await inputKit(args.options.input as string | undefined, "repo new");
@@ -574,12 +583,12 @@ export const repoNewCommand: Command = {
     let commit: string | null = null;
     try {
       await git("add", "--", ...written);
-      await git("commit", "-q", "-m", `Start from the Ultimate Brain ${starter} starter`);
+      await git("commit", "-q", "-m", staysEnglish(`Start from the Ultimate Brain ${starter} starter`));
       commit = (await git("rev-parse", "--short", "HEAD")).stdout.trim();
     } catch (error) {
-      warnings.push({ code: "GIT_COMMIT_SKIPPED", message: `The first commit failed (${error instanceof Error ? error.message.split("\n")[0] : String(error)}); the files are in place: commit them yourself` });
+      warnings.push({ code: "GIT_COMMIT_SKIPPED", message: repoTexts().commit_failed(error instanceof Error ? error.message.split("\n")[0]! : String(error)) });
     }
     await appendLog(brain!.root, now, [{ op: "repo-new", id: "-", title: kit.name }]);
-    return { data: { path_abs: target, files: written, sha256: kitHash(bytes), commit }, warnings, human: `started ${kit.name} in ${target}${commit === null ? "" : ` (${commit})`}\n` };
+    return { data: { path_abs: target, files: written, sha256: kitHash(bytes), commit }, warnings, human: repoTexts().started(kit.name, target, commit) };
   },
 };

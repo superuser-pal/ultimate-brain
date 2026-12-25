@@ -10,6 +10,7 @@ import { factoriesOf } from "./factories.ts";
 import { KNOWLEDGE_TYPES } from "./schemas.ts";
 import type { Context } from "./eligibility.ts";
 import { nothingRestricted } from "./suppressions.ts";
+import { readPattern, said, TEST_QUESTIONS } from "../text/words.ts";
 
 export const QUESTIONS_PATH = "test-questions.md";
 const MAX_QUESTIONS = 5;
@@ -96,24 +97,28 @@ export function checkAnswerNotes(input: QuestionsInput, byId: ReadonlyMap<string
 }
 
 export function questionsMarkdown(input: QuestionsInput, written: string): string {
-  const lines = ["# Test questions", "", `For: ${input.job.trim()}. Written on ${written} by "Audit my knowledge"; the next audit asks them again.`];
-  input.questions.forEach((entry, index) => lines.push("", `## ${index + 1}. ${entry.question.trim()}`, "", `- Answer: ${entry.answer.trim()}`, `- Note: ${entry.note}`));
+  const { title, for: purpose, written_on, written_by, answer, note } = TEST_QUESTIONS;
+  const lines = [`# ${said(title)}`, "", `${said(purpose)}: ${input.job.trim()}. ${said(written_on)} ${written} ${said(written_by)}`];
+  input.questions.forEach((entry, index) => lines.push("", `## ${index + 1}. ${entry.question.trim()}`, "", `- ${said(answer)}: ${entry.answer.trim()}`, `- ${said(note)}: ${entry.note}`));
   return `${lines.join("\n")}\n`;
 }
 
-const HEAD = /^For: (.+)\. Written on (\d{4}-\d{2}-\d{2}) by "Audit my knowledge"; the next audit asks them again\.$/;
+const TITLE = new RegExp(`^# ${readPattern(TEST_QUESTIONS.title)}$`);
+const HEAD = new RegExp(`^${readPattern(TEST_QUESTIONS.for)}: (.+)\\. ${readPattern(TEST_QUESTIONS.written_on)} (\\d{4}-\\d{2}-\\d{2}) ${readPattern(TEST_QUESTIONS.written_by)}$`);
+const ANSWER = new RegExp(`^- ${readPattern(TEST_QUESTIONS.answer)}: (.+)$`);
+const NOTE = new RegExp(`^- ${readPattern(TEST_QUESTIONS.note)}: ([a-z]{2,4}-[0-9a-hjkmnp-tv-z]{8})$`);
 
 export function parseQuestions(text: string): { job: string; written: string; questions: Array<TestQuestion & { n: number }> } {
   const lines = text.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n");
   const fail = (line: number): never => { throw new BrainError("TEST_QUESTIONS_UNREADABLE", `${QUESTIONS_PATH} isn't of the form brain audit questions write writes (line ${line}); write it again with that command`, { line }); };
-  if (lines[0] !== "# Test questions" || lines[1] !== "") fail(1);
+  if (!TITLE.test(lines[0] ?? "") || lines[1] !== "") fail(1);
   const head = HEAD.exec(lines[2] ?? "") ?? fail(3);
   const questions: Array<TestQuestion & { n: number }> = [];
   for (let at = 3; at < lines.length; at += 5) {
     const n = questions.length + 1;
     const title = new RegExp(`^## ${n}\\. (.+)$`).exec(lines[at + 1] ?? "");
-    const answer = /^- Answer: (.+)$/.exec(lines[at + 3] ?? "");
-    const note = /^- Note: ([a-z]{2,4}-[0-9a-hjkmnp-tv-z]{8})$/.exec(lines[at + 4] ?? "");
+    const answer = ANSWER.exec(lines[at + 3] ?? "");
+    const note = NOTE.exec(lines[at + 4] ?? "");
     if (lines[at] !== "" || title === null || lines[at + 2] !== "" || answer === null || note === null || n > MAX_QUESTIONS) fail(at + 1);
     questions.push({ n, question: title![1]!, answer: answer![1]!, note: note![1]! });
   }

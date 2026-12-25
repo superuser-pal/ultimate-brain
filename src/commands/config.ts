@@ -8,6 +8,7 @@ import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { assertPlainPath } from "../lib/skills.ts";
 import { styleLines, withStyleBlock } from "../lib/style.ts";
 import { storedSwitches } from "../lib/switches.ts";
+import { settingsTexts } from "../text/remaining.ts";
 
 export const configGetCommand: Command = {
   name: "config get",
@@ -51,11 +52,12 @@ export const configSetCommand: Command = {
     const next = structuredClone(brain!.config);
     const previous = setPath(next, segments, value);
     refuseSwitchChange(brain!.config, next);
+    refuseConnectedSpaceLanguage(brain!.config, next);
     const schemas = loadSchemas();
     if (!schemas.brain(next)) {
       throw new BrainError("INPUT_INVALID", `brain.json would be invalid: ${describeErrors(schemas.brain.errors).join("; ")}`);
     }
-    const style = segments[0] === "settings" && (segments.length === 1 || segments[1] === "style");
+    const style = reachesStyleBlock(segments);
     if (style) await assertPlainPath(brain!.root, "AGENTS.md");
     await atomicWriteFile(brain!.root, "brain.json", `${JSON.stringify(next, null, 2)}\n`);
     const warnings: Warning[] = [];
@@ -63,7 +65,7 @@ export const configSetCommand: Command = {
     return {
       data: { path, previous: previous ?? null, value, ...(files === undefined ? {} : { files }) },
       warnings,
-      human: `${path}: ${JSON.stringify(previous)} → ${JSON.stringify(value)}\n${files === undefined ? "" : `AGENTS.md: ${files[0]!.action}\n`}`,
+      human: settingsTexts().set(path, JSON.stringify(previous), JSON.stringify(value), files?.[0]!.action),
     };
   },
 };
@@ -79,18 +81,31 @@ function refuseSwitchChange(before: Record<string, unknown>, after: Record<strin
   throw new BrainError("INPUT_INVALID", "settings.switches is written only by brain switch on and off: a switch is turned on only by the user's yes");
 }
 
+function reachesStyleBlock([first, second]: readonly string[]): boolean {
+  return first === "settings" && (second === undefined || second === "style" || second === "language");
+}
+
+function refuseConnectedSpaceLanguage(before: Record<string, unknown>, after: Record<string, unknown>): void {
+  const notionOf = (config: Record<string, unknown>) => (isRecord(config.notion) ? config.notion : {});
+  const spanish = (config: Record<string, unknown>) => notionOf(config).language === "es";
+  if (spanish(before) === spanish(after)) return;
+  const { databases } = notionOf(before);
+  if (!isRecord(databases) || !Object.values(databases).some((id) => typeof id === "string" && id !== "")) return;
+  throw new BrainError("INPUT_INVALID", "notion.language can't change while the space is connected: a Notion space keeps the language it was made in");
+}
+
 async function writeStyleBlock(root: string, config: Record<string, unknown>, warnings: Warning[]): Promise<string> {
   let text: string;
   try {
     text = await readFile(join(root, "AGENTS.md"), "utf8");
   } catch (error) {
     if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
-    warnings.push({ code: "AGENTS_BLOCK_NOT_FOUND", message: "AGENTS.md is missing; brain.json was written. Run brain upgrade to restore it." });
+    warnings.push({ code: "AGENTS_BLOCK_NOT_FOUND", message: settingsTexts().agents_missing });
     return "skipped";
   }
   const written = withStyleBlock(text, styleLines(config));
   if (written === undefined) {
-    warnings.push({ code: "AGENTS_BLOCK_NOT_FOUND", message: "AGENTS.md's rules or style markers are missing, out of order or duplicated; brain.json was written, AGENTS.md left unchanged." });
+    warnings.push({ code: "AGENTS_BLOCK_NOT_FOUND", message: settingsTexts().agents_markers });
     return "skipped";
   }
   if (written.action !== "unchanged") await atomicWriteFile(root, "AGENTS.md", written.text);
@@ -116,15 +131,16 @@ export const configUnsetCommand: Command = {
     let parent: unknown = next;
     for (const segment of segments.slice(0, -1)) parent = isRecord(parent) ? parent[segment] : undefined;
     const final = segments[segments.length - 1]!;
-    if (!isRecord(parent) || !Object.hasOwn(parent, final)) return { data: { path, previous: null }, human: `${path}: already absent\n` };
+    if (!isRecord(parent) || !Object.hasOwn(parent, final)) return { data: { path, previous: null }, human: settingsTexts().absent(path) };
     const previous = parent[final];
     delete parent[final];
     refuseSwitchChange(brain!.config, next);
+    refuseConnectedSpaceLanguage(brain!.config, next);
     const schemas = loadSchemas();
     if (!schemas.brain(next)) {
       throw new BrainError("INPUT_INVALID", `brain.json would be invalid: ${describeErrors(schemas.brain.errors).join("; ")}`);
     }
-    const style = segments[0] === "settings" && (segments.length === 1 || segments[1] === "style");
+    const style = reachesStyleBlock(segments);
     if (style) await assertPlainPath(brain!.root, "AGENTS.md");
     await atomicWriteFile(brain!.root, "brain.json", `${JSON.stringify(next, null, 2)}\n`);
     const warnings: Warning[] = [];
@@ -132,7 +148,7 @@ export const configUnsetCommand: Command = {
     return {
       data: { path, previous: previous ?? null, ...(files === undefined ? {} : { files }) },
       warnings,
-      human: `${path}: ${JSON.stringify(previous)} → removed\n${files === undefined ? "" : `AGENTS.md: ${files[0]!.action}\n`}`,
+      human: settingsTexts().removed(path, JSON.stringify(previous), files?.[0]!.action),
     };
   },
 };

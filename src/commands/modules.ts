@@ -5,6 +5,8 @@ import { appendLog } from "../lib/log.ts";
 import { readFactories, withEveryRepo } from "../lib/factories.ts";
 import { factoriesAsked, isModuleName, missingFor, MODULE_DATABASES, MODULE_DEFAULTS, MODULES, modulesOf, RETIRED_MODULE, storedBlock, storedModules, withModules, type ModuleName } from "../lib/modules.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
+import { modulesTexts } from "../text/access.ts";
+import { staysEnglish } from "../text/language.ts";
 
 export const modulesListCommand: Command = {
   name: "modules",
@@ -16,7 +18,7 @@ export const modulesListCommand: Command = {
   async run({ brain }) {
     const on = modulesOf(brain!.config);
     const modules = MODULES.map((name) => ({ name, on: on[name], default: MODULE_DEFAULTS[name], databases: [...MODULE_DATABASES[name]], missing: missingFor(brain!.config, name), ...(name === "factories" ? { asked: factoriesAsked(brain!.config) } : {}) }));
-    const human = modules.map((module) => `${module.on ? "on " : "off"} ${module.name}${module.on && module.missing.length > 0 ? ` (missing: ${module.missing.join(", ")})` : ""}\n`).join("");
+    const human = modules.map((module) => modulesTexts().listed(module.on, module.name, module.on ? module.missing.join(", ") : "")).join("");
     return { data: { modules }, human };
   },
 };
@@ -27,7 +29,7 @@ export const modulesOffCommand = switchCommand(false);
 function switchCommand(value: boolean): Command {
   const word = value ? "on" : "off";
   return {
-    name: `modules ${word}`,
+    name: staysEnglish(`modules ${word}`),
     usage: `brain modules ${word} <module> [--json]`,
     summary: `Switch an optional module ${word} in brain.json.`,
     options: {},
@@ -44,7 +46,7 @@ function switchCommand(value: boolean): Command {
       const made = module === "factories" && value ? withEveryRepo(config, await readFactories(brain!, undefined, environment.homeDirectory), environment.homeDirectory) : null;
       const firstNo = module === "factories" && !value && !factoriesAsked(config);
       if (modulesOf(config)[module] === value && !firstNo && (made === null || made.ids.length === 0)) {
-        return { data: { module, on: value, changed: false, missing, ...(made === null ? {} : { factories: [] }) }, human: `${module} is already ${word}\n` };
+        return { data: { module, on: value, changed: false, missing, ...(made === null ? {} : { factories: [] }) }, human: modulesTexts().already(module, word) };
       }
 
       const stored = storedModules(config);
@@ -58,8 +60,8 @@ function switchCommand(value: boolean): Command {
       await atomicWriteFile(brain!.root, "brain.json", `${JSON.stringify(next, null, 2)}\n`);
       const logged = [module, ...also.map((entry) => entry.module)].filter((name) => stored[name] !== value || (name === module && (firstNo || made !== null)));
       await appendLog(brain!.root, now, logged.map((name) => ({ op: "modules", id: "-", title: name, pairs: [["state", word]] })));
-      const alsoText = also.map((entry) => ` (${entry.module} ${word} too: reports are Documents)`).join("");
-      return { data: { module, on: value, changed: true, missing, ...(also.length === 0 ? {} : { also }), ...(made === null ? {} : { factories: made.ids }) }, human: `${module}: ${word}${alsoText}${value && missing.length > 0 ? ` (Notion still needs: ${missing.join(", ")})` : ""}\n` };
+      const alsoText = also.map((entry) => modulesTexts().also(entry.module, word)).join("");
+      return { data: { module, on: value, changed: true, missing, ...(also.length === 0 ? {} : { also }), ...(made === null ? {} : { factories: made.ids }) }, human: modulesTexts().now(module, word, alsoText, value ? missing.join(", ") : "") };
     },
   };
 }

@@ -1,4 +1,4 @@
-import { lstat, readdir, readFile, realpath, rmdir } from "node:fs/promises";
+import { lstat, readdir, readFile, realpath } from "node:fs/promises";
 import { basename, join } from "node:path";
 
 import { KEBAB, parseMarker, type RepoMarker } from "./brain-marker.ts";
@@ -7,10 +7,10 @@ import { factoriesOn, factoryAt, factoryWorkflow } from "./factories.ts";
 import type { Note } from "./notes.ts";
 import { assertPlainPath } from "./skills.ts";
 import { modulesOf } from "./modules.ts";
-import { putBack, writeFailed, type Written } from "./restoration.ts";
 import { styleLines, styleParagraph } from "./style.ts";
 import { TREES, type Manifest, type SnapshotSkill } from "./skills-snapshot.ts";
-import { writeChanges, type Action, type Change } from "./tree-files.ts";
+
+export { applyLinkedRepo, plannedAction } from "./link-write.ts";
 
 export const START = "<!-- ultimate-brain:start -->";
 export const END = "<!-- ultimate-brain:end -->";
@@ -58,23 +58,6 @@ export async function planLinkedRepo(root: string, input: {
     ...await planSkills(root, source, retired),
   ];
   return { planned, marker, retired, names };
-}
-
-export async function applyLinkedRepo(root: string, planned: readonly PlannedFile[], retired: readonly string[], again: string): Promise<void> {
-  const written: Written = { kept: [], folders: [] };
-  const [marker, ...files] = planned;
-  const changes = [...files, marker!].filter((file) => file.before !== file.after)
-    .map((file): Change => ({ path: file.path, action: plannedAction(file) as Action, content: file.after ?? undefined, planned: file.before ?? undefined }));
-  try {
-    await writeChanges(root, changes, written);
-  } catch (error) {
-    throw writeFailed("The link", error, await putBack(root, written), null, `Nothing is left in this folder to recover from. Fix the cause, copy out what you want to keep from a file named as changed, then run ${again}: it writes its own files afresh and keeps the rest of AGENTS.md and CLAUDE.md`);
-  }
-  for (const name of retired) for (const tree of TREES) await removeEmptyFolders(join(root, tree, name));
-}
-
-export function plannedAction(file: PlannedFile): "created" | "updated" | "unchanged" | "removed" {
-  return file.before === null ? "created" : file.after === null ? "removed" : file.before === file.after ? "unchanged" : "updated";
 }
 
 async function readMarker(root: string): Promise<{ raw: string | null; value: RepoMarker }> {
@@ -297,13 +280,6 @@ async function planSkills(root: string, source: LinkSource, retired: readonly st
     }
   }
   return planned.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-}
-
-async function removeEmptyFolders(folder: string): Promise<void> {
-  let entries;
-  try { entries = await readdir(folder, { withFileTypes: true }); } catch { return; }
-  for (const entry of entries) if (entry.isDirectory()) await removeEmptyFolders(join(folder, entry.name));
-  await rmdir(folder).catch(() => undefined);
 }
 
 async function listFiles(root: string, folder: string): Promise<string[]> {

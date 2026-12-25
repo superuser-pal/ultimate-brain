@@ -8,6 +8,8 @@ import { inputId, lastTouched, writeWhenFree, type Ledger } from "./inputs-ledge
 import { hashFile } from "./inputs-places.ts";
 import { expandPath } from "./repos.ts";
 import { logLinesOf } from "./runs.ts";
+import { findingsTexts } from "../text/findings.ts";
+import { staysEnglish } from "../text/language.ts";
 
 const CAPTURES = "claude-desktop";
 const QUEUES = [".", "meetings", CAPTURES];
@@ -57,12 +59,12 @@ async function missingFor(key: string, { root, ledgers, effects }: MoveRequest):
   const ledger = lastTouched(ledgers, (entry) => entry.inputs[id] !== undefined && entry.inputs[id]!.outcome !== "gone");
   if (ledger !== undefined) {
     const input = ledger.inputs[id]!;
-    if (!isSettled(input)) return "its input closed as taken, proposed, duplicate or dropped";
-    return await effects.holds(input, ledger) ? null : `what its input was closed for, as ${input.outcome}`;
+    if (!isSettled(input)) return staysEnglish("its input closed as taken, proposed, duplicate or dropped");
+    return await effects.holds(input, ledger) ? null : staysEnglish(`what its input was closed for, as ${input.outcome}`);
   }
   if (effects.newest(key) !== null) return null;
   const hash = key.slice("file:".length);
-  return (await logLinesOf(root, "meeting-file")).some((line) => line.pairs.hash === hash) ? null : "a source with this file's key, or a meeting-file log line with its hash";
+  return (await logLinesOf(root, "meeting-file")).some((line) => line.pairs.hash === hash) ? null : staysEnglish("a source with this file's key, or a meeting-file log line with its hash");
 }
 
 async function claimName(folder: string, name: string): Promise<string> {
@@ -128,10 +130,10 @@ export async function moveFromQueue(given: string, request: MoveRequest): Promis
     throw new BrainError("INPUT_UNREADABLE", `There is no ${given} in the drop folder: nothing was moved`);
   }
   if (kind === "link") throw new BrainError("OUTSIDE_ROOT", `${given} is a link, not a file of the drop folder: nothing was moved`);
-  if (kind === "folder") throw invalid(`${given} is a folder: nothing was moved`);
+  if (kind === "folder") throw invalid(staysEnglish(`${given} is a folder: nothing was moved`));
   const place = await kindOf(done);
   if (place === "link") throw new BrainError("OUTSIDE_ROOT", `The drop folder's ${goal}/ is a link: nothing was moved`);
-  if (place === "file") throw invalid(`${goal} in the drop folder is a file, not a folder: nothing was moved`);
+  if (place === "file") throw invalid(staysEnglish(`${goal} in the drop folder is a file, not a folder: nothing was moved`));
 
   if (!request.skipped) await requireTakenIn(given, file, request);
   try {
@@ -141,7 +143,7 @@ export async function moveFromQueue(given: string, request: MoveRequest): Promis
     return { moved: true, to: `${goal}/${free}` };
   } catch (error) {
     if (error instanceof BrainError && error.code === "DESTINATION_TAKEN") throw error;
-    throw new BrainError("WRITE_CONFLICT", `${given} couldn't be moved: another program may hold it open. It is still where it was; run the command again`);
+    throw new BrainError("WRITE_CONFLICT", findingsTexts().files.not_moved(given));
   }
 }
 

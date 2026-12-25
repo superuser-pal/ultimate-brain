@@ -7,6 +7,7 @@ import { WRITING_COMMANDS } from "./command-lists.ts";
 import { BrainError } from "./errors.ts";
 import { factoriesOf, factoryPath } from "./factories.ts";
 import { folderKey, linkedRepos } from "./repos.ts";
+import { openTexts } from "../text/upgrade.ts";
 
 export function otherBrainAround(brain: Brain, currentFolder: string | undefined, home?: string): string | null {
   const start = realFolder(currentFolder);
@@ -23,11 +24,11 @@ export function guardWrongBrain(command: string, brain: Brain, inside: string): 
   if (WRITING_COMMANDS.includes(command)) {
     throw new BrainError(
       "WRONG_BRAIN",
-      `Nothing was written: brain ${command} would use the brain at ${brain.root}, but you are inside another brain, ${inside}. Run it again with --brain and the folder of the one you mean.`,
+      openTexts().wrong_brain(command, brain.root, inside),
       { brain: brain.root, inside },
     );
   }
-  return `note: this is about the brain at ${brain.root}; you are inside another brain, ${inside}. Pass --brain to choose.\n`;
+  return openTexts().other_brain(brain.root, inside);
 }
 
 function connectedFolders(config: Record<string, unknown>, home?: string): Set<string> {

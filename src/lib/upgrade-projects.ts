@@ -11,6 +11,8 @@ import type { Note } from "./notes.ts";
 import { expandPath, linkedRepos } from "./repos.ts";
 import { competingCopies, competingMessage } from "./skills-competing.ts";
 import { sha256, TREES, type Manifest } from "./skills-snapshot.ts";
+import { staysEnglish } from "../text/language.ts";
+import { projectTexts } from "../text/upgrade.ts";
 
 export type ProjectState = "upgraded" | "unchanged" | "unfinished" | "not_linked";
 export type UnfinishedReason = "path_missing" | "refused" | "block_missing" | "block_damaged" | "conflicting_copies" | "write_failed" | "definitions_differ";
@@ -68,6 +70,7 @@ export async function planProjects(input: ProjectsInput): Promise<ProjectPlan[]>
 }
 
 async function planProject(report: ProjectReport, stored: string, source: LinkSource, brainReal: string, input: ProjectsInput): Promise<ProjectPlan> {
+  const say = projectTexts();
   let root: string;
   try {
     if (stored === "") throw new Error("no path");
@@ -76,9 +79,9 @@ async function planProject(report: ProjectReport, stored: string, source: LinkSo
     await readdir(path);
     root = await realpath(path);
   } catch {
-    throw new Unfinished("path_missing", `${stored === "" ? "(no path)" : stored} doesn't exist, isn't a folder or can't be read`);
+    throw new Unfinished("path_missing", say.path_missing(stored));
   }
-  if (root === brainReal || await isProductRepository(root)) throw new Unfinished("refused", `${stored} is the brain or the product repository`);
+  if (root === brainReal || await isProductRepository(root)) throw new Unfinished("refused", say.is_brain(stored));
 
   const marker = await readFileIn(root, ".brain");
   const agents = await readFileIn(root, "AGENTS.md");
@@ -92,7 +95,7 @@ async function planProject(report: ProjectReport, stored: string, source: LinkSo
   const agentsBlock = judgeBlock(agents, "AGENTS.md");
   if (claude !== null && !(await claudeIsAgents(root)) && !hasAgentImport(claude)) {
     const claudeBlock = judgeBlock(claude, "CLAUDE.md");
-    if (claudeBlock !== agentsBlock) throw new Unfinished("conflicting_copies", "CLAUDE.md's managed block differs from AGENTS.md's");
+    if (claudeBlock !== agentsBlock) throw new Unfinished("conflicting_copies", say.block_differs);
   }
   const names = source.skills.map((skill) => skill.name);
   const competing = competingCopies({ treeRoot: root, names, home: input.home, brainRoot: input.brainRoot, brainSettings: null })
@@ -107,7 +110,7 @@ async function planProject(report: ProjectReport, stored: string, source: LinkSo
     throw error;
   }
   const files = plan.planned.filter((file) => file.before !== file.after).map((file) => ({ path: file.path, action: plannedAction(file) as "created" | "updated" | "removed" }));
-  return { report: { ...report, state: files.length > 0 ? "upgraded" : "unchanged", files }, root, planned: plan.planned, retired: plan.retired, again: `brain link "${root}"${parsed.repo === undefined || parsed.repo === basename(root) ? "" : ` --repo-name "${parsed.repo}"`}` };
+  return { report: { ...report, state: files.length > 0 ? "upgraded" : "unchanged", files }, root, planned: plan.planned, retired: plan.retired, again: staysEnglish(`brain link "${root}"${parsed.repo === undefined || parsed.repo === basename(root) ? "" : ` --repo-name "${parsed.repo}"`}`) };
 }
 
 async function readFileIn(root: string, path: string): Promise<string | null> {
@@ -116,16 +119,14 @@ async function readFileIn(root: string, path: string): Promise<string | null> {
     const info = await lstat(target);
     if (info.isSymbolicLink()) {
       if (path === "CLAUDE.md" && await claudeIsAgents(root)) return null;
-      throw new Unfinished("refused", path === "CLAUDE.md"
-        ? "CLAUDE.md is a symbolic link that doesn't resolve to this repo's AGENTS.md"
-        : `Refusing to replace a symbolic link: ${path}`);
+      throw new Unfinished("refused", path === "CLAUDE.md" ? projectTexts().claude_link : projectTexts().symbolic_link(path));
     }
-    if (!info.isFile()) throw new Unfinished("refused", `${path} is not a file`);
+    if (!info.isFile()) throw new Unfinished("refused", projectTexts().not_a_file(path));
     return await readFile(target, "utf8");
   } catch (error) {
     if (error instanceof Unfinished) throw error;
     if (isNodeError(error) && error.code === "ENOENT") return null;
-    throw new Unfinished("path_missing", `${path} can't be read`);
+    throw new Unfinished("path_missing", projectTexts().unreadable(path));
   }
 }
 
@@ -153,13 +154,14 @@ function hasMarker(text: string | null): boolean {
 }
 
 function judgeBlock(text: string | null, file: string): string {
-  if (text === null) throw new Unfinished("block_missing", `${file} is missing`);
+  const say = projectTexts();
+  if (text === null) throw new Unfinished("block_missing", say.missing(file));
   const starts = lines(text, START);
   const ends = lines(text, END);
-  if (starts.length === 0 && ends.length === 0) throw new Unfinished("block_missing", `${file} has no managed block`);
+  if (starts.length === 0 && ends.length === 0) throw new Unfinished("block_missing", say.no_block(file));
   const pairs = starts.length === ends.length && starts.every((start, index) => start < ends[index]! && (index === 0 || ends[index - 1]! < start));
-  if (!pairs) throw new Unfinished("block_damaged", `${file}'s managed-block markers are unpaired, out of order or repeated`);
-  if (starts.length > 1) throw new Unfinished("conflicting_copies", `${file} holds ${starts.length} managed blocks`);
+  if (!pairs) throw new Unfinished("block_damaged", say.markers(file));
+  if (starts.length > 1) throw new Unfinished("conflicting_copies", say.many_blocks(file, starts.length));
   return text.slice(starts[0]!, ends[0]! + END.length);
 }
 
@@ -186,15 +188,16 @@ async function projectDefinitionsDiffer(root: string, planned: readonly PlannedF
   if (skillFiles !== null) return skillFiles;
   const agents = await readOptionalText(join(root, "AGENTS.md"));
   const expected = planned.find((file) => file.path === "AGENTS.md")!.after!;
-  if (agents !== expected) return "AGENTS.md doesn't hold the written block";
+  const say = projectTexts();
+  if (agents !== expected) return say.not_written;
   let block: string;
   try { block = judgeBlock(agents, "AGENTS.md"); } catch (error) { return messageOf(error); }
   if (await claudeIsAgents(root)) return null;
   const claude = await readOptionalText(join(root, "CLAUDE.md"));
-  if (claude === null) return "CLAUDE.md is missing, so Claude Code doesn't reach the block";
+  if (claude === null) return say.claude_missing;
   if (hasAgentImport(claude)) return null;
   try {
-    if (judgeBlock(claude, "CLAUDE.md") !== block) return "CLAUDE.md's block differs from AGENTS.md's";
+    if (judgeBlock(claude, "CLAUDE.md") !== block) return say.claude_block_differs;
   } catch (error) {
     return messageOf(error);
   }
@@ -208,7 +211,7 @@ export async function skillsDiffer(root: string, skills: Manifest["skills"]): Pr
         const path = `${tree}/${skill.name}/${file.path}`;
         let bytes: Buffer | null = null;
         try { if ((await lstat(join(root, path))).isFile()) bytes = await readFile(join(root, path)); } catch {}
-        if (bytes === null || bytes.length !== file.bytes || sha256(bytes) !== file.sha256) return `${path} doesn't hold the snapshot's bytes`;
+        if (bytes === null || bytes.length !== file.bytes || sha256(bytes) !== file.sha256) return projectTexts().not_the_snapshot(path);
       }
     }
   }
@@ -223,21 +226,18 @@ export function projectWarnings(reports: readonly ProjectReport[]): Warning[] {
   return reports.filter((report) => report.state === "unfinished").map((report) => ({ code: "PROJECT_UNFINISHED", message: `${report.name}: ${report.message}` }));
 }
 
-export const UNTRACKED_LINE = "Folders linked with brain link alone aren't tracked by the upgrade: register them with brain repo add, or run brain link there again.";
-export const FRESH_SESSIONS_LINE = "Start fresh agent sessions in the brain and in every project: a session opened before the upgrade keeps the old instructions.";
-
 export function nextLines(reports: readonly ProjectReport[]): string[] {
+  const say = projectTexts();
   return [
-    ...(reports.some((report) => report.state === "upgraded") ? ["Commit what changed in each upgraded project."] : []),
-    UNTRACKED_LINE,
-    FRESH_SESSIONS_LINE,
+    ...(reports.some((report) => report.state === "upgraded") ? [say.commit_projects] : []),
+    say.untracked,
+    say.fresh_sessions,
   ];
 }
 
 export function projectsHuman(reports: readonly ProjectReport[]): string {
   const count = (state: ProjectState) => reports.filter((report) => report.state === state).length;
-  const notLinked = count("not_linked");
-  const lines = [`Projects: ${count("upgraded")} upgraded, ${count("unchanged")} unchanged, ${count("unfinished")} unfinished${notLinked > 0 ? `, ${notLinked} not linked` : ""}.`];
+  const lines = [projectTexts().summary(count("upgraded"), count("unchanged"), count("unfinished"), count("not_linked"))];
   for (const report of reports) if (report.state === "unfinished") lines.push(`  ${report.name}: ${report.message}`);
   return `${[...lines, ...nextLines(reports)].join("\n")}\n`;
 }

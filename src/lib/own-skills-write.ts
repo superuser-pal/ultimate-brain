@@ -15,6 +15,8 @@ import { byteOrder, packageProblem, packageSnapshot, sha256, TREES, type Package
 import { isNoise, listFiles, pruneEmpty, readOptionalBuffer, unixLines, writeChanges, type Change } from "./tree-files.ts";
 import { gitUnreadable } from "./unreadable.ts";
 import { git, gitContext, type GitContext } from "./upgrade-git.ts";
+import { staysEnglish } from "../text/language.ts";
+import { ownSkillTexts, recoveryTexts } from "../text/upgrade.ts";
 
 export type Tree = (typeof TREES)[number];
 type Files = Map<string, Buffer>;
@@ -39,7 +41,7 @@ export async function comparableLock(root: string): Promise<Lock | null> {
 
 async function requireLock(root: string): Promise<Lock> {
   const lock = await comparableLock(root);
-  if (lock === null) throw new BrainError("SKILLS_PIN_INVALID", `This brain has no valid ${LOCK}, now or in Git's history, so nothing says which skill files are the product's. Run brain upgrade first.`);
+  if (lock === null) throw new BrainError("SKILLS_PIN_INVALID", ownSkillTexts().no_lock(LOCK));
   return lock;
 }
 
@@ -53,11 +55,11 @@ function usablePackage(product: InstalledProduct): PackageSnapshot {
 }
 
 function notFound(name: string): BrainError {
-  return new BrainError("SKILL_NOT_FOUND", `${name} isn't a skill Ultimate Brain ships, and no version of yours stands in for one with that name.`);
+  return new BrainError("SKILL_NOT_FOUND", ownSkillTexts().not_found(name));
 }
 
 function notYours(name: string): BrainError {
-  return new BrainError("SKILL_NOT_FOUND", `You have no version of your own of ${name}: brain skills own ${name} makes one.`);
+  return new BrainError("SKILL_NOT_FOUND", ownSkillTexts().not_yours(name));
 }
 
 function assertSkillName(root: string, name: string, lock: Lock | null, pkg: PackageSnapshot): void {
@@ -154,11 +156,13 @@ async function moveFoldersBack(root: string, moves: readonly Move[]): Promise<Un
 
 async function ownFailed(root: string, name: string, error: unknown, written: Written, moves: readonly Move[]): Promise<BrainError> {
   const files = await putBack(root, written);
-  const again = `run \`brain skills own ${name}\` again, which goes on from there`;
+  const say = ownSkillTexts();
+  const what = recoveryTexts().what.write;
+  const again = say.own_again(name);
   if (files.outcome !== "restored") {
     const op = await keepEvidence(root, new Date(), written.kept);
     const moved = moves.map(({ tree, to }): Unresolved => ({ path: `${tree}/${to}`, reason: "not-undone" }));
-    return writeFailed("The write", error, { ...files, paths: [...files.paths, ...moved] }, op, moved.length === 0 ? undefined : `${nextAfter(op)}; then ${again}`);
+    return writeFailed(what, error, { ...files, paths: [...files.paths, ...moved] }, op, moved.length === 0 ? undefined : say.then(nextAfter(op), again));
   }
   let folders: Restoration;
   try {
@@ -167,12 +171,12 @@ async function ownFailed(root: string, name: string, error: unknown, written: Wr
   } catch (unread) {
     folders = unknownAfter(unread);
   }
-  return writeFailed("The write", error, folders, null, `Every file in it has its earlier text. Fix the cause, then ${again}`);
+  return writeFailed(what, error, folders, null, say.text_back(again));
 }
 
 async function writeOrPutBack(root: string, write: (written: Written) => Promise<void>): Promise<void> {
   const written: Written = { kept: [], folders: [] };
-  try { await write(written); } catch (error) { throw await failedWrite(root, "The write", error, written); }
+  try { await write(written); } catch (error) { throw await failedWrite(root, recoveryTexts().what.write, error, written); }
 }
 
 async function forgetOldCase(root: string, context: GitContext | null, folders: ReadonlyArray<{ tree: string; from: string; to: string }>): Promise<void> {
@@ -188,7 +192,7 @@ function oneFolder(root: string, name: string): Map<Tree, string> {
   const names = new Set(found.flatMap(([, folders]) => folders.map((folder) => folder.toLowerCase())));
   if (names.size > 1 || found.some(([, folders]) => folders.length > 1)) {
     const paths = found.flatMap(([tree, folders]) => folders.map((folder) => `${tree}/${folder}`));
-    throw new BrainError("SKILL_TREES_DIFFER", `More than one skill of yours is named ${name}: ${paths.join(", ")}. Rename the one that isn't your version of it, then run this again. Nothing was written.`, { paths });
+    throw new BrainError("SKILL_TREES_DIFFER", ownSkillTexts().many_named(name, paths.join(", ")), { paths });
   }
   return new Map(found.flatMap(([tree, folders]) => (folders[0] === undefined ? [] : [[tree, folders[0]] as const])));
 }
@@ -211,7 +215,7 @@ export async function makeOwn(root: string, name: string, options: { unattended?
     const read = await readFolder(root, `${tree}/${folder}`);
     if (read.size > 0) files.set(tree, read);
   }
-  if (files.size === 0) throw new BrainError("SKILL_NOT_FOUND", `There is no ${name} in ${TREES.join(" or ")} to make yours. Run brain upgrade to bring the product's back.`);
+  if (files.size === 0) throw new BrainError("SKILL_NOT_FOUND", ownSkillTexts().nothing_to_own(name, TREES));
   const source = sourceTree(name, files, options.from, pinned, shipped, already !== null);
 
   const said = [...files.values()].map((tree) => skillKeys(tree.get(SKILL_FILE) ?? null)).filter((keys) => keys?.replaces === name);
@@ -277,7 +281,7 @@ function sourceTree(name: string, files: ReadonlyMap<Tree, Files>, from: Tree | 
   const edited = trees.filter((tree) => !isCopyOf(files.get(tree)!, pinned) && !isCopyOf(files.get(tree)!, shipped));
   if (edited.length === 1) return edited[0]!;
   if (edited.length === 0) return trees.find((tree) => isCopyOf(files.get(tree)!, pinned)) ?? trees[0]!;
-  throw new BrainError("SKILL_TREES_DIFFER", `${name} was changed in both trees, and not in the same way. Say which one to keep: brain skills own ${name} --from ${TREES[0]}, or --from ${TREES[1]}. Nothing was written.`, { paths: trees.map((tree) => `${tree}/${name}`) });
+  throw new BrainError("SKILL_TREES_DIFFER", ownSkillTexts().trees_differ(name, ...TREES), { paths: trees.map((tree) => `${tree}/${name}`) });
 }
 
 export interface ChangedFile { path: string; change: "added" | "removed" | "changed"; before: string | null; after: string | null }
@@ -312,8 +316,8 @@ export async function moveBaseline(root: string, name: string, version: string, 
   const skill = skillIn(pkg.manifest, name);
   if (skill === undefined || pkg.manifest!.version !== version) {
     throw new BrainError("SKILL_VERSION_MOVED", skill === undefined
-      ? `The product no longer has ${name}, so there is no version to look at: yours stays as it is.`
-      : `The installed version has ${name} ${pkg.manifest!.version}, not ${version}: run brain skills changes ${name} and look again. Nothing was written.`, { installed: skill === undefined ? null : pkg.manifest!.version });
+      ? ownSkillTexts().no_version(name)
+      : ownSkillTexts().version_moved(name, pkg.manifest!.version, version), { installed: skill === undefined ? null : pkg.manifest!.version });
   }
   const changes: Change[] = [];
   for (const tree of TREES) {
@@ -345,7 +349,7 @@ export async function takeProduct(root: string, name: string, product: Installed
   const context = await gitContext(root);
   const unsafe = context === null || context.head === null ? paths[0] : await firstUncommitted(root, context, paths);
   if (unsafe !== undefined) {
-    throw new BrainError("SKILL_NOT_COMMITTED", `Your ${name} isn't all in Git yet (${unsafe}), and this would lose it. To keep it in Git first: brain skills own ${name}, commit, then run this again. To drop it instead: git restore --staged --worktree ${paths.join(" ")}, and delete the files you added.`, { path: unsafe });
+    throw new BrainError("SKILL_NOT_COMMITTED", ownSkillTexts().not_committed(name, unsafe, paths.join(" ")), { path: unsafe });
   }
   const tracked: string[] = [];
   for (const path of paths) if ((await git(root, ["ls-files", "-z", "--", path], { literal: true })).stdout.length > 0) tracked.push(path);
@@ -378,7 +382,7 @@ export async function takeProduct(root: string, name: string, product: Installed
     await writeChanges(root, [...writes, ...record], written);
   });
   await forgetOldCase(root, context, folders);
-  return { skill: name, version: skill === undefined ? null : pkg.manifest!.version, yours_in: commit, back: commit === null ? null : `git checkout ${commit} -- ${tracked.join(" ")}`, files: listed([...changes, ...writes, ...record]) };
+  return { skill: name, version: skill === undefined ? null : pkg.manifest!.version, yours_in: commit, back: commit === null ? null : staysEnglish(`git checkout ${commit} -- ${tracked.join(" ")}`), files: listed([...changes, ...writes, ...record]) };
 }
 
 async function firstUncommitted(root: string, context: GitContext, paths: readonly string[]): Promise<string | undefined> {

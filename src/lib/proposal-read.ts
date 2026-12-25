@@ -7,15 +7,15 @@ import type { Note } from "./notes.ts";
 import { citedPassages, linkRefs, proposalWithheld } from "./passages.ts";
 import type { Workspace } from "./workspace.ts";
 import { citeLabel, contextFor, NOTE_ID, PASSAGE, passageLive, publishableNote, publishedTitle, requireSuppressions, restrictionOf, titleWithheld, type AnswerNote, type Loaded } from "./suppressions.ts";
+import { findingsTexts } from "../text/findings.ts";
 
 declare const shown: unique symbol;
 export type ShownAttributes = Record<string, unknown> & { readonly [shown]: true };
 export interface ShownProposal { id: string; path?: string; attributes: ShownAttributes; held: boolean; rewritten: boolean }
 export interface NoteLookup { get: (id: string) => Note | undefined }
 
-export const EXCLUDED_VALUE = "a value you excluded";
-export const EXCLUDED_LINE = "a line you excluded";
-export const HELD_ITEM = "held: it rests on content you excluded from the brain";
+export const heldItem = (): string => findingsTexts().proposal.held;
+export const HELD_ITEM = findingsTexts.all.en.proposal.held;
 
 const HELD_WITHOUT = ["title", "why", "before", "after", "from", "expires", "content", "answer", "answer_note", "note", "hub_body", "split_into", "links", "supersedes", "merge_into", "fingerprint", "notion_published", "revisions"];
 const PAGE_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
@@ -58,7 +58,7 @@ export function shownProposal(proposal: Note, notes: NoteLookup, context: Contex
   if (why) { delete out.why; withheld.push("why"); }
   if (holds(a.fingerprint)) { delete out.fingerprint; withheld.push("fingerprint"); }
   if (title) withheld.push("path");
-  if (holds(a.page_title)) { out.page_title = typeof a.target === "string" && notes.get(a.target) !== undefined ? nameOf(notes.get(a.target)!, context) : "the page"; withheld.push("page_title"); }
+  if (holds(a.page_title)) { out.page_title = typeof a.target === "string" && notes.get(a.target) !== undefined ? nameOf(notes.get(a.target)!, context) : findingsTexts().proposal.the_page; withheld.push("page_title"); }
   if (withheld.length > 0) out.withheld = withheld;
   return { id: proposal.id, ...(title ? {} : { path: proposal.path }), attributes: as(out), held: false, rewritten: withheld.length > 0 || changed.includes(true) || names.any };
 }
@@ -143,18 +143,19 @@ function lineShown(target: Note | undefined, line: string, context: Context): bo
 
 function withoutExcludedText(a: Record<string, unknown>, notes: NoteLookup, context: Context, holds: (value: unknown) => boolean): { attributes: Record<string, unknown>; withheld: string[]; copied: boolean } {
   const out = { ...a };
+  const { excluded_value: excludedValue, excluded_line: excludedLine } = findingsTexts().proposal;
   const withheld: string[] = [];
   const target = typeof a.target === "string" ? notes.get(a.target) : undefined;
   const field = String(a.field);
   const contested = (a.kind === "update_fact" || a.kind === "contradiction") && Array.isArray(a.before);
   if (contested) {
     const entries = shownEntries(target, field, a.before as unknown[], context);
-    if (entries.length < (a.before as unknown[]).length) { out.before = entries.length === 0 ? EXCLUDED_VALUE : entries; withheld.push("before"); }
-  } else if (!valueShown(target, field, a.before, context)) { out.before = EXCLUDED_VALUE; withheld.push("before"); }
-  if (typeof a.line_before === "string" && !lineShown(target, a.line_before, context)) { out.line_before = EXCLUDED_LINE; withheld.push("line_before"); }
+    if (entries.length < (a.before as unknown[]).length) { out.before = entries.length === 0 ? excludedValue : entries; withheld.push("before"); }
+  } else if (!valueShown(target, field, a.before, context)) { out.before = excludedValue; withheld.push("before"); }
+  if (typeof a.line_before === "string" && !lineShown(target, a.line_before, context)) { out.line_before = excludedLine; withheld.push("line_before"); }
   const copied = withheld.length > 0;
   if (copied && a.kind === "fix_structure") {
-    for (const [key, words] of [["after", EXCLUDED_VALUE], ["line_after", EXCLUDED_LINE]] as const) if (a[key] !== undefined) { out[key] = words; withheld.push(key); }
+    for (const [key, words] of [["after", excludedValue], ["line_after", excludedLine]] as const) if (a[key] !== undefined) { out[key] = words; withheld.push(key); }
   }
   if (a.why !== undefined && (copied || holds(a.why))) { delete out.why; withheld.push("why"); }
   return { attributes: out, withheld, copied };
@@ -222,10 +223,8 @@ function repeats(text: string, name: string): boolean {
 }
 
 export function countedTitle(name: string, changes: number, notes: number, links: number, lead = "From", subject?: string): string {
-  const parts = [[changes, "change", "changes"], [notes, "new note", "new notes"], [links, "link", "links"]] as const;
-  const counts = parts.filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
-  const joined = counts.length <= 1 ? counts.join("") : `${counts.slice(0, -1).join(", ")} and ${counts.at(-1)}`;
-  const title = `${lead} ${name}${subject === undefined ? "" : `, ${subject}`}: ${joined}`;
+  const said = findingsTexts().proposal;
+  const title = said.from(lead, name, subject === undefined ? "" : `, ${subject}`, said.counts(changes, notes, links));
   return title.length > 120 ? `${title.slice(0, 119)}…` : title;
 }
 
@@ -233,8 +232,8 @@ function titleFromFields(a: Record<string, unknown>, notes: NoteLookup, context:
   const named = (id: unknown): string => { const note = typeof id === "string" ? notes.get(id) : undefined; return note === undefined ? String(id) : nameOf(note, context); };
   if (a.kind === "review_notes") return countedTitle(named(a.source), listOf(a.changes).length, listOf(a.notes).length, listOf(a.links).length);
   const about = a.target === undefined ? "" : `${named(a.target)}: `;
-  if (a.field === undefined || a.after === undefined || a.kind === "fix_structure") return `${about}${String(a.kind).replaceAll("_", " ")}`;
-  const after = typeof a.after === "string" ? named(a.after) : a.after === null ? "none" : typeof a.after === "object" ? JSON.stringify(a.after) : String(a.after);
+  if (a.field === undefined || a.after === undefined || a.kind === "fix_structure") return `${about}${findingsTexts().proposal.kind(String(a.kind))}`;
+  const after = typeof a.after === "string" ? named(a.after) : a.after === null ? findingsTexts().proposal.none : typeof a.after === "object" ? JSON.stringify(a.after) : String(a.after);
   const title = `${about}${String(a.field).replace(/^facts\./, "")} → ${after}`;
   return title.length > 120 ? `${title.slice(0, 119)}…` : title;
 }

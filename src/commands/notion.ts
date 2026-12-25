@@ -6,6 +6,7 @@ import { checkNotionSpace } from "../lib/notion-check.ts";
 import { checkAgainstNotion, clearRefusal, databaseIds, NOTION_API, NOTION_TOKEN_NAME, notionTokenItem, storeFor, testApi } from "../lib/notion-token.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { copyLeftMessage, SignInUnconfirmed, type PromptResult } from "../lib/secure-store.ts";
+import { notionTokenTexts } from "../text/access.ts";
 
 const checkCommand: Command = {
   name: "notion check",
@@ -17,25 +18,15 @@ const checkCommand: Command = {
   async run({ args, brain }) {
     const input = await readJsonInput(args.options.input as string | undefined, "notion check");
     const data = checkNotionSpace(input, brain!.config, (args.options.remove as string[] | undefined) ?? []);
-    return { data, human: `${data.lines.length === 0 ? "The Notion space matches the design." : data.lines.join("\n")}\n` };
+    return { data, human: `${data.lines.length === 0 ? notionTokenTexts().matches : data.lines.join("\n")}\n` };
   },
 };
 
-const STILL_IN_USE = "Nothing was saved, and a token you saved before is still the one in use";
-
-const WHY_REFUSED: Record<string, string> = {
-  empty: "nothing was pasted",
-  characters: "it has spaces or characters a Notion token never has",
-  "not-notion": "it isn't a Notion token, which starts with ntn_. Your computer's password isn't what is asked for",
-  "refused-by-notion": "Notion doesn't accept it. Copy the Internal Integration Secret again from your integration's page in Notion",
-};
-
 function refusedMessage(pasted: PromptResult): string {
-  if (pasted.problem === "top-page-not-shared") {
-    const count = Array.isArray(pasted.details?.unreached) ? pasted.details.unreached.length : 0;
-    return `That token can't open your brain's top page in Notion, the page Brain Data is in ("Ultimate Brain" in a fresh duplicate): it couldn't read ${count} of your brain's databases. In Notion, open that page, choose ••• › Connections, and add your integration. Then run brain notion token set again. ${STILL_IN_USE}.`;
-  }
-  return `That isn't a token the brain can use: ${WHY_REFUSED[pasted.problem!] ?? pasted.problem}. ${STILL_IN_USE}. Then run brain notion token set again.`;
+  const told = notionTokenTexts();
+  if (pasted.problem === "top-page-not-shared") return told.notShared(Array.isArray(pasted.details?.unreached) ? pasted.details.unreached.length : 0, told.stillInUse);
+  const why: Readonly<Record<string, string>> = told.whyRefused;
+  return told.notUsable(why[pasted.problem!] ?? String(pasted.problem), told.stillInUse);
 }
 
 const envOf = (context: CommandContext) => context.environment.env ?? process.env;
@@ -67,9 +58,9 @@ const tokenSetCommand: Command = {
     if (databases.length === 0) throw new BrainError("USAGE", 'Connect the brain to Notion first: say "connect the brain to Notion".');
     const base = context.environment.notionApi ?? NOTION_API;
     const store = storeFor(env, context.environment.secureStore);
-    if (!store.available) throw new BrainError("SECRET_STORE_UNAVAILABLE", "This system has no secure store the brain uses (the Keychain on macOS, the Credential Manager on Windows): the brain reads and writes Notion through your agent");
+    if (!store.available) throw new BrainError("SECRET_STORE_UNAVAILABLE", notionTokenTexts().noStore);
     const terminal = context.environment.terminal ?? (process.stdin.isTTY === true && process.stdout.isTTY === true);
-    if (!terminal) throw new BrainError("NOT_A_TERMINAL", "Run brain notion token set in a terminal of your own, not through an agent: you paste the token there, and it never passes through the session");
+    if (!terminal) throw new BrainError("NOT_A_TERMINAL", notionTokenTexts().ownTerminal);
     const item = notionTokenItem(root);
     let read = 0;
     let pasted: PromptResult;
@@ -81,7 +72,7 @@ const tokenSetCommand: Command = {
       });
     } catch (error) {
       if (error instanceof BrainError) throw error;
-      throw new BrainError("SECRET_STORE_UNAVAILABLE", error instanceof SignInUnconfirmed ? error.message : `The token wasn't saved: ${error instanceof Error ? error.message : String(error)}`);
+      throw new BrainError("SECRET_STORE_UNAVAILABLE", error instanceof SignInUnconfirmed ? error.message : notionTokenTexts().notSaved(error instanceof Error ? error.message : String(error)));
     }
     const copyLeft = pasted.copyLeft === null ? null : copyLeftMessage(pasted.copyLeft, item);
     if (pasted.problem !== null) {
@@ -93,7 +84,7 @@ const tokenSetCommand: Command = {
     return {
       data: { name: NOTION_TOKEN_NAME, state: "saved", databases: read },
       warnings: copyLeft === null ? [] : [{ code: "SIGN_IN_COPY_LEFT", message: copyLeft }],
-      human: "Saved. The brain reads and writes Notion's properties with it on this computer; your agent keeps its own connection for page bodies.\n",
+      human: notionTokenTexts().saved,
     };
   },
 };
@@ -109,10 +100,10 @@ const tokenRemoveCommand: Command = {
     const root = context.brain!.root;
     const store = storeFor(envOf(context), context.environment.secureStore);
     const result = store.available ? await store.remove(notionTokenItem(root)) : { removed: false as const, message: "" };
-    if (result.removed === "refused") throw new BrainError("SECRET_STORE_UNAVAILABLE", `The secure store refused to delete the token: ${result.message}. Nothing changed: the token stays saved and in use`);
+    if (result.removed === "refused") throw new BrainError("SECRET_STORE_UNAVAILABLE", notionTokenTexts().notDeleted(result.message));
     await writeNotionToken(context, false);
     await clearRefusal(root);
-    return { data: { name: NOTION_TOKEN_NAME, removed: result.removed }, human: result.removed ? "Removed the saved Notion token. Your agent reads and writes Notion for the brain, as before.\n" : "No Notion token was saved on this computer.\n" };
+    return { data: { name: NOTION_TOKEN_NAME, removed: result.removed }, human: result.removed ? notionTokenTexts().removed : notionTokenTexts().noneSaved };
   },
 };
 
