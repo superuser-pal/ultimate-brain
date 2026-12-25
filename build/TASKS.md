@@ -512,14 +512,14 @@ The coordinating session hands over the prototype and scripts. The prototype's s
 - [ ] Two builds of the speed brain give the same notes.
 - [ ] No dependency is added; `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-708 · A search answers within 3 seconds on 10,000 notes · `todo`
+### CC-708 · A search answers within 3 seconds on 10,000 notes · `in progress`
 **Release:** 0.24.0
 **Changelog:** A search of a brain with 10,000 notes answers within 3 seconds.
 **Live-only:** `speed.yml` ran on the candidate, on GitHub's macOS and Windows runners, and its numbers are in `eval/speed/RESULTS.md` with machine and load.
 **The limit (accepted by the author on 2026-12-24, 0181 §11):** 3 seconds for one cold search on 10,000 notes (`query --candidates`, `recall --search`, `recall --pack`), as the p95 of at least 10 runs on a quiet computer. "Cold" is a new process; the first search after a restart is slower and wasn't measured. On an M4 Pro a query took 7.9 seconds before and 1.7 in the trial; Windows isn't measured.
 **Output:** spec first.
 1. **The limit** in `spec/retrieval.md` §7.1: what it covers, how it is measured, and that a person reads the clock once per release. `spec/memory.md` §7 keeps "No cache", with a line saying that the limit is met without one.
-2. **Three changes in `query.ts`,** on top of CC-706's search: no snippet is looked for when no words are given; only the question's words are counted, in either language, matched by CC-706's rules; text that is plain ASCII skips the folding of accents, only if it measures as a gain (the study found none).
+2. **Three changes in `query.ts`,** on top of CC-706's search: no snippet is looked for when no words are given; only the question's words are counted, in either language, matched by CC-706's rules; text that is plain ASCII skips the folding of accents, only if it measures as a gain (the study found none). **Measured on 2026-12-24: no gain, so it is left out** (`eval/speed/RESULTS.md`).
 3. **The numbers,** measured again with CC-706's Spanish stems, on a quiet computer, for an English and a Spanish question.
 
 **Windows gets its number in two steps.** GitHub runs a workflow by hand only once its file is on `main`, so after CC-707 merges, `speed.yml` runs on Windows, and again on the candidate. That number is the runner's, not a user's laptop's: until someone runs the script on a user's Windows computer, `RESULTS.md` and the release notes say that a typical one is unmeasured. A miss on Windows goes back to the author before the release and never changes the limit quietly, with the choice between a higher limit there and a cache, which would need its own decision.
