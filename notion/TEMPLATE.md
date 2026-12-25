@@ -97,3 +97,19 @@ The copy is the template only: never use it as your own brain's space, and never
 **The skill pages, all of them:** after a release with a migration, or one that changes [brain-assistant.md](brain-assistant.md) or [minutes-format.md](minutes-format.md), compare every page of the template's Skills database with brain-assistant.md's "Skills", not only the pages the migration names, in the layout of step 4 above (the text in Description), and move a page whose skill brain-assistant.md no longer has to the trash. [docs/releasing.md](../docs/releasing.md) step 6 has the command and the offline check.
 
 **In your own space**, your agent makes the same comparison from the installed package, with no copy of this repository: with your yes, it reads every page of your Skills database into a JSON file outside your brain, then runs `node "<product.path>/scripts/skills-pages-check.mjs" <pages.json>`, where `<product.path>` is `data.product.path` of `brain status --json` (run without a file, the script prints the file's form). It compares with the installed version's texts, offline. A skill you wrote yourself is listed as `extra`, and stays.
+
+## The Spanish template
+
+A second template, for a user whose space is in Spanish (decision [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §3). It is the English one, copied once and translated: same pages, databases, views and buttons. Every text it holds is in [es/template.md](es/template.md), with who changes it. Its link and version go in the table at the top once it is published.
+
+1. **You copy.** Open the published English template, duplicate it into your workspace, name the top page **Ultimate Brain · ES** while you both work on it, and share it with the Notion connection your agent already has. No new connection or token is needed.
+2. **The agent translates.** You say yes to writing in that copy, and only there. The agent does part A of [es/template.md](es/template.md) in order, reads each step back, and stops at the first one that doesn't match. A step that Notion refuses moves to your part.
+3. **You do part B** of the same file, in order: the options, buttons and few names Notion's API can't change.
+4. **The agent checks.** Part C of the same file, then the read-only scan of step 10 above, until neither finds anything. No brain is connected to the copy: part C reads it from a saved file.
+5. **You publish.** Name the top page **Ultimate Brain** again and publish it as step 11 above says, with duplication allowed and search engine indexing off. Give the agent the link: the link, the version and its `scripts/leak-allow.txt` entry go into this repository in one change. Then remove the connection from the copy.
+
+**When a release adds a migration,** both templates get it in the same release:
+- The migration's pull request adds each new text to [es/template.md](es/template.md) in Spanish, in the part of who changes it, and each new name to [manifest.json](manifest.json) with its `es` label. It changes the template number that file is written for.
+- Share the Spanish template with the connection again, for as long as the work takes. The agent applies the migration to it with the Spanish names and texts, after your yes, and you do the steps only a person can do.
+- The `Template version: NNNN` line changes in both templates, and so does the version of each in this file. That line stays in English.
+- Part C and the scan run again on the Spanish template. When the skills or the guides changed, so do A14 and A15 of its list.
