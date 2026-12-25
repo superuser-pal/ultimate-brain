@@ -26,7 +26,7 @@ export interface SnapshotInputs {
 }
 
 const READY: Record<ReadyRow["database"], ReadonlySet<unknown>> = { inbox: new Set(["Ready"]), meetings: new Set(["Ready", "Reviewed"]) };
-const FILE_LINE = new RegExp(`^${readPattern(WHAT_CHANGED.file)}: (.+)$`);
+export const FILE_LINE = new RegExp(`^${readPattern(WHAT_CHANGED.file)}: (.+)$`);
 
 export const isReadyDatabase = (database: string): database is ReadyRow["database"] => database === "inbox" || database === "meetings";
 

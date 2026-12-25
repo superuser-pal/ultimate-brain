@@ -187,13 +187,13 @@
         },
         {
           "path": "references/checked.md",
-          "sha256": "f8931c5e56b8d06c01b08f474ea7c1d86d291dfcdc0147ab3dcfa756daab3905",
-          "bytes": 15158
+          "sha256": "c49899c8692f3ba3adfa1ec48f5697cc873e73ccc1e67028cba7c2ad12beb3cc",
+          "bytes": 15234
         },
         {
           "path": "references/cli-inputs.md",
-          "sha256": "4394dd5357bad5e3a0d42adaf68d6c3e6651e5abe960318bdb08f6f031c3a203",
-          "bytes": 31694
+          "sha256": "42d64d359642735c390cf3fec1f8bd4f0e6adaf4e5ba8fbb2266e1bc6ec1a21f",
+          "bytes": 31785
         },
         {
           "path": "references/desktop.md",
