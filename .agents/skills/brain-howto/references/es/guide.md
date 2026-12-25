@@ -607,7 +607,7 @@ Sin ella, la revisión semanal llega en español, y puede que Notion Brain Assis
 
 **Volver a una versión anterior a la 0.24.0.** No basta con instalar la versión anterior: rechaza tu cerebro mientras tus ajustes tengan alguno que no conoce. Antes de instalar nada, sigue [Going back to an earlier version](https://github.com/superuser-pal/ultimate-brain/blob/main/docs/setup.md#going-back-to-an-earlier-version), en la guía de instalación (en inglés hasta la versión 0.25.0), o pide a tu agente que te acompañe paso a paso. En resumen:
 1. Con la versión que tienes ahora, quita los ajustes que la anterior no puede leer. La página los enumera para cada versión, por antigua que sea.
-2. Si tu cerebro hablaba español, ejecuta `brain upgrade` en cada equipo, todavía con la versión que tienes ahora. Después di «guarda mis cambios».
+2. Di «guarda mis cambios», hablara lo que hablara tu cerebro. Si hablaba español, ejecuta `brain upgrade` justo antes, todavía con la versión que tienes ahora, y otra vez en cada uno de tus otros equipos cuando el cambio haya llegado a él.
 3. Deshaz el commit de la actualización e instala la versión anterior. A partir de ahí, todos los datos marcados se aplican sin preguntar, aunque otras personas puedan editar tu espacio.
 
 **Un espacio hecho en español no puede volver a una versión anterior a la 0.24.0:** una versión más antigua busca los nombres en inglés y no los encontraría. Quédate en la 0.24.0 o una posterior. Si tienes que volver, tu cerebro puede funcionar sin Notion: pide antes a tu agente que lo desconecte, como dice la misma página.
