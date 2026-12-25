@@ -3,6 +3,8 @@ import type { Command } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { countsLine } from "../lib/key-layer-checks.ts";
 import { localDate } from "../lib/weekly-state.ts";
+import { staysEnglish } from "../text/language.ts";
+import { printedTexts } from "../text/printed.ts";
 
 const PACK_ONLY = ["task", "budget"] as const;
 const SEARCH_ONLY = ["limit", "include-superseded"] as const;
@@ -35,23 +37,22 @@ export const recallCommand: Command = {
       if (other !== undefined) throw new BrainError("USAGE", `--${other} doesn't go with --list`);
       const answer = await listReach(brain!, caller);
       const { memories, rules } = answer.data;
-      return { ...answer, human: `${memories.length} memor${memories.length === 1 ? "y" : "ies"}, ${rules.length} rule${rules.length === 1 ? "" : "s"} in My rules.\n` };
+      return { ...answer, human: printedTexts().recall.list(memories.length, rules.length) };
     }
     const foreign = (pack ? SEARCH_ONLY : PACK_ONLY).find((name) => args.options[name] !== undefined);
     if (foreign !== undefined) throw new BrainError("USAGE", `--${foreign} doesn't go with ${pack ? "--pack" : "--search"}`);
-    const budget = integer(args.options.budget as string | undefined, 800, 200, 4000, "--budget must be an integer from 200 to 4000");
-    const limit = integer(args.options.limit as string | undefined, 10, 1, 50, "--limit must be an integer from 1 to 50");
+    const budget = integer(args.options.budget as string | undefined, 800, 200, 4000, staysEnglish("--budget must be an integer from 200 to 4000"));
+    const limit = integer(args.options.limit as string | undefined, 10, 1, 50, staysEnglish("--limit must be an integer from 1 to 50"));
 
     if (pack) {
       const task = args.options.task as string | undefined;
       const answer = await openingPack(brain!, caller, { budget, ...(task === undefined ? {} : { task }) });
       await countDeliveries(brain!, "loads", answer.data.memories, now);
-      return { ...answer, human: answer.data.text === "" ? "Nothing to recall.\n" : `${answer.data.text}\n` };
+      return { ...answer, human: answer.data.text === "" ? printedTexts().recall.nothing : `${answer.data.text}\n` };
     }
     const answer = await findMemories(brain!, caller, { query: query!, limit, includeSuperseded: args.options["include-superseded"] === true });
     await countDeliveries(brain!, "searches", answer.data.results, now);
-    const count = answer.data.results.length;
-    return { ...answer, human: `${count} result${count === 1 ? "" : "s"}.\n` };
+    return { ...answer, human: printedTexts().recall.results(answer.data.results.length) };
   },
 };
 

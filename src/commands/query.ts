@@ -2,6 +2,7 @@ import { countDeliveries, findCandidates, readInFull } from "../lib/answers.ts";
 import type { Command } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { queryTypes, readIds } from "../lib/query.ts";
+import { printedTexts } from "../text/printed.ts";
 
 export const queryCommand: Command = {
   name: "query",
@@ -30,12 +31,11 @@ export const queryCommand: Command = {
       const answer = await readInFull(brain!, caller, { ids, historical });
       await countDeliveries(brain!, "searches", answer.data.notes, now);
       const withheld = answer.data.notes.filter((note) => note.status === "withheld").length;
-      return { ...answer, human: `${answer.data.notes.length - withheld} read, ${withheld} withheld.\n` };
+      return { ...answer, human: printedTexts().query.read(answer.data.notes.length - withheld, withheld) };
     }
     const answer = await findCandidates(brain!, caller, { question: question!, types, limit });
     await countDeliveries(brain!, "searches", answer.data.candidates, now);
-    const count = answer.data.candidates.length;
-    return { ...answer, human: `${count} candidate${count === 1 ? "" : "s"}.\n` };
+    return { ...answer, human: printedTexts().query.candidates(answer.data.candidates.length) };
   },
 };
 

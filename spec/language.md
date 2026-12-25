@@ -138,7 +138,7 @@ The skills hold one text, in English (0181 §6). In a Spanish brain `styleLines(
 | The findings of `brain lint`, whatever they are about | the same; the same trouble in `brain status` or in a refusal is in your language |
 | `index.md`, the blocks of `AGENTS.md` other than the style line, `USAGE`, `Source:` in a note | read by the agent |
 | The files that `scripts/language-english.json` names with `why` | each has its reason there (§8) |
-| The problem report, commit messages, the log, file names, a factory's own files | read by others, or by the program |
+| The problem report (its count of stale views is made in your language, or a Spanish brain's would all count), commit messages, the log, file names, a factory's own files | read by others, or by the program |
 | `error:` and `warning:` before a line in the terminal | a mark, not a sentence |
 | Lines that are addresses (`ADDRESSES`): `Language:`, `Drop folder:`, `## My rules`, `Template version:`, and the headings of a note (`## Decision`, `## Context` …), except the two of `NOTE_HEADINGS` | the program looks for them |
 | `Status: Active` and every other name or value of Notion inside the brain | names are translated where the brain meets Notion |

@@ -158,13 +158,16 @@ function logLine(line: { timestamp: string; op: string; pairs: Record<string, st
   return `- ${line.timestamp} ${line.op}${pairs.map(([key, value]) => ` ${key}=${value}`).join("")}`;
 }
 
-async function reportIn(context: CommandContext, agent: string, failed: string | undefined, code: string | undefined): Promise<string> {
-  const root = context.brain!.root;
-  const status = (await statusCommand.run({
+async function statusFacts(context: CommandContext): Promise<StatusData> {
+  return (await statusCommand.run({
     ...context,
     args: { options: {}, positionals: [] },
     environment: { ...context.environment, secureStore: noStore() },
   })).data as StatusData;
+}
+
+async function reportIn(context: CommandContext, status: StatusData, agent: string, failed: string | undefined, code: string | undefined): Promise<string> {
+  const root = context.brain!.root;
   const total = Object.values(status.notes).reduce((sum, count) => sum + count, 0);
   const waiting = waitingProposals(await Workspace.open(context.brain!), undefined).counts.waiting;
   const keys = status.attention.warnings.map((warning) => warning.key);
@@ -203,8 +206,10 @@ export function repositoryOf(): string {
   return `${match[1]}/${match[2]}`;
 }
 
-export const problemReport = (context: CommandContext, agent: string, failed: string | undefined, code: string | undefined): Promise<string> =>
-  inLanguage("en", () => reportIn(context, agent, failed, code));
+export async function problemReport(context: CommandContext, agent: string, failed: string | undefined, code: string | undefined): Promise<string> {
+  const status = await statusFacts(context);
+  return inLanguage("en", () => reportIn(context, status, agent, failed, code));
+}
 
 export const problemReportTitle = (agent: string, code: string | undefined): string =>
   `Problem report: ${installedProduct().version}, ${agentName(agent)}${code === undefined ? "" : `, ${code}`}`;

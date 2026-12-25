@@ -2,8 +2,16 @@ import { texts } from "./language.ts";
 
 export const minutesTexts = texts({
   unnamed: (date: string) => `Meeting ${date}`,
+  row: (title: string, date: string) => `meeting row: ${title} (${date})\n`,
+  check: (passing: number, items: number, needed: number, followUps: number) => `Minutes check: ${passing} of ${items} items pass (${needed} needed) · ${followUps} follow-ups`,
+  ok: "ok",
+  not_ok: "not ok",
 }, {
   unnamed: (date) => `Reunión ${date}`,
+  row: (title, date) => `fila de la reunión: ${title} (${date})\n`,
+  check: (passing, items, needed, followUps) => `Revisión de las notas: ${passing === 1 ? "pasa" : "pasan"} ${passing} de ${items} ${items === 1 ? "elemento" : "elementos"} (${needed === 1 ? "se necesita" : "se necesitan"} ${needed}) · ${followUps} ${followUps === 1 ? "acción rápida" : "acciones rápidas"}`,
+  ok: "correctas",
+  not_ok: "no pasan la revisión",
 });
 
 const ONLY = "(?:solo|solamente|unicamente|exclusivamente|nada mas|no mas|nomas)";
