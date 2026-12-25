@@ -5,6 +5,7 @@
 **Release:** 0.23.0 (process)
 **Amends:** [0044](0044-claude-code-builds-codex-reviews.md) and [0063](0063-claude-sub-agent-reviews.md) (who builds, and whose pass `merge-ready` needs on a `codex/` PR), [0143](0143-one-test-run-per-push-done-before-the-review-and-only-serious-findings-block.md) §2 and §3 (the review of each PR, for a `codex/` PR), [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §2 (one independent review per PR, for a `codex/` PR)
 **Amended by:** [0173](0173-claude-code-builds-the-rest-of-0-23-0-alone-with-a-review-of-each-pr.md) (2026-12-20; 0.23.0): §1 and §3 end, Claude Code builds the rest of 0.23.0 on `claude/` branches with a `pr-reviewer` pass on each PR; §2 stays in code; §4 covers only the PRs Codex built (#799 to #802)
+**Amended by:** [0182](0182-agents-md-holds-only-what-every-agent-needs.md) (2026-12-25; 0.24.0): 0.23.0 is released: Claude Code builds and Codex builds nothing, until a later decision
 **Keeps:** [0040](0040-web-merges-and-merge-ready.md) and [0073](0073-main-requires-merge-ready.md) (the author merges every PR on the web page, and `main` requires `merge-ready`), [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §4 (the functional test)
 
 ## Context
