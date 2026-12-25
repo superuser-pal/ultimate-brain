@@ -216,6 +216,18 @@ test("a control between two quotes, two slips after a quote, or joined and missp
   for (const form of ["Sololareuinón", "Usarenelcerebor", "Meetngonly"]) stops(`La cifra «${form}» “cifra secreta” de Ana`);
 });
 
+test("a looser form of «Solo la reunión» at the end of a title, an item or a line stops the input, and a title's reason says how to write it either way", () => {
+  for (const form of [
+    "Solo en la reunión", "Solo para la reunión", "Solo de la reunión", "Solo esta reunión", "Solo para esta reunión", "Solo en esta reunión", "Solo nuestra reunión", "Solo las reuniones", "Solamente la reunión",
+    "solamente la reunion", "Únicamente la reunión", "Exclusivamente la reunión", "Nada más la reunión", "No usar en el cerebro", "No usar en mi cerebro",
+  ]) for (const [place, make] of Object.entries(ENDS)) {
+    const { ok, problems } = planOf(make(form));
+    assert.equal(ok, false, `${place}, ${form}`);
+    if (place.includes("title")) assert.ok(problems.some(({ reason }) => /write .*Selección: Solo la reunión .*; to keep it, take those words out of the title/.test(reason)), JSON.stringify(problems));
+  }
+  for (const [place, make] of Object.entries(ENDS)) if (place !== "the end of a readable line of its own") assert.equal(planOf(make("en la reunión solo de Ana")).ok, true, place);
+});
+
 test("the English notice with its second sentence missing is still the notice", () => {
   for (const notice of ["All subjects included unless marked Meeting only.", "> All subjects included unless marked “Meeting only”"]) for (const minutes of [inline(FIGURE), lean({})]) {
     assert.deepEqual(planOf(`${notice}\n\n${minutes}`).copied.map((entry) => entry.n), [1, 2], notice);
@@ -332,7 +344,7 @@ test("a title that ends in the control stops the input and says what to write; i
   for (const title of ["Dinero Solo la reunion", "Dinero Sólo la reunión", "Dinero Solo la reunon", "Money Meetng only", "Money Meeting ony"]) for (const minutes of titled(title)) assert.equal(planOf(minutes).ok, false, title);
   for (const title of [
     "The meeting only covered prices", "Why the meeting only lasted an hour", "Planning meeting one", "Board meetings only", "Members only", "Meeting on Monday", "Notes on how the brain is used",
-    "La reunión solo duró una hora", "Lo que solo la reunión de marzo decidió", "Decidir solo en la reunión", "Resumen de toda la reunión", "Después de la reunión", "Solo para socios",
+    "La reunión solo duró una hora", "Lo que solo la reunión de marzo decidió", "Resumen de toda la reunión", "Después de la reunión", "Solo para socios",
   ]) for (const minutes of titled(title)) {
     const plan = planOf(minutes);
     assert.deepEqual([plan.ok, plan.copied.map((entry) => entry.n)], [true, [1, 2]], `${title}: ${JSON.stringify(plan.problems)}`);

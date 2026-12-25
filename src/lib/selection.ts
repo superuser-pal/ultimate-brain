@@ -167,8 +167,11 @@ export function controlInMarks(text: string): boolean {
 }
 
 export function endsInControl(text: string): boolean {
-  return withoutQuotes(text).split(PART_ENDS).some(endsWithControl);
+  return withoutQuotes(text).split(PART_ENDS).some((part) => endsWithControl(part) || endsLoosely(part));
 }
+
+const LOOSE_ENDING = new RegExp(`(?<!\\p{L})${NEAR_SELECTION.phrase}$`, "u");
+const endsLoosely = (text: string): boolean => LOOSE_ENDING.test(folded(text));
 
 const SPANISH_LAST_WORDS = SPANISH_TOKENS.map((token) => token.split(" ").at(-1)!);
 const languageOf = (text: string): Language => (folded(text).split(/[^\p{L}]+/u).some((word) => near(word, SPANISH_LAST_WORDS, 2)) ? "es" : "en");
@@ -190,7 +193,7 @@ const separateParts = (text: string): string[] => text.replace(INSTRUCTION, "$1"
 
 export function holdsControl(text: string): boolean {
   const body = folded(text);
-  if (quotesControl(text) || (!ID_IN_LINE.test(text) && (startsWithControl(text) || endsWithControl(text.replace(CLOSING_BRACKETS, ""))))) return true;
+  if (quotesControl(text) || (!ID_IN_LINE.test(text) && (startsWithControl(text) || endsWithControl(text.replace(CLOSING_BRACKETS, "")) || endsLoosely(text.replace(CLOSING_BRACKETS, ""))))) return true;
   if (startsNearSpanishToken(body) || nearSelectionLine(text) || PHRASE_START.test(text.replace(/^[^\p{L}\p{N}]+/u, ""))) return true;
   if (!ID_IN_LINE.test(text) && separateParts(text).includes(TOKENS[0]!)) return true;
   if (body.startsWith(NOTICE_OPENING) && SPANISH_PHRASE.test(body)) return true;
