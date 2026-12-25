@@ -2,7 +2,7 @@
 
 The Notion half of setup: the template, the agent's connection, the brain's databases, the two by-hand steps (each walked through and checked), and the owner's identities. Every Notion read and write goes through the Notion MCP (decision 0015; step 4c offers the owner the brain's own token, 0169); this skill builds nothing in Notion's structure (decision 0022).
 
-**In a Spanish space** (`notion.language` is `es`): every name below is the space's Spanish one, by brain-connect-notion's references/spanish-space.md, and the texts to paste come from `<product.path>/notion/es/`, under the same file names.
+**In a Spanish space** (`notion.language` is `es`): every name below is the space's Spanish one, by brain-connect-notion's references/spanish-space.md, and the texts to paste come from `<product.path>/notion/es/`, under the same file names, with the line that follows the minutes prompt. In an English space they are the English ones, also when you speak Spanish to the user.
 
 ## Step 3: the template and the connection
 

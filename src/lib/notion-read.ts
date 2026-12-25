@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { BrainError } from "./errors.ts";
 import { isRecord } from "./input.ts";
+import { pulledControlNames } from "./intake-controls.ts";
 import { databaseId, modulesOf } from "./modules.ts";
 import { databaseName, isProductOption, propertyName, propertyValue, spaceLanguage, taskOption } from "./space-names.ts";
 import { staysEnglish } from "../text/language.ts";
@@ -287,9 +288,9 @@ export class Reader {
 export const ok = (answer: NotionAnswer | null): answer is NotionAnswer => answer !== null && answer.status >= 200 && answer.status < 300 && isRecord(answer.body);
 export const statusOf = (answer: NotionAnswer | null): number | null => answer?.status ?? null;
 
-export function filterQuery(schema: Schema, asked: string[] | null): string {
+function filterQuery(schema: Schema, asked: string[] | null, controls: readonly unknown[]): string {
   if (asked === null) return "";
-  const ids = asked.map((name) => schema[name]?.id).filter((id): id is string => typeof id === "string" && id !== "");
+  const ids = [...new Set([...asked.map((name) => schema[name]?.id), ...controls])].filter((id): id is string => typeof id === "string" && id !== "");
   return ids.length === 0 ? "" : `?${ids.map((id) => `filter_properties=${encodeURIComponent(id)}`).join("&")}`;
 }
 
@@ -311,7 +312,7 @@ export function statusGroups(property: Schema[string] | undefined): Map<string, 
   return out;
 }
 
-export interface OpenSource { source: string; schema: Schema }
+export interface OpenSource { source: string; schema: Schema; columns: Schema; controls?: readonly unknown[] }
 export interface PageCount { pages: number; results: number; windows: number }
 
 export class ReadStopped extends Error {
@@ -336,11 +337,12 @@ export async function openSource(reader: Reader, id: string): Promise<OpenSource
   const read = await reader.request("GET", `/data_sources/${source}`);
   if (!ok(read)) throw new ReadStopped("answer", statusOf(read));
   const properties = (read.body as { properties?: unknown }).properties;
-  return { source, schema: (isRecord(properties) ? properties : {}) as Schema };
+  const whole = isRecord(read.raw) ? read.raw.properties : properties;
+  return { source, schema: (isRecord(properties) ? properties : {}) as Schema, columns: (isRecord(whole) ? whole : {}) as Schema };
 }
 
-export async function readRows(reader: Reader, { source, schema }: OpenSource, asked: string[] | null, shaped: Filter | undefined, onPage: (reply: { results: unknown[] }, answer: NotionAnswer, page: number) => Promise<void> | void): Promise<PageCount> {
-  const path = staysEnglish(`/data_sources/${source}/query${filterQuery(schema, asked)}`);
+export async function readRows(reader: Reader, { source, schema, controls = [] }: OpenSource, asked: string[] | null, shaped: Filter | undefined, onPage: (reply: { results: unknown[] }, answer: NotionAnswer, page: number) => Promise<void> | void): Promise<PageCount> {
+  const path = staysEnglish(`/data_sources/${source}/query${filterQuery(schema, asked, controls)}`);
   const count: PageCount = { pages: 0, results: 0, windows: 0 };
   for (let from: string | null = null; ;) {
     count.windows += 1;
@@ -382,7 +384,8 @@ export async function readNotion(send: NotionSend, request: ReadRequest, timing:
     const known = schemas.get(database);
     if (known !== undefined) return known;
     const id = database === "tasks" ? text((request.config.notion as { tasks?: { database?: string } }).tasks?.database) : databaseId(request.config, database);
-    const found = await openSource(reader, id).catch((error: unknown) => { throw stopped(error, database, query); });
+    const opened = await openSource(reader, id).catch((error: unknown) => { throw stopped(error, database, query); });
+    const found = { ...opened, controls: pulledControlNames(database, Object.keys(opened.columns)).map((name) => opened.columns[name]?.id) };
     schemas.set(database, found);
     return found;
   }

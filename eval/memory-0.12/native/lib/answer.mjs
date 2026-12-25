@@ -44,9 +44,9 @@ export function jsonOutputs(output) {
       else if (ch === "{") depth++;
       else if (ch === "}") { depth--; if (depth === 0) { end = j; break; } }
     }
-    if (end < 0) break;
-    try { found.push(JSON.parse(text.slice(i, end + 1))); } catch {}
-    i = text.indexOf('{"ok":', end + 1);
+    let next = i + 1;
+    if (end >= 0) try { found.push(JSON.parse(text.slice(i, end + 1))); next = end + 1; } catch {}
+    i = text.indexOf('{"ok":', next);
   }
   return found;
 }

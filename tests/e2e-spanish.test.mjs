@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { inEnglish, inSpanish } from "../eval/e2e/lib/spanish-text.mjs";
+import { composedChecks, inEnglish, inSpanish, weeklyProseChecks } from "../eval/e2e/lib/spanish-text.mjs";
 import { answersIn, decisionsOf, NOTE, PHRASES, phraseChecks, readyForWords, ROW_FILE, rowBody, rowChecks, spanishRow, wordsChecks, wordsPrompt } from "../eval/e2e/lib/spanish.mjs";
 import { worldAt } from "../eval/memory-0.12/native/lib/world.mjs";
 import { writeBrain } from "../eval/reference-brain/make-brain.mjs";
@@ -69,7 +69,7 @@ test("each answer passes as the skill says it, and fails on a wrong number, a mi
 });
 
 test("a language is told from the words of a sentence", () => {
-  for (const text of ["La copia está al día.", "Notion respondió.", "No hay copia de seguridad en este equipo."]) assert.deepEqual([inSpanish(text), inEnglish(text)], [true, false], text);
+  for (const text of ["La copia está al día.", "Notion respondió.", "No hay copia de seguridad en tu equipo."]) assert.deepEqual([inSpanish(text), inEnglish(text)], [true, false], text);
   for (const text of ["The backup is up to date.", "This brain has no backup yet.", "Nothing waited."]) assert.deepEqual([inSpanish(text), inEnglish(text)], [false, true], text);
 });
 
@@ -121,4 +121,23 @@ test("the row written in Spanish is applied once the replies are in English agai
   assert.deepEqual(failed(judge(DONE)), []);
   assert.deepEqual(failed(judge("Los dos cambios que marcaste están hechos.")), ["the answer is in English"]);
   assert.ok(existsSync(join(brain, "_weekly", "state.json")));
+});
+
+test("what the agent composed for brain fails when it is in English, a quote or a title aside", () => {
+  const source = (summary) => ({ path: "sources/documents/a.md", text: `---\nid: src-1\nsummary: ${summary}\ndigest: |\n  Doce lámparas por 4.800 EUR.\n\n  La entrega es en seis semanas.\nkind: document\n---\nThe quote is valid until 30 April.\n` });
+  const proposal = (why) => ({ path: "_proposals/p.md", text: `---\nid: prp-1\nwhy: ${why}\n---\n` });
+  const wrong = (...created) => failed(composedChecks(check, { created })).length;
+  const GOOD = source("La oferta para el puerto, con su precio.");
+  assert.equal(wrong(GOOD, proposal('Lo dijo en la reunión: "the launch is on 1 February and it is final"')), 0);
+  assert.equal(wrong(source("The quote for the harbour, with its price.")), 1);
+  assert.equal(wrong(GOOD, proposal("The launch moved to February, said at the meeting.")), 1);
+  assert.equal(wrong(), 1, "a run that wrote nothing proves nothing");
+});
+
+test("the week's prose fails when one of its three parts, a label or a mark is in English", () => {
+  const good = ["**En pocas palabras:** El lanzamiento pasó a marzo.", "", "**Lo más importante**", "- **Decidido:** lanzar en marzo ([Launch in March](../knowledge/a.md), 4 nov) *(sin revisar)*.", "", "**Acciones**", "- [ ] A1 · x", "", "**Empieza por esto**", "1. Pinecrest signage: sin movimiento desde el 30 oct.", ""].join("\n");
+  const wrong = (from, to) => failed(weeklyProseChecks(check, good.replace(from, to))).length;
+  assert.equal(wrong("", ""), 0);
+  for (const [from, to] of [["El lanzamiento pasó a marzo.", "The launch moved to March and it is final."], ["Decidido", "Decided"], ["sin revisar", "not reviewed"], ["sin movimiento desde el 30 oct", "nothing has moved for the last month"], ["**Empieza por esto**", "**Otra cosa**"]]) assert.equal(wrong(from, to), 1, to);
+  assert.equal(failed(weeklyProseChecks(check, undefined)).length, 1);
 });

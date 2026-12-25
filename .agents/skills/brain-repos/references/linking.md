@@ -2,6 +2,8 @@
 
 spec/linked-repos.md §1.2. One message, below the kit's whole content; each part names what the setup found (the level, the work type, the statuses, the plan). Ask it once per link.
 
+**In a Spanish space** (`notion.language` is `es`), the names here are the English ones: every query and write takes the space's own, from `names` in `brain sync properties` (for Tasks, the mapped ones).
+
 ## Which form
 
 Read `modules.factories` in `brain status`, and `asked` on the `factories` item of `brain modules`.

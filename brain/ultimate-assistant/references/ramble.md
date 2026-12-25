@@ -2,6 +2,8 @@
 
 When the user says several things at once ("the Acme quote is done, I should call Lucía about the contract by the 13th, and maybe a blog series on onboarding"), split it into items, show them as a numbered list with where each goes, and place what the user says yes to. **The yes is the review:** what the user says yes to lands directly; what they don't name is dropped. A ramble item never waits as a proposal.
 
+**In a Spanish space** (`notion.language` is `es`), the names here are the English ones: every query and write takes the space's own, from `names` in `brain sync properties` (for Tasks, the mapped ones).
+
 ## The list
 
 The items continue the session's numbers (after the last number shown), one line each:

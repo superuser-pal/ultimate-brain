@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { isNoText } from "./default-title.ts";
 import { isRecord, type InputProblem } from "./input.ts";
+import { NOT_CAPTURES } from "./intake-controls.ts";
 import { compareCodePoints } from "./notes.ts";
 import { formatTimestamp } from "./time.ts";
 import { readPattern, WHAT_CHANGED } from "../text/words.ts";
@@ -25,10 +26,12 @@ export interface SnapshotInputs {
 }
 
 const READY: Record<ReadyRow["database"], ReadonlySet<unknown>> = { inbox: new Set(["Ready"]), meetings: new Set(["Ready", "Reviewed"]) };
-const NOT_CAPTURES: ReadonlySet<unknown> = new Set(["Ask", "Report", "Catch-up", "Weekly"]);
-const FILE_LINE = new RegExp(`^${readPattern(WHAT_CHANGED.file)}: (.+)$`);
+export const FILE_LINE = new RegExp(`^${readPattern(WHAT_CHANGED.file)}: (.+)$`);
 
 export const isReadyDatabase = (database: string): database is ReadyRow["database"] => database === "inbox" || database === "meetings";
+
+export const isReady = (database: ReadyRow["database"], properties: Record<string, unknown>): boolean =>
+  READY[database].has(properties["Brain Status"]) && !(database === "inbox" && NOT_CAPTURES.has(String(properties.Kind)));
 
 const utc = (value: unknown): string | null => typeof value === "string" && !Number.isNaN(Date.parse(value)) ? formatTimestamp(new Date(value)) : null;
 const filled = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
@@ -37,11 +40,11 @@ const strings = (value: unknown): string[] => Array.isArray(value) ? value.filte
 export class ReadyRows {
   private readonly pages = new Map<string, { ready: boolean; row: ReadyRow }>();
 
-  add(database: ReadyRow["database"], page: Record<string, unknown>, properties: Record<string, unknown>, title: string | null, pointer: string): InputProblem | undefined {
+  add(database: ReadyRow["database"], page: Record<string, unknown>, properties: Record<string, unknown>, title: string | null, pointer: string, held = false): InputProblem | undefined {
     if (!Object.hasOwn(properties, "Brain Status")) return undefined;
     const edited = utc(page.last_edited_time);
     if (edited === null) return { pointer: `${pointer}/last_edited_time`, message: "must be a timestamp" };
-    const ready = READY[database].has(properties["Brain Status"]) && !(database === "inbox" && NOT_CAPTURES.has(properties.Kind));
+    const ready = isReady(database, properties) && !held;
     const date = database === "meetings" && isRecord(properties.Date) ? utc(properties.Date.start) : null;
     const at = date ?? utc(page.created_time);
     if (ready && at === null) return { pointer: `${pointer}/created_time`, message: "must be a timestamp" };

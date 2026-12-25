@@ -2,6 +2,8 @@
 
 Read this when a New meeting has a transcript and no minutes, when the drop folder holds a transcript file, or when the user says "write the minutes for <meeting>". Contract: spec/capture-and-review.md §3.4.1 to §3.4.3 (decision 0101 §8); commands: spec/cli.md §5.36 (`brain minutes check`) and §5.37 (`brain minutes row`). Any tool may fill a Meetings row: Notion AI, a notetaker's integration, an automation, the user's paste, or a file. Nothing records which one did, and the brain reads every row the same way.
 
+**In a Spanish space** (`notion.language` is `es`), the names here are the English ones: every query and write takes the space's own, from `names` in `brain sync properties` (for Tasks, the mapped ones).
+
 Writing the minutes takes nothing in. Nothing on the page is read for the brain until the user sets the meeting **Ready** (decision 0012); then the ingest reads it as any other meeting (selection.md).
 
 ## 1. Find the pages (read-only)

@@ -7,7 +7,7 @@ brain source forget <src-id|key> [--dry-run]
 brain source forget --from <switch> [--dry-run]
 ```
 
-Takes what a pull brought in out of every answer, pack, view and report, and keeps the next pull from bringing it back. It reuses the exclusion of capture-and-review §5: one forget record per input in `_suppressions/`, then the existing cleanup proposal for the notes built on it. It calls no app, and turns no switch off: stopping new reads is `switch off` (§5.44) or `pull rule --remove` (§5.46.1), which the session offers first.
+Takes what a pull brought in out of every answer, pack, view and report, and keeps the next pull from bringing it back. It reuses the exclusion of capture-and-review §5: one forget record per input in `_suppressions/`, then the existing cleanup proposal for the notes built on it. It calls no app, and turns no switch off: stopping new reads is `switch off` (§5.44) or `pull rule --remove` (§5.46.1), which the session asks about in the same question as the forgetting, when the request is for a whole app, names the app or the guide, wants the item gone from everywhere, or wants no more of the kind. After the yes, the switch goes first. It asks nothing the request already answers.
 
 **What it forgets.** Exactly one of:
 - `<src-id>`: a source with `pulled_by` (schema §4), any version of the item. An id that names no source → `UNKNOWN_ID`; a source with no `pulled_by` → `INPUT_INVALID` at `/id`: a meeting or a capture is left out with **Meeting only** (§5.23), a note is kept off Notion and packs with `reach` (schema §4).

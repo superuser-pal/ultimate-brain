@@ -4,6 +4,10 @@ Text the brain saves, or that someone else reads, follows this page: a note's su
 
 It lives in brain-query because every brain and every linked folder has brain-query; any skill that writes for people links here.
 
+## Its language
+
+A review, a report, an Area's read, minutes, a proposal's title and reason, a question and a task are in the language you answer in, also inside a file for `brain`. A note, and the text a proposal puts into one, is in the language of the `Language:` line of the brain's `AGENTS.md`; with no such line, in the one you answer in. A fixed line or mark that a skill gives in English is said as [words-es.md](words-es.md) has it when you answer in Spanish. Keys, options, ids, paths and log lines stay as they are.
+
 ## What stays as it is
 
 - Facts, names, numbers, dates and quotes. A quote is copied exactly, even when it has these patterns.

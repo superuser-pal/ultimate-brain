@@ -298,7 +298,7 @@ test("another tool's reply that was too large says so and keeps the usual next s
 test("the by-hand pull asks for the listed properties by default and sends the refusal's smaller page, and a failed Notion is only one that was tried (CC-685)", async () => {
   const skill = (path: string) => readFile(join(import.meta.dirname, "..", "brain", ...path.split("/")), "utf8");
   const byHand = await skill("brain-sync/references/by-hand.md");
-  assert.match(byHand, /never query it without `filter_properties`, the ids of the listed properties it has \(only pages read by id, Ready queries and a tool without it are read whole\)/);
+  assert.match(byHand, /never query it without `filter_properties`, the ids of the listed properties it has, those of `also` included \(only pages read by id, Ready queries and a tool without it are read whole\)/);
   assert.match(byHand, /One too large isn't saved: send that query again from the same `start_cursor`, `page_size` 15, then fewer; the page numbers go on\. Never copy your agent's own file of it\./);
   assert.match(byHand, /\*\*In a session, a reply your agent saved to a file\*\* \("Output has been saved to …"\) is copied whole/);
   assert.match(await skill("brain-catch-up/references/read-only-pass.md"), /Only when step 1\.2 tried Notion and got a login error or no answer, `--notion-failed login` or `unreachable` in place of the snapshot; without one for any other reason, neither\./);

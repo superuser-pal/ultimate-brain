@@ -2,6 +2,8 @@
 
 spec/connected-workflows.md §3.5, §8.4, §15 (decision 0113). A **Factory** is a working folder with a row in Notion's Factories database: a linked repo, or any other folder connected to the brain. What the user wants next there is a Task whose **Factory** relation names it, written by hand. The folder's detailed plan stays in the folder: no plan item becomes a task, and no plan item's status is synced, either way. The CLI refuses both.
 
+**In a Spanish space** (`notion.language` is `es`), the names here are the English ones: every query and write takes the space's own, from `names` in `brain sync properties` (for Tasks, the mapped ones).
+
 Everything in SKILL.md section 4 holds in a Factory, with these differences. The overview is in overview.md, and notion.md has the snapshot and the operations. A skill named here that this folder doesn't have (brain-connect-notion, brain-sync) is read in the brain's own `.agents/skills/` (every command's reply gives the brain's path, `brain`).
 
 **A plan in task sections** (the factory starter's `TASKS.md`, task-sections.md): a task you take (step 6) and a request with no task (step 8) get their section there before work starts, as the folder's AGENTS.md says, and at the close (step 12), before the overview, a section still open gets its Stopped line. The section's status is the repo's and the item's is Notion's: neither is copied to the other, and no section becomes a task.

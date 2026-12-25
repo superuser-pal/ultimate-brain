@@ -19,6 +19,7 @@ export const MACOS_FILES = [
   "eval/e2e/lib/session.mjs",
   "eval/e2e/lib/setup-path.mjs",
   "eval/e2e/lib/skill-writes.mjs",
+  "eval/e2e/refusals.mjs",
   "eval/e2e/run.mjs",
   "eval/memory-0.12/make-brain.mjs",
   "eval/memory-0.12/native/lib/classify.mjs",

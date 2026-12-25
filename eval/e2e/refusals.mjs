@@ -1,9 +1,8 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
-import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { limitsFor } from "../../src/lib/run-folder.ts";
@@ -77,7 +76,7 @@ async function recordRefusals() {
     const calls = held.commands.map(({ command }) => ({ name: "Bash", input: { command: command.replace(/<(files|weekly|home|brain)>/g, (_, name) => at[name]), description: "check" } }));
     const answers = await askRealClaude({ calls, cwd: at.brain, files: at.files, weekly: at.weekly, home: at.home, limits, path: [at.bin, process.env.PATH].join(delimiter) });
     const version = execFileSync("claude", ["--version"], { encoding: "utf8" }).trim();
-    writeFileSync(RECORD, `${JSON.stringify({ claude: version, platform: process.platform, commands: held.commands.map(({ command }, index) => ({ command, refused: answers[index].refused })) }, null, 2)}\n`);
+    writeFileSync(RECORD, `${JSON.stringify({ claude: version, commands: held.commands.map(({ command }, index) => ({ command, refused: answers[index].refused })) }, null, 2)}\n`);
     process.stdout.write(`${answers.filter((answer) => answer.refused).length} of ${answers.length} commands refused by ${version}\n`);
   } finally {
     rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });

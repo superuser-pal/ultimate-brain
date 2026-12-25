@@ -11,6 +11,7 @@ import { factoriesOf, factoriesOn, factoryById, readFactories } from "../lib/fac
 import { modulesOf } from "../lib/modules.ts";
 import { BrainError } from "../lib/errors.ts";
 import { withPublishLock } from "../lib/records-lock.ts";
+import { otherControlNames } from "../lib/intake-controls.ts";
 import { lintWarnings } from "../lib/warnings.ts";
 import { trackedQuestions } from "../lib/tracked-tasks.ts";
 import { buildSnapshot, type SnapshotInput } from "../lib/sync-snapshot.ts";
@@ -67,7 +68,8 @@ export const syncPropertiesCommand: Command = {
     const language = spaceLanguage(config);
     const databases = Object.fromEntries(Object.entries(pullProperties(config)).map(([key, names]) => [key, key === "tasks" ? names : pullLabels(key, language) ?? names]));
     const since = cutOffs(config, await readPull(brain!.root), Object.keys(databases), formatTimestamp(now));
-    return { data: { databases, since, ...(language === ENGLISH ? {} : { language, names: namesOf(config, language) }) }, human: Object.entries(databases).map(([key, names]) => spaceTexts().properties_line(key, names.join(", "), since[key])).join("") };
+    const inbox = databases.inbox === undefined ? {} : { also: { inbox: otherControlNames("inbox", databases.inbox) } };
+    return { data: { databases, ...inbox, since, ...(language === ENGLISH ? {} : { language, names: namesOf(config, language) }) }, human: Object.entries(databases).map(([key, names]) => spaceTexts().properties_line(key, names.join(", "), since[key])).join("") };
   },
 };
 

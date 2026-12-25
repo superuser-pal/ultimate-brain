@@ -55,6 +55,12 @@ test("both Instructions ask for an answer in the language of the question", () =
   assert.match(pairs[0]!.es, /\nReglas:\n- Responde en el idioma en que te escribo\./);
 });
 
+test("where the Spanish says the next catch-up applies the ticks, it says a changed fact may wait; the English gets it with CC-622", () => {
+  const applied = lines.filter(({ en }) => /the next catch-up applies/.test(en));
+  assert.deepEqual(applied.map(({ name }) => name), ["Instructions", "Weekly review"]);
+  for (const { at, es } of applied) assert.match(es, /el próximo Ponte al día (?:lo aplica|aplica lo que marcaste); un dato que cambia puede esperar a (?:mi|tu) próxima sesión en Claude Code o Codex\./, at);
+});
+
 type Entry = Parameters<typeof label>[0];
 function labels(): { en: string; es: string }[] {
   const found: { en: string; es: string }[] = [];
@@ -196,7 +202,7 @@ function voicePage(skill: Skill, selection: (text: string) => string = (text) =>
   const all = skill.text.split("\n");
   const start = all.findIndex((line) => line.startsWith("## [s1]"));
   const [subject, chosen, highlights, commitments, ideas] = all.slice(start, start + 5) as [string, string, string, string, string];
-  const notice = /[«"]([^«"]*(?:para confirmar|to confirm)\.)[»"]/.exec(skill.text)![1]!;
+  const notice = /[«"]([^«"]*(?:a Listo|to confirm)\.)[»"]/.exec(skill.text)![1]!;
   return [
     notice, subject, selection(chosen), highlights, "[s1.i1] Local nuevo \"hablé con Marta del local nuevo\"",
     commitments, "[s1.i2] Enviar el contrato \"enviar el contrato firmado a Marta el lunes\"", ideas, "[s1.i3] Un local mayor \"buscar un local más grande para el año\"",

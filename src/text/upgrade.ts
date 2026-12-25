@@ -118,7 +118,7 @@ export const needsTexts = texts({
     move_out: "saca el archivo de la carpeta",
     rename: "cambia el nombre de tu carpeta en las dos carpetas de habilidades, y el nombre en su SKILL.md",
   },
-  not_checked: (name) => `${name} no está en su carpeta en este equipo, o no se puede leer, así que no se comprobó si usa los nombres que cambió esta versión.`,
+  not_checked: (name) => `${name} no está en su carpeta en tu equipo, o no se puede leer, así que no se comprobó si usa los nombres que cambió esta versión.`,
   stopped: "La actualización se detuvo antes de escribir nada:",
   count: (count) => plural(count, "cosa necesita tu respuesta", "cosas necesitan tu respuesta"),
   commit_answers: "Haz commit de tus respuestas y ejecuta brain upgrade otra vez.",

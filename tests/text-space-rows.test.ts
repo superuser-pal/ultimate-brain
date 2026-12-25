@@ -16,7 +16,7 @@ import { ReadyRows } from "../src/lib/ready-inputs.ts";
 import { buildForms } from "../src/lib/pack.ts";
 import { memoryLine, type PackMemory } from "../src/lib/recall.ts";
 import { pageTexts } from "../src/lib/closed-tasks.ts";
-import { sectionName } from "../src/lib/space-names.ts";
+import { rowInEnglish, sectionName } from "../src/lib/space-names.ts";
 import { untickedNote } from "../src/commands/cleanup.ts";
 import { findingsTexts } from "../src/text/findings.ts";
 import { inLanguage, LANGUAGES } from "../src/text/language.ts";
@@ -293,6 +293,45 @@ test("source check writes its row with the space's names and marks, and note new
     const created = (await ok(["note", "new"], { notes: [{ type: "source", title: "Ops plan (changed)", file_date: "2026-12-02", frontmatter: { source_key: `notion:${CHECKED_ROW}`, kind: "document", notion: CHECKED_ROW, checked_from: original, changes: given }, body: "Eleven depots.\n" }] })).created[0];
     const saved = parseFrontmatter(await readFile(join(dir, created.path), "utf8"));
     assert.deepEqual(saved.attributes.changes, CHANGES, "0.23.0 reads this note after a rollback");
+  }
+});
+
+test("a checked row is taken in from its What changed as the row holds it, in a Spanish space and in an English one", async (context) => {
+  for (const space of ["es", "en"]) {
+    const dir = await fixtureCopy(context);
+    if (space === "es") await spanishSpace(dir);
+    const run = async (args: string[], input: unknown, refused = false) => {
+      const file = join(dirname(dir), "input.json");
+      await writeFile(file, JSON.stringify(input));
+      const result = await brain([...args, "--input", file, "--brain", dir, "--now", LATER, "--json"]);
+      if (!refused) assert.equal(result.code, 0, result.stdout);
+      return result;
+    };
+    const source = (title: string, frontmatter: Json, body: string) => ({ notes: [{ type: "source", title, file_date: "2026-12-01", frontmatter, body }] });
+    const capture = (await run(["note", "new"], source("Plan from the team", { source_key: `notion:${ORIGINAL_ROW}`, kind: "capture" }, "See the file.\n"))).json.data.created[0].id;
+    const original = (await run(["note", "new"], source("Ops plan", { source_key: `file:sha256:${"a".repeat(64)}`, kind: "document", file_name: "plan.pdf", attached_to: capture, converter: "markitdown 0.1.8" }, "Nine depots.\n"))).json.data.created[0].id;
+    const row = (await run(["source", "check"], { original, file: "plan.pdf", title: "Ops plan (changed)", text: "Eleven depots.\n", changes: CHANGES, document_asked: false })).json.data;
+    const [whatChanged, changedFrom, ready] = space === "es" ? ["Qué cambió", "Original", { "Estado del cerebro": "Listo" }] : ["What changed", "Changed from", { "Brain Status": "Ready" }];
+    assert.deepEqual(row.properties[changedFrom], [ORIGINAL_ROW]);
+
+    const rows = new ReadyRows();
+    const config = JSON.parse(await readFile(join(dir, "brain.json"), "utf8"));
+    rows.add("inbox", { id: CHECKED_ROW, last_edited_time: NOW, created_time: NOW, properties: {} }, rowInEnglish(config, "inbox", { ...row.properties, ...ready }), "Ops plan (changed)", "");
+    assert.equal(rows.ready()[0]!.file, "plan.pdf");
+    const index = await brain(["index", "--brain", dir, "--json"]);
+    assert.deepEqual(index.json.data.notes.filter((note: Json) => note.fields?.file_name === rows.ready()[0]!.file && note.fields?.attached_to === capture).map((note: Json) => note.id), [original]);
+
+    const lines = row.properties[whatChanged].split("\n");
+    const checked = (changes: string[]) => source("Ops plan (changed)", { source_key: `notion:${CHECKED_ROW}`, kind: "document", notion: CHECKED_ROW, checked_from: original, changes }, "Eleven depots.\n");
+    for (const [lineup, pointer] of [[[lines[0]], ""], [[lines[1], lines[0]], "/1"], [[lines[0], "Hiring"], "/1"]] as const) {
+      const result = await run(["note", "new"], checked([...lineup]), true);
+      assert.equal(result.json.error.code, "INPUT_INVALID");
+      assert.equal(result.json.error.details[0].pointer, `/notes/0/frontmatter/changes${pointer}`);
+    }
+    const taken = await run(["note", "new"], checked(lines));
+    const saved = parseFrontmatter(await readFile(join(dir, taken.json.data.created[0].path), "utf8"));
+    assert.deepEqual(saved.attributes.changes, CHANGES);
+    assert.equal(saved.attributes.checked_from, original);
   }
 });
 

@@ -47,8 +47,8 @@ const SETTING_IN_ENGLISH = " (**Send message to** si tu Notion está en inglés"
 const EXAMPLES: Record<string, string> = {
   "Areas set on tasks: 2": "Áreas puestas en tareas: 2",
   "(from Vendor report)": "(de Reporte del proveedor)",
-  "Dropped: Hiring (section 3)": "Dropped: Contratación (sección 3)",
-  "Altered: depot count 9 → 11": "Altered: número de almacenes 9 → 11",
+  "Dropped: Hiring (section 3)": "Descartado: Contratación (sección 3)",
+  "Altered: depot count 9 → 11": "Modificado: número de almacenes 9 → 11",
   "Brain: weekly missed · 3 decisions waiting": "Cerebro: faltó la semanal · 3 decisiones te esperan",
 };
 

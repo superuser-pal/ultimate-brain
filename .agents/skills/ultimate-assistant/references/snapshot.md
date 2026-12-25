@@ -6,6 +6,8 @@ What step 2 and step 4 of a session read, written as one JSON file that `brain a
 
 Read through the Notion MCP. Database ids: `brain config get notion.databases` (Projects, Areas) and `brain config get notion.tasks` (the Tasks database and its property mapping; the CLI reads the done, dropped and waiting status names itself). Retrieve each database, then its data source (`data_sources[0].id`): its schema gives the status options and each property's id.
 
+**In a Spanish space** (`notion.language` is `es`), the names here are the English ones: every query and write takes the space's own, from `names` in `brain sync properties` (for Tasks, the mapped ones).
+
 **Ask for little from the first query.** Every query has `page_size` 15 and `filter_properties`, the ids of these properties and no others:
 
 | Database | Properties |

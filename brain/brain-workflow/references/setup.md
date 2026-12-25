@@ -2,6 +2,8 @@
 
 spec/connected-workflows.md §2–§4. Ask only for what you can't find, and ask it in one message.
 
+**In a Spanish space** (`notion.language` is `es`), the names here are the English ones: every query and write takes the space's own, from `names` in `brain sync properties` (for Tasks, the mapped ones).
+
 **First, the Factory.** Unless a workflow is already open here, read factory.md's "Connect a folder": it says when this folder is offered as a Factory, and then replaces the destination, the settings and the summary below. What follows is a Project or an Area: with Factories off, after a no, or when the user asks for one instead.
 
 ## 1. Find what you can
@@ -18,7 +20,7 @@ spec/connected-workflows.md §2–§4. Ask only for what you can't find, and ask
    | Logging level: Tasks only / Tasks + final outputs / Full durable record / Custom | `tasks_only` / `tasks_and_finals` / `full` / `custom` |
    | Log artifacts: Briefs, Plans, Specifications, Decisions, Final deliverables | `brief`, `plan`, `specification`, `decision`, `final` (read only with Custom) |
 
-   An empty Work type is asked (a Git repo with code suggests Software). An empty level suggests **Tasks + final outputs**. Say what each level publishes:
+   An empty Work type is asked (a Git repo with code suggests Software). An empty level suggests **Tasks + final outputs**; one not in this table, **Tasks only**. Say what each level publishes:
    - Tasks only: the tasks, and links to deliverables kept elsewhere;
    - Tasks + final outputs: the tasks, and final deliverables once approved;
    - Full durable record: the tasks, and approved briefs, plans, specifications, decisions and finals;

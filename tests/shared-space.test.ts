@@ -386,3 +386,17 @@ test("going back before 0.24.0: the commands of skills-delivery.md §8.1 leave a
   for (const each of commands) assert.equal((await command(root, each.split(" "))).code, 0, each);
   assert.ok(valid(await config()), JSON.stringify(valid.errors));
 });
+
+test("no skill or guide says a catch-up applies the ticks without naming the changed fact that waits (0181 §5)", async () => {
+  const files = ["brain-howto/SKILL.md", "brain-weekly-review/SKILL.md", ...["guide.md", "everyday-guide.md", "es/guide.md", "es/everyday-guide.md"].map((name) => `brain-howto/references/${name}`)];
+  const APPLIES = /catch-up[^.]{0,60} applies (?:it|them|the ticks|what you ticked)|[Pp]onte al día[^.]{0,40} (?:l[oa]s? )?aplica\b/;
+  let found = 0;
+  for (const file of files) {
+    const text = (await readFile(new URL(`../brain/${file}`, import.meta.url), "utf8")).replace(/^---\n[\s\S]*?\n---\n/, "");
+    for (const line of text.split("\n").filter((each) => APPLIES.test(each))) {
+      found += 1;
+      assert.match(line, /changed fact|ticked fact|dato/, `${file}: ${line.slice(0, 160)}`);
+    }
+  }
+  assert.ok(found >= 11, String(found));
+});

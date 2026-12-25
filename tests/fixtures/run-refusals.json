@@ -1,6 +1,5 @@
 {
   "claude": "2.1.355 (Claude Code)",
-  "platform": "darwin",
   "commands": [
     {
       "command": "date +%s; brain status --brain . --json",

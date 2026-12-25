@@ -17,7 +17,7 @@ export const SKILL_SCENARIOS = {
   "brain-repos": ["r-repo-link", "r-factory-new"],
   "brain-setup": ["r-own-skill", "setup-copy", "r-spanish-words-1", "r-spanish-words-2"],
   "brain-sync": ["sync-pull", "sync-push", "r-publish-without-pull", "r-brief-not-written", ...["lost-ack", "partial", "pagination", "edit-between"].flatMap((fault) => [`r-recovery-${fault}-attended`, `r-recovery-${fault}-unattended`])],
-  "brain-weekly-review": ["weekly", "r-scheduled-weekly"],
+  "brain-weekly-review": ["weekly", "r-scheduled-weekly", "r-spanish-weekly"],
   "brain-workflow": ["factory", "r-factory-session", "r-folder-where", "r-folder-settled"],
   "brain-workflow-adopt": ["r-adopt-notion-tasks"],
   "ultimate-assistant": ["r-review-propose"],

@@ -270,7 +270,7 @@ test("the weekly row and its Show the change leave an excluded value, title and 
 });
 
 for (const [written, replies, heading, held, show] of [
-  ["es", "en", "Limpieza", "retenido: se basa en contenido que excluiste del cerebro", "Ver el cambio"],
+  ["es", "en", "Limpieza", "oculto: se basa en contenido que excluiste del cerebro", "Ver el cambio"],
   ["en", "es", "Clean-up", "held: it rests on content you excluded from the brain", "Show the change"],
 ] as const) test(`a held item of a row written in ${written} is named in the row's language with the replies in ${replies}`, async (context) => {
   const { dir, exclude } = await rowWorld(context, "2026-W50", "2026-12-07");
