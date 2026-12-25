@@ -288,13 +288,13 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 
 ### CC-720 · One command runs the checks that otherwise fail only in the full suite · `in progress`
 **Release:** 0.24.0
-**Changelog:** Development only: one command, `npm run guards`, runs in about 20 seconds the checks of the whole repository that a change can break without its own tests showing it.
+**Changelog:** Development only: one command, `npm run guards`, runs in seconds the checks of the whole repository that a change can break without its own tests showing it.
 **Why:** on 2026-12-24 and 25, builders of 0.24.0 failed the full suite again and again on a new test file missing from the macOS list and on a skill over its word budget. Neither shows in the tests of the change. The owner accepted this task on 2026-12-25.
-**Output:** `scripts/guards.mjs`, which runs the existing checks at the same time: types, comments, private text, the skills copy and style, task rows, the macOS list, the word budget, where test files are, the command index, the public names and the guides. A check is one line of its list, so CC-688's `npm run language` joins with one. The package test stays CI's: it takes minutes. `.claude/agents/builder.md` tells builders when to run it. The hooks are unchanged.
+**Output:** `scripts/guards.mjs`, which runs the existing checks at the same time: types, comments, private text, the skills copy and style, task rows, the macOS list, the word budget, where test files are, the command index, the public names and the guides. A check is one line of its list, so CC-688's `npm run language` joins with one. The package test stays CI's: it takes two minutes. `.claude/agents/builder.md` tells builders when to run it. The hooks are unchanged.
 **Acceptance:**
 - [ ] `npm run guards` prints one line per check, with the repair on a failed one, and exits non-zero on any failure.
 - [ ] A test file missing from the macOS list and a skill over its word budget each fail it.
-- [ ] It takes about 20 seconds on the author's Mac, and needs no new dependency.
+- [ ] It takes at most about 20 seconds on the author's Mac, and needs no new dependency.
 - [ ] Its own test runs on Windows, and a check whose tests are all skipped there says that it was not run.
 - [ ] `builder.md` says to run it before every push and before saying "ready".
 
