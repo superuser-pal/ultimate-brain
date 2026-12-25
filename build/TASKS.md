@@ -286,7 +286,7 @@ A feature release, by explicit roadmap change after the cutoff ([0106](../decisi
 **Output:** A locally bound proposal, receipt intake through sync, and replay checks under the prepared-edit decision of #687.
 **Acceptance:** Two receipts of one edit apply one proposal. A later pull and restart preserve its terminal state. Unknown receipts and changed facts cannot overwrite knowledge.
 
-### CC-720 · One command runs the checks that otherwise fail only in the full suite · `in progress`
+### CC-720 · One command runs the checks that otherwise fail only in the full suite · `done` (#865)
 **Release:** 0.24.0
 **Changelog:** Development only: one command, `npm run guards`, runs in seconds the checks of the whole repository that a change can break without its own tests showing it.
 **Why:** on 2026-12-24 and 25, builders of 0.24.0 failed the full suite again and again on a new test file missing from the macOS list and on a skill over its word budget. Neither shows in the tests of the change. The owner accepted this task on 2026-12-25.
