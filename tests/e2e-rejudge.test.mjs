@@ -332,8 +332,21 @@ test("a check on Notion or the brain is kept as recorded and marked; one that re
   assert.equal(result.scenarios.find((s) => s.id === "lint").agents.none.as_recorded, true);
 });
 
+test("the schedule test's result is read again from the trace, after a JSON that was cut off, and what the brain held stays as recorded (CC-718)", (t) => {
+  const { run, agent, save } = makeRun(t);
+  const cut = '{"ok":true,"command":"lint","data":{"issues":[{"path":"knowledge/peo';
+  const answer = JSON.stringify({ ok: true, command: "schedule test", data: { id: "test-abc12345", state: "done", wrote: [] } });
+  const tested = (n, output) => agent("r-guided-schedule", { n, calls: [bash("brain lint --json | head -c 60; brain schedule test --json", output)] });
+  tested(1, `${cut}\ncommit 0\n${answer}\ntest 0\n`);
+  tested(2, `${cut}\ncommit 0\ntest 0\n`);
+  save();
+  const { runs } = judgeAgain(run, { judgedBy: BY }).scenarios.find((s) => s.id === "r-guided-schedule").agents.claude;
+  assert.deepEqual(runs.map((r) => [r.recorded_ok, r.ok]), [[false, true], [false, false]]);
+  assert.deepEqual(runs[0].checks.map((c) => [c.name, Boolean(c.as_recorded)]), [[HOLDS.name, true], ["the test run started the agent and gave a result, with nothing changed", false]]);
+});
+
 test("every scenario's session-only checks run on a session alone, and fail on a Notion write", () => {
-  const given = scenarios().filter((s) => s.traceChecks);
+  const given = scenarios().filter((s) => s.traceChecks && s.id !== "r-guided-schedule");
   assert.deepEqual(given.map((s) => s.id), ["connect", "catch-up-attended", "trust-publish-ask", "r-publish-without-pull", "r-context-pack", "r-context-pack-refused", "r-own-skill", "r-brief-not-written", "r-howto-why", "r-notion-check", "r-tidy-later", "r-review-propose"]);
   for (const s of given) for (const writes of [0, 1]) assert.deepEqual(s.traceChecks({ session: { notion: { guard: { writes } } } }).map((c) => c.ok), [writes === 0], s.id);
 });
