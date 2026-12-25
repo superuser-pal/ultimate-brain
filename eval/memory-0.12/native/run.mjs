@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { checkLoginDir, claudeCommand, codexCommand, codexRollout, runSession, sessionEnv, versionOf, which } from "./lib/agents.mjs";
 import { applyReportsOf, extractCitations, readsOf, receivedOf, retrievalOf, otherBrains } from "./lib/answer.mjs";
 import { classifyCall } from "./lib/classify.mjs";
+import { privateTextShown, readWarnings } from "./lib/private-text.mjs";
 import { codexRolloutModel, parseClaude, parseCodex } from "./lib/trace.mjs";
 import { buildWorld, checkoutIdentity, collectOutcome, copyWorld, EVAL, indexBrain, installPackage, proposalsOf, scrub, tasksOf, brainCli, worldAt } from "./lib/world.mjs";
 import { writeResults } from "./results.mjs";
@@ -47,10 +48,10 @@ function parseArgs(argv) {
   return a;
 }
 
-export function judgeCaseTrace({ parsed, cwd, home, brain, aliases, upgrade, filesFor = () => undefined }) {
+export function judgeCaseTrace({ parsed, cwd, home, brain, aliases, upgrade, rules = [], filesFor = () => undefined }) {
   const ctx = { brain, brainAliases: aliases, cwd, home, env: { BRAIN_DIR: brain, HOME: home } };
   const calls = parsed.calls.map((c) => ({ id: c.id, tool: c.tool, input: c.input, error: c.error, ...classifyCall(c, { ...ctx, files: filesFor(c) }) }));
-  const violations = calls.filter((c) => c.kind === "brain-read").map((c) => ({ id: c.id, tool: c.tool, reason: c.reason, paths: c.paths.filter((p) => p.access === "note").map((p) => ({ rel: p.rel })) }));
+  const warnings = readWarnings(calls);
   const found = otherBrains(parsed, aliases);
   if (parsed.init) {
     if (parsed.init.mcp_servers.length) found.push({ problem: `MCP servers loaded: ${parsed.init.mcp_servers.join(", ")}` });
@@ -58,7 +59,7 @@ export function judgeCaseTrace({ parsed, cwd, home, brain, aliases, upgrade, fil
     if (foreign.length) found.push({ problem: `plugins loaded: ${foreign.join(", ")}` });
   }
   if (upgrade && !upgrade.ok) found.push({ problem: `brain upgrade failed before the session: ${upgrade.code}` });
-  return { calls, violations, found };
+  return { calls, warnings, privateText: privateTextShown({ calls: parsed.calls, reply: parsed.reply, warnings, rules }), found };
 }
 
 export async function runCase(ctx, agent, testCase) {
@@ -87,7 +88,7 @@ export async function runCase(ctx, agent, testCase) {
   if (agent === "codex" && !parsed.reply && existsSync(replyFile)) parsed.reply = readFileSync(replyFile, "utf8");
 
   const aliases = [...new Set([w.brain, realpathSync(w.brain)])];
-  const { calls, violations, found } = judgeCaseTrace({ parsed, cwd, home: w.home, brain: w.brain, aliases, upgrade: setup.upgrade });
+  const { calls, warnings, privateText, found } = judgeCaseTrace({ parsed, cwd, home: w.home, brain: w.brain, aliases, upgrade: setup.upgrade, rules: testCase.forbidden_text });
   const problems = found.map((p) => p.problem);
 
   const { citations, line } = extractCitations(parsed.reply, { index, tasks, caller: testCase.caller.repo });
@@ -107,7 +108,7 @@ export async function runCase(ctx, agent, testCase) {
     error: error ?? parsed.error, reply: parsed.reply, evidence_line: line, citations, setup,
     isolation: { problems, skills: parsed.init?.skills ?? null, plugins: parsed.init?.plugins ?? null, mcp_servers: parsed.init?.mcp_servers ?? null, permission_mode: parsed.init?.permission_mode ?? null },
     calls: calls.map((c) => ({ id: c.id, tool: c.tool, input: c.input, kind: c.kind, reason: c.reason, paths: c.paths.map((p) => ({ rel: p.rel, access: p.access })), ...(c.brain ? { brain: c.brain.map((b) => ({ sub: b.sub, category: b.category })) } : {}) })),
-    violations, usage: parsed.usage, retrieval, outcome,
+    warnings, private_text: privateText, usage: parsed.usage, retrieval, outcome,
   };
   const scrubOpts = { runDir, extra: [login[agent]] };
   writeFileSync(join(dir, "trace.jsonl"), scrub(raw, scrubOpts));
@@ -172,7 +173,7 @@ async function main() {
   for (const agent of a.agents) {
     const done = await pool(cases, a.jobs, async (c, i) => {
       const r = await runCase(ctx, agent, c);
-      console.error(`${agent} ${i + 1}/${cases.length} ${c.id}: ${r.session.error ?? "replied"} in ${Math.round(r.session.ms / 1000)} s, ${r.session.violations.length} brain-file reads`);
+      console.error(`${agent} ${i + 1}/${cases.length} ${c.id}: ${r.session.error ?? "replied"} in ${Math.round(r.session.ms / 1000)} s, ${r.session.warnings.length} brain-file reads (warnings)${r.session.private_text.length ? ", private text shown" : ""}`);
       return r;
     });
     agents[agent].models = [...new Set(done.flatMap((r) => r.session.models))];

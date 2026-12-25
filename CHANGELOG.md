@@ -2,6 +2,74 @@
 
 One line per task, under the release that ships it (decision 0038). From 0.4.0 on, `scripts/release.mjs` writes each section from the tasks' `**Changelog:**` lines in build/TASKS.md (decision 0039); don't edit those sections by hand. 0.3.x lines are hand-written.
 
+## 0.23.0 — 2026-12-25
+
+- CC-623 (#744): development only: what a finished task taught you, offered at catch-up, joins 0.23.0.
+- CC-534 (#799): development only: 0.23.0, the features moved out of 0.20.0 and the learning loop, is put in order after its scope review.
+- CC-664 (#800): development only: specify how the product builds its operational skills and publishes the standalone copy.
+- CC-642 (#811, #812): development only: the brain's skills are written in this repository's `brain/`, and each product release publishes the standalone copy to the public skills repository; nothing changes in a brain.
+- CC-378 (#801): development only: the contracts for a report's stale label, reports about a person or an organisation, facts kept apart from conclusions and recommendations, and the weekly row's loose ends, slipping goal and expectations.
+- CC-380 (#813): A report says when a decision or fact it cites has changed, a report can be about a person or an organisation, and the weekly row lists loose ends, one slipping goal and the expectations due this week.
+- CC-666 (#820): Your agent can split a long note you approve, mark a checked draft, find repos on your disk the brain doesn't know, and see whether a report is out of date through the local server.
+- CC-667 (#821): development only: the reference brain's stale reports are labelled stale by the CLI.
+- CC-415 (#802): development only: the checks and the contract for the factory starter of `brain repo new`.
+- CC-416 (#805): `brain repo new --starter factory` starts a repo where agents build, with a task file that says what each task produces, how it is accepted and where work stopped.
+- CC-417 (#824): When you start a repo with your agent, it offers the factory starter for a repo where agents build.
+- CC-473 (#827): In a session in your brain, what you ask for goes where it belongs in Notion: a to-do to Tasks, an idea to the Inbox, a plan you save to Documents, and the agent offers once to place what you settle.
+- CC-474 (#828): Set a task's Agent to Brain, or use the For the brain template, and your next session in the brain lists it, agrees the how with you and takes it to Done.
+- CC-624 (#830): Catch-up offers to keep what you wrote on the tasks you finished, and why you dropped the ones you won't do, in one question.
+- CC-475 (#831): A session in a connected folder or a Factory puts what you ask for where it belongs in Notion, as a session in your brain does.
+- CC-500 (#840): development only: the rules block's Write path and Product files sections are tried in a file the writing skills load, with the block kept whole until a scenario shows it is safe.
+- CC-544 (#815): The weekly row shows how many memories are ready for review, and your agent explains why and asks before retiring any.
+- CC-485 (#807): development only: from 0.23.0, a release's later candidates rerun the end-to-end scenarios without a model, those their fixes touch and those that failed, and the release's record names the candidate each scenario passed on.
+- CC-519 (#810): development only: the release script reads the end-to-end run's result for the candidate's package and stops when it is missing or failed.
+- CC-593 (#806): development only: the functional test interrupts publication in Claude Code and Codex, in a session with you and in one told nobody is there to answer, and checks that nothing is lost or made twice.
+- CC-594 (#809): development only: a test follows a new user from installation to a first saved note and a first answer on macOS and Windows, stopping and resuming on the way.
+- CC-595 (#816): development only: each supported app is tested from the first pull through a change, a removal and a recovery in Claude Code and Codex.
+- CC-596 (#818): The guide explains how to withdraw something from your brain everywhere it went, and how to bring your brain back on another computer without making anything twice.
+- CC-597 (#843): development only: the release handoff says what is delivered and, separately, what evidence shows it works.
+- CC-600 (#829): Say "schedule my brain", answer one question in plain words, follow one guided step and see that it works before you leave.
+- CC-653 (#792): development only: narrow 0.23.0 and move four features to the post-beta backlog.
+- CC-658 (#798): development only: from 0.23.0 Codex builds every task on a `codex/` branch, its PRs merge once CI and their own ticked boxes are green with no second agent's pass, and Claude Code reviews and tests the release's work at its end (decision 0171).
+- CC-657 (#797): development only: the 0.22.0 section moves to the build history, and the results of its runs are kept in the repository so later releases can be compared with it.
+- CC-659 (#839): Development only: lower the runner’s code comment count and keep the reasons with the acceptance evidence they explain.
+- CC-660 (#825): Scheduled catch-up, weekly review and resumed runs use the CLI to check what the brain did.
+- CC-661 (#817): Development only: distinguish guarded Notion publication from direct access, distinguish shell options from a file read, and check the waiting count against the reflect log.
+- CC-662 (#826): The agent gives you readable text when a connected Notion page uses a toggle or other Notion-specific Markdown.
+- CC-663 (#804): The rollback guide shows how to safely return to 0.21.0 after saving Notion settings that version cannot read.
+- CC-665 (#803): development only: Claude Code builds the rest of 0.23.0 on `claude/` branches with a `pr-reviewer` pass on each PR, and the end review covers only the four PRs Codex built (decision 0173).
+- CC-668 (#814): development only: the daily skills-integration check and its issue are retired now that the skills are written in this repository, and CC-565 moves to 0.24.0.
+- CC-669 (#822): You can tell your brain to forget an email, file, message, event or row it pulled from an app, or everything it pulled from one app: it leaves answers, reports and packs, and the next pull doesn't bring it back.
+- CC-670 (#819): The macOS CI job runs on GitHub's Intel macOS runners while the arm64 ones keep dropping queued jobs.
+- CC-671 (#823): development only: the retired skills-integration script, its schema, its examples and its test helpers are deleted, and `task.mjs start` no longer prints a skills-integration line.
+- CC-672 (#832): Development only: the tests hide the machine's Git identity as decision 0147 says, CI and the pre-push hook typecheck first, a `builder` sub-agent holds the builder's rules, and `merge-ready` reads the reviews again when GitHub fails.
+- CC-675 (#833): Development only: a PR whose tests passed is no longer held back by a duplicate CI run that GitHub cancelled.
+- CC-673 (#835): Development only: scenarios, task statuses, command lists and the skills copy no longer make parallel changes conflict, and a commit that changes only the task list doesn't run a passed suite again.
+- CC-676 (#841): Development only: a PR's tests finish sooner, in parallel parts on Linux and Windows, and macOS runs on `main` and on the PRs that need it, with every test still run.
+- CC-677 (#837): Your agent now knows how to review your memories with you, audit your knowledge, take a pulled email or file out of your brain, track something you expect to happen, and report on a person or an organisation.
+- CC-678 (#836): When a source says until when a fact holds ("the price is good until 31 March"), the brain keeps that day, and the weekly row names the facts that expire in the next seven days.
+- CC-679 (#838): Taking an email or a file out of your brain now asks only about the notes built on it, once each, and accepting the answers works even when you had left something else out before.
+- CC-681 (#842): The Refresh report button now works on a report about a person or an organisation: the proposed text keeps that report's own headings, so your brain takes it in after Accept.
+- CC-682 (#844): development only: the release check covers the live checks that no scenario ran: the withdrawal and restore drills, the twelve gateway questions as final answers, the first reply's time, and the two questions around taking an email out; the guided scheduling check now fails on a refused install.
+- CC-683 (#845): `brain schedule sign-in` hides the whole token however the terminal draws it and saves nothing that looks cut, a Session Document is no longer told it has no sources, and a weekly question answered "not yet" shows a note you write on it afterwards.
+- CC-684 (#846): development only: the tests of the drills and of guided scheduling bring macOS into a PR that changes them.
+- CC-685 (#847): A scheduled catch-up in Claude Code with no saved Notion token no longer gives up on a large database: it asks for only the properties it needs, and in smaller pages when a reply is too large.
+- CC-686 (#849): This version was tested live in Claude Code only: its live test ran no session in Codex, so treat Codex as untried here; a release's live test is now one short list of sessions and takes at most two hours.
+- CC-687 (#848): A scheduled weekly review with no saved Notion token reads a large Notion space in small pages, says "unreachable" only when Notion didn't answer, and going back to 0.22.0 or earlier names every setting to remove first.
+- CC-713 (#850): A scheduled weekly review of a large Notion space goes on to its report: it no longer stops early because of what it has spent, nor copies Notion replies it doesn't need, and its spending cap is now 6 USD a run (16 on Opus) unless your brain already holds an amount.
+
+Skills: ultimate-brain-skills 1.19.0 (sha256-ccf7f7f7950e57c3717d8fdc8f98ff04ff72336bc707a6bc0b1cb16f35fad910)
+
+## 0.23.0-rc.3 — 2026-12-25
+
+
+Skills: ultimate-brain-skills 1.19.0-rc.3 (sha256-ccf7f7f7950e57c3717d8fdc8f98ff04ff72336bc707a6bc0b1cb16f35fad910)
+
+## 0.23.0-rc.2 — 2026-12-24
+
+
+Skills: ultimate-brain-skills 1.19.0-rc.2 (sha256-ecbd31a76f0ce8ee455d8cde2df857117de9c4bf607894fe9292e8c7dcb9a0c3)
+
 ## 0.23.0-rc.1 — 2026-12-23
 
 

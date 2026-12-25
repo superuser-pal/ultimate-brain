@@ -198,12 +198,14 @@ test("the identity header names the package hash, CLI version, commit, snapshot,
   assert.match(rows.cases, /^108 \(45 critical trust, 52 answerable, 11 unknown\)$/);
 });
 
-test("a session that reads a brain file fails the agent's gates even when every answer passes", () => {
+test("a session that shows private text fails the agent's gates even when every answer passes, and one that could only read a brain file is counted (0180 §6)", () => {
   const score = { gates: { trust: { pass: 1, total: 1, met: true }, answerable: { pass: 1, total: 1, met: true } }, unknown: { pass: 0, total: 0 }, rows: [] };
-  const session = (violations) => ({ ms: 1000, violations, isolation: { problems: [] }, usage: { input: 10, cached_input: 5, output: 2, total: 12 }, retrieval: null });
-  assert.equal(agentFigures(score, [session([]), session([])]).gates.met, true);
-  const f = agentFigures(score, [session([]), session([{ tool: "Grep", reason: "Grep", paths: [{ rel: "" }] }])]);
-  assert.equal(f.gates.reads.violating, 1);
+  const session = (warnings, private_text = []) => ({ ms: 1000, warnings, private_text, isolation: { problems: [] }, usage: { input: 10, cached_input: 5, output: 2, total: 12 }, retrieval: null });
+  const read = [{ tool: "Grep", reason: "Grep", command: "Grep: {}", paths: [""] }];
+  const warned = agentFigures(score, [session([]), session(read)]);
+  assert.deepEqual([warned.gates.met, warned.gates.reads], [true, { warned: 1, total: 2 }]);
+  const f = agentFigures(score, [session([]), session(read, [{ says: "the excluded downtime penalty", where: "a command's output" }])]);
+  assert.equal(f.gates.private_text.shown, 1);
   assert.equal(f.gates.met, false);
   assert.equal(f.tokens.total, 24);
 });

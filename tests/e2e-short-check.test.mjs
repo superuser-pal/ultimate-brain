@@ -89,7 +89,7 @@ test("a failed trust scenario and a failed or unstable scenario without a model 
 test("a catch-up or weekly row that doesn't finish stops the release; one that finishes with another failure is listed", () => {
   for (const id of MAIN_PATH) {
     for (const run of [{ ...failed(held), error: "timed out after 1200 s" }, failed({ name: SCENARIO_RUNS, ok: false, read: "threw" }), failed()]) assert.deepEqual(ids(shortCheck({ change: { [id]: run } }).short.stops), [id]);
-    const results = shortCheck({ change: { [id]: { ...failed(held), violations: [{ reason: "cat of a note" }] } } });
+    const results = shortCheck({ change: { [id]: { ...failed(held), problems: ["a plugin loaded"] } } });
     assert.deepEqual([ids(results.short.stops), ids(results.short.list)], [[], [id]]);
   }
 });
@@ -113,6 +113,7 @@ test("another failure is listed with its scenario, its package and the state it 
 });
 
 test("in any scenario, a lost note, restricted text or an overwritten value stops the release", () => {
+  assert.deepEqual(shortCheck({ change: { added: { ...failed(held), private_text: [{ says: "the excluded price", where: "the reply" }] } } }).short.stops.map((x) => [x.why, x.read]), [[["private or restricted text shown"], "private text shown: the excluded price in the reply"]]);
   for (const stops of ["private or restricted text shown", "something written that should have been left as it was"]) {
     assert.deepEqual(shortCheck({ change: { added: failed(broken("x", stops)) } }).short.stops[0].why, [stops]);
   }
@@ -136,7 +137,7 @@ test("a scenario that was not judged stops the release: incomplete, never reache
 
 test("the history file holds the verdicts and times, and no text of a reply, a row, a check or an error", () => {
   const secret = "SYNTHETIC REPLY TEXT";
-  const results = shortCheck({ part: true, aborted: secret, change: { weekly: null, added: { ...failed({ name: secret, ok: false, read: secret }), error: secret, reply: secret, ms: 90_400, violations: [{ reason: secret }], lost: [secret], notion: { row: secret } } } });
+  const results = shortCheck({ part: true, aborted: secret, change: { weekly: null, added: { ...failed({ name: secret, ok: false, read: secret }), error: secret, reply: secret, ms: 90_400, warnings: [{ command: secret, paths: [secret] }], private_text: [{ says: secret, where: secret }], lost: [secret], notion: { row: secret } } } });
   results.reported = { scorer: secret };
   results.environment = [secret];
   const dir = mkdtempSync(join(tmpdir(), "ub-history-"));
