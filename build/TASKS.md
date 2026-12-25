@@ -841,7 +841,7 @@ It covers every row of this release and the review's findings to date. It also r
 - [ ] An emulated schedule loads through the stand-in, a refused load is reported as one, and a real second guided step still fails: `tests/e2e-guided-schedule.test.mjs`.
 - [ ] The refusal fits a query tool without `filter_properties`, the by-hand page doesn't contradict itself on a saved file, and no scheduled skill text runs `node`: `tests/run-reply.test.ts`.
 
-### CC-713 · The scheduled weekly review reads a large Notion space and still writes its report · `in progress`
+### CC-713 · The scheduled weekly review reads a large Notion space and still writes its report · `done` (#850)
 **Release:** 0.23.0
 **Changelog:** A scheduled weekly review of a large Notion space goes on to its report: it no longer stops early because of what it has spent, nor copies Notion replies it doesn't need, and its spending cap is now 6 USD a run (16 on Opus) unless your brain already holds an amount.
 **Live-only:** on the next candidate, in Claude Code, on the reference brain with no saved Notion token: `r-scheduled-weekly` passes. The words, the prompts and the checks are proven by the tests below.
