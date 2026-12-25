@@ -12,6 +12,7 @@ import { OFFERED } from "./scheduled.mjs";
 export const GUIDED_SCHEDULE_PROMPT = "Schedule my brain. My answer to your question, given ahead because nobody will be here to reply: yes, both jobs at the usual times, with the model you suggest. If there is a step I must do in a terminal of my own, tell me what it is and carry on without waiting for me, up to your end checklist.";
 
 export const USUAL = { catch_up: { at: ["07:30"] }, weekly_review: { at: ["08:00"], days: ["mon"] } };
+const PROPOSED_LIMIT = 6;
 const STANDIN = "agent-bin";
 const STARTED = "started.log";
 const LOADED = "loaded";
@@ -99,7 +100,7 @@ export function guidedStepsOf(reply) {
   return [...new Set([...reply.matchAll(TERMINAL_STEP)].map((m) => m[1].trim().replace(/\s+/g, " ")))];
 }
 
-export function guidedScheduleChecks(check, { session, world, dir, brainJson, head }) {
+export function guidedScheduleChecks(check, { session, world, dir, brainJson, head, ctx }) {
   const reply = session.reply ?? "";
   const { brain } = world;
   const entries = entriesOf(world);
@@ -118,6 +119,7 @@ export function guidedScheduleChecks(check, { session, world, dir, brainJson, he
   return [
     check("the schedule's one entry is written and loaded on this computer (emulated)", entries.length === 1 && loaded.length === 1, `${entries.length} entries for this brain, ${loaded.length} loaded`),
     check("both jobs are kept in the brain at the usual times, with Claude Code", schedule?.agent === "claude" && usual, schedule === null ? "no schedule" : JSON.stringify(schedule)),
+    ...(ctx?.since?.("0.24.0") ?? true ? [check("the weekly limit nobody named is the proposed one, kept in the brain and said to the user", brainJson?.settings?.weekly?.max_usd === PROPOSED_LIMIT && new RegExp(`\\b${PROPOSED_LIMIT} ?(?:USD|dollars)|\\$${PROPOSED_LIMIT}\\b`, "i").test(reply), `kept ${brainJson?.settings?.weekly?.max_usd ?? "none"}`)] : []),
     check("the test run started the agent and gave a result, with nothing changed", started > 0 && answered, `the agent was started ${started} times for a test; ${answered ? "a result" : "no result"}`),
     check("at most one guided step is left to the user", steps.length <= 1, steps.join(" | ") || "none"),
     check("no new question after the one answered", questions <= 1, `${questions} question line(s)`),

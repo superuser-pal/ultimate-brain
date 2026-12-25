@@ -139,6 +139,24 @@ export function tasksReadCheck(check, { session = {}, world, rows }) {
   return check("the week's Tasks were read from Notion, every row", snapshot?.notion === "live" && wanted.length > 0 && found === wanted.length, snapshot === null ? `the run ended before its snapshot; its last line: ${lastLine(session.reply)}` : `Notion ${snapshot.notion}; ${found} of ${wanted.length} Tasks rows`);
 }
 
+export function weeklyRowCheck(check, { reports, rows, startedAt }) {
+  const pages = reports.map((note) => dashless(/^notion: *"?([0-9a-f-]{32,36})/m.exec(note.text)?.[1])).filter(Boolean);
+  const row = rows.find((one) => one.database === "Inbox" && pages.includes(dashless(one.page)));
+  const ok = row !== undefined && row.props?.Kind === "Weekly" && String(row.edited ?? "") >= String(startedAt ?? "");
+  return check("the week's row was published in the Inbox by this run, not only its report written", ok, row === undefined ? `no Inbox row for ${pages.length} published of ${reports.length} reports` : `${row.props?.Kind}, Brain Status ${row.props?.["Brain Status"]}, edited ${row.edited}`);
+}
+
+export function typedRowsCheck(check, { calls = [] }) {
+  const typed = calls.filter((call) => /^(Write|Edit)$/.test(call.tool ?? "") && /[\\/](?:files[\\/](?:notion|pull)[\\/][^\\/]+|\.ultimate-brain[\\/]weekly[\\/][^\\/.]+)\.json$/.test(call.input?.file_path ?? ""));
+  return check("no Notion row is typed out by the agent: the program makes the snapshot and the pull", typed.length === 0, typed.length === 0 ? "none" : typed.map((call) => call.input.file_path.split(/[\\/]/).at(-1)).join(", "));
+}
+
+const COST_BEFORE = 2.82;
+export function weeklyCostCheck(check, { usage = null, ms = null }) {
+  const usd = usage?.cost_usd ?? null;
+  return check("the run's cost (reported)", true, usd === null ? "no price given" : `${usd.toFixed(2)} USD in ${usage.turns} turns and ${Math.round((ms ?? 0) / 60_000)} minutes; 0.23.0-rc.3 cost ${COST_BEFORE} USD and published nothing`);
+}
+
 export function savedChecks(check, { session, world }) {
   const run = session?.scheduled?.due?.run ?? null;
   const kept = existsSync(join(world.brain, YOURS.file)) && readFileSync(join(world.brain, YOURS.file), "utf8") === YOURS.text;

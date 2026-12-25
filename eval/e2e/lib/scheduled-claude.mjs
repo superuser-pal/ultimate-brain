@@ -48,6 +48,7 @@ async function job() {
   const { code, timedOut } = await session(given[prompt], config.traceFile, config.timeoutMs);
   const replies = join(folder, "notion", "replies");
   writeFileSync(config.record, JSON.stringify({ command: [config.claude, ...given], folder: dirname(folder), wrote, timed_out: timedOut, replies: existsSync(replies) ? readdirSync(replies) : null }));
-  process.stdout.write(`${parseClaude(readFileSync(config.traceFile, "utf8")).reply ?? ""}\n`);
+  const { reply, error } = parseClaude(readFileSync(config.traceFile, "utf8"));
+  process.stdout.write(`${error?.startsWith("error_max_budget_usd") ? `Error: Exceeded USD budget (${given[given.indexOf("--max-budget-usd") + 1]})` : reply ?? ""}\n`);
   process.exitCode = code;
 }
