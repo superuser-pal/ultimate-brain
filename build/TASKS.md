@@ -323,31 +323,31 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - **Going back:** both keys join skills-delivery §8.1's table and recovery, and the lists of the two guides that repeat them (`docs/setup.md`, `docs/releasing.md`). Since #848 (CC-687), `tests/rollback-before-0-22-0.test.ts` fails on a key of `brain.json` that these three don't name. §8.3 keeps only what is special to them: a Spanish space can't go back below 0.24.0.
 **Acceptance:** the spec commit comes first; each rule of 0181 §6 to §8 is in one contract place (a table in the PR); a missing key, an extra key and a wrong placeholder each fail `tsc`; a brain with no key keeps `AGENTS.md` byte for byte after set and unset; changing the setting changes the next command's texts and the agent's line with no other step; `notion.language` is refused once databases are connected; 0.23.0's published schema accepts a brain after §8.1's steps; every word of `words.ts` is read with the setting in the other language, all four pairs; `brain-query`'s `SKILL.md` grows by one link; macOS and Windows behave alike.
 
-### CC-689 · Status and warnings in Spanish · `in progress`
+### CC-689 · Status and warnings in Spanish · `done` (#862)
 **Release:** 0.24.0
 **Changelog:** What the brain warns you about, and its status line, are in Spanish when you choose it.
 **Output:** the 244 texts (1,875 words) of these files move into their catalog, with their Spanish. A silenced warning's fingerprint is made from the English message whatever the setting. "Notion unreachable" and "Notion login" stay English where they are written to the log, which CC-697 reads.
 **Acceptance:** with no language set, every existing test passes and no expected text changes; the English-unchanged check finds each moved text byte for byte; the files are listed in the task's hardcoded-text test, which passes; a text with a length limit fits it in Spanish; no Spanish outside `src/text/`; a warning silenced in English stays silent in Spanish, and today's fingerprints still match; the status line stays within 60 characters.
 
-### CC-690 · Upgrade, your own skills, recovery and the first run in Spanish · `in progress`
+### CC-690 · Upgrade, your own skills, recovery and the first run in Spanish · `done` (#862)
 **Release:** 0.24.0
 **Changelog:** Upgrading, recovering and connecting a repository speak Spanish when you choose it.
 **Output:** the 271 texts (2,399 words) of these files. An error before the brain is opened can't know the setting, so it stays English.
 **Acceptance:** with no language set, every existing test passes and no expected text changes; the English-unchanged check finds each moved text byte for byte; the files are listed in the task's hardcoded-text test, which passes; a text with a length limit fits it in Spanish; no Spanish outside `src/text/`; `brain upgrade` adds no language key; a problem report is the same in both languages.
 
-### CC-691 · Secrets, switches, context packs and sources in Spanish · `in progress`
+### CC-691 · Secrets, switches, context packs and sources in Spanish · `done` (#862)
 **Release:** 0.24.0
 **Changelog:** Connecting sources, saving a secret and making a context pack speak Spanish when you choose it.
 **Output:** the 186 texts (1,969 words) of these files.
 **Acceptance:** with no language set, every existing test passes and no expected text changes; the English-unchanged check finds each moved text byte for byte; the files are listed in the task's hardcoded-text test, which passes; a text with a length limit fits it in Spanish; no Spanish outside `src/text/`; the secret scan's commit hook runs under both languages, and an English brain's hook file keeps its bytes.
 
-### CC-692 · Findings, clean-up and decisions in Spanish · `in progress`
+### CC-692 · Findings, clean-up and decisions in Spanish · `done` (#862)
 **Release:** 0.24.0
 **Changelog:** What the brain finds, cleans up and asks you to decide is in Spanish when you choose it.
 **Output:** the 251 texts (1,358 words) of these files. Clean-up titles are saved in Git and read again ("Merge X" becomes "Merged X"), so both languages' verbs are read for good. The headings of a note stay English.
 **Acceptance:** with no language set, every existing test passes and no expected text changes; the English-unchanged check finds each moved text byte for byte; the files are listed in the task's hardcoded-text test, which passes; a text with a length limit fits it in Spanish; no Spanish outside `src/text/`; a clean-up title saved in either language is shown as done in both.
 
-### CC-693 · Reports, briefs and other files the brain writes in Spanish · `in progress`
+### CC-693 · Reports, briefs and other files the brain writes in Spanish · `done` (#862)
 **Release:** 0.24.0
 **Changelog:** Reports and briefs are written in Spanish when you choose it.
 **Output:** the 97 texts (387 words) of these files. A report's headings are one full set, English or Spanish, never a mix. Saved reports are not rewritten; generated briefs change at their next rebuild.
