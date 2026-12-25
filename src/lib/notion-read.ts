@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { BrainError } from "./errors.ts";
 import { isRecord } from "./input.ts";
+import { pulledControlNames } from "./intake-controls.ts";
 import { databaseId, modulesOf } from "./modules.ts";
 import { databaseName, isProductOption, propertyName, propertyValue, spaceLanguage, taskOption } from "./space-names.ts";
 import { staysEnglish } from "../text/language.ts";
@@ -51,6 +52,7 @@ export interface QueryCount { database: string; query: string | null; pages: num
 export interface ReadSummary { calls: number; retries: number; waited_ms: number; ms: number; queries: QueryCount[] }
 
 type Schema = Record<string, { id?: string; type?: string; [key: string]: unknown }>;
+interface Source { source: string; schema: Schema; controls: unknown[] }
 type Filter = Record<string, unknown>;
 interface Missing { property: string; options?: readonly string[] }
 type FilterOf = (schema: Schema) => { filter?: Filter; missing?: Missing } | null;
@@ -291,9 +293,9 @@ export class Reader {
 export const ok = (answer: NotionAnswer | null): answer is NotionAnswer => answer !== null && answer.status >= 200 && answer.status < 300 && isRecord(answer.body);
 const statusOf = (answer: NotionAnswer | null): number | null => answer?.status ?? null;
 
-function filterQuery(schema: Schema, asked: string[] | null): string {
+function filterQuery(schema: Schema, asked: string[] | null, controls: readonly unknown[]): string {
   if (asked === null) return "";
-  const ids = asked.map((name) => schema[name]?.id).filter((id): id is string => typeof id === "string" && id !== "");
+  const ids = [...new Set([...asked.map((name) => schema[name]?.id), ...controls])].filter((id): id is string => typeof id === "string" && id !== "");
   return ids.length === 0 ? "" : `?${ids.map((id) => `filter_properties=${encodeURIComponent(id)}`).join("&")}`;
 }
 
@@ -320,9 +322,9 @@ export async function readNotion(send: NotionSend, request: ReadRequest, timing:
   const queries = readQueries(request);
   const language = spaceLanguage(request.config);
   const counts: QueryCount[] = [];
-  const schemas = new Map<string, { source: string; schema: Schema }>();
+  const schemas = new Map<string, Source>();
 
-  async function sourceOf(database: string, query: string | null): Promise<{ source: string; schema: Schema }> {
+  async function sourceOf(database: string, query: string | null): Promise<Source> {
     const known = schemas.get(database);
     if (known !== undefined) return known;
     const id = database === "tasks" ? text((request.config.notion as { tasks?: { database?: string } }).tasks?.database) : databaseId(request.config, database);
@@ -334,17 +336,19 @@ export async function readNotion(send: NotionSend, request: ReadRequest, timing:
     const read = await reader.request("GET", `/data_sources/${source}`);
     if (!ok(read)) throw incomplete(language, database, query, 0, statusOf(read));
     const properties = (read.body as { properties?: unknown }).properties;
-    const found = { source, schema: (isRecord(properties) ? properties : {}) as Schema };
+    const whole = isRecord(read.raw) ? read.raw.properties : properties;
+    const columns = (isRecord(whole) ? whole : {}) as Schema;
+    const found = { source, schema: (isRecord(properties) ? properties : {}) as Schema, controls: pulledControlNames(database, Object.keys(columns)).map((name) => columns[name]?.id) };
     schemas.set(database, found);
     return found;
   }
 
   for (const query of queries) {
-    const { source, schema } = await sourceOf(query.database, query.query);
+    const { source, schema, controls } = await sourceOf(query.database, query.query);
     const shaped = query.filter(schema);
     if (shaped === null) continue;
     if (shaped.missing !== undefined) throw incomplete(language, query.database, query.query, 0, null, missingName(language, query.database, shaped.missing));
-    const path = staysEnglish(`/data_sources/${source}/query${filterQuery(schema, query.asked)}`);
+    const path = staysEnglish(`/data_sources/${source}/query${filterQuery(schema, query.asked, controls)}`);
     const count: QueryCount = { database: query.database, query: query.query, pages: 0, results: 0, windows: 0 };
     for (let from: string | null = null; ;) {
       count.windows += 1;
