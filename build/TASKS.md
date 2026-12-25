@@ -223,7 +223,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] The daily catch-up's prompt and limit are as they were.
 - [ ] `r-scheduled-weekly` checks that the week's row was published, not only that the report exists, and gives the run's cost.
 
-### CC-717 · "Take that email out" also asks whether to switch the app off · `todo`
+### CC-717 · "Take that email out" also asks whether to switch the app off · `done` (#854)
 **Release:** 0.24.0
 **Changelog:** When you take an email, file or message out of your brain for good, your agent also follows the guide's first step and asks whether to stop reading that app.
 **Live-only:** on 0.24.0's first candidate, in Claude Code: `r-withdrawal-drill` passes.
@@ -234,7 +234,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] A request to forget one item still asks for one yes only (`r-forget-asked` as before).
 - [ ] The skill's word count rises by no more than its budget allows, and `.agents/skills/` is rebuilt.
 
-### CC-718 · Two checks of the live test read what happened · `todo`
+### CC-718 · Two checks of the live test read what happened · `done` (#855)
 **Release:** 0.24.0
 **Changelog:** Development only: the check of guided scheduling finds the schedule test's result after other output, and the made-up Gmail keeps a message's date from one stage to the next.
 **Live-only:** on 0.24.0's first candidate, in Claude Code: `r-guided-schedule` and `r-lifecycle-gmail` pass.
