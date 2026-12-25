@@ -27,7 +27,7 @@ Read Notion and the folder, then pass:
 - `artifacts`: for each artifact whose `location.path` still exists in the folder, the hash of its bytes: `shasum -a 256 <file>`, written `sha256:<hex>`. Leave out a missing file.
 - `marked`: the ids of open `mark_original` operations whose issue already has the comment "Tracked in Notion: <link>" (check with `gh issue view <n> --repo <owner/name> --comments` or `glab issue view`). Leave it out when there are none.
 
-The reply: `routine` (changes it made: list them in the report in one line, "Notion status taken for 2 tasks"), `needs_you` (the questions), `busy` (operations another live session holds: leave them), `ops` (the operations to run now, in order), and in a Factory `open_tasks` (factory.md, "A session").
+The reply: `routine` (changes it made: list them in the report in one line, "Notion status taken for 2 tasks"), `needs_you` (the questions), `busy` (operations another live session holds: leave them), `ops` (the operations to run now, in order), and in a Factory `open_tasks` (factory.md, "A session"). Say each `UNKNOWN_OPTION` of its `warnings` as it comes.
 
 ## Operations
 

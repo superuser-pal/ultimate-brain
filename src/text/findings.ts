@@ -303,6 +303,11 @@ export const findingsTexts = texts({
     resolved: (answers: number, operations: number) => `${answers} answer(s) applied; ${operations} operation(s) opened\n`,
     claim: (item: string, holder: string | undefined) => `${item}: ${holder === undefined ? "released" : `claimed by ${holder}`}\n`,
     reconciled: (changes: number, questions: number, operations: number) => `${changes} routine change(s), ${questions} question(s), ${operations} operation(s) to run\n`,
+    unknown_option: {
+      logging_level: (property: string, value: string) => `${property}: "${value}" isn't an option the brain knows, so it publishes only the tasks until you choose one it knows.`,
+      log_artifacts: (property: string, value: string) => `${property}: "${value}" isn't an option the brain knows, so nothing is published for it.`,
+      work_type: (property: string, value: string) => `${property}: "${value}" isn't an option the brain knows, so the work type stays as it was.`,
+    },
     summary_recorded: (id: string) => `recorded the summary of ${id}\n`,
     preview: (create: number, update: number, missing: number) => `${create} to create, ${update} to update, ${missing} missing\n`,
     adopted: (created: number, updated: number) => `${created} item(s) created, ${updated} updated\n`,
@@ -505,6 +510,11 @@ export const findingsTexts = texts({
     resolved: (answers, operations) => `${count(answers, "respuesta aplicada", "respuestas aplicadas")}; ${count(operations, "operación abierta", "operaciones abiertas")}\n`,
     claim: (item, holder) => `${item}: ${holder === undefined ? "libre" : `lo tiene ${holder}`}\n`,
     reconciled: (changes, questions, operations) => `${count(changes, "cambio de rutina", "cambios de rutina")}, ${count(questions, "pregunta")}, ${count(operations, "operación", "operaciones")} por ejecutar\n`,
+    unknown_option: {
+      logging_level: (property, value) => `${property}: el cerebro no conoce la opción «${value}», así que solo publica las tareas hasta que elijas una que conozca.`,
+      log_artifacts: (property, value) => `${property}: el cerebro no conoce la opción «${value}», así que no publica nada por ella.`,
+      work_type: (property, value) => `${property}: el cerebro no conoce la opción «${value}», así que el tipo de trabajo se queda como estaba.`,
+    },
     summary_recorded: (id) => `resumen de ${id} registrado\n`,
     preview: (create, update, missing) => `${create} por crear, ${update} por actualizar, ${missing} sin encontrar\n`,
     adopted: (created, updated) => `${count(created, "elemento creado", "elementos creados")}, ${count(updated, "actualizado")}\n`,
