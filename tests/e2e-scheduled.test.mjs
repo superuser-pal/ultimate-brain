@@ -198,6 +198,14 @@ test("a weekly review that didn't read every Tasks row fails by name, whatever i
   assert.equal(verdict({ notion: "live", tasks }, [])[0], false, "a space without Tasks proves nothing");
 });
 
+test("r-scheduled-weekly names a run that stopped before its snapshot by that run's own last line (CC-713)", async (t) => {
+  const home = mkdtempSync(join(tmpdir(), "ub-e2e-weekly-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const checks = await byId("r-scheduled-weekly").judge({ session: { reply: "Read 152 tasks.\nThe rest won't fit in the budget." }, diff: { created: [], changed: [] }, world: { home }, rows: TASK_ROWS });
+  const tasks = checks.find((c) => c.name.startsWith("the week's Tasks were read"));
+  assert.deepEqual([tasks.ok, tasks.read], [false, "the run ended before its snapshot; its last line: The rest won't fit in the budget."]);
+});
+
 test("a reply too large to hand over isn't one the hook had to save (CC-687)", () => {
   const check = (name, ok, read) => ({ name, ok, read });
   const query = (output, error = false) => ({ tool: "mcp__notion__API-query-data-source", output, error });
