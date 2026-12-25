@@ -3,6 +3,7 @@ Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4
 ### 5.34 `brain weekly` (0075, 0093, [weekly-review.md](../weekly-review.md))
 
 ```text
+brain weekly snapshot [--repos <file|->] [--now <ts>]
 brain weekly plan --snapshot <file|-> [--now <ts>]
 brain weekly select --input <file|->
 brain weekly record --input <file|->
@@ -25,6 +26,22 @@ The deterministic half of the weekly review. The skill `brain-weekly-review` rea
 **A note that stays on your computer** (`reach: local`, 0.21.0; [eligibility.md](../eligibility.md) §18.3). `plan` works on the whole brain and then leaves out every entry that names one, so a local project doesn't make its area look empty. `record` refuses with `INPUT_INVALID` an `in_short`, `highlights` or `focus_first` line that links to one, and a proposal that names one; its key-layer line counts none.
 
 **The snapshot file** (weekly-review.md §1 step 2). The skill writes the assistant snapshot with its file-writing tool to `weekly_snapshot`, the path `brain status` gives (§5.2): `~/.ultimate-brain/weekly/<folder>-<hash>.json`, where `<folder>-<hash>` is the brain's part of a schedule label (§5.21). It is outside the brain, so Notion's rows are never committed, and one file per brain, overwritten by each run and never removed, so it holds only the latest snapshot. `plan` reads it with `--snapshot <path>`; no heredoc and no pipe, which a scheduled run's allow list refuses.
+
+**`weekly snapshot`** (0.24.0, CC-716) makes that file, so no agent types a Notion row. It reads Notion in one of two ways, by the same code and with the same result:
+- **With the brain's Notion token in use** (§5.57) it reads by itself, one call at a time, as `sync pull` does.
+- **In a scheduled weekly run of Claude Code** whose hook saves the replies (`UB_RUN_JOB` `weekly-review`, `UB_RUN_ID`, `UB_RUN_FOLDER` and `UB_RUN_REPLIES` set by `run-due`) it reads **the replies this run saved** (schedule.md §5.21.9). While one is missing it writes no snapshot and answers `data` `{ "calls": [ { "tool", "input" } ], "saved": <replies it could use> }`, exit 0: every call that can be made now, together. The agent makes them as they are, side by side, and runs the command again. It is done when `calls` is `[]`.
+- **With neither** it stops with `NOTION_TOKEN_NOT_IN_USE` (exit 3) and writes nothing: the agent reads and writes the snapshot by hand (assistant.md §2.1).
+
+**What it reads:** every row of Tasks (module on), Projects and Areas; the Inbox rows that are New or of Kind Weekly; the meetings still New dated up to today; Goals (Planning on); every database the connection sees; and the `To check:` text of an open task that is due this week and that an open question note follows. It asks for the needed properties only, 100 rows a page, oldest row first, and follows Notion's 10,000 limit as `sync pull` does (sync-pull.md). The rows go into the snapshot as assistant.md §2.1 defines them, Example rows and trashed rows left out. A weekly row's `week` is the one of the report note its Brain ID names. `plan` then leaves out what the user excluded, as before: the command decides nothing about it.
+
+**Never from a partial read.** A saved reply counts only when all of these hold: this run made its call (the run's id is kept with it), the file has the byte length the hook wrote, it is JSON of the object the call returns, a list says whether it goes on and from where, and its rows are of the database asked. Any other reply is a call still to make. Pages are followed by each page's own `next_cursor`, so a skipped page is found.
+- **The same row twice**, because it moved between two pages: it is kept once, with the newest edit, and `repeated` gives the count by database. Rows are read by their created time, which no edit changes, so an edit during the read moves none.
+- **A reply too large for the agent** is asked for again from the same cursor with 25, 5, then 1 row.
+- **A call asked for 3 times with no whole reply** fails. For Tasks, Projects, Areas or the Inbox the snapshot is brain only, `"notion": "unreachable"`, with no row of any database, and `failure` is `{ "kind", "database" }`: `Notion unreachable` when nothing answered, `Notion login` when the token was refused, else `Notion read`. For anything else the field is left out ("not looked at", never `[]`) and named in `left_out`, `[ { "field", "why" } ]`. A relation with more than 25 links keeps those read and is named there too.
+
+**`repos`:** the rollup of each linked repo whose tasks are in a file of the repo (§5.29's `repo tasks`). One whose tasks are GitHub or GitLab issues needs them fetched: `--repos` takes the `repos` entries the agent made (assistant.md §2.2), else it is there with an `error`.
+
+`data` when done: `{ "calls": [], "snapshot": "<path>", "as_of", "notion", "rows": { "<field>": <count> }, "examples_left_out", "repeated", "left_out", "failure" }`. `as_of` is the time of the oldest reply used, or of the read. It writes that one file, outside the brain, through a temporary file, and nothing else but the count of what it asked for (`calls/asked.json` in the run's folder).
 
 **In a Spanish space** (0.24.0, `notion.language`, [notion-manifest.md](../notion-manifest.md) §7) the snapshot's rows may have the space's names and options, and `weekly plan` reads them as `assistant findings` does ([assistant.md](assistant.md)): a task whose Tipo is `Pregunta` is a question, and one that is `Completado` is done.
 
