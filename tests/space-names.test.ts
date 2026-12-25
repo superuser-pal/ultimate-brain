@@ -543,6 +543,7 @@ for (const { language, other, status, ready } of TWO_SPACES) {
     assert.deepEqual([only.snapshot.inputs.rows[0]!.only_keep, only.snapshot.inputs.rows[0]!.document_asked], [true, true]);
     assert.deepEqual(only.warnings, []);
     assert.equal(inbox({ [own.only]: text(""), [foreign.only]: text("the prices") }).snapshot.inputs.rows[0]!.only_keep, true);
+    for (const ticks of [[true, false], [false, true]]) assert.equal(inbox({ [own.asked]: ticked(ticks[0]!), [foreign.asked]: ticked(ticks[1]!) }).snapshot.inputs.rows[0]!.document_asked, true);
     assert.equal(inbox({ [own.only.toUpperCase()]: text("the prices") }).snapshot.inputs.rows[0]!.only_keep, true);
     assert.equal(inbox({ [own.only]: text("the prices"), [foreign.only]: text("the prices ") }).snapshot.inputs.rows[0]!.only_keep, true);
     for (const name of [own.kind, foreign.kind]) for (const option of [own.ask, foreign.ask, own.weekly, foreign.weekly]) assert.deepEqual(inbox({ [name]: select(option) }).snapshot.inputs.rows, [], `${name}: ${option}`);
