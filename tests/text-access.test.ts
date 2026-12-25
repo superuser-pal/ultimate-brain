@@ -97,6 +97,9 @@ test("each Spanish text keeps what English carries: every value given, every com
 test("the Spanish hook differs from the English one in its eight sentences only, and each keeps the shell's quoting", async (context) => {
   const dir = await spanishCopy(context);
   await inGit(dir);
+  const path = process.env.PATH;
+  context.after(() => { process.env.PATH = path; });
+  process.env.PATH = (await brainOnPath(join(dir, ".."))).PATH;
   const upgrade = () => brain(["upgrade", "--brain", dir, "--now", NOW, "--json"]);
   const hook = join(dir, ".git/hooks/pre-commit");
   const read = () => readFile(hook, "utf8");
