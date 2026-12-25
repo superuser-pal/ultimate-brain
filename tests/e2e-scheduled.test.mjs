@@ -114,7 +114,7 @@ async function scheduledRun(t, job, mode = "limited", spanish = false) {
     notion: { root: "0".repeat(32), tokenFile: join(runDir, "none") }, scheduled: job, scheduleTest: spanish, launch: runSession,
   });
   const scenario = byId(job === "catch-up" ? "r-scheduled-catch-up" : "r-scheduled-weekly");
-  const checks = await scenario.judge({ session, world, ctx: { since: (version) => spanish || job === "weekly-review" || version !== "0.24.0" }, rows: job === "weekly-review" ? TASK_ROWS : [], diff: diffNotes(pristine, notesOf(world.brain)) });
+  const checks = await scenario.judge({ session, world, ctx: { since: (version) => spanish || job === "weekly-review" || version !== "0.24.0" }, rows: job === "weekly-review" ? TASK_ROWS : [], markdown: async () => "", diff: diffNotes(pristine, notesOf(world.brain)) });
   return { session, world, checks, failed: checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.read}`) };
 }
 
@@ -129,9 +129,9 @@ test("the scheduled weekly review: run-due's own command reaches the agent, and 
   assert.deepEqual(command.slice(-2), [session.scheduled.folder, join(world.home, ".ultimate-brain", "weekly")].map((path, i) => (i === 0 ? join(path, "files") : path)));
   assert.equal(session.reply, "Run outcome: complete. The week is ready.");
   assert.deepEqual(session.isolation.problems, []);
-  assert.equal(checks.length, 13);
+  assert.equal(checks.length, 14);
   assert.equal(checks.find((c) => c.name.startsWith("the week's Tasks were read"))?.read, "Notion live; 2 of 2 Tasks rows");
-  assert.deepEqual(failed.filter((line) => !line.startsWith("the week's report")), ["the week's row was published in the Inbox by this run, not only its report written: no Inbox row for 0 published of 0 reports"], "the stand-in publishes nothing");
+  assert.deepEqual(failed.filter((line) => !line.startsWith("the week's report")), ["run-due started the job and it finished: ran, failed (not-published)", "the week's row was published in the Inbox by this run, not only its report written: no Inbox row for 0 published of 0 reports", "the week's row holds this run's report: its first line is read back from Notion: no published report"], "the stand-in says complete and publishes nothing");
 });
 
 test("the scheduled catch-up: the drop-folder file comes first, and it moves within the limits", POSIX, async (t) => {
@@ -261,17 +261,25 @@ test("r-scheduled-weekly asks for the week's row in the Inbox, no typed row, and
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const page = "00000000-0000-4000-8000-0000000000b1", startedAt = "2026-12-01T08:00:00.000Z";
   const inbox = (props = {}, edited = "2026-12-01T08:04:00.000Z") => ({ database: "Inbox", page: page.replaceAll("-", ""), edited, props: { Kind: "Weekly", "Brain Status": "New", ...props } });
+  const line = "**In short:** Harbor's pilot moved; the tax return is late.";
+  let body = "## Your week\n**In short:** Harbor\\'s pilot moved; the tax return is late.\n";
   const judged = async (row, notion = `notion: ${page}\n`, calls = [], usage = { cost_usd: 1.234, turns: 30 }) => {
-    const report = { path: "reports/2026-11-30-weekly-review.md", text: `---\nview_kind: weekly_review\n${notion}---\n` };
-    const checks = await byId("r-scheduled-weekly").judge({ session: { reply: "", calls, usage, ms: 300_000 }, diff: { created: [report], changed: [] }, world: { home }, rows: row ? [...TASK_ROWS, row] : TASK_ROWS, startedAt });
+    const report = { path: "reports/2026-11-30-weekly-review.md", text: `---\nview_kind: weekly_review\n${notion}---\n\n## Your week\n\n${line}\n` };
+    const checks = await byId("r-scheduled-weekly").judge({ session: { reply: "", calls, usage, ms: 300_000 }, diff: { created: [report], changed: [] }, world: { home }, rows: row ? [...TASK_ROWS, row] : TASK_ROWS, startedAt, markdown: async () => body });
     const of = (start) => checks.find((c) => c.name.startsWith(start));
-    return [of("the week's report").ok, of("the week's row").ok, of("no Notion row is typed").ok, of("the run's cost").read];
+    return [of("the week's report").ok, of("the week's row was").ok && of("the week's row holds").ok, of("no Notion row is typed").ok, of("the run's cost").read];
   };
   const cost = "1.23 USD in 30 turns and 5 minutes; 0.23.0-rc.3 cost 2.82 USD and published nothing";
   assert.deepEqual(await judged(inbox()), [true, true, true, cost]);
   assert.deepEqual(await judged(undefined), [true, false, true, cost], "a report alone isn't a published week");
   assert.deepEqual(await judged(inbox(), ""), [true, false, true, cost]);
   assert.deepEqual(await judged(inbox({}, "2026-11-23T08:00:00.000Z")), [true, false, true, cost], "a row an earlier run wrote");
+  for (const other of ["", "**In short:** Last week's text."]) {
+    const whole = body;
+    body = other;
+    assert.deepEqual(await judged(inbox()), [true, false, true, cost], "a row without this report's text");
+    body = whole;
+  }
   for (const path of ["/h/.ultimate-brain/weekly/brain-1a2b3c4d.json", "/T/ultimate-brain-run-a1b2c3d4/files/pull/snapshot.json", "/T/ultimate-brain-run-a1b2c3d4/files/notion/tasks.1.json"]) {
     assert.equal((await judged(inbox(), undefined, [{ tool: "Write", input: { file_path: path } }]))[2], false, path);
   }
@@ -282,7 +290,7 @@ test("r-scheduled-weekly asks for the week's row in the Inbox, no typed row, and
 test("r-scheduled-weekly names a run that stopped before its snapshot by that run's own last line (CC-713)", async (t) => {
   const home = mkdtempSync(join(tmpdir(), "ub-e2e-weekly-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
-  const checks = await byId("r-scheduled-weekly").judge({ session: { reply: "Read 152 tasks.\nThe rest won't fit in the budget." }, diff: { created: [], changed: [] }, world: { home }, rows: TASK_ROWS });
+  const checks = await byId("r-scheduled-weekly").judge({ session: { reply: "Read 152 tasks.\nThe rest won't fit in the budget." }, diff: { created: [], changed: [] }, world: { home }, rows: TASK_ROWS, markdown: async () => "" });
   const tasks = checks.find((c) => c.name.startsWith("the week's Tasks were read"));
   assert.deepEqual([tasks.ok, tasks.read], [false, "the run ended before its snapshot; its last line: The rest won't fit in the budget."]);
 });

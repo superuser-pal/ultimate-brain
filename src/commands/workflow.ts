@@ -19,7 +19,8 @@ import { generateId } from "../lib/ids.ts";
 import { newTaskArea } from "../lib/task-areas.ts";
 import { Workspace } from "../lib/workspace.ts";
 import { compare, isOpen, listWorkflows, recordIds, Records, serialize, taskHolder, type Json } from "../lib/workflow-store.ts";
-import { rowInEnglish, sectionName } from "../lib/space-names.ts";
+import { propertyLabels } from "../lib/notion-manifest.ts";
+import { propertyName, rowInEnglish, sectionName, spaceLanguage } from "../lib/space-names.ts";
 import { findingsTexts } from "../text/findings.ts";
 import { staysEnglish } from "../text/language.ts";
 
@@ -585,10 +586,12 @@ export const workflowReconcileCommand: Command = {
     const toFactory = isFactory(records);
     if (Object.hasOwn(snapshot.destination, "work_type") === toFactory) throw invalid("/destination", staysEnglish(toFactory ? "is { page, workflow } for a Factory" : "needs all five keys for a Project or an Area"));
     const factory = toFactory ? await reconciledFactory(brain!, records.workflow.destination.factory, environment.homeDirectory) : undefined;
-    const result = reconcile(records, snapshot, await notesById(brain!), now, args.options.start === true, brain!.config, factory);
+    const { unknown, ...result } = reconcile(records, snapshot, await notesById(brain!), now, args.options.start === true, brain!.config, factory);
     await records.commit(now, "reconcile");
     const data = { ...result, needs_you: records.workflow.needs_you, ...(toFactory ? { open_tasks: openTasks(records.workflow, snapshot, (page, brainId) => taskHolder(brain!.root, page, brainId)) } : {}) };
-    return { data, human: findingsTexts().workflow.reconciled(result.routine.length, data.needs_you.length, result.ops.length) };
+    const named = (property: string): string => propertyName(spaceLanguage(brain!.config), "projects", propertyLabels("projects", property)[0]!);
+    const warnings = unknown.map(({ property, value }) => ({ code: "UNKNOWN_OPTION", message: findingsTexts().workflow.unknown_option[property](named(property), value) }));
+    return { data, warnings, human: findingsTexts().workflow.reconciled(result.routine.length, data.needs_you.length, result.ops.length) };
   },
 };
 

@@ -2,6 +2,8 @@
 
 The steps of brain-query's report mode after step 0 (new or refresh?), and what to do with a report's What to fix. The rules above them in SKILL.md (reports are derived, never evidence; a refresh waits while the wording is blocked; the Reports module) apply to every step here. Before step 3, read the brain's `.agents/write-path.md`: the rules for every write there.
 
+**In a Spanish space** (`notion.language` is `es`), the names here are the English ones: every query and write takes the space's own, from `names` in `brain sync properties` (for Tasks, the mapped ones).
+
 ## Steps 1 to 6
 
 1. **Gather.** `brain query --candidates "<the subject>" --limit 50`, then again with the project's and client's names and the people's names. Read the project or area note and every decision, question, meeting and source that is about the subject, with `brain query --read` (up to 20 ids a call). A Brief, a Decision log or an earlier report is navigation, never content: use it only to find note ids, and write the report from the notes. `--read` withholds a view (`restricted`) while a note it was built from holds something the user excluded, and a report written before an exclusion until it is refreshed. A withheld view gives you nothing, not even its note ids: find the notes with `brain query --candidates` instead, and never open its file. On a refresh, leave `title`, `projects` and `area` out unless the user asked to change them: leaving them out keeps them. Unlike an answer, a report reads widely: everything that bears on the subject, `draft` notes included.

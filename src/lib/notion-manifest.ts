@@ -75,6 +75,11 @@ export function keptProperties(key: string, language = ENGLISH, manifest = notio
   return pulled(key, manifest).filter((property) => property.keep !== undefined).map((property) => [label(property, language), property.keep!]);
 }
 
+export function optionKeyRead(database: string, property: string, value: string, manifest = notionManifest()): string | undefined {
+  const options = manifestDatabase(database, manifest)?.properties.find((entry) => entry.key === property)?.options ?? [];
+  return options.find((option) => manifest.languages.some((language) => labelsRead(option, language).some((name) => normalName(name) === normalName(value))))?.key;
+}
+
 export function propertyLabels(database: string, property: string, language = ENGLISH, manifest = notionManifest()): string[] {
   const found = manifest.databases.find((entry) => entry.key === database)?.properties.find((entry) => entry.key === property);
   if (found === undefined) throw new Error(`notion/manifest.json has no property ${database}.${property}`);

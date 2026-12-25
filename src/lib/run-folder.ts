@@ -73,8 +73,8 @@ export function runPrompt(job: Job, prompt: string, folder: Pick<RunFolder, "fil
   ] : [
     "The product saves each Notion reply of this run and shows you one line of a long one.",
     "Read Notion for the week with brain weekly snapshot: make each call it names, exactly as given and all of them side by side, then run it again until it names none.",
-    `Do the same with brain sync pull --output ${pathsOf(folder.files).join(folder.files, "pull", "snapshot.json")} when you publish.`,
-    "Never copy, retype or write a Notion reply or a row yourself.",
+    `Do the same with brain sync pull --output ${pathsOf(folder.files).join(folder.files, "pull", "snapshot.json")} when you publish, then run brain sync plan --input ${pathsOf(folder.files).join(folder.files, "pull", "snapshot.json")} --output ${pathsOf(folder.files).join(folder.files, "pull", "plan.json")}: brain sync render --plan takes that file.`,
+    "Never copy or retype a Notion reply or a plan; only what you publish goes to Notion, through its tools.",
     "Every step runs, the publication included, whatever it costs; only the judging gets shorter.",
     "End with the Run outcome line and write nothing after it.",
   ];

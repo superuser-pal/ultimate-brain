@@ -71,7 +71,10 @@ test("every word is read whatever language it was written in and whatever is set
         assert.equal(text, word[written]);
         for (const set of LANGUAGES) {
           assert.equal(inLanguage(set, () => wordRead(group, text)), key, `${name}.${key} written in ${written}, read in ${set}`);
-          assert.match(inLanguage(set, () => text), new RegExp(`^${inLanguage(set, () => readPattern(word))}$`));
+          for (const form of ["NFC", "NFD"]) {
+            assert.equal(inLanguage(set, () => wordRead(group, text.normalize(form))), key, `${name}.${key} in ${form}`);
+            assert.match(text.normalize(form), new RegExp(`^${inLanguage(set, () => readPattern(word))}$`), `${name}.${key} in ${form}`);
+          }
         }
       }
       for (const spelling of word.also ?? []) assert.equal(wordRead(group, spelling), key, `${name}.${key}: ${spelling}`);
@@ -97,7 +100,7 @@ test("a word is read without its accents, in any case and spacing, and a near on
 
 test("Listo in the minutes' notice is never the status, and the status is never the notice", () => {
   const notice = inLanguage("es", () => said(SELECTION.notice));
-  assert.match(notice, /Listo para confirmar\.$/);
+  assert.match(notice, /Para confirmar, cambia su estado a Listo\.$/);
   const manifest = notionManifest();
   const statuses = manifest.databases.flatMap(({ properties }) => properties).flatMap(({ options }) => options ?? []).flatMap(({ labels }) => Object.values(labels));
   assert.ok(statuses.includes("Ready"));
@@ -105,7 +108,7 @@ test("Listo in the minutes' notice is never the status, and the status is never 
     assert.equal(wordRead(group, status), undefined, `${name} reads ${status}`);
     for (const word of Object.values(group)) assert.doesNotMatch(status, new RegExp(`^${readPattern(word)}$`, "i"));
   }
-  for (const text of [notice, SELECTION.notice.en, "Listo para confirmar", "Márcala como Listo para confirmar."]) assert.ok(!statuses.includes(text), text);
+  for (const text of [notice, SELECTION.notice.en, "Listo para confirmar", "Para confirmar, cambia su estado a Listo."]) assert.ok(!statuses.includes(text), text);
   assert.equal(wordRead(SELECTION, notice), "notice");
   assert.equal(wordRead(SELECTION, "Listo para confirmar"), undefined);
   assert.equal(notice.replace(new RegExp(readPattern(SELECTION.notice), "i"), ""), "", "a reader takes the whole sentence out, the words of its choice included");
@@ -162,7 +165,7 @@ test("no phrase is another one in either language, and stopping a scheduled job 
 test("a pattern takes the longest spelling first and escapes what a word holds", () => {
   assert.equal(new RegExp(`^${readPattern(MINUTES_PREFIXES.waiting_on)}`).exec("En espera del equipo")![0], "En espera del");
   assert.match("Proposed refresh · based on Notion", new RegExp(`^${readPattern(NOTION_TEXT.proposed_refresh)}$`));
-  assert.equal(readPattern({ en: "a.b", es: "¿a?" }), "(?:a\\.b|¿[aá]\\?)");
+  assert.equal(readPattern({ en: "a.b", es: "¿a?" }), "(?:a\\.b|¿[aá]\\u0301?\\?)");
 });
 
 test("the English words are today's, byte for byte", () => {

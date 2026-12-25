@@ -47,7 +47,7 @@ Como máximo 5 viñetas por tema, contando la de lo esencial. Sin subtítulos ni
 Al final, después del último tema, un bloque desplegable (un desplegable, no un título desplegable) titulado exactamente "Para el cerebro", cerrado, con estas líneas normales en este orden:
 Asistentes: <nombres completos separados por comas, cada uno con su organización, equipo o rol cuando se mencione>
 Proyectos: <cada proyecto que la reunión nombró como proyecto (un producto, un cliente o una iniciativa con ese nombre), separados por comas, cada nombre como se dijo. Un tema de la reunión no es un proyecto: nunca pongas el título de un tema>
-Se incluyen todos los temas salvo los marcados como Solo la reunión. Márcala como Listo para confirmar.
+Se incluyen todos los temas salvo los marcados como Solo la reunión. Para confirmar, cambia su estado a Listo.
 Luego las líneas de citas de las tareas [s0], si las hay, y después, para cada tema en el orden de la página, su línea de selección seguida de una línea de citas por cada uno de sus elementos, incluidas sus tareas:
 [s1] Selección: Usar en el cerebro
 [s1.i1] "<cita>"

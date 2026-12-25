@@ -3,7 +3,7 @@ import { homedir, hostname } from "node:os";
 import { dirname, join } from "node:path";
 
 import { agentCommand, agentNames, readOutcome, startAgent, type ReadOutcome } from "../lib/agent-start.ts";
-import { weeklyReached, type Reached } from "../lib/weekly-reached.ts";
+import { weeklyOutcome, type Reached } from "../lib/weekly-reached.ts";
 import type { Command, CommandContext } from "../lib/command.ts";
 import { leftOutBy } from "../lib/inputs-outcome.ts";
 import { interruptedWrite } from "../lib/journal.ts";
@@ -39,7 +39,7 @@ interface RunDueData {
   run: Run | null;
 }
 
-export const OUTCOME_IN_ENGLISH = staysEnglish("The program reads your last line, and what you give brain log: write the words Run outcome, complete, nothing, waiting and Not run, and each key and value of brain log, in English as the skill gives them, and only the sentence of the last line in the brain's language.");
+export const OUTCOME_IN_ENGLISH = staysEnglish("The program reads your last line, and what you give brain log: write the words Run outcome, complete, nothing, incomplete, waiting and Not run, and each key and value of brain log, in English as the skill gives them, and only the sentence of the last line in the brain's language.");
 
 export const runDueCommand: Command = {
   name: "run-due",
@@ -155,7 +155,7 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
     await updateRunLog(root, job, (log) => ({ ...log, runs: [...log.runs, running] }));
     const ended = await attempt(context, setting, job, slot, id);
     let outcome = ended.outcome;
-    if (job === "weekly-review" && outcome.reason === "spending-limit") outcome = { ...outcome, ...(await weeklyReached(root, started).then((reached) => ({ reached }), () => ({}))) };
+    if (job === "weekly-review") outcome = await weeklyOutcome(root, config, started, outcome) as Ended;
     const checked = ended.baseline === undefined ? null : await checkRun(root, job, id, ended.baseline, slot, formatTimestamp(clock()));
     if (job === "catch-up" && outcome.outcome === "complete" && checked?.check === "passed") {
       const leftOut = await leftOutBy(root, running);
@@ -192,7 +192,7 @@ function recordOf(outcome: Ended): Partial<Run> {
     out.says = outcome.says ?? "";
   }
   if (outcome.outcome === "waiting") out.says = outcome.says ?? "";
-  if (outcome.reason === "notion-token") out.says = outcome.says ?? "";
+  if (outcome.reason === "notion-token" || outcome.reason === "not-published") out.says = outcome.says ?? "";
   if (outcome.reason !== undefined) out.reason = outcome.reason;
   if (outcome.exit !== undefined) out.exit = outcome.exit;
   if (outcome.paths !== undefined) out.paths = outcome.paths;
@@ -284,7 +284,7 @@ async function launch(context: CommandContext, setting: ScheduleObject, job: Job
       ...(context.environment.agentProcess === undefined ? {} : { process: context.environment.agentProcess }),
     });
     token = null;
-    return readOutcome(await running);
+    return readOutcome(await running, job);
   } catch {
     return { outcome: "failed", reason: "agent-not-found" };
   } finally {

@@ -3,6 +3,7 @@ import { buildPlan, HOLDING_IGNORED, pullProperties, parseEarlierRender, parsePl
 import type { RenderItem, RowStates, Snapshot, SyncPlan } from "../lib/sync.ts";
 import { applyBoundPlan, parseVerified } from "../lib/sync-apply.ts";
 import { baselineOf, bindPlan, cutOffs, expectedDatabases, nextCutOff, outcomesOf, planRunSaver, pullRequired, readPull, recordPublication, recordSnapshot, requireApplicable, requireOwnPlan, requirePublishable, requireSamePull, type Binding } from "../lib/sync-pull.ts";
+import { requireNewOutput, savedOrShown } from "../lib/plan-file.ts";
 import { requireCurrentSnapshot } from "../lib/current-snapshot.ts";
 import type { Command, CommandResult } from "../lib/command.ts";
 import { Workspace } from "../lib/workspace.ts";
@@ -10,6 +11,7 @@ import { factoriesOf, factoriesOn, factoryById, readFactories } from "../lib/fac
 import { modulesOf } from "../lib/modules.ts";
 import { BrainError } from "../lib/errors.ts";
 import { withPublishLock } from "../lib/records-lock.ts";
+import { otherControlNames } from "../lib/intake-controls.ts";
 import { lintWarnings } from "../lib/warnings.ts";
 import { trackedQuestions } from "../lib/tracked-tasks.ts";
 import { buildSnapshot, type SnapshotInput } from "../lib/sync-snapshot.ts";
@@ -66,7 +68,8 @@ export const syncPropertiesCommand: Command = {
     const language = spaceLanguage(config);
     const databases = Object.fromEntries(Object.entries(pullProperties(config)).map(([key, names]) => [key, key === "tasks" ? names : pullLabels(key, language) ?? names]));
     const since = cutOffs(config, await readPull(brain!.root), Object.keys(databases), formatTimestamp(now));
-    return { data: { databases, since, ...(language === ENGLISH ? {} : { language, names: namesOf(config, language) }) }, human: Object.entries(databases).map(([key, names]) => spaceTexts().properties_line(key, names.join(", "), since[key])).join("") };
+    const inbox = databases.inbox === undefined ? {} : { also: { inbox: otherControlNames("inbox", databases.inbox) } };
+    return { data: { databases, ...inbox, since, ...(language === ENGLISH ? {} : { language, names: namesOf(config, language) }) }, human: Object.entries(databases).map(([key, names]) => spaceTexts().properties_line(key, names.join(", "), since[key])).join("") };
   },
 };
 
@@ -336,12 +339,14 @@ export const syncPublishCommand: Command = {
 
 export const syncPlanCommand: Command = {
   name: "sync plan",
-  usage: "brain sync plan --input <snapshot|-> [--json]", summary: "Compare a Notion snapshot with the brain without writing.", options: { input: "string" }, maxPositionals: 0, needsBrain: true,
+  usage: "brain sync plan --input <snapshot|-> [--output <file>] [--json]", summary: "Compare a Notion snapshot with the brain without writing in it, and save the plan with --output.", options: { input: "string", output: "string" }, maxPositionals: 0, needsBrain: true,
   async run({ args, brain }) {
     const input = args.options.input as string | undefined; if (input === undefined) throw new BrainError("USAGE", "sync plan needs --input");
     requireMigration0027(brain!.config);
+    const output = args.options.output as string | undefined;
+    await requireNewOutput(output, brain!.root);
     const plan = await planOfPull(await Workspace.open(brain!), await readJsonInput(input, "sync plan"));
-    return { data: planForSpace(spaceLanguage(brain!.config), plan), human: spaceTexts().planned(plan.create.length, plan.updates.length, plan.corrections.length, plan.tracked_tasks.length, plan.orphans.length) };
+    return { data: await savedOrShown(output, { ...planForSpace(spaceLanguage(brain!.config), plan) }), human: spaceTexts().planned(plan.create.length, plan.updates.length, plan.corrections.length, plan.tracked_tasks.length, plan.orphans.length) };
   },
 };
 
@@ -451,12 +456,14 @@ function holdRows(plan: SyncPlan, skipConflicted: boolean, rendered: readonly Re
 
 export const syncRenderCommand: Command = {
   name: "sync render",
-  usage: "brain sync render (--changed | --ids <id>[,<id>…]) (--plan <plan.json> [--skip-conflicted] | --first | --preview) [--row-state <file>] | --pending <render.json> [--plan <plan.json> [--skip-conflicted]] | --unpublish-drafts --plan <plan.json> [--json]", summary: "Render Notion payloads without writing, behind the run's pull.", options: { changed: "boolean", ids: "string", plan: "string", first: "boolean", preview: "boolean", pending: "string", "skip-conflicted": "boolean", "unpublish-drafts": "boolean", "row-state": "string" }, maxPositionals: 0, needsBrain: true,
+  usage: "brain sync render (--changed | --ids <id>[,<id>…]) (--plan <plan.json> [--skip-conflicted] | --first | --preview) [--row-state <file>] | --pending <render.json> [--plan <plan.json> [--skip-conflicted]] | --unpublish-drafts --plan <plan.json> [--output <file>] [--json]", summary: "Render Notion payloads without writing them, behind the run's pull, and save the render with --output.", options: { changed: "boolean", ids: "string", plan: "string", first: "boolean", preview: "boolean", pending: "string", "skip-conflicted": "boolean", "unpublish-drafts": "boolean", "row-state": "string", output: "string" }, maxPositionals: 0, needsBrain: true,
   async run({ args, brain, now, environment }) {
     const { options } = args;
     const trash = options["unpublish-drafts"] === true;
     if (trash && NOT_WITH_UNPUBLISH.some((name) => options[name] !== undefined && options[name] !== false)) throw new BrainError("USAGE", "--unpublish-drafts runs with --plan only");
     const mode = trash ? "publication" : renderMode(options);
+    const output = options.output as string | undefined;
+    await requireNewOutput(output, brain!.root);
     const planPath = options.plan as string | undefined;
     const pulled = await readPull(brain!.root);
     const given = planPath === undefined ? undefined : await readPlan(planPath, "sync render", brain!);
@@ -471,7 +478,7 @@ export const syncRenderCommand: Command = {
     const workspace = await Workspace.open(brain!);
     if (trash) {
       const items = unpublishDrafts(workspace, now);
-      return { data: { ...head, items, errors: [], skipped: [] }, human: spaceTexts().to_trash(items.length) };
+      return { data: await savedOrShown(output, { ...head, items, errors: [], skipped: [] }), human: spaceTexts().to_trash(items.length) };
     }
     const ids = (options.ids as string | undefined)?.split(",").map((id) => id.trim()).filter(Boolean);
     for (const id of ids ?? []) if (workspace.get(id) === undefined && factoryById(brain!.config, id) === undefined) throw new BrainError("UNKNOWN_ID", `No note with id ${id}`);
@@ -484,7 +491,7 @@ export const syncRenderCommand: Command = {
     const held = given === undefined ? { items: data.items, skipped: [] } : holdRows(given.plan, options["skip-conflicted"] === true, data.items);
     const named = held.items.map((item) => renderForSpace(spaceLanguage(brain!.config), item));
     const items = mode === "preview" ? named.map(({ published: _published, ...item }) => item) : named;
-    return { data: { ...head, items, errors: data.errors, skipped: [...data.skipped, ...held.skipped] }, warnings: data.warnings, exitCode: data.errors.length > 0 ? 1 : 0, human: spaceTexts().payloads(items.length) };
+    return { data: await savedOrShown(output, { ...head, items, errors: data.errors, skipped: [...data.skipped, ...held.skipped] }, ["errors", "skipped"]), warnings: data.warnings, exitCode: data.errors.length > 0 ? 1 : 0, human: spaceTexts().payloads(items.length) };
   },
 };
 

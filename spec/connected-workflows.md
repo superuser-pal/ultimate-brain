@@ -213,7 +213,7 @@ These are new properties on **both** Projects and Areas. Their owner is **You** 
   - **`Repo tasks · <repo>`** on Project and Area pages (linked-repos.md §4).
 
   The skills write those toggles; `sync render` doesn't. The migration adds no Tasks property: the Brain ID property and its `brain_id` mapping already exist for the default Tasks database (docs/notion-space-design.md §3.12), and setup checks a mapped database (§2).
-- **Labels.** Option labels are matched case-insensitively. An option with no value in this table is read as "empty" and reported in the run's report as `UNKNOWN_OPTION`.
+- **Labels.** Work type, Logging level and Log artifacts are matched in either language of the manifest, whatever the space's language, with case, spaces and Unicode form set aside (0.24.0). **An option with no value in this table never publishes more than you chose:** an unknown Logging level is read as `tasks_only`, not as empty; an unknown Log artifacts option adds nothing; an unknown Work type keeps the saved value; an unknown Workflow is Standard. `workflow reconcile` gives each of the first three as a warning, `UNKNOWN_OPTION`, which the run's report says. Up to 0.23.0 an unknown level was read as empty, so as `tasks_and_finals`.
 - **A changed setting affects future work only** (0059). §8.1 copies a new value into `settings`, and artifacts already decided keep their decision (§5.3).
 - **Publishing older artifacts** is a separate request: `brain workflow publish-history` lists them, and the skill asks.
 
@@ -854,6 +854,7 @@ brain workflow publish-history <wf>
   - With `--start`, it also begins a run (§10.3).
   - Applies §8 and §10.2 to the snapshot, writes routine changes, Needs you entries, and new or resolved operations, and returns `data` = `{ routine: [{ kind, target, from, to }], needs_you: [...], busy: [op ids], ops: [op ids] }`, and with a Factory destination `open_tasks` (§8.4).
   - `routine.kind` is `status_adopted`, `title_adopted`, `settings_changed`, `state_changed`, `op_resolved` or `resolved_itself`.
+  - `warnings` holds one `UNKNOWN_OPTION` for each option of the destination it doesn't know (§4).
   - `ops` lists the operations to run now, in the order `create_task`, `update_task`, `publish_artifact`, `mark_original`, then by target id.
 - **`summary`:** (a Factory destination: `USAGE`, §9)
   - Without `--written`: read-only. `data` = `{ heading: "Workflow", markdown, sha256, changed }`, where `changed` is false when `sha256` equals `summary.sha256`.

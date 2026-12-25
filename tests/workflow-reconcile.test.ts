@@ -385,6 +385,35 @@ test("a changed Logging level is copied into settings as settings_changed", asyn
   assert.ok(!same.routine.some((entry: any) => entry.kind === "settings_changed"), "no change, no routine entry");
 });
 
+test("a Logging level is read in either language, and one the brain doesn't know publishes only the tasks (CC-702)", async (context) => {
+  const c = await setup(context);
+  const levelAfter = async (logging_level: string | null, log_artifacts: string[] = []) => {
+    await c.reconcileOk([], { destination: { logging_level, log_artifacts } });
+    const { logging, custom } = (await c.show()).workflow.settings;
+    return logging === "custom" ? custom : logging;
+  };
+  for (const [level, read] of [["Solo tareas", "tasks_only"], ["Tareas + resultados finales", "tasks_and_finals"], ["registro  completo", "full"], ["Tasks Only", "tasks_only"], [null, "tasks_and_finals"], ["Everything", "tasks_only"], ["Full durable record", "full"], ["Todo", "tasks_only"]] as const) {
+    assert.equal(await levelAfter(level), read, String(level));
+  }
+  assert.deepEqual(await levelAfter("Personalizado", ["Planes", "Decisions", "Borradores"]), ["plan", "decision"]);
+});
+
+test("an option the brain doesn't know is said once for each, and changes nothing else (CC-702)", async (context) => {
+  const c = await setup(context);
+  const warned = async (destination: Record<string, unknown>) => {
+    const result = await c.reconcile([], { destination });
+    assert.equal(result.code, 0, result.stdout);
+    return result.json.warnings.filter((entry: { code: string }) => entry.code === "UNKNOWN_OPTION").map((entry: { message: string }) => entry.message);
+  };
+  assert.deepEqual(await warned({}), []);
+  assert.deepEqual(await warned({ work_type: "Hardware", logging_level: "Everything" }), [
+    `Logging level: "Everything" isn't an option the brain knows, so it publishes only the tasks until you choose one it knows.`,
+    `Work type: "Hardware" isn't an option the brain knows, so the work type stays as it was.`,
+  ]);
+  assert.equal((await c.show()).workflow.settings.work_type, "software");
+  assert.deepEqual(await warned({ logging_level: "Custom", log_artifacts: ["Drafts"] }), [`Log artifacts: "Drafts" isn't an option the brain knows, so nothing is published for it.`]);
+});
+
 const LASTING = JSON.stringify({ code: "network", message: "x", lasting: false });
 
 test("a failed operation stays failed on a plain reconcile; --start puts it back to pending and resets attempts", async (context) => {

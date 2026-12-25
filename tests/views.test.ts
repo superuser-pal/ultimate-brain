@@ -386,8 +386,8 @@ test("briefs change to Spanish at their next rebuild, and back to the same Engli
   assert.match(brief!, /^- Estado: Active · Prioridad: High \(datos del \d{4}-\d{2}-\d{2}\) \(\[proyecto\]\(project\.md\)\)$/m);
   assert.match(brief!, /^- Nada revisado todavía: 1 nota espera tu decisión$/m);
   assert.match(area!, /^## Proyectos\n- \[Acme website\]\([^)]+\) — Active$/m);
-  assert.match(log!, /^## Vigentes\n- 2026-12-03 — \[Use Supabase for auth\]\([^)]+\) — espera tu decisión — sustituye a \[/m);
-  assert.match(log!, /^## Sustituidas\n- .+ → .+ — \[.+\]\([^)]+\) — sustituida por \[/m);
+  assert.match(log!, /^## Vigentes\n- 2026-12-03 — \[Use Supabase for auth\]\([^)]+\) — espera tu decisión — reemplaza a \[/m);
+  assert.match(log!, /^## Reemplazadas\n- .+ → .+ — \[.+\]\([^)]+\) — reemplazada por \[/m);
   assert.deepEqual([await stale(), await rebuild()], [0, []]);
   await speak("en");
   assert.deepEqual(await rebuild(), paths);

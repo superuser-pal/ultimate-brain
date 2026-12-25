@@ -33,7 +33,7 @@ export const SELECTION = {
   use_in_brain: word("Use in brain", USE_IN_BRAIN),
   selection: word("Selection", "Selección"),
   depends_on: word("depends on", "depende de"),
-  notice: word("All subjects included unless marked Meeting only. Set Ready to confirm.", `Se incluyen todos los temas salvo los marcados como ${MEETING_ONLY}. Márcala como ${READY} para confirmar.`),
+  notice: word("All subjects included unless marked Meeting only. Set Ready to confirm.", `Se incluyen todos los temas salvo los marcados como ${MEETING_ONLY}. Para confirmar, cambia su estado a ${READY}.`),
 } as const satisfies Words;
 
 export const MINUTES = {
@@ -254,6 +254,14 @@ export const GLOSSARY: readonly Term[] = [
   term("proposal", "propuesta", "sugerencia"),
   term("decision, decision log", "decisión, registro de decisiones", "log"),
   term("draft / reviewed / disputed", "borrador / revisado / en duda", "disputado"),
+  term("*(not reviewed)*", "*(sin revisar)*"),
+  term("(AI inference)", "(deducido por la IA)", "inferencia de IA"),
+  term("withheld", "oculto, oculta", "retenido"),
+  term("restricted text", "el texto que excluiste", "texto restringido"),
+  term("facts", "datos", "hechos"),
+  term("replace, superseded", "reemplazar, reemplazado", "sustituir"),
+  term("the GitHub CLI", "la CLI de GitHub", "el CLI de GitHub"),
+  term("secret scan", "revisión de secretos", "análisis de secretos"),
   term("meeting minutes", "notas de la reunión", "minuta, acta"),
   term("transcript", "transcripción"),
   term("weekly review", WEEKLY_REVIEW, "review"),
@@ -307,12 +315,17 @@ export function wordRead<Key extends string>(group: Readonly<Record<Key, Word>>,
   return (Object.keys(group) as Key[]).find((key) => spellings(group[key]).some((spelling) => folded(spelling) === read));
 }
 
-const ACCENTED: Readonly<Record<string, string>> = { a: "[aá]", e: "[eé]", i: "[ií]", o: "[oó]", u: "[uúü]", n: "[nñ]" };
+const ACCENTED: Readonly<Record<string, string>> = {
+  a: "[aá]\\u0301?", e: "[eé]\\u0301?", i: "[ií]\\u0301?", o: "[oó]\\u0301?", u: "[uúü][\\u0301\\u0308]?", n: "[nñ]\\u0303?",
+};
 
 function patternOf(spelling: string, chosen: Word): string {
   const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   if (spelling === chosen.en) return escaped(spelling);
-  return [...spelling].map((letter) => ACCENTED[letter.normalize("NFD")[0]!] ?? escaped(letter)).join("");
+  return [...spelling].map((letter) => {
+    const decomposed = letter.normalize("NFD");
+    return ACCENTED[decomposed[0]!] ?? (decomposed === letter ? escaped(letter) : `(?:${letter}|${decomposed})`);
+  }).join("");
 }
 
 export function readPattern(...chosen: readonly Word[]): string {

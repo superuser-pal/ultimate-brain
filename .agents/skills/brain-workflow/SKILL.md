@@ -20,7 +20,7 @@ First look for `.brain-workflow.json` in the working folder, with a plain file r
 - **A pointer:** `brain workflow show <wf>`.
   - `WORKFLOW_NOT_FOUND`, or `state: ended`: standard. Say once: "This folder's connected workflow is ended (or gone); tracking it the standard way."
   - `destination.factory`, in either open state: [references/factory.md](references/factory.md), "A session", which runs section 4 with its own start, taking of tasks and close.
-  - `paused`: work locally (section 4), publish nothing, and say once how to resume: set **Workflow** to Connected on the Project or Area in Notion.
+  - `paused`: work locally (section 4), publish nothing, and say once how to resume: set **Workflow** to Connected on its page (named as in [references/notion.md](references/notion.md)).
   - `connected`: section 4.
   - The brain doesn't resolve (exit 3): stop, and tell the user this folder is connected to a workflow but no brain is found on this machine (set `BRAIN_DIR`, or pass `--brain`). Never switch to another tracker on your own.
 - **The user asks to connect** a folder that is standard: setup (section 3).
@@ -90,7 +90,7 @@ Progress lines, item titles, scopes and acceptance criteria are read in Notion: 
 In a Factory, also references/factory.md, "Change a setting, pause, end".
 
 - **Pause or resume:** the user sets **Workflow** on the Project or Area, or the Factory's row (Standard or Connected); the next reconcile follows it. Paused work continues locally and publishes nothing.
-- **End** (only on the user's yes, and it can't be undone): list the open operations and ask, for each, to finish it now (a run) or drop it. Then `echo '{ "state": "ended" }' | brain workflow set <wf> --rev <n> --input -`, set **Workflow** to Standard on the destination's page, and delete `.brain-workflow.json`. Connecting the folder again makes a new workflow.
+- **End** (only on the user's yes: it can't be undone): list the open operations and ask, for each, to finish it now (a run) or drop it. Then `echo '{ "state": "ended" }' | brain workflow set <wf> --rev <n> --input -`, set **Workflow** to Standard on the destination's page (named as in references/notion.md), and delete `.brain-workflow.json`. Reconnecting makes a new workflow.
 - **A lost pointer:** `brain workflow find --folder-name <name>` (or `--repo`, `--destination`), then `brain workflow set <wf> --pointer <folder path>`.
 - **Changed level:** affects future artifacts only. To publish older ones the new level would include, `brain workflow publish-history <wf>`, ask, and give each accepted one `"override": "include"`.
 

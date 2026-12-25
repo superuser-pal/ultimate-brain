@@ -113,7 +113,7 @@ test("the prompt names the replies folder, says the replies are there, and lists
 test("the weekly review types and copies no reply and always publishes (CC-716), and the catch-up's prompt stays as it was, word for word (CC-713)", () => {
   const folder = { files: "/T/run/files", replies: "/T/run/files/notion/replies", hooked: true };
   assert.equal(runPrompt("catch-up", "catch up unattended", folder), "catch up unattended. Each Notion reply is saved for you by the product, in /T/run/files/notion/replies, and the result of each call names its file. Copy each to the name brain-sync step 3 gives, in /T/run/files/notion, with brain run-due reply --name <name> <file>. Never write a reply with the file tools. List the drop folder with brain inputs list, without --only or --file, never with ls.");
-  const weekly = "weekly review unattended. The product saves each Notion reply of this run and shows you one line of a long one. Read Notion for the week with brain weekly snapshot: make each call it names, exactly as given and all of them side by side, then run it again until it names none. Do the same with brain sync pull --output /T/run/files/pull/snapshot.json when you publish. Never copy, retype or write a Notion reply or a row yourself. Every step runs, the publication included, whatever it costs; only the judging gets shorter. End with the Run outcome line and write nothing after it.";
+  const weekly = "weekly review unattended. The product saves each Notion reply of this run and shows you one line of a long one. Read Notion for the week with brain weekly snapshot: make each call it names, exactly as given and all of them side by side, then run it again until it names none. Do the same with brain sync pull --output /T/run/files/pull/snapshot.json when you publish, then run brain sync plan --input /T/run/files/pull/snapshot.json --output /T/run/files/pull/plan.json: brain sync render --plan takes that file. Never copy or retype a Notion reply or a plan; only what you publish goes to Notion, through its tools. Every step runs, the publication included, whatever it costs; only the judging gets shorter. End with the Run outcome line and write nothing after it.";
   assert.equal(runPrompt("weekly-review", "weekly review unattended", folder), weekly);
   assert.ok(runPrompt("weekly-review", "weekly review unattended", { files: "C:\\T\\run\\files", replies: "C:\\T\\run\\files\\notion\\replies", hooked: true }).includes("--output C:\\T\\run\\files\\pull\\snapshot.json when"));
 });
@@ -298,7 +298,7 @@ test("another tool's reply that was too large says so and keeps the usual next s
 test("the by-hand pull asks for the listed properties by default and sends the refusal's smaller page, and a failed Notion is only one that was tried (CC-685)", async () => {
   const skill = (path: string) => readFile(join(import.meta.dirname, "..", "brain", ...path.split("/")), "utf8");
   const byHand = await skill("brain-sync/references/by-hand.md");
-  assert.match(byHand, /never query it without `filter_properties`, the ids of the listed properties it has \(only pages read by id, Ready queries and a tool without it are read whole\)/);
+  assert.match(byHand, /never query it without `filter_properties`, the ids of the listed properties it has, those of `also` included \(only pages read by id, Ready queries and a tool without it are read whole\)/);
   assert.match(byHand, /One too large isn't saved: send that query again from the same `start_cursor`, `page_size` 15, then fewer; the page numbers go on\. Never copy your agent's own file of it\./);
   assert.match(byHand, /\*\*In a session, a reply your agent saved to a file\*\* \("Output has been saved to …"\) is copied whole/);
   assert.match(await skill("brain-catch-up/references/read-only-pass.md"), /Only when step 1\.2 tried Notion and got a login error or no answer, `--notion-failed login` or `unreachable` in place of the snapshot; without one for any other reason, neither\./);
@@ -317,7 +317,7 @@ test("the assistant's snapshot asks for the listed properties in small pages, an
   assert.match(additions, /`page_size` 15/);
   assert.match(additions, /filter_properties/);
   for (const name of ["Notion unreachable", "Notion login", "Notion read"]) assert.ok(weekly.includes(`\`${name}\``), name);
-  assert.match(weekly, /Run outcome: complete\. Notion answered, but Tasks couldn't be read:/);
+  assert.match(weekly, /Run outcome: incomplete\. Notion answered, but Tasks couldn't be read:/);
   assert.match(await skill("brain-catch-up/references/unattended.md"), /`date \+%s`/);
   for (const path of ["brain-catch-up/references/unattended.md", "brain-weekly-review/SKILL.md"]) assert.doesNotMatch(await skill(path), /`node -/, path);
 });

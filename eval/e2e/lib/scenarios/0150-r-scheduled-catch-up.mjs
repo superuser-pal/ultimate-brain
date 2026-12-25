@@ -1,6 +1,7 @@
 import { dropChecks, limitChecks, savedChecks, scheduledPrompt, spanishRunChecks } from "../scheduled.mjs";
 import { check } from "../scenario-parts.mjs";
 import { lastLogLine } from "../skills.mjs";
+import { composedChecks } from "../spanish-text.mjs";
 import { speak } from "../spanish.mjs";
 
 const spanish = (ctx) => ctx?.since?.("0.24.0") ?? false;
@@ -14,6 +15,6 @@ export default {
     const { session, ctx, world } = state;
     const since = ctx?.since?.("0.22.0") ?? true;
     return [...limitChecks(check, session, since), ...dropChecks(check, state), ...(since ? savedChecks(check, state) : []),
-      ...(spanish(ctx) ? spanishRunChecks(check, { reply: session.reply, run: session.scheduled?.due?.run ?? null, logLine: lastLogLine(world.brain, "catch-up")?.line, test: session.schedule_test ?? null }) : [])];
+      ...(spanish(ctx) ? spanishRunChecks(check, { reply: session.reply, run: session.scheduled?.due?.run ?? null, logLine: lastLogLine(world.brain, "catch-up")?.line, test: session.schedule_test ?? null }).concat(composedChecks(check, state.diff)) : [])];
   },
 };

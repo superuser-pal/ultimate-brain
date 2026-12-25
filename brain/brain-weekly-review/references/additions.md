@@ -8,6 +8,8 @@ From 0.23.0 the week's row can also show **Loose ends**, two lines about goals, 
 
 **`weekly_rows`,** the brain's Weekly rows: every Inbox row of Kind Weekly with a Brain ID, `[ { "page": "<page id>", "week": "<YYYY-Www>", "brain_status": "New" | "Ready" | "Done" } ]`, where `week` is the ISO week of the Monday its Name gives (`Week of 9 Nov 2026` is `2026-W46`). `plan` reads them to carry a row never set Ready into this week's.
 
+**In a Spanish space** (`notion.language` is `es`), the names here are the English ones: every query and write takes the space's own, from `names` in `brain sync properties` (for Tasks, the mapped ones).
+
 **One Inbox query** gives `inbox_captures` and `weekly_rows`: Name, Kind, Brain Status and Brain ID, filtered to the rows whose Brain Status is New or whose Kind is Weekly.
 
 ```json

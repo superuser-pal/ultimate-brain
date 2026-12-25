@@ -3,10 +3,12 @@ Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4
 #### 5.14.2 `brain sync plan`
 
 ```text
-brain sync plan --input <snapshot|->
+brain sync plan --input <snapshot|-> [--output <file>]
 ```
 
-Read-only. Compares each row with the brain and returns a plan. Notes are matched by `Brain ID`.
+Compares each row with the brain and returns a plan. It writes nothing in the brain.
+
+**`--output <file>`** (0.24.0, CC-716) saves the plan there, the whole `data` as `sync render --plan` and `sync apply --input` take it, readable by this user only, and `data` is then only `{ "output": "<path>", "counts": { "<list>": <entries>, … } }`, each list of the plan by its length. The path is absolute, outside the brain (Notion's rows are never in it), and nothing is there yet, as the plan of another read is never taken for this one's; anything else is `USAGE`, with nothing written. Without it the plan is printed whole, as before. The measured run of 2026-12-25 published nothing for want of it: the plan, 23,389 characters, was only printed, and a scheduled agent is told to type none. A scheduled catch-up had the same dead end and got past it by luck: in 0.23.0-rc.2 the whole reply it redirected was refused by `sync apply`, and it went on only through `jq`, which no list holds and not every computer has. Notes are matched by `Brain ID`.
 
 **The snapshot it takes (0.20.0, [0142](../../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §3.3).** The one the pull record names (§5.14). Before comparing anything it refuses, and says to pull again:
 - `SNAPSHOT_NOT_CURRENT`, `details.reason`:

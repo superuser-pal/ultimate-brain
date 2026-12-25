@@ -41,13 +41,14 @@ const M = (n: number) => `e0000000-0000-4000-8000-${String(n).padStart(12, "0")}
 
 const setReplies = (root: string, language: Setting) => configure(root, (config) => { config.settings = { ...config.settings, language }; });
 
-async function made(context: TestContext, replies: Setting, space: Setting): Promise<string> {
+async function made(context: TestContext, replies: Setting, space: Setting, extra: ReturnType<typeof note>[] = []): Promise<string> {
   const root = await world(context, [
     area(HEALTH, "Health", { notion: "a0000000-0000-4000-8000-000000000001" }),
     project(PINE, "Pinecrest signage", HEALTH, { notion: P(1) }),
     note({ id: LENA, type: "person", title: "Lena Hart", aliases: ["Lena", "Lena"] }),
     note({ id: "dec-2p9f6h1r", type: "decision", title: "Launch in March", created: "2026-11-04", date: "2026-11-04" }),
     note({ id: "que-8d2k4m6p", type: "question", title: "Will Acme sign by 12 Nov?", path: "knowledge/questions/que-8d2k4m6p.md", kind: "question", task: TASK }),
+    ...extra,
   ]);
   await bodies(root, {});
   await configure(root, (config) => {
@@ -140,6 +141,27 @@ for (const replies of ["en", "es"] as const) for (const space of ["en", "es"] as
     for (const word of [...other.headings, ...other.bold, other.show, other.note.trim()]) assert.equal(item.body.includes(word), false, word);
   });
 }
+
+test("no Clean-up line passes 200 characters in either language when the titles are long", async (context) => {
+  const long = note({ id: "mtg-4k7m2p9x", type: "meeting", title: `Harbor ${"with a very long name that never ends ".repeat(6)}`.trim(), created: "2026-11-05", date: "2026-11-05", projects: [PINE] });
+  for (const replies of LANGUAGES) {
+    const root = await made(context, replies, "en", [long]);
+    await weekOf(root, replies, "en");
+    const text = await readText(root, REPORT);
+    const lines = text.split("\n").filter((line) => /^- \[[ x]\] [ACU]\d/.test(line)).map((line) => line.replace(/\]\([^)]*\)/g, "]()"));
+    const advised = lines.filter((line) => line.includes(replies === "es" ? "recomendado: sí" : "recommended: yes"));
+    assert.ok(advised.some((line) => line.includes("Harbor") && line.includes("…") && line.length > 195), text);
+    for (const line of lines) assert.ok(line.length <= 200, `${line.length}: ${line}`);
+  }
+});
+
+test("the schema takes the labels and the fixed lines of the catalog, and no others", () => {
+  const items = JSON.parse(readFileSync(join(ROOT, "spec/schemas/weekly.schema.json"), "utf8")).$defs.recordInput.properties;
+  const either = (key: "nothing_new" | "no_problem") => LANGUAGES.map((language) => weeklyTexts.all[language][key].slice(2, -1)).join("|");
+  const labels = LANGUAGES.flatMap((language) => Object.values(WEEKLY_LABELS).map((label) => label[language])).join("|");
+  assert.equal(items.highlights.items.pattern, `^- \\*\\*(${labels}):\\*\\* [^\\n]+$|^- (${either("nothing_new")})\\.$`);
+  assert.equal(items.focus_first.items.pattern, `^[1-3]\\. [^\\n]+$|^- (${either("no_problem")})\\.$`);
+});
 
 test("a Pregunta due this week reaches the row, and the same week in either space gives the same row but for Notion's own names", async (context) => {
   const texts: string[] = [];

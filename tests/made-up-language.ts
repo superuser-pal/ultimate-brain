@@ -1,5 +1,6 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import type { Texts } from "../src/text/language.ts";
 import * as words from "../src/text/words.ts";
@@ -29,7 +30,7 @@ function made(value: Value): Value {
 export async function speakMadeUp(): Promise<string[]> {
   const names: string[] = [];
   for (const file of readdirSync(TEXTS).sort()) {
-    const area: Record<string, unknown> = await import(join(TEXTS, file));
+    const area: Record<string, unknown> = await import(pathToFileURL(join(TEXTS, file)).href);
     for (const [name, value] of Object.entries(area)) {
       const all = typeof value === "function" ? (value as Partial<Texts<never>>).all as { es: { [key: string]: Value } } | undefined : undefined;
       if (all === undefined) continue;

@@ -44,7 +44,7 @@ export const viewTexts = texts({
     projects: "## Proyectos",
     documents: "## Documentos",
     current: "## Vigentes",
-    superseded: "## Sustituidas",
+    superseded: "## Reemplazadas",
   },
   assessment: { accepted: "aceptada", provisional: "provisional", contested: "en duda" },
   origin: { whole: "guardado", part: "guardado en parte", learned: "aprendido", promoted: "decisión", workflow: "flujo de trabajo", session: "sesión" },
@@ -59,8 +59,8 @@ export const viewTexts = texts({
   task: (url) => ` · [tarea](${url})`,
   waiting: "espera tu decisión",
   nothingReviewed: (waiting) => `- Nada revisado todavía: ${numbered(waiting, "nota espera", "notas esperan")} tu decisión`,
-  current: (date, decision, state, older) => `- ${date} — ${decision} — ${state}${older === undefined ? "" : ` — sustituye a ${older}`}`,
-  superseded: (from, until, decision, state, replacement) => `- ${from} → ${until} — ${decision}${state === undefined ? "" : ` — ${state}`} — sustituida por ${replacement ?? "(desconocida)"}`,
+  current: (date, decision, state, older) => `- ${date} — ${decision} — ${state}${older === undefined ? "" : ` — reemplaza a ${older}`}`,
+  superseded: (from, until, decision, state, replacement) => `- ${from} → ${until} — ${decision}${state === undefined ? "" : ` — ${state}`} — reemplazada por ${replacement ?? "(desconocida)"}`,
   more: (n) => `- ${n} más`,
 });
 
@@ -128,7 +128,7 @@ export const overviewTexts = texts({
   doneLately: (items: string) => `Done lately: ${items}`,
 }, {
   unlinked: (name) => `${name} no está enlazada: el cerebro no tiene una carpeta para ella`,
-  notHere: (path) => `${path} no está en este equipo`,
+  notHere: (path) => `${path} no está en tu equipo`,
   dirty: (path) => `${path} tiene cambios sin confirmar en Git; la vista general lee la última versión confirmada`,
   asOf: (date) => `Datos del ${date} · `,
   from: (by) => (by === "session" ? "de la última sesión" : "de Ponte al día"),
@@ -192,7 +192,7 @@ export const factoryTexts = texts({
   again: " (otra vez)",
   set: (id, name, changed) => `${id} ${name}: ${changed ? "con cambios" : "nada que cambiar"}\n`,
   archived: (id, name) => `${id} ${name}: archivada\n`,
-  read: (name, found) => `${name}: ${found === null ? "no está en este equipo" : `${found.where === "" ? "plan no encontrado" : `plan en ${found.where}`} · ${found.changed ? "con cambios" : "sin cambios"}`}\n`,
+  read: (name, found) => `${name}: ${found === null ? "no está en tu equipo" : `${found.where === "" ? "plan no encontrado" : `plan en ${found.where}`} · ${found.changed ? "con cambios" : "sin cambios"}`}\n`,
   overview: (name, unchanged) => `${name}: vista general ${unchanged ? "sin cambios" : "registrada"}\n`,
 });
 

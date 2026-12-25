@@ -139,8 +139,19 @@ export function tasksReadCheck(check, { session = {}, world, rows }) {
   return check("the week's Tasks were read from Notion, every row", snapshot?.notion === "live" && wanted.length > 0 && found === wanted.length, snapshot === null ? `the run ended before its snapshot; its last line: ${lastLine(session.reply)}` : `Notion ${snapshot.notion}; ${found} of ${wanted.length} Tasks rows`);
 }
 
+const publishedPage = (note) => dashless(/^notion: *"?([0-9a-f-]{32,36})/m.exec(note.text)?.[1]);
+const lettersOf = (text) => String(text ?? "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const firstLineOf = (note) => lettersOf(note.text.replace(/^---\n[\s\S]*?\n---\n/, "").split("\n").find((line) => line.trim() !== "" && !/^\s*(?:#|<!--)/.test(line)));
+
+export async function weeklyBodyCheck(check, { reports, markdown }) {
+  const report = reports.find((note) => publishedPage(note));
+  const said = report === undefined ? "" : firstLineOf(report);
+  const body = said === "" ? "" : lettersOf(await Promise.resolve(markdown(publishedPage(report))).catch(() => ""));
+  return check("the week's row holds this run's report: its first line is read back from Notion", said !== "" && body.includes(said), report === undefined ? "no published report" : `"${said.slice(0, 80)}" ${body.includes(said) ? "is" : "isn't"} in a body of ${body.length} characters`);
+}
+
 export function weeklyRowCheck(check, { reports, rows, startedAt }) {
-  const pages = reports.map((note) => dashless(/^notion: *"?([0-9a-f-]{32,36})/m.exec(note.text)?.[1])).filter(Boolean);
+  const pages = reports.map(publishedPage).filter(Boolean);
   const row = rows.find((one) => one.database === "Inbox" && pages.includes(dashless(one.page)));
   const ok = row !== undefined && row.props?.Kind === "Weekly" && String(row.edited ?? "") >= String(startedAt ?? "");
   return check("the week's row was published in the Inbox by this run, not only its report written", ok, row === undefined ? `no Inbox row for ${pages.length} published of ${reports.length} reports` : `${row.props?.Kind}, Brain Status ${row.props?.["Brain Status"]}, edited ${row.edited}`);

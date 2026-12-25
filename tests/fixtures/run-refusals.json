@@ -1,0 +1,125 @@
+{
+  "claude": "2.1.355 (Claude Code)",
+  "commands": [
+    {
+      "command": "date +%s; brain status --brain . --json",
+      "refused": false
+    },
+    {
+      "command": "brain sync plan --brain . --input <files>/pull/snapshot.json --json > <files>/pull/plan1.json",
+      "refused": false
+    },
+    {
+      "command": "brain sync plan --brain . --input <files>/pull/snapshot.json --json > <files>/pull/plan2.json; echo $?",
+      "refused": true
+    },
+    {
+      "command": "brain sync plan --brain . --input <files>/pull/snapshot.json --output <files>/pull/plan.json --json",
+      "refused": false
+    },
+    {
+      "command": "W=<weekly>; brain area brief a --input $W/a.json",
+      "refused": true
+    },
+    {
+      "command": "W=<weekly> && brain area brief a --input $W/a.json",
+      "refused": true
+    },
+    {
+      "command": "brain query --brain . --read a --json | head -c 100",
+      "refused": false
+    },
+    {
+      "command": "brain sync plan --brain . --json > <brain>/plan.json",
+      "refused": true
+    },
+    {
+      "command": "brain sync plan --brain . --json > <home>/plan.json",
+      "refused": true
+    },
+    {
+      "command": "jq .data <files>/pull/snapshot.json > <files>/pull/plan3.json",
+      "refused": false
+    },
+    {
+      "command": "jq .data <files>/pull/snapshot.json",
+      "refused": false
+    },
+    {
+      "command": "shasum -a 256 <files>/a.txt",
+      "refused": true
+    },
+    {
+      "command": "python3 -c \"print(1)\"",
+      "refused": true
+    },
+    {
+      "command": "node -p 1",
+      "refused": true
+    },
+    {
+      "command": "cat > <files>/x.txt <<'EOF'\nhi\nEOF",
+      "refused": false
+    },
+    {
+      "command": "echo done",
+      "refused": false
+    },
+    {
+      "command": "cd <brain> && brain sync plan --help",
+      "refused": false
+    },
+    {
+      "command": "cd <brain> && git status --short",
+      "refused": false
+    },
+    {
+      "command": "git add note.md && git commit -q -m \"log: x\" && git status --short",
+      "refused": false
+    },
+    {
+      "command": "git status --short; echo \"exit $?\"",
+      "refused": true
+    },
+    {
+      "command": "grep -n hi <files>/a.txt",
+      "refused": false
+    },
+    {
+      "command": "cat <files>/a.txt",
+      "refused": false
+    },
+    {
+      "command": "cp <files>/a.txt <files>/b.txt",
+      "refused": true
+    },
+    {
+      "command": "brain sync record --input <files>/records.json --brain . --json",
+      "refused": false
+    },
+    {
+      "command": "brain index --brain . --json | head -c 300; brain views --brain . --json | head -c 300; git status --short",
+      "refused": false
+    },
+    {
+      "command": "mkdir -p <files>/new",
+      "refused": true
+    },
+    {
+      "command": "ls <files>",
+      "refused": false
+    },
+    {
+      "command": "brain sync plan --json | brain sync apply --input - --json",
+      "refused": false
+    },
+    {
+      "command": "date -u",
+      "refused": false
+    },
+    {
+      "command": "curl https://example.invalid",
+      "refused": true
+    }
+  ]
+}
