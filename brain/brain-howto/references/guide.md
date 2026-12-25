@@ -578,7 +578,7 @@ The brain speaks English or Spanish: what your agent says to you, the program's 
 | **The names in your Notion space** (databases, properties, options, views) | The language the space was made in | No: a space keeps its own |
 | **The one your notes are written in** | The `Language:` line of your brain's `AGENTS.md`, from setup | Any time: tell your agent. The notes you have stay as they are |
 
-**After you change the first one,** each brief changes the next time it is written. Saved reports, weekly rows you decided and your notes stay as they were. The setting is one command, `brain config set settings.language es` (or `en`), which you can also run yourself in your brain's folder. A linked folder follows the next time you run `brain link` there.
+**After you change the first one,** each brief changes the next time it is written. Saved reports, weekly rows you decided and your notes stay as they were. Say it in a session in your brain's folder, and your agent saves the setting. To return to English without your agent, run `brain config unset settings.language` in that folder. A linked folder follows the next time you run `brain link` there.
 
 **An English Notion space with Spanish replies needs one line more,** if you use Notion Brain Assistant and set it up before 0.24.0. In Notion, open Agents → Notion Brain Assistant, and in its Instructions paste this as the first line under "Rules:", unless it is already there:
 
@@ -605,12 +605,12 @@ Without it, the weekly review comes in Spanish, and Notion Brain Assistant may n
 
 **What is only in English:** the project's [README](https://github.com/superuser-pal/ultimate-brain#readme) and its [setup guide](https://github.com/superuser-pal/ultimate-brain/blob/main/docs/setup.md), until 0.25.0; and the commands, their help and their technical errors, which your agent explains to you.
 
-**Going back to a version before 0.24.0.** Older versions can't read these settings, so take them out first, with the version you have now, in your brain's folder:
-1. Run `brain config unset notion.shared`, then `brain config unset settings.language`. An earlier version applies every ticked fact without asking.
-2. Run `brain config get notion`. If it shows `"language": "en"`, run `brain config unset notion.language`.
-3. Say "save my changes", and only then install the earlier version.
+**Going back to a version before 0.24.0.** Installing the older version isn't enough: it refuses your brain while your settings hold one it doesn't know. Before you install anything, follow [Going back to an earlier version](https://github.com/superuser-pal/ultimate-brain/blob/main/docs/setup.md#going-back-to-an-earlier-version) in the setup guide (in English until 0.25.0), or ask your agent to take you through it. In short:
+1. With the version you have now, take out the settings the older one can't read. The page lists them for each version, however old.
+2. If your brain spoke Spanish, run `brain upgrade` on each computer, still with the version you have now. Then say "save my changes".
+3. Undo the upgrade's commit and install the older version. From then on, every ticked fact is applied without asking, even if others can edit your space.
 
-**A space made in Spanish can't go back before 0.24.0:** an older version looks for the English names and wouldn't find them. Stay on 0.24.0 or later, or connect a space made in English.
+**A space made in Spanish can't go back before 0.24.0:** an older version looks for the English names and wouldn't find them. Stay on 0.24.0 or later. If you must go back, your brain can work without Notion: ask your agent to disconnect it first, as the same page says.
 
 ---
 
