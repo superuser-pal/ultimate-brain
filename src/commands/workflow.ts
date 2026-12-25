@@ -585,7 +585,7 @@ export const workflowReconcileCommand: Command = {
     const toFactory = isFactory(records);
     if (Object.hasOwn(snapshot.destination, "work_type") === toFactory) throw invalid("/destination", staysEnglish(toFactory ? "is { page, workflow } for a Factory" : "needs all five keys for a Project or an Area"));
     const factory = toFactory ? await reconciledFactory(brain!, records.workflow.destination.factory, environment.homeDirectory) : undefined;
-    const result = reconcile(records, snapshot, await notesById(brain!), now, args.options.start === true, factory);
+    const result = reconcile(records, snapshot, await notesById(brain!), now, args.options.start === true, brain!.config, factory);
     await records.commit(now, "reconcile");
     const data = { ...result, needs_you: records.workflow.needs_you, ...(toFactory ? { open_tasks: openTasks(records.workflow, snapshot, (page, brainId) => taskHolder(brain!.root, page, brainId)) } : {}) };
     return { data, human: findingsTexts().workflow.reconciled(result.routine.length, data.needs_you.length, result.ops.length) };

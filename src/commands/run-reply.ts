@@ -151,7 +151,8 @@ export const runReplyCommand: Command = {
     const { tool, text } = replyText(await stdin.read(REPLY_LIMIT_BYTES, READ_MS));
     const path = await saveNew(folder, tool, text);
     const notion = dirname(folder);
-    const additionalContext = `The product saved this reply as ${path}. Copy it to its name in ${notion} with brain run-due reply --name <name> ${path}; don't write it with the file tools.`;
+    const weekly = (environment.env ?? process.env).UB_RUN_JOB === "weekly-review";
+    const additionalContext = `The product saved this reply as ${path}. ${weekly ? "Only a reply of a brain-sync pull is copied," : "Copy it"} to its name in ${notion} with brain run-due reply --name <name> ${path}; don't write it with the file tools.`;
     return { data: { path }, human: `${JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext } })}\n` };
   },
 };
