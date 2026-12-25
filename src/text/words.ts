@@ -281,12 +281,17 @@ export function wordRead<Key extends string>(group: Readonly<Record<Key, Word>>,
   return (Object.keys(group) as Key[]).find((key) => spellings(group[key]).some((spelling) => folded(spelling) === read));
 }
 
-const ACCENTED: Readonly<Record<string, string>> = { a: "[aá]", e: "[eé]", i: "[ií]", o: "[oó]", u: "[uúü]", n: "[nñ]" };
+const ACCENTED: Readonly<Record<string, string>> = {
+  a: "[aá]\\u0301?", e: "[eé]\\u0301?", i: "[ií]\\u0301?", o: "[oó]\\u0301?", u: "[uúü][\\u0301\\u0308]?", n: "[nñ]\\u0303?",
+};
 
 function patternOf(spelling: string, chosen: Word): string {
   const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   if (spelling === chosen.en) return escaped(spelling);
-  return [...spelling].map((letter) => ACCENTED[letter.normalize("NFD")[0]!] ?? escaped(letter)).join("");
+  return [...spelling].map((letter) => {
+    const decomposed = letter.normalize("NFD");
+    return ACCENTED[decomposed[0]!] ?? (decomposed === letter ? escaped(letter) : `(?:${letter}|${decomposed})`);
+  }).join("");
 }
 
 export function readPattern(...chosen: readonly Word[]): string {

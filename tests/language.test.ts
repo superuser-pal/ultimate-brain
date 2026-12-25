@@ -70,7 +70,10 @@ test("every word is read whatever language it was written in and whatever is set
         assert.equal(text, word[written]);
         for (const set of LANGUAGES) {
           assert.equal(inLanguage(set, () => wordRead(group, text)), key, `${name}.${key} written in ${written}, read in ${set}`);
-          assert.match(inLanguage(set, () => text), new RegExp(`^${inLanguage(set, () => readPattern(word))}$`));
+          for (const form of ["NFC", "NFD"]) {
+            assert.equal(inLanguage(set, () => wordRead(group, text.normalize(form))), key, `${name}.${key} in ${form}`);
+            assert.match(text.normalize(form), new RegExp(`^${inLanguage(set, () => readPattern(word))}$`), `${name}.${key} in ${form}`);
+          }
         }
       }
       for (const spelling of word.also ?? []) assert.equal(wordRead(group, spelling), key, `${name}.${key}: ${spelling}`);
@@ -113,7 +116,7 @@ test("Listo in the minutes' notice is never the status, and the status is never 
 test("a pattern takes the longest spelling first and escapes what a word holds", () => {
   assert.equal(new RegExp(`^${readPattern(MINUTES_PREFIXES.waiting_on)}`).exec("En espera del equipo")![0], "En espera del");
   assert.match("Proposed refresh · based on Notion", new RegExp(`^${readPattern(NOTION_TEXT.proposed_refresh)}$`));
-  assert.equal(readPattern({ en: "a.b", es: "¿a?" }), "(?:a\\.b|¿[aá]\\?)");
+  assert.equal(readPattern({ en: "a.b", es: "¿a?" }), "(?:a\\.b|¿[aá]\\u0301?\\?)");
 });
 
 test("the English words are today's, byte for byte", () => {
