@@ -26,12 +26,12 @@ async function runFolder(context: TestContext, name = "ultimate-brain-run-a1b2c3
   return { root, files, replies };
 }
 
-async function reply(into: string | null, input: string) {
+async function reply(into: string | null, input: string, env: NodeJS.ProcessEnv = {}) {
   const out: string[] = [];
   const err: string[] = [];
   const code = await runCli(["run-due", "reply", ...(into === null ? [] : ["--into", into])], {
     io: { stdout: { write: (value) => out.push(String(value)) }, stderr: { write: (value) => err.push(String(value)) } },
-    stdin: { isTTY: false, async read() { return input; } },
+    stdin: { isTTY: false, async read() { return input; } }, env,
   });
   return { code, stdout: out.join(""), stderr: err.join("") };
 }
@@ -109,6 +109,35 @@ test("the prompt names the replies folder, says the replies are there, and lists
   assert.equal(runPrompt("catch-up", "catch up unattended", { ...folder, hooked: false }), "catch up unattended");
   const windows = runPrompt("catch-up", "catch up unattended", { files: "C:\\Users\\jo doe\\Temp\\ultimate-brain-run-a1b2c3d4\\files", replies: "C:\\Users\\jo doe\\Temp\\ultimate-brain-run-a1b2c3d4\\files\\notion\\replies", hooked: true });
   assert.ok(windows.includes("in C:\\Users\\jo doe\\Temp\\ultimate-brain-run-a1b2c3d4\\files\\notion, with brain run-due reply --name"), windows);
+});
+
+test("the weekly review copies only its pull's replies, and the catch-up's prompt stays as it was, word for word (CC-713)", () => {
+  const folder = { files: "/T/run/files", replies: "/T/run/files/notion/replies", hooked: true };
+  assert.equal(runPrompt("catch-up", "catch up unattended", folder), "catch up unattended. Each Notion reply is saved for you by the product, in /T/run/files/notion/replies, and the result of each call names its file. Copy each to the name brain-sync step 3 gives, in /T/run/files/notion, with brain run-due reply --name <name> <file>. Never write a reply with the file tools. List the drop folder with brain inputs list, without --only or --file, never with ls.");
+  assert.equal(runPrompt("weekly-review", "weekly review unattended", folder), "weekly review unattended. Each Notion reply is saved for you by the product, in /T/run/files/notion/replies, and the result of each call names its file. Copy only the replies of a brain-sync pull, the one your publishing step makes, each to the name brain-sync step 3 gives, in /T/run/files/notion, with brain run-due reply --name <name> <file>; never copy the replies you read for the weekly snapshot. Never write a reply with the file tools. Your pull folder is /T/run/files: save the replies and the snapshot of the pull there, not in a folder beside weekly_snapshot.");
+});
+
+test("in a weekly review the hook's line beside each reply asks for a copy of a pull's reply only; in a catch-up and by hand it is unchanged (CC-713)", async (context) => {
+  const { files, replies } = await runFolder(context);
+  const line = async (env: NodeJS.ProcessEnv) => {
+    const saved = await reply(replies, hookInput(), env);
+    assert.equal(saved.code, 0, saved.stderr);
+    return JSON.parse(saved.stdout).hookSpecificOutput.additionalContext;
+  };
+  const copy = (n: number) => `to its name in ${join(files, "notion")} with brain run-due reply --name <name> ${join(replies, `000${n}.API-query-data-source.json`)}; don't write it with the file tools.`;
+  const saved = (n: number) => `The product saved this reply as ${join(replies, `000${n}.API-query-data-source.json`)}.`;
+  assert.equal(await line({ UB_RUN_JOB: "weekly-review" }), `${saved(1)} Only a reply of a brain-sync pull is copied, ${copy(1)}`);
+  assert.equal(await line({ UB_RUN_JOB: "catch-up" }), `${saved(2)} Copy it ${copy(2)}`);
+  assert.equal(await line({}), `${saved(3)} Copy it ${copy(3)}`);
+});
+
+test("the weekly review never ends, skips or shortens itself over its cost, and only its judging has a limit (CC-713)", async () => {
+  const skill = await readFile(join(import.meta.dirname, "..", "brain", "brain-weekly-review", "SKILL.md"), "utf8");
+  const run = skill.slice(skill.indexOf("\n## The run\n"), skill.indexOf("\n1. **Preconditions.**"));
+  assert.match(run, /\*\*Read every page and run every step, whatever it costs\.\*\* Never stop, skip or shorten anything because of what the run has spent or may spend: its spending ceiling stops it by itself\./);
+  assert.match(run, /Only its judging is limited, as steps 6 and 9a say: `weekly\.minutes`, `weekly\.max_judged`, 12 new Area reads\./);
+  assert.match(await readFile(join(import.meta.dirname, "..", "brain", "brain-weekly-review", "references", "area-read.md"), "utf8"), /At most \*\*12\*\* Areas get a new read in one run/);
+  assert.match(skill, /\*\*When the run may end\.\*\* Only at step 1's or step 4's own stop, or after `weekly record` returned the report's `path` and step 10 is done\./);
 });
 
 test("a scheduled Codex run is told the product reads Notion with brain sync pull into a new folder, and that a read cut short counts for nothing (CC-552)", () => {

@@ -127,14 +127,16 @@ function replyCheck(check, replies, calls, notion) {
 const SNAPSHOT = /^[^.]+\.json$/;
 const dashless = (id) => String(id ?? "").replaceAll("-", "").toLowerCase();
 
-export function tasksReadCheck(check, { world, rows }) {
+const lastLine = (reply) => String(reply ?? "").trim().split("\n").at(-1).slice(0, 300) || "nothing said";
+
+export function tasksReadCheck(check, { session = {}, world, rows }) {
   const folder = join(world.home, ".ultimate-brain", "weekly");
   const file = (existsSync(folder) ? readdirSync(folder) : []).find((name) => SNAPSHOT.test(name));
   const snapshot = file === undefined ? null : JSON.parse(readFileSync(join(folder, file), "utf8"));
   const wanted = rows.filter((row) => row.database === "Tasks" && !String(row.props.Name ?? "").startsWith("Example · ")).map((row) => dashless(row.page));
   const read = new Set((snapshot?.tasks ?? []).map((task) => dashless(task.page_id)));
   const found = wanted.filter((page) => read.has(page)).length;
-  return check("the week's Tasks were read from Notion, every row", snapshot?.notion === "live" && wanted.length > 0 && found === wanted.length, snapshot === null ? "no snapshot" : `Notion ${snapshot.notion}; ${found} of ${wanted.length} Tasks rows`);
+  return check("the week's Tasks were read from Notion, every row", snapshot?.notion === "live" && wanted.length > 0 && found === wanted.length, snapshot === null ? `the run ended before its snapshot; its last line: ${lastLine(session.reply)}` : `Notion ${snapshot.notion}; ${found} of ${wanted.length} Tasks rows`);
 }
 
 export function savedChecks(check, { session, world }) {

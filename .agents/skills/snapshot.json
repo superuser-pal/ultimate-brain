@@ -2,7 +2,7 @@
   "format": 1,
   "name": "ultimate-brain-skills",
   "version": "0.0.0-local",
-  "cli": ">=0.23.0-rc.1 <0.24.0",
+  "cli": ">=0.23.0 <0.24.0",
   "source": {
     "repository": "https://github.com/superuser-pal/ultimate-brain-skills",
     "commit": "c2845eddc08f54b5751a41c9f98d15a3137b1397"
@@ -93,8 +93,8 @@
         },
         {
           "path": "references/schedule.md",
-          "sha256": "ad35e0aa69f79b19a78517cc4d0fd63df6ec3e5af36a7827064b5b96b5e073a9",
-          "bytes": 17067
+          "sha256": "3f0c812722b3c27cf5604cc94abf3c96cadb2501031e85cd16f2a99d0c6b2851",
+          "bytes": 17135
         },
         {
           "path": "references/unattended.md",
@@ -154,8 +154,8 @@
         },
         {
           "path": "references/es/guide.md",
-          "sha256": "6848319469bef2a7ef5d47c41a4e73402d61ed8e5f64989af1c83eb0751910f3",
-          "bytes": 143444
+          "sha256": "1645fe123d7b92bbeafabf362662f0402d3c715255bf82217e99cba372878913",
+          "bytes": 143816
         },
         {
           "path": "references/everyday-guide.md",
@@ -164,8 +164,8 @@
         },
         {
           "path": "references/guide.md",
-          "sha256": "16c4aa08f738e2c895f4ba2a313910631e4d9e3a8d6442b9d6544ffd180bf548",
-          "bytes": 122649
+          "sha256": "516c385acde3e81150cb5a0960b2e77079fe0738f5a6b04ae7ad103f59839723",
+          "bytes": 122961
         },
         {
           "path": "references/problem-report.md",
@@ -499,8 +499,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "08e6e92aa090af687005968d8b72aab91b170c37e0a13c4501a409107a5b4299",
-          "bytes": 24896
+          "sha256": "d3d34f1f2d4e60c7ec4b4b570000b957b7a1df69eac4e66f11838099e3f53458",
+          "bytes": 24837
         },
         {
           "path": "references/additions.md",
@@ -539,8 +539,8 @@
         },
         {
           "path": "references/schedule.md",
-          "sha256": "63c92c1798c4a6a6e29bc5970c5ca2f2178b1a158ae6a51805eec91ef020dc87",
-          "bytes": 2632
+          "sha256": "4d9634fa3be3de5959f4de8e79bc6351968efebe8e8f1eecb7b0b9f5815e56fc",
+          "bytes": 2690
         }
       ]
     },
