@@ -133,6 +133,7 @@ const PLACES: Readonly<Record<string, (form: string) => string>> = {
   "the toggle's Selection line": (form) => lean({ toggle: `[s2] Selección: ${form}\n[s2.i1] “cifra secreta”` }),
   "the toggle's Selection line, misspelled": (form) => lean({ toggle: `[s2] Selecion: ${form}\n[s2.i1] “cifra secreta”` }),
   "the toggle's Selection line with no id": (form) => lean({ toggle: `Selecion: ${form}\n[s2.i1] “cifra secreta”` }),
+  "a misspelled Selection line inside a readable Scope": (form) => lean({ line: `- La cifra [s2.i1]\n<details><summary>Alcance</summary>\nNotas: una\nSelecion: ${form}\n</details>` }),
   "a line of the toggle": (form) => lean({ toggle: `${form}\n[s2.i1] “cifra secreta”` }),
   "a quote entry, before the id": (form) => lean({ toggle: `${form}: [s2.i1] “cifra secreta”` }),
   "a quote entry, after the id": (form) => lean({ toggle: `[s2.i1] → ${form}: “cifra secreta”` }),
@@ -149,6 +150,86 @@ test("neither form, nor a near miss of «Solo la reunión», lets the private pa
   }
   for (const label of ["Privado", "Confidencial", "Secreto", "Excluir", "Omitir", "Fuera del cerebro", "Usar en el cerbero", "Solo para nosotros", "Solo la junta"]) {
     assert.equal(planOf(inline(`- [s2.i1] ${label}: La cifra “cifra secreta”`)).ok, false, label);
+  }
+});
+
+const FIGURE = "- [s2.i1] La cifra “cifra secreta”";
+const ENDS: Readonly<Record<string, (form: string) => string>> = {
+  "the end of a title": (form) => inline(FIGURE, `Presupuesto ${form}`),
+  "the end of a title, after a comma": (form) => inline(FIGURE, `Presupuesto, ${form}.`),
+  "the end of a title, before a bracket": (form) => inline(FIGURE, `Presupuesto ${form} (privado)`),
+  "the end of a title, before a comma": (form) => inline(FIGURE, `Presupuesto ${form}, privado`),
+  "the end of a readable title": (form) => lean({ title: `## Presupuesto ${form} [s2]` }),
+  "the end of a readable title, before a bracket": (form) => lean({ title: `## Presupuesto ${form} (privado) [s2]` }),
+  "the end of an item's words": (form) => inline(`- [s2.i1] La cifra ${form} “cifra secreta”`),
+  "the end of an item's words, before a comma": (form) => inline(`- [s2.i1] La cifra ${form}, de Ana “cifra secreta”`),
+  "the end of an item": (form) => inline(`- [s2.i1] “cifra secreta” La cifra ${form}`),
+  "the end of a readable line": (form) => lean({ line: `- La cifra ${form} [s2.i1]` }),
+  "the end of a readable line, before a comma": (form) => lean({ line: `- La cifra ${form}, de Ana [s2.i1]` }),
+  "the end of a quote entry's words": (form) => lean({ toggle: `[s2.i1] La cifra ${form} “cifra secreta” de Ana` }),
+  "the end of a line of its own": (form) => inline(`Este tema es ${form} (privado)\n${FIGURE}`),
+  "the end of a readable line of its own": (form) => lean({ line: `Este tema es ${form}\n- La cifra [s2.i1]` }),
+};
+
+function oneSlipFrom(phrase: string): string[] {
+  const each = [...phrase].map((letter, at) => ({ letter, before: phrase.slice(0, at), after: phrase.slice(at + 1) })).filter(({ letter }) => letter !== " ");
+  const swaps = each.filter(({ letter, after }) => after !== "" && after[0] !== letter).map(({ letter, before, after }) => `${before}${after[0]}${letter}${after.slice(1)}`);
+  return [...new Set([
+    ...each.flatMap(({ letter, before, after }) => [`${before}${after}`, `${before}${letter}${letter}${after}`, `${before}x${after}`]),
+    ...swaps, ...[...phrase.matchAll(/ /g)].map(({ index }) => `${phrase.slice(0, index)}${phrase.slice(index + 1)}`),
+    phrase.replaceAll(" ", ""), phrase.normalize("NFD").replace(/\p{M}/gu, ""),
+  ])].filter((form) => form !== phrase);
+}
+
+test("one slip in any of the four phrases stops the input in every place a control can stand", () => {
+  const places = Object.entries({ ...PLACES, ...ENDS });
+  for (const phrase of CONTROLS.flatMap(({ out, back }) => [out, back])) {
+    const slips = oneSlipFrom(phrase);
+    assert.ok(slips.length > 3 * phrase.replaceAll(" ", "").length, phrase);
+    for (const form of slips) for (const [place, make] of places) {
+      const minutes = make(form);
+      if (selectionOf(form) === null) assert.equal(planOf(minutes).ok, false, `${place}, ${form}`);
+      else keepsOut(minutes, `${place}, ${form}`);
+    }
+  }
+});
+
+test("each phrase and its shortened and joined forms stop the input at the end of a title, an item or a line", () => {
+  for (const form of [...CONTROLS.flatMap(({ out, back }) => [out, back]), "Solo reunión", "Sololareunión", "Solo la reuinón", "Solo la renuión", "Solo la reunino", "Meeting olny", "SOLO LA REUNIÓN 🔒", "Solo la reu nión", "Usar en el cere bro"]) {
+    for (const [place, make] of Object.entries(ENDS)) assert.equal(planOf(make(form)).ok, false, `${place}, ${form}`);
+  }
+  for (const text of ["El plan de la reunión", "Lo que dijo la reunión", "Solo la región", "Solo la unión", "Con la reunión", "Toda la reunión", "Use of the brain", "How the brain is used", "Cómo usar el cerebro", "Planning meeting one", "Members only", "Board meetings only"]) {
+    for (const [place, make] of Object.entries(ENDS)) if (!place.includes("line of its own")) assert.equal(planOf(make(text)).ok, true, `${place}, ${text}: ${JSON.stringify(planOf(make(text)).problems)}`);
+  }
+});
+
+test("a control between two quotes, two slips after a quote, or joined and misspelled in quotation marks stops the input in both shapes", () => {
+  const stops = (rest: string) => {
+    for (const minutes of [inline(`- [s2.i1] ${rest}`), lean({ toggle: `[s2.i1] ${rest}` })]) assert.equal(planOf(minutes).ok, false, minutes);
+  };
+  for (const form of ["Solo para la reunión", "Solamente la reunión", "Solo la reunión", "Meeting only"]) {
+    stops(`“cifra secreta” ${form} “La cifra” de Ana`);
+    stops(`“cifra secreta” Nota. ${form} “La cifra” de Ana`);
+  }
+  for (const form of ["Metng only", "Meting onl", "Solo la renon"]) stops(`“cifra secreta” ${form}`);
+  for (const form of ["Sololareuinón", "Usarenelcerebor", "Meetngonly"]) stops(`La cifra «${form}» “cifra secreta” de Ana`);
+});
+
+test("a looser form of «Solo la reunión» at the end of a title, an item or a line stops the input, and a title's reason says how to write it either way", () => {
+  for (const form of [
+    "Solo en la reunión", "Solo para la reunión", "Solo de la reunión", "Solo esta reunión", "Solo para esta reunión", "Solo en esta reunión", "Solo nuestra reunión", "Solo las reuniones", "Solamente la reunión",
+    "solamente la reunion", "Únicamente la reunión", "Exclusivamente la reunión", "Nada más la reunión", "No usar en el cerebro", "No usar en mi cerebro",
+  ]) for (const [place, make] of Object.entries(ENDS)) {
+    const { ok, problems } = planOf(make(form));
+    assert.equal(ok, false, `${place}, ${form}`);
+    if (place.includes("title")) assert.ok(problems.some(({ reason }) => /write .*Selección: Solo la reunión .*; to keep it, take those words out of the title/.test(reason)), JSON.stringify(problems));
+  }
+  for (const [place, make] of Object.entries(ENDS)) if (place !== "the end of a readable line of its own") assert.equal(planOf(make("en la reunión solo de Ana")).ok, true, place);
+});
+
+test("the English notice with its second sentence missing is still the notice", () => {
+  for (const notice of ["All subjects included unless marked Meeting only.", "> All subjects included unless marked “Meeting only”"]) for (const minutes of [inline(FIGURE), lean({})]) {
+    assert.deepEqual(planOf(`${notice}\n\n${minutes}`).copied.map((entry) => entry.n), [1, 2], notice);
   }
 });
 
@@ -171,7 +252,8 @@ test("ordinary Spanish that holds the words of a control is not stopped", () => 
 });
 
 const READ_MARKS: readonly (readonly [string, string])[] = [["“", "”"], ["\"", "\""], ["«", "»"], ["« ", " »"], ["„", "“"], ["„", "”"], ["‹", "›"]];
-const UNREAD_MARKS: readonly (readonly [string, string])[] = [["‘", "’"], ["'", "'"], ["<<", ">>"], ["«", "”"], ["”", "”"], ["»", "«"], ["«", ""], ["", "»"], ["「", "」"], ["“un \"", "\" dos”"], ["\"un \"", "\" dos\""]];
+const UNREAD_MARKS: readonly (readonly [string, string])[] = [["‘", "’"], ["'", "'"], ["<<", ">>"], ["«", "”"], ["”", "”"], ["»", "«"], ["«", ""], ["", "»"], ["「", "」"], ["“un \"", "\" dos”"], ["\"un \"", "\" dos\""],
+  ["❝", "❞"], ["❛", "❜"], ["❮", "❯"], ["״", "״"], ["〃", "〃"], ["˝", "˝"], ["⹂", "⹂"], ["⸂", "⸃"], ["《", "》"], ["〈", "〉"], ["⟨", "⟩"], ["⟪", "⟫"], ["『", "』"], ["〝", "〞"], ["﹁", "﹂"], ["＂", "＂"], ["｢", "｣"], ["‟", "”"], ["″", "″"], ["ʺ", "ʺ"], ["´", "´"], ["`", "`"]];
 
 test("a quote is read the same in every kind of quotation mark, in both languages", () => {
   for (const { label, out, toggle } of CONTROLS) for (const [open, close] of READ_MARKS) {
@@ -199,6 +281,15 @@ test("a passage to leave out is never lost because of its quotation marks, even 
       inToggle(lean({ toggle: `[s1.i2] “secreta es”\n[s2] ${label}: ${out}\n[s2.i1] ${quotes}` }).replace("- El plan [s1.i1]", "- El plan [s1.i1]\n- Otra cosa [s1.i2]"), toggle),
       inToggle(lean({ line: "", toggle: `[s1.i2] “secreta es”\n${out}: [s2.i1] ${quotes}` }).replace("- El plan [s1.i1]", "- El plan [s1.i1]\n- Otra cosa [s1.i2]"), toggle),
     ]) for (const language of LANGUAGES) assert.equal(inLanguage(language, () => planExtract(readSummary(minutes), SHARED)).ok, false, minutes);
+  }
+});
+
+test("a passage between the straight marks of two quotes is not lost, even when both quotes are placed", () => {
+  for (const quotes of ["“frase\" cifra secreta \"privada”", "\"frase \"cifra secreta\" privada\""]) {
+    const minutes = `## [s1] Plan\n- [s1.i1] El plan “plan es público”\n- [s1.i2] Otra cosa “secreta es”\n\n## [s2] Presupuesto\nSelección: Solo la reunión\n- [s2.i1] La cifra ${quotes}\n`;
+    const plan = planExtract(readSummary(minutes), SHARED);
+    assert.equal(plan.ok, false, quotes);
+    assert.deepEqual(plan.problems.map((problem) => problem.code), ["SELECTION_UNMAPPABLE"], quotes);
   }
 });
 
@@ -251,8 +342,8 @@ test("a title that ends in the control stops the input and says what to write; i
   }
   for (const title of ["Dinero Solo la reunion", "Dinero Sólo la reunión", "Dinero Solo la reunon", "Money Meetng only", "Money Meeting ony"]) for (const minutes of titled(title)) assert.equal(planOf(minutes).ok, false, title);
   for (const title of [
-    "The meeting only covered prices", "Why the meeting only lasted an hour", "Planning meeting one", "Board meetings only", "Members only", "Meeting on Monday", "Notes to use in brain",
-    "La reunión solo duró una hora", "Lo que solo la reunión de marzo decidió", "Decidir solo en la reunión", "Resumen de toda la reunión", "Después de la reunión", "Solo para socios",
+    "The meeting only covered prices", "Why the meeting only lasted an hour", "Planning meeting one", "Board meetings only", "Members only", "Meeting on Monday", "Notes on how the brain is used",
+    "La reunión solo duró una hora", "Lo que solo la reunión de marzo decidió", "Resumen de toda la reunión", "Después de la reunión", "Solo para socios",
   ]) for (const minutes of titled(title)) {
     const plan = planOf(minutes);
     assert.deepEqual([plan.ok, plan.copied.map((entry) => entry.n)], [true, [1, 2]], `${title}: ${JSON.stringify(plan.problems)}`);
