@@ -488,6 +488,7 @@ Every command is in exactly one of two lists. A **writing command** can change a
   - `weekly plan`
   - `weekly record`
   - `weekly select`
+  - `weekly snapshot`
   - `workflow adopt apply`
   - `workflow artifact put`
   - `workflow item claim`
@@ -670,6 +671,7 @@ A **governing command** is a writing command (§4.1) that can change what govern
   - `weekly plan`
   - `weekly record`
   - `weekly select`
+  - `weekly snapshot`
   - `workflow adopt apply`
   - `workflow artifact put`
   - `workflow item claim`
@@ -878,7 +880,7 @@ Each command lists: synopsis, behavior, `data` shape, an example, and errors bey
 | **Forget a pulled item** (CC-669; capture-and-review §5.4) | `query` to find the source → the user's yes → `switch off <app>` or `pull rule <app> --remove` when they want nothing more read → `source forget <src-id|key>` or `--from <switch>` → `source cleanup-propose --input <input>` for each input → its items as one question → `apply` → say what stays (§5.59) |
 | **Query** (CC-10) | `query --candidates` → read the top notes → answer with citations → in the home brain only, `log query - notes_read=<n> seconds=<s>` (0045; what a question writes: §5.11) |
 | **Reflect** (0052, 0076) | `status` → `reflect --candidates` → the skill judges each cluster → the report, 10 findings at a time → per answer: yes (`proposal new` + `apply`, decided in chat), later (`proposal new`, left pending for a session), skip (`proposal new` + `apply` reject) → `index` → `views` → `lint` → commit → at the end, the pull, when the session has no current one (§5.14.4) → `sync render --changed --plan plan.json` + MCP → `sync record` → commit → `log reflect …`. Attended only. §6.2 |
-| **Weekly review** (0075, 0093, 0110) | `status` → Notion read (with the brain's Weekly rows and their Brain Status) → `weekly plan` → quiet: stop, nothing written → attempt marker → from 0.17.0, with `settings.cleanup.auto` on, `cleanup apply` (§5.38: each mechanical item its own commit) → the skill judges clusters and correction targets within the budget → `weekly select` → `proposal new` (all pending, none published) → `weekly record` → from 0.19.0, for each Area not archived, `area read`, then the model's Highlights and Recommendation and `area brief --by weekly` when it says `changed`, within the budget (§5.40, [weekly-review.md](weekly-review.md) §16) → `index` → `views` → `lint` → commit → per [weekly-review.md](weekly-review.md) §9.3, a pull that stops at `sync plan` and applies nothing ([sync.md](cli/sync.md)), `sync render --ids … --plan plan.json` + MCP (the week's Inbox row, Kind Weekly, §5.34, with `--row-state`; an earlier row whose items moved; and from 0.19.0 the Areas whose read changed) → `sync record` → commit → push. Applies nothing but the mechanical items of weekly-review.md §15.2, asks nothing unattended. [weekly-review.md](weekly-review.md) §1 |
+| **Weekly review** (0075, 0093, 0110) | `status` → from 0.24.0 `weekly snapshot`, the Notion read (with the brain's Weekly rows and their Brain Status) → `weekly plan` → quiet: stop, nothing written → attempt marker → from 0.17.0, with `settings.cleanup.auto` on, `cleanup apply` (§5.38: each mechanical item its own commit) → the skill judges clusters and correction targets within the budget → `weekly select` → `proposal new` (all pending, none published) → `weekly record` → from 0.19.0, for each Area not archived, `area read`, then the model's Highlights and Recommendation and `area brief --by weekly` when it says `changed`, within the budget (§5.40, [weekly-review.md](weekly-review.md) §16) → `index` → `views` → `lint` → commit → per [weekly-review.md](weekly-review.md) §9.3, a pull that stops at `sync plan` and applies nothing ([sync.md](cli/sync.md)), `sync render --ids … --plan plan.json` + MCP (the week's Inbox row, Kind Weekly, §5.34, with `--row-state`; an earlier row whose items moved; and from 0.19.0 the Areas whose read changed) → `sync record` → commit → push. Applies nothing but the mechanical items of weekly-review.md §15.2, asks nothing unattended. [weekly-review.md](weekly-review.md) §1 |
 
 A run never leaves lint errors it introduced: if `lint` reports new errors after a write, the skill stops before committing and reports them.
 
