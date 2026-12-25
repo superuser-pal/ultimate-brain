@@ -414,10 +414,6 @@ Cuando esté, di «configura mi cerebro»: solo comprobaré otra vez estas dos c
 
 ### Step 8: the schedule
 
-- "Each weekly review may spend at most" → Cada revisión semanal puede gastar como máximo <n> USD, y se detiene ahí: ¿<n>, u otra cantidad?
-- "Each weekly review: at most" → Cada revisión semanal: <n> USD como máximo. Para cambiarlo, di «cambia mi límite semanal a 4 dólares».
-- "You didn't choose one, so I set it." → No elegiste ninguno, así que lo puse yo.
-- "From the next weekly review on, at most 4 USD each." → Desde la próxima revisión semanal, 4 USD como máximo cada una.
 - "A scheduled run in Codex isn't ready yet" → Codex todavía no puede hacer las ejecuciones programadas: usa Claude Code para el horario.
 - "A scheduled run in Codex reads Notion" → Una ejecución programada en Codex lee Notion con tu token. Sin él, usa Claude Code para el horario, o di tú «ponte al día».
 

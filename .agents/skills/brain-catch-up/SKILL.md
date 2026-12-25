@@ -35,7 +35,7 @@ This skill orders the work; the other skills hold the steps: brain-sync (pull an
 | [references/closed-tasks.md](references/closed-tasks.md) | step 6b, Run step 1e | *(Tasks)* the run is attended |
 | [references/unattended.md](references/unattended.md) | before the first command | the run is unattended |
 | [references/weekly-ticks.md](references/weekly-ticks.md) | step 1.13, step 2, Run step 1d, step 4.1.1c | a Weekly row is Ready, or the user says "undo clean-up …" |
-| [references/schedule.md](references/schedule.md) | — | the user asks for a schedule, or `brain status` offers one (`schedule-offer`) |
+| [references/schedule.md](references/schedule.md), in Spanish with [references/schedule-es.md](references/schedule-es.md) | — | asked for a schedule, or a `schedule-offer` warning |
 | [references/schedule-test.md](references/schedule-test.md) | — | the prompt is "test the schedule unattended" |
 | [references/read-only-pass.md](references/read-only-pass.md), [references/run-steps.md](references/run-steps.md), [references/publish.md](references/publish.md): the section of each step with work | steps 1–2, 3, 4 | a step has work |
 
