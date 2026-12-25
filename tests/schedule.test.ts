@@ -12,7 +12,7 @@ import type { SchedulerProcess } from "../src/lib/command.ts";
 import { labelFor } from "../src/lib/schedule.ts";
 import { credentialManager, keychain, tokenItem, tokenProblem, windowsScripts, type SecureStore, type StoreItem, type StoreProcess } from "../src/lib/secure-store.ts";
 import { setInstalledProductRootForTests } from "../src/lib/skills.ts";
-import { brainLabel } from "../src/lib/weekly-state.ts";
+import { brainLabel, weeklySettings } from "../src/lib/weekly-state.ts";
 import { fixtureCopy, testPackageRoot } from "./helpers.ts";
 
 const NOW = "2026-11-20T09:00:00Z";
@@ -386,6 +386,39 @@ test("--max-budget-usd is kept in settings.weekly.max_usd, which run-due reads",
   assert.equal(JSON.stringify(config.settings.schedule).includes("2.5"), false);
 });
 
+test("the weekly review's budgets are the same in the CLI, the schema, the spec, the skills and the guides (CC-713)", async () => {
+  const read = (path: string) => readFile(join(import.meta.dirname, "..", ...path.split("/")), "utf8");
+  const { properties } = JSON.parse(await read("spec/schemas/brain.schema.json")).properties.settings.properties.weekly;
+  const defaults = weeklySettings({});
+  assert.deepEqual(defaults, Object.fromEntries(Object.entries(properties as Record<string, { default: unknown }>).map(([key, value]) => [key, value.default])));
+  const spec = await read("spec/weekly-review.md");
+  for (const key of ["minutes", "max_judged", "max_usd"] as const) assert.ok(spec.includes(`\n| \`${key}\` | ${defaults[key]} `), key);
+  assert.deepEqual(JSON.parse(/weekly-review\.md §12\): `(\{[^`]+\})`/.exec(await read("spec/cli/status.md"))![1]!), defaults);
+  const sonnet = String(defaults.max_usd);
+  const opus = /On Opus, the skill's schedule offer sets (\d+)/.exec(spec)![1]!;
+  for (const job of ["brain-weekly-review", "brain-catch-up"]) {
+    const offer = await read(`brain/${job}/references/schedule.md`);
+    assert.match(offer, new RegExp(`\\b${sonnet} on Sonnet\\b`), job);
+    assert.ok(offer.includes(`\`brain config set settings.weekly.max_usd ${opus}\``), job);
+    assert.match(offer, /an amount `brain\.json` already holds kept as it is/, job);
+  }
+  for (const guide of ["brain/brain-howto/references/guide.md", "docs/setup.md"]) {
+    const text = await read(guide);
+    assert.match(text, new RegExp(`\\b${sonnet} USD (a run )?on Sonnet and ${opus} on Opus\\b`), guide);
+    for (const amount of [sonnet, opus]) assert.ok(text.includes(`\`brain config set settings.weekly.max_usd ${amount}\``), guide);
+  }
+});
+
+test("an amount the brain already holds stays when the schedule is installed again, and none is written for a brain without one (CC-713)", async (context) => {
+  const w = await world(context, "darwin");
+  await schedule(w, ["install", "weekly-review", "--model", CLAUDE_MODEL]);
+  assert.equal((await configOf(w)).settings.weekly?.max_usd, undefined);
+  await schedule(w, ["install", "weekly-review", "--max-budget-usd", "3"]);
+  await schedule(w, ["install", "weekly-review", "--at", "09:00", "--days", "tue"]);
+  assert.equal((await configOf(w)).settings.weekly.max_usd, 3);
+  assert.match((await schedule(w, ["show"])).json.data.jobs[1].ceiling, /Claude Code: 3 USD a run/);
+});
+
 test("a changed agent needs --model, and the entry is written again with the new agent", async (context) => {
   const w = await world(context, "linux", { git: true });
   await schedule(w, ["install", "catch-up", "--model", CLAUDE_MODEL]);
@@ -502,7 +535,7 @@ test("schedule show prints each job's plain words with this brain's values, and 
   assert.match(catchUp.ceiling, /at most 10 inputs a run/);
   assert.ok(catchUp.write_list.includes("_proposals/"));
   assert.ok(catchUp.write_list.includes("brain.json repos[].commit"));
-  assert.match(shown.json.data.jobs[1].ceiling, /Claude Code: 3 USD a run/);
+  assert.match(shown.json.data.jobs[1].ceiling, /Claude Code: 6 USD a run/);
   assert.deepEqual(shown.json.data.rules.slice(-2), ["Language: English", "Never publish client names."]);
   assert.equal(shown.json.data.paused, null);
 });

@@ -10,7 +10,7 @@ The prompt a schedule runs ([schedule.md](schedule.md)), or the user by hand. No
 
 **The run's rules.** It applies each line of "My rules" in the brain's AGENTS.md as written: a rule the user stated is their decision. It writes only what `brain schedule show` lists for the job; a write outside that list is left for a session. A command that refuses with `NOT_IN_A_JOB` is the user's: never work around it, go on, and name it in the report. When a commit is stopped because the secret scan couldn't run or found something, never pass it yourself: leave the files uncommitted and name it as a failure.
 
-**Note the time** right after the first command (`node -p "Math.floor(Date.now() / 1000)"`): the log line needs the seconds the run took.
+**Note the time** right after the first command (`date +%s`): the log line needs the seconds the run took.
 
 **Off the working branch: stop at once** (decision 0086 §2, spec/cli.md §6.1). The run's first command is `brain status`. When its `branch` has `on_working` `false` (another branch checked out, or a detached `HEAD`) or `working` `null`, the run stops there: no read, no Notion call, no commit, no push and no log line, nothing written in the brain or in Notion. Its last line of output, which the scheduler's log keeps, is exactly:
 

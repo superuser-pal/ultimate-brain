@@ -4,7 +4,18 @@ What step 2 and step 4 of a session read, written as one JSON file that `brain a
 
 ## Notion, live
 
-Read through the Notion MCP, querying each database through its data source (retrieve the database, then use its `data_sources[0].id`). Read **every row**: follow `next_cursor` until it is null. Database ids: `brain config get notion.databases` (Projects, Areas) and `brain config get notion.tasks` (the Tasks database and its property mapping; the CLI reads the done, dropped and waiting status names itself).
+Read through the Notion MCP. Database ids: `brain config get notion.databases` (Projects, Areas) and `brain config get notion.tasks` (the Tasks database and its property mapping; the CLI reads the done, dropped and waiting status names itself). Retrieve each database, then its data source (`data_sources[0].id`): its schema gives the status options and each property's id.
+
+**Ask for little from the first query.** Every query has `page_size` 15 and `filter_properties`, the ids of these properties and no others:
+
+| Database | Properties |
+|---|---|
+| Tasks | the mapped `title`, `status`, `due`, `project`, `area` and `factory`, each that isn't empty |
+| Projects | Name, Brain ID, Status, Archived |
+| Areas | Name, Brain ID, Archived |
+| Meetings (`meetings_to_review`) | Name, Date, Area, with its two conditions as the query's filter |
+
+Read **every row**: follow `next_cursor` until it is null. **A reply that isn't shown whole** (too large, saved to a file, cut short) isn't a failed read, and you never read it from the file: send the same query again from the same `start_cursor` with a smaller `page_size` (5, then 1), until it is shown.
 
 ```json
 {
@@ -53,10 +64,10 @@ For each `repos` entry in `brain status`, run `brain repo tasks <name>` as the b
 
 ## Notion unreachable
 
-When a read fails (the MCP is missing or not logged in, or any query above fails after one retry), discard every row already read, so the findings never mix live and dated values, and write:
+When a read fails (the MCP is missing or not logged in, any query above fails after one retry, or one row alone is too large to be shown), discard every row already read, so the findings never mix live and dated values, and write:
 
 ```json
 { "as_of": "2026-11-06T10:00:00Z", "notion": "unreachable", "repos": [] }
 ```
 
-with the repos of step 4 as usual. The whole session is then **brain only**: the report's second line says so, statuses come from the brain's dated `notion_fields`, the signals that need Notion aren't computed, and no change to a Notion-owned field is offered. Brain-owned changes and "propose" are still offered; their publish waits for the next run that reaches Notion (answers.md, "Brain only").
+with the repos of step 4 as usual. The file says `unreachable` for every failed read; your words say what happened: "unreachable" only when Notion gave no answer, else that it refused the sign-in, or which database couldn't be read although Notion answered. The whole session is then **brain only**: the report's second line says so, statuses come from the brain's dated `notion_fields`, the signals that need Notion aren't computed, and no change to a Notion-owned field is offered. Brain-owned changes and "propose" are still offered; their publish waits for the next run that reaches Notion (answers.md, "Brain only").

@@ -36,6 +36,7 @@ Module: core.
 | Documents | `documents` | Relation → Documents | Brain | the brain | Documents |
 | Inbox | `inbox` | Relation → Inbox | You | you, the brain |  |
 | Tasks | `tasks` | Relation → Tasks | You | you | Tasks |
+| Factories | `factories` | Relation → Factories | Brain | Notion | Factories |
 | Due | `due` | Formula | You | Notion | Tasks |
 | Meetings to review | `meetings_to_review` | Formula | You | Notion |  |
 | At a glance | `at_a_glance` | Formula | You | Notion |  |
@@ -109,6 +110,7 @@ Module: core.
 | Documents | `documents` | Relation → Documents | Brain | the brain | Documents |
 | Inbox | `inbox` | Relation → Inbox | You | you, the brain |  |
 | Tasks | `tasks` | Relation → Tasks | You | you | Tasks |
+| Factories | `factories` | Relation → Factories | Brain | Notion | Factories |
 | Key Facts | `key_facts` | Text | Brain | the brain |  |
 | Archived | `archived` | Checkbox | You | you |  |
 | Archive | `archive` | Button | You | you |  |
@@ -155,6 +157,7 @@ Module: Orgs.
 | Relationship | `relationship` | Select: Client, Prospect, Partner, Supplier, Employer, Other | You | you |  |
 | People | `people` | Relation → People | Brain | the brain |  |
 | Projects | `projects` | Relation → Projects | Brain | the brain |  |
+| Domains | `domains` | Relation → Domains | Brain | Notion | Domains |
 | Website | `website` | URL | You | you |  |
 | Archived | `archived` | Checkbox | You | you |  |
 | Archive | `archive` | Button | You | you |  |

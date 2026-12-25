@@ -94,3 +94,5 @@ N, S and B are compared in the normalized Notion form of §5.14.1 (B is the brai
 | ultimate-assistant: a new project, and a change to a brain-owned field | `--ids` | as above |
 | brain-setup's seeding | `--ids` | `--first`, then `--pending` (§5.14.4). A seeding publish that stopped after a page was created pulls instead, so that page is linked and not created twice |
 | brain-notion-change, draft pages to the trash | `--unpublish-drafts` | with the `--plan` of the attended sync it already runs first |
+
+**A space that isn't in English** (0.24.0, CC-694): the commands above translate its names at the two edges, by [notion-manifest.md](../notion-manifest.md) §7; the order and the rules are the same. The person's lines of these commands follow `settings.language` ([language.md](../language.md)), whatever the space's language.

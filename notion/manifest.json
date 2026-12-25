@@ -2,13 +2,15 @@
   "format": 1,
   "template_version": "0034",
   "languages": [
-    "en"
+    "en",
+    "es"
   ],
   "databases": [
     {
       "key": "domains",
       "labels": {
-        "en": "Domains"
+        "en": "Domains",
+        "es": "Dominios"
       },
       "module": "domains",
       "mirrors": "domain",
@@ -24,7 +26,8 @@
         {
           "key": "name",
           "labels": {
-            "en": "Name"
+            "en": "Name",
+            "es": "Nombre"
           },
           "type": "title",
           "owner": "brain",
@@ -37,7 +40,8 @@
         {
           "key": "summary",
           "labels": {
-            "en": "Summary"
+            "en": "Summary",
+            "es": "Resumen"
           },
           "type": "rich_text",
           "owner": "brain",
@@ -49,7 +53,8 @@
         {
           "key": "brain_id",
           "labels": {
-            "en": "Brain ID"
+            "en": "Brain ID",
+            "es": "ID del cerebro"
           },
           "type": "rich_text",
           "owner": "system",
@@ -60,7 +65,8 @@
         {
           "key": "last_synced",
           "labels": {
-            "en": "Last Synced"
+            "en": "Last Synced",
+            "es": "Última sincronización"
           },
           "type": "date",
           "owner": "system",
@@ -71,7 +77,8 @@
         {
           "key": "areas",
           "labels": {
-            "en": "Areas"
+            "en": "Areas",
+            "es": "Áreas"
           },
           "type": "relation",
           "owner": "brain",
@@ -83,7 +90,8 @@
         {
           "key": "org",
           "labels": {
-            "en": "Org"
+            "en": "Org",
+            "es": "Organización"
           },
           "type": "relation",
           "owner": "brain",
@@ -97,7 +105,8 @@
         {
           "key": "archived",
           "labels": {
-            "en": "Archived"
+            "en": "Archived",
+            "es": "Archivado"
           },
           "type": "checkbox",
           "owner": "you",
@@ -109,7 +118,8 @@
         {
           "key": "archive",
           "labels": {
-            "en": "Archive"
+            "en": "Archive",
+            "es": "Archivar"
           },
           "type": "button",
           "owner": "you",
@@ -122,7 +132,8 @@
     {
       "key": "areas",
       "labels": {
-        "en": "Areas"
+        "en": "Areas",
+        "es": "Áreas"
       },
       "module": "core",
       "mirrors": "area",
@@ -138,7 +149,8 @@
         {
           "key": "name",
           "labels": {
-            "en": "Name"
+            "en": "Name",
+            "es": "Nombre"
           },
           "type": "title",
           "owner": "brain",
@@ -151,7 +163,8 @@
         {
           "key": "summary",
           "labels": {
-            "en": "Summary"
+            "en": "Summary",
+            "es": "Resumen"
           },
           "type": "rich_text",
           "owner": "brain",
@@ -163,7 +176,8 @@
         {
           "key": "brain_id",
           "labels": {
-            "en": "Brain ID"
+            "en": "Brain ID",
+            "es": "ID del cerebro"
           },
           "type": "rich_text",
           "owner": "system",
@@ -174,7 +188,8 @@
         {
           "key": "last_synced",
           "labels": {
-            "en": "Last Synced"
+            "en": "Last Synced",
+            "es": "Última sincronización"
           },
           "type": "date",
           "owner": "system",
@@ -185,7 +200,8 @@
         {
           "key": "domain",
           "labels": {
-            "en": "Domain"
+            "en": "Domain",
+            "es": "Dominio"
           },
           "type": "relation",
           "target": "domains",
@@ -199,7 +215,8 @@
         {
           "key": "goals",
           "labels": {
-            "en": "Goals"
+            "en": "Goals",
+            "es": "Objetivos"
           },
           "type": "relation",
           "target": "goals",
@@ -212,7 +229,8 @@
         {
           "key": "projects",
           "labels": {
-            "en": "Projects"
+            "en": "Projects",
+            "es": "Proyectos"
           },
           "type": "relation",
           "target": "projects",
@@ -224,7 +242,8 @@
         {
           "key": "meetings",
           "labels": {
-            "en": "Meetings"
+            "en": "Meetings",
+            "es": "Reuniones"
           },
           "type": "relation",
           "target": "meetings",
@@ -236,7 +255,8 @@
         {
           "key": "documents",
           "labels": {
-            "en": "Documents"
+            "en": "Documents",
+            "es": "Documentos"
           },
           "type": "relation",
           "target": "documents",
@@ -249,7 +269,8 @@
         {
           "key": "inbox",
           "labels": {
-            "en": "Inbox"
+            "en": "Inbox",
+            "es": "Bandeja de entrada"
           },
           "type": "relation",
           "target": "inbox",
@@ -262,7 +283,8 @@
         {
           "key": "tasks",
           "labels": {
-            "en": "Tasks"
+            "en": "Tasks",
+            "es": "Tareas"
           },
           "type": "relation",
           "target": "tasks",
@@ -273,9 +295,24 @@
           ]
         },
         {
+          "key": "factories",
+          "labels": {
+            "en": "Factories",
+            "es": "Fábricas"
+          },
+          "type": "relation",
+          "target": "factories",
+          "owner": "brain",
+          "module": "factories",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
           "key": "due",
           "labels": {
-            "en": "Due"
+            "en": "Due",
+            "es": "Tareas para hoy"
           },
           "type": "formula",
           "owner": "you",
@@ -287,7 +324,8 @@
         {
           "key": "meetings_to_review",
           "labels": {
-            "en": "Meetings to review"
+            "en": "Meetings to review",
+            "es": "Reuniones por revisar"
           },
           "type": "formula",
           "owner": "you",
@@ -298,7 +336,8 @@
         {
           "key": "at_a_glance",
           "labels": {
-            "en": "At a glance"
+            "en": "At a glance",
+            "es": "De un vistazo"
           },
           "type": "formula",
           "owner": "you",
@@ -309,7 +348,8 @@
         {
           "key": "archived",
           "labels": {
-            "en": "Archived"
+            "en": "Archived",
+            "es": "Archivado"
           },
           "type": "checkbox",
           "owner": "you",
@@ -321,7 +361,8 @@
         {
           "key": "archive",
           "labels": {
-            "en": "Archive"
+            "en": "Archive",
+            "es": "Archivar"
           },
           "type": "button",
           "owner": "you",
@@ -332,7 +373,8 @@
         {
           "key": "people_via_projects",
           "labels": {
-            "en": "People via projects"
+            "en": "People via projects",
+            "es": "Personas por proyectos"
           },
           "type": "rollup",
           "owner": "you",
@@ -343,7 +385,8 @@
         {
           "key": "clients_via_projects",
           "labels": {
-            "en": "Clients via projects"
+            "en": "Clients via projects",
+            "es": "Clientes por proyectos"
           },
           "type": "rollup",
           "owner": "you",
@@ -355,20 +398,23 @@
         {
           "key": "workflow",
           "labels": {
-            "en": "Workflow"
+            "en": "Workflow",
+            "es": "Flujo de trabajo"
           },
           "type": "select",
           "options": [
             {
               "key": "standard",
               "labels": {
-                "en": "Standard"
+                "en": "Standard",
+                "es": "Estándar"
               }
             },
             {
               "key": "connected",
               "labels": {
-                "en": "Connected"
+                "en": "Connected",
+                "es": "Conectado"
               }
             }
           ],
@@ -381,20 +427,23 @@
         {
           "key": "work_type",
           "labels": {
-            "en": "Work type"
+            "en": "Work type",
+            "es": "Tipo de trabajo"
           },
           "type": "select",
           "options": [
             {
               "key": "software",
               "labels": {
-                "en": "Software"
+                "en": "Software",
+                "es": "Software"
               }
             },
             {
               "key": "general",
               "labels": {
-                "en": "General"
+                "en": "General",
+                "es": "General"
               }
             }
           ],
@@ -407,32 +456,37 @@
         {
           "key": "logging_level",
           "labels": {
-            "en": "Logging level"
+            "en": "Logging level",
+            "es": "Nivel de registro"
           },
           "type": "select",
           "options": [
             {
               "key": "tasks_only",
               "labels": {
-                "en": "Tasks only"
+                "en": "Tasks only",
+                "es": "Solo tareas"
               }
             },
             {
               "key": "tasks_final_outputs",
               "labels": {
-                "en": "Tasks + final outputs"
+                "en": "Tasks + final outputs",
+                "es": "Tareas + resultados finales"
               }
             },
             {
               "key": "full_durable_record",
               "labels": {
-                "en": "Full durable record"
+                "en": "Full durable record",
+                "es": "Registro completo"
               }
             },
             {
               "key": "custom",
               "labels": {
-                "en": "Custom"
+                "en": "Custom",
+                "es": "Personalizado"
               }
             }
           ],
@@ -445,38 +499,44 @@
         {
           "key": "log_artifacts",
           "labels": {
-            "en": "Log artifacts"
+            "en": "Log artifacts",
+            "es": "Qué registrar"
           },
           "type": "multi_select",
           "options": [
             {
               "key": "briefs",
               "labels": {
-                "en": "Briefs"
+                "en": "Briefs",
+                "es": "Briefs"
               }
             },
             {
               "key": "plans",
               "labels": {
-                "en": "Plans"
+                "en": "Plans",
+                "es": "Planes"
               }
             },
             {
               "key": "specifications",
               "labels": {
-                "en": "Specifications"
+                "en": "Specifications",
+                "es": "Especificaciones"
               }
             },
             {
               "key": "decisions",
               "labels": {
-                "en": "Decisions"
+                "en": "Decisions",
+                "es": "Decisiones"
               }
             },
             {
               "key": "final_deliverables",
               "labels": {
-                "en": "Final deliverables"
+                "en": "Final deliverables",
+                "es": "Resultados finales"
               }
             }
           ],
@@ -491,7 +551,8 @@
     {
       "key": "goals",
       "labels": {
-        "en": "Goals"
+        "en": "Goals",
+        "es": "Objetivos"
       },
       "module": "planning",
       "mirrors": "goal",
@@ -511,7 +572,8 @@
         {
           "key": "name",
           "labels": {
-            "en": "Name"
+            "en": "Name",
+            "es": "Nombre"
           },
           "type": "title",
           "owner": "brain",
@@ -524,7 +586,8 @@
         {
           "key": "summary",
           "labels": {
-            "en": "Summary"
+            "en": "Summary",
+            "es": "Resumen"
           },
           "type": "rich_text",
           "owner": "brain",
@@ -536,7 +599,8 @@
         {
           "key": "brain_id",
           "labels": {
-            "en": "Brain ID"
+            "en": "Brain ID",
+            "es": "ID del cerebro"
           },
           "type": "rich_text",
           "owner": "system",
@@ -547,7 +611,8 @@
         {
           "key": "last_synced",
           "labels": {
-            "en": "Last Synced"
+            "en": "Last Synced",
+            "es": "Última sincronización"
           },
           "type": "date",
           "owner": "system",
@@ -558,7 +623,8 @@
         {
           "key": "why",
           "labels": {
-            "en": "Why"
+            "en": "Why",
+            "es": "Por qué"
           },
           "type": "rich_text",
           "owner": "brain",
@@ -570,7 +636,8 @@
         {
           "key": "deadline",
           "labels": {
-            "en": "Deadline"
+            "en": "Deadline",
+            "es": "Fecha límite"
           },
           "type": "date",
           "owner": "brain",
@@ -582,32 +649,37 @@
         {
           "key": "status",
           "labels": {
-            "en": "Status"
+            "en": "Status",
+            "es": "Estado"
           },
           "type": "select",
           "options": [
             {
               "key": "not_started",
               "labels": {
-                "en": "Not Started"
+                "en": "Not Started",
+                "es": "Sin empezar"
               }
             },
             {
               "key": "active",
               "labels": {
-                "en": "Active"
+                "en": "Active",
+                "es": "Activo"
               }
             },
             {
               "key": "achieved",
               "labels": {
-                "en": "Achieved"
+                "en": "Achieved",
+                "es": "Logrado"
               }
             },
             {
               "key": "dropped",
               "labels": {
-                "en": "Dropped"
+                "en": "Dropped",
+                "es": "Descartado"
               }
             }
           ],
@@ -621,7 +693,8 @@
         {
           "key": "area",
           "labels": {
-            "en": "Area"
+            "en": "Area",
+            "es": "Área"
           },
           "type": "relation",
           "target": "areas",
@@ -635,7 +708,8 @@
         {
           "key": "key_results",
           "labels": {
-            "en": "Key Results"
+            "en": "Key Results",
+            "es": "Resultados clave"
           },
           "type": "relation",
           "target": "key_results",
@@ -647,7 +721,8 @@
         {
           "key": "projects",
           "labels": {
-            "en": "Projects"
+            "en": "Projects",
+            "es": "Proyectos"
           },
           "type": "relation",
           "target": "projects",
@@ -659,7 +734,8 @@
         {
           "key": "progress",
           "labels": {
-            "en": "Progress"
+            "en": "Progress",
+            "es": "Progreso"
           },
           "type": "rollup",
           "owner": "you",
@@ -671,7 +747,8 @@
         {
           "key": "countdown",
           "labels": {
-            "en": "Countdown"
+            "en": "Countdown",
+            "es": "Tiempo restante"
           },
           "type": "formula",
           "owner": "you",
@@ -682,7 +759,8 @@
         {
           "key": "alert",
           "labels": {
-            "en": "Alert"
+            "en": "Alert",
+            "es": "Alerta"
           },
           "type": "formula",
           "owner": "you",
@@ -693,7 +771,8 @@
         {
           "key": "domain",
           "labels": {
-            "en": "Domain"
+            "en": "Domain",
+            "es": "Dominio"
           },
           "type": "rollup",
           "owner": "notion",
@@ -705,7 +784,8 @@
         {
           "key": "archived",
           "labels": {
-            "en": "Archived"
+            "en": "Archived",
+            "es": "Archivado"
           },
           "type": "checkbox",
           "owner": "you",
@@ -717,7 +797,8 @@
         {
           "key": "archive",
           "labels": {
-            "en": "Archive"
+            "en": "Archive",
+            "es": "Archivar"
           },
           "type": "button",
           "owner": "you",
@@ -730,7 +811,8 @@
     {
       "key": "key_results",
       "labels": {
-        "en": "Key Results"
+        "en": "Key Results",
+        "es": "Resultados clave"
       },
       "module": "planning",
       "snapshot": true,
@@ -749,7 +831,8 @@
         {
           "key": "name",
           "labels": {
-            "en": "Name"
+            "en": "Name",
+            "es": "Nombre"
           },
           "type": "title",
           "owner": "you",
@@ -760,7 +843,8 @@
         {
           "key": "goal",
           "labels": {
-            "en": "Goal"
+            "en": "Goal",
+            "es": "Objetivo"
           },
           "type": "relation",
           "target": "goals",
@@ -772,20 +856,23 @@
         {
           "key": "kind",
           "labels": {
-            "en": "Kind"
+            "en": "Kind",
+            "es": "Tipo"
           },
           "type": "select",
           "options": [
             {
               "key": "number",
               "labels": {
-                "en": "Number"
+                "en": "Number",
+                "es": "Número"
               }
             },
             {
               "key": "milestone",
               "labels": {
-                "en": "Milestone"
+                "en": "Milestone",
+                "es": "Hito"
               }
             }
           ],
@@ -797,7 +884,8 @@
         {
           "key": "start",
           "labels": {
-            "en": "Start"
+            "en": "Start",
+            "es": "Valor inicial"
           },
           "type": "number",
           "owner": "you",
@@ -808,7 +896,8 @@
         {
           "key": "current",
           "labels": {
-            "en": "Current"
+            "en": "Current",
+            "es": "Valor actual"
           },
           "type": "number",
           "owner": "you",
@@ -820,7 +909,8 @@
         {
           "key": "target",
           "labels": {
-            "en": "Target"
+            "en": "Target",
+            "es": "Meta"
           },
           "type": "number",
           "owner": "you",
@@ -831,7 +921,8 @@
         {
           "key": "unit",
           "labels": {
-            "en": "Unit"
+            "en": "Unit",
+            "es": "Unidad"
           },
           "type": "rich_text",
           "owner": "you",
@@ -842,7 +933,8 @@
         {
           "key": "done",
           "labels": {
-            "en": "Done"
+            "en": "Done",
+            "es": "Completado"
           },
           "type": "checkbox",
           "owner": "you",
@@ -854,7 +946,8 @@
         {
           "key": "progress",
           "labels": {
-            "en": "Progress"
+            "en": "Progress",
+            "es": "Progreso"
           },
           "type": "formula",
           "owner": "you",
@@ -865,7 +958,8 @@
         {
           "key": "due",
           "labels": {
-            "en": "Due"
+            "en": "Due",
+            "es": "Fecha límite"
           },
           "type": "date",
           "owner": "you",
@@ -879,7 +973,8 @@
     {
       "key": "projects",
       "labels": {
-        "en": "Projects"
+        "en": "Projects",
+        "es": "Proyectos"
       },
       "module": "core",
       "mirrors": "project",
@@ -902,7 +997,8 @@
         {
           "key": "name",
           "labels": {
-            "en": "Name"
+            "en": "Name",
+            "es": "Nombre"
           },
           "type": "title",
           "owner": "brain",
@@ -915,7 +1011,8 @@
         {
           "key": "summary",
           "labels": {
-            "en": "Summary"
+            "en": "Summary",
+            "es": "Resumen"
           },
           "type": "rich_text",
           "owner": "brain",
@@ -927,7 +1024,8 @@
         {
           "key": "brain_id",
           "labels": {
-            "en": "Brain ID"
+            "en": "Brain ID",
+            "es": "ID del cerebro"
           },
           "type": "rich_text",
           "owner": "system",
@@ -938,7 +1036,8 @@
         {
           "key": "last_synced",
           "labels": {
-            "en": "Last Synced"
+            "en": "Last Synced",
+            "es": "Última sincronización"
           },
           "type": "date",
           "owner": "system",
@@ -949,38 +1048,44 @@
         {
           "key": "status",
           "labels": {
-            "en": "Status"
+            "en": "Status",
+            "es": "Estado"
           },
           "type": "select",
           "options": [
             {
               "key": "planned",
               "labels": {
-                "en": "Planned"
+                "en": "Planned",
+                "es": "Planificado"
               }
             },
             {
               "key": "active",
               "labels": {
-                "en": "Active"
+                "en": "Active",
+                "es": "Activo"
               }
             },
             {
               "key": "on_hold",
               "labels": {
-                "en": "On Hold"
+                "en": "On Hold",
+                "es": "En pausa"
               }
             },
             {
               "key": "done",
               "labels": {
-                "en": "Done"
+                "en": "Done",
+                "es": "Completado"
               }
             },
             {
               "key": "cancelled",
               "labels": {
-                "en": "Cancelled"
+                "en": "Cancelled",
+                "es": "Cancelado"
               }
             }
           ],
@@ -994,26 +1099,30 @@
         {
           "key": "priority",
           "labels": {
-            "en": "Priority"
+            "en": "Priority",
+            "es": "Prioridad"
           },
           "type": "select",
           "options": [
             {
               "key": "high",
               "labels": {
-                "en": "High"
+                "en": "High",
+                "es": "Alta"
               }
             },
             {
               "key": "medium",
               "labels": {
-                "en": "Medium"
+                "en": "Medium",
+                "es": "Media"
               }
             },
             {
               "key": "low",
               "labels": {
-                "en": "Low"
+                "en": "Low",
+                "es": "Baja"
               }
             }
           ],
@@ -1027,7 +1136,8 @@
         {
           "key": "dates",
           "labels": {
-            "en": "Dates"
+            "en": "Dates",
+            "es": "Fechas"
           },
           "type": "date",
           "owner": "you",
@@ -1040,7 +1150,8 @@
         {
           "key": "area",
           "labels": {
-            "en": "Area"
+            "en": "Area",
+            "es": "Área"
           },
           "type": "relation",
           "target": "areas",
@@ -1054,7 +1165,8 @@
         {
           "key": "goal",
           "labels": {
-            "en": "Goal"
+            "en": "Goal",
+            "es": "Objetivo"
           },
           "type": "relation",
           "target": "goals",
@@ -1069,7 +1181,8 @@
         {
           "key": "client",
           "labels": {
-            "en": "Client"
+            "en": "Client",
+            "es": "Cliente"
           },
           "type": "relation",
           "target": "orgs",
@@ -1083,7 +1196,8 @@
         {
           "key": "people",
           "labels": {
-            "en": "People"
+            "en": "People",
+            "es": "Personas"
           },
           "type": "relation",
           "target": "people",
@@ -1096,7 +1210,8 @@
         {
           "key": "meetings",
           "labels": {
-            "en": "Meetings"
+            "en": "Meetings",
+            "es": "Reuniones"
           },
           "type": "relation",
           "target": "meetings",
@@ -1108,7 +1223,8 @@
         {
           "key": "documents",
           "labels": {
-            "en": "Documents"
+            "en": "Documents",
+            "es": "Documentos"
           },
           "type": "relation",
           "target": "documents",
@@ -1121,7 +1237,8 @@
         {
           "key": "inbox",
           "labels": {
-            "en": "Inbox"
+            "en": "Inbox",
+            "es": "Bandeja de entrada"
           },
           "type": "relation",
           "target": "inbox",
@@ -1134,7 +1251,8 @@
         {
           "key": "tasks",
           "labels": {
-            "en": "Tasks"
+            "en": "Tasks",
+            "es": "Tareas"
           },
           "type": "relation",
           "target": "tasks",
@@ -1145,9 +1263,24 @@
           ]
         },
         {
+          "key": "factories",
+          "labels": {
+            "en": "Factories",
+            "es": "Fábricas"
+          },
+          "type": "relation",
+          "target": "factories",
+          "owner": "brain",
+          "module": "factories",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
           "key": "key_facts",
           "labels": {
-            "en": "Key Facts"
+            "en": "Key Facts",
+            "es": "Datos clave"
           },
           "type": "rich_text",
           "owner": "brain",
@@ -1159,7 +1292,8 @@
         {
           "key": "archived",
           "labels": {
-            "en": "Archived"
+            "en": "Archived",
+            "es": "Archivado"
           },
           "type": "checkbox",
           "owner": "you",
@@ -1171,7 +1305,8 @@
         {
           "key": "archive",
           "labels": {
-            "en": "Archive"
+            "en": "Archive",
+            "es": "Archivar"
           },
           "type": "button",
           "owner": "you",
@@ -1182,7 +1317,8 @@
         {
           "key": "countdown",
           "labels": {
-            "en": "Countdown"
+            "en": "Countdown",
+            "es": "Tiempo restante"
           },
           "type": "formula",
           "owner": "you",
@@ -1193,7 +1329,8 @@
         {
           "key": "alert",
           "labels": {
-            "en": "Alert"
+            "en": "Alert",
+            "es": "Alerta"
           },
           "type": "formula",
           "owner": "you",
@@ -1204,7 +1341,8 @@
         {
           "key": "task_progress",
           "labels": {
-            "en": "Task Progress"
+            "en": "Task Progress",
+            "es": "Progreso de tareas"
           },
           "type": "formula",
           "owner": "you",
@@ -1216,20 +1354,23 @@
         {
           "key": "workflow",
           "labels": {
-            "en": "Workflow"
+            "en": "Workflow",
+            "es": "Flujo de trabajo"
           },
           "type": "select",
           "options": [
             {
               "key": "standard",
               "labels": {
-                "en": "Standard"
+                "en": "Standard",
+                "es": "Estándar"
               }
             },
             {
               "key": "connected",
               "labels": {
-                "en": "Connected"
+                "en": "Connected",
+                "es": "Conectado"
               }
             }
           ],
@@ -1242,20 +1383,23 @@
         {
           "key": "work_type",
           "labels": {
-            "en": "Work type"
+            "en": "Work type",
+            "es": "Tipo de trabajo"
           },
           "type": "select",
           "options": [
             {
               "key": "software",
               "labels": {
-                "en": "Software"
+                "en": "Software",
+                "es": "Software"
               }
             },
             {
               "key": "general",
               "labels": {
-                "en": "General"
+                "en": "General",
+                "es": "General"
               }
             }
           ],
@@ -1268,32 +1412,37 @@
         {
           "key": "logging_level",
           "labels": {
-            "en": "Logging level"
+            "en": "Logging level",
+            "es": "Nivel de registro"
           },
           "type": "select",
           "options": [
             {
               "key": "tasks_only",
               "labels": {
-                "en": "Tasks only"
+                "en": "Tasks only",
+                "es": "Solo tareas"
               }
             },
             {
               "key": "tasks_final_outputs",
               "labels": {
-                "en": "Tasks + final outputs"
+                "en": "Tasks + final outputs",
+                "es": "Tareas + resultados finales"
               }
             },
             {
               "key": "full_durable_record",
               "labels": {
-                "en": "Full durable record"
+                "en": "Full durable record",
+                "es": "Registro completo"
               }
             },
             {
               "key": "custom",
               "labels": {
-                "en": "Custom"
+                "en": "Custom",
+                "es": "Personalizado"
               }
             }
           ],
@@ -1306,38 +1455,44 @@
         {
           "key": "log_artifacts",
           "labels": {
-            "en": "Log artifacts"
+            "en": "Log artifacts",
+            "es": "Qué registrar"
           },
           "type": "multi_select",
           "options": [
             {
               "key": "briefs",
               "labels": {
-                "en": "Briefs"
+                "en": "Briefs",
+                "es": "Briefs"
               }
             },
             {
               "key": "plans",
               "labels": {
-                "en": "Plans"
+                "en": "Plans",
+                "es": "Planes"
               }
             },
             {
               "key": "specifications",
               "labels": {
-                "en": "Specifications"
+                "en": "Specifications",
+                "es": "Especificaciones"
               }
             },
             {
               "key": "decisions",
               "labels": {
-                "en": "Decisions"
+                "en": "Decisions",
+                "es": "Decisiones"
               }
             },
             {
               "key": "final_deliverables",
               "labels": {
-                "en": "Final deliverables"
+                "en": "Final deliverables",
+                "es": "Resultados finales"
               }
             }
           ],
@@ -1350,7 +1505,8 @@
         {
           "key": "last_edited_time",
           "labels": {
-            "en": "Last edited time"
+            "en": "Last edited time",
+            "es": "Última edición"
           },
           "type": "last_edited_time",
           "owner": "system",
@@ -1361,7 +1517,8 @@
         {
           "key": "domain",
           "labels": {
-            "en": "Domain"
+            "en": "Domain",
+            "es": "Dominio"
           },
           "type": "rollup",
           "owner": "notion",
@@ -1375,7 +1532,8 @@
     {
       "key": "people",
       "labels": {
-        "en": "People"
+        "en": "People",
+        "es": "Personas"
       },
       "module": "core",
       "mirrors": "person",
@@ -1393,7 +1551,8 @@
         {
           "key": "name",
           "labels": {
-            "en": "Name"
+            "en": "Name",
+            "es": "Nombre"
           },
           "type": "title",
           "owner": "brain",
@@ -1406,7 +1565,8 @@
         {
           "key": "summary",
           "labels": {
-            "en": "Summary"
+            "en": "Summary",
+            "es": "Resumen"
           },
           "type": "rich_text",
           "owner": "brain",
@@ -1418,32 +1578,37 @@
         {
           "key": "lifecycle",
           "labels": {
-            "en": "Lifecycle"
+            "en": "Lifecycle",
+            "es": "Ciclo de vida"
           },
           "type": "select",
           "options": [
             {
               "key": "draft",
               "labels": {
-                "en": "Draft"
+                "en": "Draft",
+                "es": "Borrador"
               }
             },
             {
               "key": "reviewed",
               "labels": {
-                "en": "Reviewed"
+                "en": "Reviewed",
+                "es": "Revisado"
               }
             },
             {
               "key": "disputed",
               "labels": {
-                "en": "Disputed"
+                "en": "Disputed",
+                "es": "En duda"
               }
             },
             {
               "key": "archived",
               "labels": {
-                "en": "Archived"
+                "en": "Archived",
+                "es": "Archivado"
               }
             }
           ],
@@ -1456,7 +1621,8 @@
         {
           "key": "brain_id",
           "labels": {
-            "en": "Brain ID"
+            "en": "Brain ID",
+            "es": "ID del cerebro"
           },
           "type": "rich_text",
           "owner": "system",
@@ -1467,7 +1633,8 @@
         {
           "key": "last_synced",
           "labels": {
-            "en": "Last Synced"
+            "en": "Last Synced",
+            "es": "Última sincronización"
           },
           "type": "date",
           "owner": "system",
@@ -1478,7 +1645,8 @@
         {
           "key": "role",
           "labels": {
-            "en": "Role"
+            "en": "Role",
+            "es": "Rol"
           },
           "type": "rich_text",
           "owner": "brain",
@@ -1490,7 +1658,8 @@
         {
           "key": "org",
           "labels": {
-            "en": "Org"
+            "en": "Org",
+            "es": "Organización"
           },
           "type": "relation",
           "target": "orgs",
@@ -1504,7 +1673,8 @@
         {
           "key": "email",
           "labels": {
-            "en": "Email"
+            "en": "Email",
+            "es": "Correo"
           },
           "type": "email",
           "owner": "you",
@@ -1516,7 +1686,8 @@
         {
           "key": "projects",
           "labels": {
-            "en": "Projects"
+            "en": "Projects",
+            "es": "Proyectos"
           },
           "type": "relation",
           "target": "projects",
@@ -1528,7 +1699,8 @@
         {
           "key": "meetings",
           "labels": {
-            "en": "Meetings"
+            "en": "Meetings",
+            "es": "Reuniones"
           },
           "type": "relation",
           "target": "meetings",
@@ -1540,7 +1712,8 @@
         {
           "key": "sources",
           "labels": {
-            "en": "Sources"
+            "en": "Sources",
+            "es": "Fuentes"
           },
           "type": "relation",
           "target": "inbox",
@@ -1552,7 +1725,8 @@
         {
           "key": "tasks",
           "labels": {
-            "en": "Tasks"
+            "en": "Tasks",
+            "es": "Tareas"
           },
           "type": "relation",
           "target": "tasks",
@@ -1565,7 +1739,8 @@
         {
           "key": "alert",
           "labels": {
-            "en": "Alert"
+            "en": "Alert",
+            "es": "Alerta"
           },
           "type": "formula",
           "owner": "you",
@@ -1578,7 +1753,8 @@
     {
       "key": "orgs",
       "labels": {
-        "en": "Orgs"
+        "en": "Orgs",
+        "es": "Organizaciones"
       },
       "module": "orgs",
       "mirrors": "org",
@@ -1595,7 +1771,8 @@
         {
           "key": "name",
           "labels": {
-            "en": "Name"
+            "en": "Name",
+            "es": "Nombre"
           },
           "type": "title",
           "owner": "brain",
@@ -1608,7 +1785,8 @@
         {
           "key": "summary",
           "labels": {
-            "en": "Summary"
+            "en": "Summary",
+            "es": "Resumen"
           },
           "type": "rich_text",
           "owner": "brain",
@@ -1620,7 +1798,8 @@
         {
           "key": "brain_id",
           "labels": {
-            "en": "Brain ID"
+            "en": "Brain ID",
+            "es": "ID del cerebro"
           },
           "type": "rich_text",
           "owner": "system",
@@ -1631,7 +1810,8 @@
         {
           "key": "last_synced",
           "labels": {
-            "en": "Last Synced"
+            "en": "Last Synced",
+            "es": "Última sincronización"
           },
           "type": "date",
           "owner": "system",
@@ -1642,44 +1822,51 @@
         {
           "key": "relationship",
           "labels": {
-            "en": "Relationship"
+            "en": "Relationship",
+            "es": "Relación"
           },
           "type": "select",
           "options": [
             {
               "key": "client",
               "labels": {
-                "en": "Client"
+                "en": "Client",
+                "es": "Cliente"
               }
             },
             {
               "key": "prospect",
               "labels": {
-                "en": "Prospect"
+                "en": "Prospect",
+                "es": "Prospecto"
               }
             },
             {
               "key": "partner",
               "labels": {
-                "en": "Partner"
+                "en": "Partner",
+                "es": "Socio"
               }
             },
             {
               "key": "supplier",
               "labels": {
-                "en": "Supplier"
+                "en": "Supplier",
+                "es": "Proveedor"
               }
             },
             {
               "key": "employer",
               "labels": {
-                "en": "Employer"
+                "en": "Employer",
+                "es": "Empleador"
               }
             },
             {
               "key": "other",
               "labels": {
-                "en": "Other"
+                "en": "Other",
+                "es": "Otro"
               }
             }
           ],
@@ -1692,7 +1879,8 @@
         {
           "key": "people",
           "labels": {
-            "en": "People"
+            "en": "People",
+            "es": "Personas"
           },
           "type": "relation",
           "target": "people",
@@ -1704,7 +1892,8 @@
         {
           "key": "projects",
           "labels": {
-            "en": "Projects"
+            "en": "Projects",
+            "es": "Proyectos"
           },
           "type": "relation",
           "target": "projects",
@@ -1714,9 +1903,24 @@
           ]
         },
         {
+          "key": "domains",
+          "labels": {
+            "en": "Domains",
+            "es": "Dominios"
+          },
+          "type": "relation",
+          "target": "domains",
+          "owner": "brain",
+          "module": "domains",
+          "writers": [
+            "notion"
+          ]
+        },
+        {
           "key": "website",
           "labels": {
-            "en": "Website"
+            "en": "Website",
+            "es": "Sitio web"
           },
           "type": "url",
           "owner": "you",
@@ -1728,7 +1932,8 @@
         {
           "key": "archived",
           "labels": {
-            "en": "Archived"
+            "en": "Archived",
+            "es": "Archivado"
           },
           "type": "checkbox",
           "owner": "you",
@@ -1740,7 +1945,8 @@
         {
           "key": "archive",
           "labels": {
-            "en": "Archive"
+            "en": "Archive",
+            "es": "Archivar"
           },
           "type": "button",
           "owner": "you",
@@ -1751,7 +1957,8 @@
         {
           "key": "meetings_via_projects",
           "labels": {
-            "en": "Meetings via projects"
+            "en": "Meetings via projects",
+            "es": "Reuniones por proyectos"
           },
           "type": "rollup",
           "owner": "you",
@@ -1764,7 +1971,8 @@
     {
       "key": "decisions",
       "labels": {
-        "en": "Decisions"
+        "en": "Decisions",
+        "es": "Decisiones"
       },
       "module": "core",
       "retired": "0.16.0",
@@ -1774,7 +1982,8 @@
     {
       "key": "questions",
       "labels": {
-        "en": "Questions"
+        "en": "Questions",
+        "es": "Preguntas"
       },
       "module": "core",
       "retired": "0.16.0",
@@ -1784,7 +1993,8 @@
     {
       "key": "documents",
       "labels": {
-        "en": "Documents"
+        "en": "Documents",
+        "es": "Documentos"
       },
       "module": "documents",
       "mirrors": "reference",
@@ -1804,7 +2014,8 @@
         {
           "key": "name",
           "labels": {
-            "en": "Name"
+            "en": "Name",
+            "es": "Nombre"
           },
           "type": "title",
           "owner": "brain",
@@ -1816,7 +2027,8 @@
         {
           "key": "summary",
           "labels": {
-            "en": "Summary"
+            "en": "Summary",
+            "es": "Resumen"
           },
           "type": "rich_text",
           "owner": "brain",
@@ -1828,32 +2040,37 @@
         {
           "key": "lifecycle",
           "labels": {
-            "en": "Lifecycle"
+            "en": "Lifecycle",
+            "es": "Ciclo de vida"
           },
           "type": "select",
           "options": [
             {
               "key": "draft",
               "labels": {
-                "en": "Draft"
+                "en": "Draft",
+                "es": "Borrador"
               }
             },
             {
               "key": "reviewed",
               "labels": {
-                "en": "Reviewed"
+                "en": "Reviewed",
+                "es": "Revisado"
               }
             },
             {
               "key": "disputed",
               "labels": {
-                "en": "Disputed"
+                "en": "Disputed",
+                "es": "En duda"
               }
             },
             {
               "key": "archived",
               "labels": {
-                "en": "Archived"
+                "en": "Archived",
+                "es": "Archivado"
               }
             }
           ],
@@ -1866,7 +2083,8 @@
         {
           "key": "brain_id",
           "labels": {
-            "en": "Brain ID"
+            "en": "Brain ID",
+            "es": "ID del cerebro"
           },
           "type": "rich_text",
           "owner": "system",
@@ -1877,7 +2095,8 @@
         {
           "key": "last_synced",
           "labels": {
-            "en": "Last Synced"
+            "en": "Last Synced",
+            "es": "Última sincronización"
           },
           "type": "date",
           "owner": "system",
@@ -1888,7 +2107,8 @@
         {
           "key": "project",
           "labels": {
-            "en": "Project"
+            "en": "Project",
+            "es": "Proyecto"
           },
           "type": "relation",
           "target": "projects",
@@ -1901,7 +2121,8 @@
         {
           "key": "area",
           "labels": {
-            "en": "Area"
+            "en": "Area",
+            "es": "Área"
           },
           "type": "relation",
           "target": "areas",
@@ -1914,7 +2135,8 @@
         {
           "key": "sources",
           "labels": {
-            "en": "Sources"
+            "en": "Sources",
+            "es": "Fuentes"
           },
           "type": "relation",
           "target": "inbox",
@@ -1926,44 +2148,51 @@
         {
           "key": "origin",
           "labels": {
-            "en": "Origin"
+            "en": "Origin",
+            "es": "Origen"
           },
           "type": "select",
           "options": [
             {
               "key": "kept",
               "labels": {
-                "en": "Kept"
+                "en": "Kept",
+                "es": "Guardado"
               }
             },
             {
               "key": "learned",
               "labels": {
-                "en": "Learned"
+                "en": "Learned",
+                "es": "Aprendido"
               }
             },
             {
               "key": "report",
               "labels": {
-                "en": "Report"
+                "en": "Report",
+                "es": "Reporte"
               }
             },
             {
               "key": "promoted",
               "labels": {
-                "en": "Promoted"
+                "en": "Promoted",
+                "es": "Decisión"
               }
             },
             {
               "key": "workflow",
               "labels": {
-                "en": "Workflow"
+                "en": "Workflow",
+                "es": "Flujo de trabajo"
               }
             },
             {
               "key": "session",
               "labels": {
-                "en": "Session"
+                "en": "Session",
+                "es": "Sesión"
               }
             }
           ],
@@ -1975,7 +2204,8 @@
         {
           "key": "task",
           "labels": {
-            "en": "Task"
+            "en": "Task",
+            "es": "Tarea"
           },
           "type": "relation",
           "target": "tasks",
@@ -1988,7 +2218,8 @@
         {
           "key": "asked_in",
           "labels": {
-            "en": "Asked in"
+            "en": "Asked in",
+            "es": "Pedido en"
           },
           "type": "relation",
           "target": "inbox",
@@ -2001,7 +2232,8 @@
         {
           "key": "update",
           "labels": {
-            "en": "Update"
+            "en": "Update",
+            "es": "Actualizar"
           },
           "type": "button",
           "owner": "you",
@@ -2013,7 +2245,8 @@
         {
           "key": "refresh_asked",
           "labels": {
-            "en": "Refresh asked"
+            "en": "Refresh asked",
+            "es": "Actualización pedida"
           },
           "type": "checkbox",
           "owner": "you",
@@ -2031,7 +2264,8 @@
         {
           "key": "what_to_fix",
           "labels": {
-            "en": "What to fix"
+            "en": "What to fix",
+            "es": "Qué corregir"
           },
           "type": "rich_text",
           "owner": "you",
@@ -2044,7 +2278,8 @@
         {
           "key": "created_time",
           "labels": {
-            "en": "Created time"
+            "en": "Created time",
+            "es": "Fecha de creación"
           },
           "type": "created_time",
           "owner": "system",
@@ -2055,7 +2290,8 @@
         {
           "key": "last_edited_time",
           "labels": {
-            "en": "Last edited time"
+            "en": "Last edited time",
+            "es": "Última edición"
           },
           "type": "last_edited_time",
           "owner": "system",
@@ -2066,7 +2302,8 @@
         {
           "key": "domain",
           "labels": {
-            "en": "Domain"
+            "en": "Domain",
+            "es": "Dominio"
           },
           "type": "rollup",
           "owner": "notion",
@@ -2078,7 +2315,8 @@
         {
           "key": "alert",
           "labels": {
-            "en": "Alert"
+            "en": "Alert",
+            "es": "Alerta"
           },
           "type": "formula",
           "owner": "you",
@@ -2089,7 +2327,8 @@
         {
           "key": "favorite",
           "labels": {
-            "en": "Favorite"
+            "en": "Favorite",
+            "es": "Favorito"
           },
           "type": "checkbox",
           "owner": "you",
@@ -2100,7 +2339,8 @@
         {
           "key": "accepted",
           "labels": {
-            "en": "Accepted"
+            "en": "Accepted",
+            "es": "Aceptado"
           },
           "type": "checkbox",
           "owner": "you",
@@ -2112,7 +2352,8 @@
         {
           "key": "accepted_at",
           "labels": {
-            "en": "Accepted at"
+            "en": "Accepted at",
+            "es": "Aceptado el"
           },
           "type": "date",
           "owner": "you",
@@ -2124,7 +2365,8 @@
         {
           "key": "accept",
           "labels": {
-            "en": "Accept"
+            "en": "Accept",
+            "es": "Aceptar"
           },
           "type": "button",
           "owner": "you",
@@ -2135,7 +2377,8 @@
         {
           "key": "write",
           "labels": {
-            "en": "Write"
+            "en": "Write",
+            "es": "Redactar"
           },
           "type": "button",
           "owner": "you",
@@ -2148,7 +2391,8 @@
     {
       "key": "review",
       "labels": {
-        "en": "Review"
+        "en": "Review",
+        "es": "Revisión"
       },
       "module": "core",
       "retired": "0.16.0",
@@ -2158,7 +2402,8 @@
     {
       "key": "inbox",
       "labels": {
-        "en": "Inbox"
+        "en": "Inbox",
+        "es": "Bandeja de entrada"
       },
       "module": "core",
       "mirrors": "source",
@@ -2174,7 +2419,8 @@
         {
           "key": "name",
           "labels": {
-            "en": "Name"
+            "en": "Name",
+            "es": "Nombre"
           },
           "type": "title",
           "owner": "you",
@@ -2186,7 +2432,8 @@
         {
           "key": "keep",
           "labels": {
-            "en": "Keep"
+            "en": "Keep",
+            "es": "Guardar"
           },
           "type": "button",
           "owner": "you",
@@ -2198,62 +2445,72 @@
         {
           "key": "kind",
           "labels": {
-            "en": "Kind"
+            "en": "Kind",
+            "es": "Tipo"
           },
           "type": "select",
           "options": [
             {
               "key": "capture",
               "labels": {
-                "en": "Capture"
+                "en": "Capture",
+                "es": "Captura"
               }
             },
             {
               "key": "file",
               "labels": {
-                "en": "File"
+                "en": "File",
+                "es": "Archivo"
               }
             },
             {
               "key": "email",
               "labels": {
-                "en": "Email"
+                "en": "Email",
+                "es": "Correo"
               }
             },
             {
               "key": "chat",
               "labels": {
-                "en": "Chat"
+                "en": "Chat",
+                "es": "Chat"
               }
             },
             {
               "key": "note",
               "labels": {
-                "en": "Note"
+                "en": "Note",
+                "es": "Nota"
               }
             },
             {
               "key": "ask",
               "labels": {
-                "en": "Ask"
+                "en": "Ask",
+                "es": "Consulta"
               }
             },
             {
               "key": "catch_up",
               "labels": {
-                "en": "Catch-up"
+                "en": "Catch-up",
+                "es": "Ponte al día"
               }
             },
             {
               "key": "weekly",
               "labels": {
-                "en": "Weekly"
+                "en": "Weekly",
+                "es": "Semanal"
               }
             },
             {
               "key": "changed",
               "labels": {
-                "en": "Changed"
+                "en": "Changed",
+                "es": "Con cambios"
               }
             }
           ],
@@ -2266,7 +2523,8 @@
         {
           "key": "summary",
           "labels": {
-            "en": "Summary"
+            "en": "Summary",
+            "es": "Resumen"
           },
           "type": "rich_text",
           "owner": "brain",
@@ -2277,7 +2535,8 @@
         {
           "key": "documents",
           "labels": {
-            "en": "Documents"
+            "en": "Documents",
+            "es": "Documentos"
           },
           "type": "relation",
           "target": "documents",
@@ -2290,7 +2549,8 @@
         {
           "key": "people",
           "labels": {
-            "en": "People"
+            "en": "People",
+            "es": "Personas"
           },
           "type": "relation",
           "target": "people",
@@ -2302,7 +2562,8 @@
         {
           "key": "project",
           "labels": {
-            "en": "Project"
+            "en": "Project",
+            "es": "Proyecto"
           },
           "type": "relation",
           "target": "projects",
@@ -2315,7 +2576,8 @@
         {
           "key": "area",
           "labels": {
-            "en": "Area"
+            "en": "Area",
+            "es": "Área"
           },
           "type": "relation",
           "target": "areas",
@@ -2328,7 +2590,8 @@
         {
           "key": "domain",
           "labels": {
-            "en": "Domain"
+            "en": "Domain",
+            "es": "Dominio"
           },
           "type": "rollup",
           "owner": "notion",
@@ -2340,26 +2603,30 @@
         {
           "key": "brain_status",
           "labels": {
-            "en": "Brain Status"
+            "en": "Brain Status",
+            "es": "Estado del cerebro"
           },
           "type": "select",
           "options": [
             {
               "key": "new",
               "labels": {
-                "en": "New"
+                "en": "New",
+                "es": "Nuevo"
               }
             },
             {
               "key": "ready",
               "labels": {
-                "en": "Ready"
+                "en": "Ready",
+                "es": "Listo"
               }
             },
             {
               "key": "done",
               "labels": {
-                "en": "Done"
+                "en": "Done",
+                "es": "Completado"
               }
             }
           ],
@@ -2372,7 +2639,8 @@
         {
           "key": "document_asked",
           "labels": {
-            "en": "Document asked"
+            "en": "Document asked",
+            "es": "Documento pedido"
           },
           "type": "checkbox",
           "owner": "you",
@@ -2385,7 +2653,8 @@
         {
           "key": "only_keep",
           "labels": {
-            "en": "Only keep"
+            "en": "Only keep",
+            "es": "Guardar solo"
           },
           "type": "rich_text",
           "owner": "you",
@@ -2397,7 +2666,8 @@
         {
           "key": "changed_from",
           "labels": {
-            "en": "Changed from"
+            "en": "Changed from",
+            "es": "Original"
           },
           "type": "relation",
           "target": "inbox",
@@ -2409,7 +2679,8 @@
         {
           "key": "what_changed",
           "labels": {
-            "en": "What changed"
+            "en": "What changed",
+            "es": "Qué cambió"
           },
           "type": "rich_text",
           "owner": "brain",
@@ -2420,7 +2691,8 @@
         {
           "key": "report",
           "labels": {
-            "en": "Report"
+            "en": "Report",
+            "es": "Reporte"
           },
           "type": "relation",
           "target": "documents",
@@ -2433,7 +2705,8 @@
         {
           "key": "tasks",
           "labels": {
-            "en": "Tasks"
+            "en": "Tasks",
+            "es": "Tareas"
           },
           "type": "relation",
           "target": "tasks",
@@ -2446,7 +2719,8 @@
         {
           "key": "alert",
           "labels": {
-            "en": "Alert"
+            "en": "Alert",
+            "es": "Alerta"
           },
           "type": "formula",
           "owner": "you",
@@ -2457,7 +2731,8 @@
         {
           "key": "brain_id",
           "labels": {
-            "en": "Brain ID"
+            "en": "Brain ID",
+            "es": "ID del cerebro"
           },
           "type": "rich_text",
           "owner": "system",
@@ -2468,7 +2743,8 @@
         {
           "key": "last_synced",
           "labels": {
-            "en": "Last Synced"
+            "en": "Last Synced",
+            "es": "Última sincronización"
           },
           "type": "date",
           "owner": "system",
@@ -2479,7 +2755,8 @@
         {
           "key": "created",
           "labels": {
-            "en": "Created"
+            "en": "Created",
+            "es": "Fecha de creación"
           },
           "type": "created_time",
           "owner": "system",
@@ -2490,7 +2767,8 @@
         {
           "key": "tidy",
           "labels": {
-            "en": "Tidy"
+            "en": "Tidy",
+            "es": "Refinar"
           },
           "type": "button",
           "owner": "you",
@@ -2501,7 +2779,8 @@
         {
           "key": "refresh_asked",
           "labels": {
-            "en": "Refresh asked"
+            "en": "Refresh asked",
+            "es": "Actualización pedida"
           },
           "type": "checkbox",
           "owner": "you",
@@ -2518,7 +2797,8 @@
         {
           "key": "what_to_fix",
           "labels": {
-            "en": "What to fix"
+            "en": "What to fix",
+            "es": "Qué corregir"
           },
           "type": "rich_text",
           "owner": "you",
@@ -2532,7 +2812,8 @@
     {
       "key": "tasks",
       "labels": {
-        "en": "Tasks"
+        "en": "Tasks",
+        "es": "Tareas"
       },
       "module": "tasks",
       "snapshot": true,
@@ -2540,7 +2821,8 @@
         {
           "key": "name",
           "labels": {
-            "en": "Name"
+            "en": "Name",
+            "es": "Nombre"
           },
           "type": "title",
           "owner": "you",
@@ -2552,44 +2834,51 @@
         {
           "key": "status",
           "labels": {
-            "en": "Status"
+            "en": "Status",
+            "es": "Estado"
           },
           "type": "status",
           "options": [
             {
               "key": "to_do",
               "labels": {
-                "en": "To Do"
+                "en": "To Do",
+                "es": "Por hacer"
               }
             },
             {
               "key": "doing",
               "labels": {
-                "en": "Doing"
+                "en": "Doing",
+                "es": "En curso"
               }
             },
             {
               "key": "waiting_on",
               "labels": {
-                "en": "Waiting On"
+                "en": "Waiting On",
+                "es": "En espera"
               }
             },
             {
               "key": "someday",
               "labels": {
-                "en": "Someday"
+                "en": "Someday",
+                "es": "Algún día"
               }
             },
             {
               "key": "done",
               "labels": {
-                "en": "Done"
+                "en": "Done",
+                "es": "Completado"
               }
             },
             {
               "key": "wont_do",
               "labels": {
-                "en": "Won't Do"
+                "en": "Won't Do",
+                "es": "Descartada"
               }
             }
           ],
@@ -2603,7 +2892,8 @@
         {
           "key": "due",
           "labels": {
-            "en": "Due"
+            "en": "Due",
+            "es": "Fecha límite"
           },
           "type": "date",
           "owner": "you",
@@ -2615,7 +2905,8 @@
         {
           "key": "project",
           "labels": {
-            "en": "Project"
+            "en": "Project",
+            "es": "Proyecto"
           },
           "type": "relation",
           "target": "projects",
@@ -2628,7 +2919,8 @@
         {
           "key": "area",
           "labels": {
-            "en": "Area"
+            "en": "Area",
+            "es": "Área"
           },
           "type": "relation",
           "target": "areas",
@@ -2641,7 +2933,8 @@
         {
           "key": "domain",
           "labels": {
-            "en": "Domain"
+            "en": "Domain",
+            "es": "Dominio"
           },
           "type": "rollup",
           "owner": "notion",
@@ -2653,7 +2946,8 @@
         {
           "key": "meeting",
           "labels": {
-            "en": "Meeting"
+            "en": "Meeting",
+            "es": "Reunión"
           },
           "type": "relation",
           "target": "meetings",
@@ -2666,7 +2960,8 @@
         {
           "key": "source",
           "labels": {
-            "en": "Source"
+            "en": "Source",
+            "es": "Fuente"
           },
           "type": "relation",
           "target": "inbox",
@@ -2679,7 +2974,8 @@
         {
           "key": "people",
           "labels": {
-            "en": "People"
+            "en": "People",
+            "es": "Personas"
           },
           "type": "relation",
           "target": "people",
@@ -2692,7 +2988,8 @@
         {
           "key": "countdown",
           "labels": {
-            "en": "Countdown"
+            "en": "Countdown",
+            "es": "Tiempo restante"
           },
           "type": "formula",
           "owner": "you",
@@ -2703,7 +3000,8 @@
         {
           "key": "alert",
           "labels": {
-            "en": "Alert"
+            "en": "Alert",
+            "es": "Alerta"
           },
           "type": "formula",
           "owner": "you",
@@ -2714,26 +3012,30 @@
         {
           "key": "kind",
           "labels": {
-            "en": "Kind"
+            "en": "Kind",
+            "es": "Tipo"
           },
           "type": "select",
           "options": [
             {
               "key": "task",
               "labels": {
-                "en": "Task"
+                "en": "Task",
+                "es": "Tarea"
               }
             },
             {
               "key": "question",
               "labels": {
-                "en": "Question"
+                "en": "Question",
+                "es": "Pregunta"
               }
             },
             {
               "key": "risk",
               "labels": {
-                "en": "Risk"
+                "en": "Risk",
+                "es": "Riesgo"
               }
             }
           ],
@@ -2746,7 +3048,8 @@
         {
           "key": "brain_id",
           "labels": {
-            "en": "Brain ID"
+            "en": "Brain ID",
+            "es": "ID del cerebro"
           },
           "type": "rich_text",
           "owner": "system",
@@ -2757,7 +3060,8 @@
         {
           "key": "keep",
           "labels": {
-            "en": "Keep"
+            "en": "Keep",
+            "es": "Guardar"
           },
           "type": "button",
           "owner": "you",
@@ -2768,7 +3072,8 @@
         {
           "key": "document_asked",
           "labels": {
-            "en": "Document asked"
+            "en": "Document asked",
+            "es": "Documento pedido"
           },
           "type": "checkbox",
           "owner": "you",
@@ -2780,7 +3085,8 @@
         {
           "key": "factory",
           "labels": {
-            "en": "Factory"
+            "en": "Factory",
+            "es": "Fábrica"
           },
           "type": "relation",
           "target": "factories",
@@ -2794,14 +3100,16 @@
         {
           "key": "agent",
           "labels": {
-            "en": "Agent"
+            "en": "Agent",
+            "es": "Agente"
           },
           "type": "select",
           "options": [
             {
               "key": "brain",
               "labels": {
-                "en": "Brain"
+                "en": "Brain",
+                "es": "Cerebro"
               }
             }
           ],
@@ -2814,7 +3122,8 @@
         {
           "key": "last_edited_time",
           "labels": {
-            "en": "Last edited time"
+            "en": "Last edited time",
+            "es": "Última edición"
           },
           "type": "last_edited_time",
           "owner": "system",
@@ -2827,7 +3136,8 @@
     {
       "key": "meetings",
       "labels": {
-        "en": "Meetings"
+        "en": "Meetings",
+        "es": "Reuniones"
       },
       "module": "core",
       "mirrors": "meeting",
@@ -2836,7 +3146,8 @@
         {
           "key": "name",
           "labels": {
-            "en": "Name"
+            "en": "Name",
+            "es": "Nombre"
           },
           "type": "title",
           "owner": "you",
@@ -2847,7 +3158,8 @@
         {
           "key": "date",
           "labels": {
-            "en": "Date"
+            "en": "Date",
+            "es": "Fecha"
           },
           "type": "date",
           "owner": "you",
@@ -2858,7 +3170,8 @@
         {
           "key": "attendees",
           "labels": {
-            "en": "Attendees"
+            "en": "Attendees",
+            "es": "Asistentes"
           },
           "type": "relation",
           "target": "people",
@@ -2871,7 +3184,8 @@
         {
           "key": "project",
           "labels": {
-            "en": "Project"
+            "en": "Project",
+            "es": "Proyecto"
           },
           "type": "relation",
           "target": "projects",
@@ -2884,7 +3198,8 @@
         {
           "key": "area",
           "labels": {
-            "en": "Area"
+            "en": "Area",
+            "es": "Área"
           },
           "type": "relation",
           "target": "areas",
@@ -2897,32 +3212,37 @@
         {
           "key": "brain_status",
           "labels": {
-            "en": "Brain Status"
+            "en": "Brain Status",
+            "es": "Estado del cerebro"
           },
           "type": "select",
           "options": [
             {
               "key": "new",
               "labels": {
-                "en": "New"
+                "en": "New",
+                "es": "Nuevo"
               }
             },
             {
               "key": "ready",
               "labels": {
-                "en": "Ready"
+                "en": "Ready",
+                "es": "Listo"
               }
             },
             {
               "key": "done",
               "labels": {
-                "en": "Done"
+                "en": "Done",
+                "es": "Completado"
               }
             },
             {
               "key": "skipped",
               "labels": {
-                "en": "Skipped"
+                "en": "Skipped",
+                "es": "Omitido"
               }
             }
           ],
@@ -2935,7 +3255,8 @@
         {
           "key": "ingested_at",
           "labels": {
-            "en": "Ingested At"
+            "en": "Ingested At",
+            "es": "Procesado el"
           },
           "type": "date",
           "owner": "system",
@@ -2946,7 +3267,8 @@
         {
           "key": "tasks",
           "labels": {
-            "en": "Tasks"
+            "en": "Tasks",
+            "es": "Tareas"
           },
           "type": "relation",
           "target": "tasks",
@@ -2959,7 +3281,8 @@
         {
           "key": "domain",
           "labels": {
-            "en": "Domain"
+            "en": "Domain",
+            "es": "Dominio"
           },
           "type": "rollup",
           "owner": "notion",
@@ -2971,7 +3294,8 @@
         {
           "key": "alert",
           "labels": {
-            "en": "Alert"
+            "en": "Alert",
+            "es": "Alerta"
           },
           "type": "formula",
           "owner": "you",
@@ -2982,7 +3306,8 @@
         {
           "key": "brain_id",
           "labels": {
-            "en": "Brain ID"
+            "en": "Brain ID",
+            "es": "ID del cerebro"
           },
           "type": "rich_text",
           "owner": "system",
@@ -2995,7 +3320,8 @@
     {
       "key": "factories",
       "labels": {
-        "en": "Factories"
+        "en": "Factories",
+        "es": "Fábricas"
       },
       "module": "factories",
       "mirrors": "factory",
@@ -3004,7 +3330,8 @@
         {
           "key": "name",
           "labels": {
-            "en": "Name"
+            "en": "Name",
+            "es": "Nombre"
           },
           "type": "title",
           "owner": "brain",
@@ -3015,7 +3342,8 @@
         {
           "key": "area",
           "labels": {
-            "en": "Area"
+            "en": "Area",
+            "es": "Área"
           },
           "type": "relation",
           "target": "areas",
@@ -3027,7 +3355,8 @@
         {
           "key": "domain",
           "labels": {
-            "en": "Domain"
+            "en": "Domain",
+            "es": "Dominio"
           },
           "type": "rollup",
           "owner": "notion",
@@ -3039,7 +3368,8 @@
         {
           "key": "projects",
           "labels": {
-            "en": "Projects"
+            "en": "Projects",
+            "es": "Proyectos"
           },
           "type": "relation",
           "target": "projects",
@@ -3051,7 +3381,8 @@
         {
           "key": "tasks",
           "labels": {
-            "en": "Tasks"
+            "en": "Tasks",
+            "es": "Tareas"
           },
           "type": "relation",
           "target": "tasks",
@@ -3063,20 +3394,23 @@
         {
           "key": "workflow",
           "labels": {
-            "en": "Workflow"
+            "en": "Workflow",
+            "es": "Flujo de trabajo"
           },
           "type": "select",
           "options": [
             {
               "key": "standard",
               "labels": {
-                "en": "Standard"
+                "en": "Standard",
+                "es": "Estándar"
               }
             },
             {
               "key": "connected",
               "labels": {
-                "en": "Connected"
+                "en": "Connected",
+                "es": "Conectado"
               }
             }
           ],
@@ -3089,7 +3423,8 @@
         {
           "key": "overview_as_of",
           "labels": {
-            "en": "Overview as of"
+            "en": "Overview as of",
+            "es": "Fecha de la vista general"
           },
           "type": "date",
           "owner": "brain",
@@ -3100,7 +3435,8 @@
         {
           "key": "archived",
           "labels": {
-            "en": "Archived"
+            "en": "Archived",
+            "es": "Archivado"
           },
           "type": "checkbox",
           "owner": "brain",
@@ -3111,7 +3447,8 @@
         {
           "key": "brain_id",
           "labels": {
-            "en": "Brain ID"
+            "en": "Brain ID",
+            "es": "ID del cerebro"
           },
           "type": "rich_text",
           "owner": "system",
@@ -3122,7 +3459,8 @@
         {
           "key": "last_synced",
           "labels": {
-            "en": "Last Synced"
+            "en": "Last Synced",
+            "es": "Última sincronización"
           },
           "type": "date",
           "owner": "system",
@@ -3135,7 +3473,8 @@
     {
       "key": "skills",
       "labels": {
-        "en": "Skills"
+        "en": "Skills",
+        "es": "Habilidades"
       },
       "module": "core",
       "snapshot": false,
@@ -3143,7 +3482,8 @@
         {
           "key": "name",
           "labels": {
-            "en": "Name"
+            "en": "Name",
+            "es": "Nombre"
           },
           "type": "title",
           "owner": "you",
@@ -3154,7 +3494,8 @@
         {
           "key": "description",
           "labels": {
-            "en": "Description"
+            "en": "Description",
+            "es": "Descripción"
           },
           "type": "rich_text",
           "owner": "you",
@@ -3169,99 +3510,119 @@
     {
       "key": "home",
       "labels": {
-        "en": "Home"
+        "en": "Home",
+        "es": "Inicio"
       },
       "kind": "space",
       "views": [
         {
           "key": "whats_in_my_inbox",
           "labels": {
-            "en": "What's in my inbox?"
+            "en": "What's in my inbox?",
+            "es": "¿Qué hay en mi bandeja de entrada?"
           }
         },
         {
           "key": "areas.areas",
           "labels": {
-            "en": "Areas"
+            "en": "Areas",
+            "es": "Áreas"
           },
           "block": {
-            "en": "Areas"
+            "en": "Areas",
+            "es": "Áreas"
           }
         },
         {
           "key": "areas.due",
           "labels": {
-            "en": "Due"
+            "en": "Due",
+            "es": "Tareas para hoy"
           },
           "block": {
-            "en": "Areas"
+            "en": "Areas",
+            "es": "Áreas"
           },
           "module": "tasks"
         },
         {
           "key": "projects.whats_active",
           "labels": {
-            "en": "What's active?"
+            "en": "What's active?",
+            "es": "¿Qué proyectos están activos?"
           },
           "block": {
-            "en": "Projects"
+            "en": "Projects",
+            "es": "Proyectos"
           }
         },
         {
           "key": "tasks.due_today",
           "labels": {
-            "en": "Due today"
+            "en": "Due today",
+            "es": "Para hoy"
           },
           "block": {
-            "en": "Tasks"
+            "en": "Tasks",
+            "es": "Tareas"
           },
           "module": "tasks"
         },
         {
           "key": "documents.recents",
           "labels": {
-            "en": "Recents"
+            "en": "Recents",
+            "es": "Recientes"
           },
           "block": {
-            "en": "Documents"
+            "en": "Documents",
+            "es": "Documentos"
           },
           "module": "documents"
         },
         {
           "key": "documents.favorites",
           "labels": {
-            "en": "Favorites"
+            "en": "Favorites",
+            "es": "Favoritos"
           },
           "block": {
-            "en": "Documents"
+            "en": "Documents",
+            "es": "Documentos"
           },
           "module": "documents"
         },
         {
           "key": "calendar.calendar",
           "labels": {
-            "en": "Calendar"
+            "en": "Calendar",
+            "es": "Calendario"
           },
           "block": {
-            "en": "Calendar"
+            "en": "Calendar",
+            "es": "Calendario"
           }
         },
         {
           "key": "came_in.came_in",
           "labels": {
-            "en": "Came in"
+            "en": "Came in",
+            "es": "Recibido"
           },
           "block": {
-            "en": "Came in"
+            "en": "Came in",
+            "es": "Recibido"
           }
         },
         {
           "key": "meetings.meetings",
           "labels": {
-            "en": "Meetings"
+            "en": "Meetings",
+            "es": "Reuniones"
           },
           "block": {
-            "en": "Meetings"
+            "en": "Meetings",
+            "es": "Reuniones"
           }
         }
       ],
@@ -3269,7 +3630,8 @@
         {
           "key": "what_did_the_brain_take_in",
           "labels": {
-            "en": "What did the brain take in?"
+            "en": "What did the brain take in?",
+            "es": "¿Qué ha procesado el cerebro?"
           },
           "kind": "heading",
           "owner": "you"
@@ -3279,7 +3641,8 @@
     {
       "key": "tasks_space",
       "labels": {
-        "en": "Tasks"
+        "en": "Tasks",
+        "es": "Tareas"
       },
       "kind": "space",
       "module": "tasks",
@@ -3287,64 +3650,78 @@
         {
           "key": "today.whats_due_today",
           "labels": {
-            "en": "What's due today?"
+            "en": "What's due today?",
+            "es": "¿Qué hay para hoy?"
           },
           "block": {
-            "en": "Today"
+            "en": "Today",
+            "es": "Hoy"
           }
         },
         {
           "key": "upcoming.whats_coming_up",
           "labels": {
-            "en": "What's coming up?"
+            "en": "What's coming up?",
+            "es": "¿Qué viene después?"
           },
           "block": {
-            "en": "Upcoming"
+            "en": "Upcoming",
+            "es": "Próximas"
           }
         },
         {
           "key": "no_date.what_has_no_date",
           "labels": {
-            "en": "What has no date?"
+            "en": "What has no date?",
+            "es": "¿Qué no tiene fecha?"
           },
           "block": {
-            "en": "No date"
+            "en": "No date",
+            "es": "Sin fecha"
           }
         },
         {
           "key": "waiting_on.what_am_i_waiting_on",
           "labels": {
-            "en": "What am I waiting on?"
+            "en": "What am I waiting on?",
+            "es": "¿Qué estoy esperando?"
           },
           "block": {
-            "en": "Waiting On"
+            "en": "Waiting On",
+            "es": "En espera"
           }
         },
         {
           "key": "someday.what_could_i_do_someday",
           "labels": {
-            "en": "What could I do someday?"
+            "en": "What could I do someday?",
+            "es": "¿Qué podría hacer algún día?"
           },
           "block": {
-            "en": "Someday"
+            "en": "Someday",
+            "es": "Algún día"
           }
         },
         {
           "key": "done.what_did_i_finish",
           "labels": {
-            "en": "What did I finish?"
+            "en": "What did I finish?",
+            "es": "¿Qué completé?"
           },
           "block": {
-            "en": "Done"
+            "en": "Done",
+            "es": "Completadas"
           }
         },
         {
           "key": "for_the_brain.what_have_i_given_the_brain",
           "labels": {
-            "en": "What have I given the brain?"
+            "en": "What have I given the brain?",
+            "es": "¿Qué le encargué al cerebro?"
           },
           "block": {
-            "en": "For the brain"
+            "en": "For the brain",
+            "es": "Para el cerebro"
           }
         }
       ],
@@ -3353,53 +3730,64 @@
     {
       "key": "meetings_space",
       "labels": {
-        "en": "Meetings"
+        "en": "Meetings",
+        "es": "Reuniones"
       },
       "kind": "space",
       "views": [
         {
           "key": "calendar.when_did_we_meet",
           "labels": {
-            "en": "When did we meet?"
+            "en": "When did we meet?",
+            "es": "¿Cuándo nos reunimos?"
           },
           "block": {
-            "en": "Calendar"
+            "en": "Calendar",
+            "es": "Calendario"
           }
         },
         {
           "key": "review.which_minutes_need_review",
           "labels": {
-            "en": "Which minutes need review?"
+            "en": "Which minutes need review?",
+            "es": "¿Qué reuniones faltan por revisar?"
           },
           "block": {
-            "en": "Review"
+            "en": "Review",
+            "es": "Por revisar"
           }
         },
         {
           "key": "upcoming.whats_coming_up",
           "labels": {
-            "en": "What's coming up?"
+            "en": "What's coming up?",
+            "es": "¿Qué viene después?"
           },
           "block": {
-            "en": "Upcoming"
+            "en": "Upcoming",
+            "es": "Próximas"
           }
         },
         {
           "key": "ready.whats_waiting_for_the_brain",
           "labels": {
-            "en": "What's waiting for the brain?"
+            "en": "What's waiting for the brain?",
+            "es": "¿Qué le falta procesar al cerebro?"
           },
           "block": {
-            "en": "Ready"
+            "en": "Ready",
+            "es": "Listo"
           }
         },
         {
           "key": "ingested.what_did_the_brain_take_in_this_week",
           "labels": {
-            "en": "What did the brain take in this week?"
+            "en": "What did the brain take in this week?",
+            "es": "¿Qué ha procesado el cerebro esta semana?"
           },
           "block": {
-            "en": "Ingested"
+            "en": "Ingested",
+            "es": "Procesadas"
           }
         }
       ],
@@ -3408,53 +3796,64 @@
     {
       "key": "projects_space",
       "labels": {
-        "en": "Projects"
+        "en": "Projects",
+        "es": "Proyectos"
       },
       "kind": "space",
       "views": [
         {
           "key": "active.whats_active",
           "labels": {
-            "en": "What's active?"
+            "en": "What's active?",
+            "es": "¿Qué proyectos están activos?"
           },
           "block": {
-            "en": "Active"
+            "en": "Active",
+            "es": "Activos"
           }
         },
         {
           "key": "deadlines.whats_due_soon",
           "labels": {
-            "en": "What's due soon?"
+            "en": "What's due soon?",
+            "es": "¿Qué vence pronto?"
           },
           "block": {
-            "en": "Deadlines"
+            "en": "Deadlines",
+            "es": "Fechas límite"
           }
         },
         {
           "key": "by_area.whats_in_each_area",
           "labels": {
-            "en": "What's in each area?"
+            "en": "What's in each area?",
+            "es": "¿Qué hay en cada área?"
           },
           "block": {
-            "en": "By area"
+            "en": "By area",
+            "es": "Por área"
           }
         },
         {
           "key": "gone_quiet.which_projects_have_gone_quiet",
           "labels": {
-            "en": "Which projects have gone quiet?"
+            "en": "Which projects have gone quiet?",
+            "es": "¿Qué proyectos están sin movimiento?"
           },
           "block": {
-            "en": "Gone quiet"
+            "en": "Gone quiet",
+            "es": "Sin movimiento"
           }
         },
         {
           "key": "done.whats_finished",
           "labels": {
-            "en": "What's finished?"
+            "en": "What's finished?",
+            "es": "¿Qué proyectos terminaron?"
           },
           "block": {
-            "en": "Done"
+            "en": "Done",
+            "es": "Completados"
           }
         }
       ],
@@ -3463,7 +3862,8 @@
     {
       "key": "plan_space",
       "labels": {
-        "en": "Plan"
+        "en": "Plan",
+        "es": "Plan"
       },
       "kind": "space",
       "module": "planning",
@@ -3471,47 +3871,57 @@
         {
           "key": "goals.what_am_i_working_toward",
           "labels": {
-            "en": "What am I working toward?"
+            "en": "What am I working toward?",
+            "es": "¿Hacia dónde voy?"
           },
           "block": {
-            "en": "Goals"
+            "en": "Goals",
+            "es": "Objetivos"
           }
         },
         {
           "key": "key_results.how_are_my_key_results_moving",
           "labels": {
-            "en": "How are my key results moving?"
+            "en": "How are my key results moving?",
+            "es": "¿Cómo avanzan mis resultados clave?"
           },
           "block": {
-            "en": "Key results"
+            "en": "Key results",
+            "es": "Resultados clave"
           }
         },
         {
           "key": "areas.which_areas_do_i_own",
           "labels": {
-            "en": "Which areas do I own?"
+            "en": "Which areas do I own?",
+            "es": "¿Qué áreas tengo a cargo?"
           },
           "block": {
-            "en": "Areas"
+            "en": "Areas",
+            "es": "Áreas"
           }
         },
         {
           "key": "areas.which_areas_have_no_domain",
           "labels": {
-            "en": "Which areas have no domain?"
+            "en": "Which areas have no domain?",
+            "es": "¿Qué áreas no tienen dominio?"
           },
           "block": {
-            "en": "Areas"
+            "en": "Areas",
+            "es": "Áreas"
           },
           "module": "domains"
         },
         {
           "key": "projects_by_goal.which_projects_serve_each_goal",
           "labels": {
-            "en": "Which projects serve each goal?"
+            "en": "Which projects serve each goal?",
+            "es": "¿Qué proyectos aportan a cada objetivo?"
           },
           "block": {
-            "en": "Projects by goal"
+            "en": "Projects by goal",
+            "es": "Proyectos por objetivo"
           }
         }
       ],
@@ -3520,75 +3930,90 @@
     {
       "key": "knowledge_space",
       "labels": {
-        "en": "Knowledge"
+        "en": "Knowledge",
+        "es": "Conocimiento"
       },
       "kind": "space",
       "views": [
         {
           "key": "documents.what_did_we_keep",
           "labels": {
-            "en": "What did we keep?"
+            "en": "What did we keep?",
+            "es": "¿Qué guardamos?"
           },
           "block": {
-            "en": "Documents"
+            "en": "Documents",
+            "es": "Documentos"
           },
           "module": "documents"
         },
         {
           "key": "documents.what_did_we_learn",
           "labels": {
-            "en": "What did we learn?"
+            "en": "What did we learn?",
+            "es": "¿Qué aprendimos?"
           },
           "block": {
-            "en": "Documents"
+            "en": "Documents",
+            "es": "Documentos"
           },
           "module": "documents"
         },
         {
           "key": "documents.which_reports_do_i_have",
           "labels": {
-            "en": "Which reports do I have?"
+            "en": "Which reports do I have?",
+            "es": "¿Qué reportes tengo?"
           },
           "block": {
-            "en": "Documents"
+            "en": "Documents",
+            "es": "Documentos"
           },
           "module": "reports"
         },
         {
           "key": "people.whos_who",
           "labels": {
-            "en": "Who's who?"
+            "en": "Who's who?",
+            "es": "¿Quién es quién?"
           },
           "block": {
-            "en": "People"
+            "en": "People",
+            "es": "Personas"
           }
         },
         {
           "key": "people.whos_disputed",
           "labels": {
-            "en": "Who's disputed?"
+            "en": "Who's disputed?",
+            "es": "¿Qué personas tienen datos en duda?"
           },
           "block": {
-            "en": "People"
+            "en": "People",
+            "es": "Personas"
           }
         },
         {
           "key": "orgs.which_clients_do_i_have",
           "labels": {
-            "en": "Which clients do I have?"
+            "en": "Which clients do I have?",
+            "es": "¿Qué clientes tengo?"
           },
           "block": {
-            "en": "Orgs"
+            "en": "Orgs",
+            "es": "Organizaciones"
           },
           "module": "orgs"
         },
         {
           "key": "orgs.who_else_do_we_work_with",
           "labels": {
-            "en": "Who else do we work with?"
+            "en": "Who else do we work with?",
+            "es": "¿Con quién más trabajamos?"
           },
           "block": {
-            "en": "Orgs"
+            "en": "Orgs",
+            "es": "Organizaciones"
           },
           "module": "orgs"
         }
@@ -3598,64 +4023,77 @@
     {
       "key": "sort_space",
       "labels": {
-        "en": "Sort"
+        "en": "Sort",
+        "es": "Por organizar"
       },
       "kind": "space",
       "views": [
         {
           "key": "meetings.meetings_with_no_place",
           "labels": {
-            "en": "Meetings with no place"
+            "en": "Meetings with no place",
+            "es": "Reuniones sin área"
           },
           "block": {
-            "en": "Meetings"
+            "en": "Meetings",
+            "es": "Reuniones"
           }
         },
         {
           "key": "inbox.captures_with_no_place",
           "labels": {
-            "en": "Captures with no place"
+            "en": "Captures with no place",
+            "es": "Capturas sin área"
           },
           "block": {
-            "en": "Inbox"
+            "en": "Inbox",
+            "es": "Bandeja de entrada"
           }
         },
         {
           "key": "documents.documents_with_no_place",
           "labels": {
-            "en": "Documents with no place"
+            "en": "Documents with no place",
+            "es": "Documentos sin área"
           },
           "block": {
-            "en": "Documents"
+            "en": "Documents",
+            "es": "Documentos"
           },
           "module": "documents"
         },
         {
           "key": "projects.projects_with_no_place",
           "labels": {
-            "en": "Projects with no place"
+            "en": "Projects with no place",
+            "es": "Proyectos sin área"
           },
           "block": {
-            "en": "Projects"
+            "en": "Projects",
+            "es": "Proyectos"
           }
         },
         {
           "key": "goals.goals_with_no_place",
           "labels": {
-            "en": "Goals with no place"
+            "en": "Goals with no place",
+            "es": "Objetivos sin área"
           },
           "block": {
-            "en": "Goals"
+            "en": "Goals",
+            "es": "Objetivos"
           },
           "module": "planning"
         },
         {
           "key": "tasks.tasks_with_no_place",
           "labels": {
-            "en": "Tasks with no place"
+            "en": "Tasks with no place",
+            "es": "Tareas sin área"
           },
           "block": {
-            "en": "Tasks"
+            "en": "Tasks",
+            "es": "Tareas"
           },
           "module": "tasks"
         }
@@ -3665,64 +4103,77 @@
     {
       "key": "archive",
       "labels": {
-        "en": "Archive"
+        "en": "Archive",
+        "es": "Archivo"
       },
       "kind": "space",
       "views": [
         {
           "key": "projects.whats_finished",
           "labels": {
-            "en": "What's finished?"
+            "en": "What's finished?",
+            "es": "¿Qué proyectos terminaron?"
           },
           "block": {
-            "en": "Projects"
+            "en": "Projects",
+            "es": "Proyectos"
           }
         },
         {
           "key": "documents.which_documents_are_archived",
           "labels": {
-            "en": "Which documents are archived?"
+            "en": "Which documents are archived?",
+            "es": "¿Qué documentos están archivados?"
           },
           "block": {
-            "en": "Documents"
+            "en": "Documents",
+            "es": "Documentos"
           },
           "module": "documents"
         },
         {
           "key": "goals.which_goals_are_closed",
           "labels": {
-            "en": "Which goals are closed?"
+            "en": "Which goals are closed?",
+            "es": "¿Qué objetivos están cerrados?"
           },
           "block": {
-            "en": "Goals"
+            "en": "Goals",
+            "es": "Objetivos"
           },
           "module": "planning"
         },
         {
           "key": "areas.which_areas_did_i_close",
           "labels": {
-            "en": "Which areas did I close?"
+            "en": "Which areas did I close?",
+            "es": "¿Qué áreas cerré?"
           },
           "block": {
-            "en": "Areas"
+            "en": "Areas",
+            "es": "Áreas"
           }
         },
         {
           "key": "people.who_is_archived",
           "labels": {
-            "en": "Who is archived?"
+            "en": "Who is archived?",
+            "es": "¿Qué personas están archivadas?"
           },
           "block": {
-            "en": "People"
+            "en": "People",
+            "es": "Personas"
           }
         },
         {
           "key": "orgs.which_orgs_are_archived",
           "labels": {
-            "en": "Which orgs are archived?"
+            "en": "Which orgs are archived?",
+            "es": "¿Qué organizaciones están archivadas?"
           },
           "block": {
-            "en": "Orgs"
+            "en": "Orgs",
+            "es": "Organizaciones"
           },
           "module": "orgs"
         }
@@ -3732,7 +4183,8 @@
     {
       "key": "areas_template",
       "labels": {
-        "en": "Areas"
+        "en": "Areas",
+        "es": "Áreas"
       },
       "kind": "template",
       "database": "areas",
@@ -3740,105 +4192,127 @@
         {
           "key": "projects.active",
           "labels": {
-            "en": "Active"
+            "en": "Active",
+            "es": "Activos"
           },
           "block": {
-            "en": "Projects"
+            "en": "Projects",
+            "es": "Proyectos"
           }
         },
         {
           "key": "projects.planned",
           "labels": {
-            "en": "Planned"
+            "en": "Planned",
+            "es": "Planificados"
           },
           "block": {
-            "en": "Projects"
+            "en": "Projects",
+            "es": "Proyectos"
           }
         },
         {
           "key": "projects.done",
           "labels": {
-            "en": "Done"
+            "en": "Done",
+            "es": "Completados"
           },
           "block": {
-            "en": "Projects"
+            "en": "Projects",
+            "es": "Proyectos"
           }
         },
         {
           "key": "goals.goals",
           "labels": {
-            "en": "Goals"
+            "en": "Goals",
+            "es": "Objetivos"
           },
           "block": {
-            "en": "Goals"
+            "en": "Goals",
+            "es": "Objetivos"
           },
           "module": "planning"
         },
         {
           "key": "tasks.open",
           "labels": {
-            "en": "Open"
+            "en": "Open",
+            "es": "Abiertas"
           },
           "block": {
-            "en": "Tasks"
+            "en": "Tasks",
+            "es": "Tareas"
           },
           "module": "tasks"
         },
         {
           "key": "tasks.waiting_on",
           "labels": {
-            "en": "Waiting On"
+            "en": "Waiting On",
+            "es": "En espera"
           },
           "block": {
-            "en": "Tasks"
+            "en": "Tasks",
+            "es": "Tareas"
           },
           "module": "tasks"
         },
         {
           "key": "tasks.done",
           "labels": {
-            "en": "Done"
+            "en": "Done",
+            "es": "Completadas"
           },
           "block": {
-            "en": "Tasks"
+            "en": "Tasks",
+            "es": "Tareas"
           },
           "module": "tasks"
         },
         {
           "key": "meetings.upcoming",
           "labels": {
-            "en": "Upcoming"
+            "en": "Upcoming",
+            "es": "Próximas"
           },
           "block": {
-            "en": "Meetings"
+            "en": "Meetings",
+            "es": "Reuniones"
           }
         },
         {
           "key": "meetings.past",
           "labels": {
-            "en": "Past"
+            "en": "Past",
+            "es": "Anteriores"
           },
           "block": {
-            "en": "Meetings"
+            "en": "Meetings",
+            "es": "Reuniones"
           }
         },
         {
           "key": "documents.documents",
           "labels": {
-            "en": "Documents"
+            "en": "Documents",
+            "es": "Documentos"
           },
           "block": {
-            "en": "Documents"
+            "en": "Documents",
+            "es": "Documentos"
           },
           "module": "documents"
         },
         {
           "key": "factories.factories",
           "labels": {
-            "en": "Factories"
+            "en": "Factories",
+            "es": "Fábricas"
           },
           "block": {
-            "en": "Factories"
+            "en": "Factories",
+            "es": "Fábricas"
           },
           "module": "factories"
         }
@@ -3847,7 +4321,8 @@
         {
           "key": "area_brain_brief",
           "labels": {
-            "en": "Area brain brief"
+            "en": "Area brain brief",
+            "es": "Resumen del área"
           },
           "kind": "toggle",
           "owner": "brain",
@@ -3860,7 +4335,8 @@
         {
           "key": "workflow",
           "labels": {
-            "en": "Workflow"
+            "en": "Workflow",
+            "es": "Flujo de trabajo"
           },
           "kind": "toggle",
           "owner": "brain",
@@ -3869,7 +4345,8 @@
         {
           "key": "repo_tasks",
           "labels": {
-            "en": "Repo tasks · <repo>"
+            "en": "Repo tasks · <repo>",
+            "es": "Tareas del repo · <repo>"
           },
           "kind": "toggle",
           "owner": "brain",
@@ -3881,7 +4358,8 @@
     {
       "key": "projects_template",
       "labels": {
-        "en": "Projects"
+        "en": "Projects",
+        "es": "Proyectos"
       },
       "kind": "template",
       "database": "projects",
@@ -3889,76 +4367,92 @@
         {
           "key": "inbox.inbox",
           "labels": {
-            "en": "Inbox"
+            "en": "Inbox",
+            "es": "Bandeja de entrada"
           },
           "block": {
-            "en": "Inbox"
+            "en": "Inbox",
+            "es": "Bandeja de entrada"
           }
         },
         {
           "key": "tasks.open",
           "labels": {
-            "en": "Open"
+            "en": "Open",
+            "es": "Abiertas"
           },
           "block": {
-            "en": "Tasks"
+            "en": "Tasks",
+            "es": "Tareas"
           },
           "module": "tasks"
         },
         {
           "key": "tasks.waiting_on",
           "labels": {
-            "en": "Waiting On"
+            "en": "Waiting On",
+            "es": "En espera"
           },
           "block": {
-            "en": "Tasks"
+            "en": "Tasks",
+            "es": "Tareas"
           },
           "module": "tasks"
         },
         {
           "key": "tasks.done",
           "labels": {
-            "en": "Done"
+            "en": "Done",
+            "es": "Completadas"
           },
           "block": {
-            "en": "Tasks"
+            "en": "Tasks",
+            "es": "Tareas"
           },
           "module": "tasks"
         },
         {
           "key": "meetings.upcoming",
           "labels": {
-            "en": "Upcoming"
+            "en": "Upcoming",
+            "es": "Próximas"
           },
           "block": {
-            "en": "Meetings"
+            "en": "Meetings",
+            "es": "Reuniones"
           }
         },
         {
           "key": "meetings.past",
           "labels": {
-            "en": "Past"
+            "en": "Past",
+            "es": "Anteriores"
           },
           "block": {
-            "en": "Meetings"
+            "en": "Meetings",
+            "es": "Reuniones"
           }
         },
         {
           "key": "people.people",
           "labels": {
-            "en": "People"
+            "en": "People",
+            "es": "Personas"
           },
           "block": {
-            "en": "People"
+            "en": "People",
+            "es": "Personas"
           }
         },
         {
           "key": "documents.documents",
           "labels": {
-            "en": "Documents"
+            "en": "Documents",
+            "es": "Documentos"
           },
           "block": {
-            "en": "Documents"
+            "en": "Documents",
+            "es": "Documentos"
           },
           "module": "documents"
         }
@@ -3967,7 +4461,8 @@
         {
           "key": "project_brief",
           "labels": {
-            "en": "Project brief"
+            "en": "Project brief",
+            "es": "Resumen del proyecto"
           },
           "kind": "toggle",
           "owner": "brain",
@@ -3980,7 +4475,8 @@
         {
           "key": "decision_log",
           "labels": {
-            "en": "Decision log"
+            "en": "Decision log",
+            "es": "Registro de decisiones"
           },
           "kind": "toggle",
           "owner": "brain"
@@ -3988,7 +4484,8 @@
         {
           "key": "workflow",
           "labels": {
-            "en": "Workflow"
+            "en": "Workflow",
+            "es": "Flujo de trabajo"
           },
           "kind": "toggle",
           "owner": "brain",
@@ -3997,7 +4494,8 @@
         {
           "key": "repo_tasks",
           "labels": {
-            "en": "Repo tasks · <repo>"
+            "en": "Repo tasks · <repo>",
+            "es": "Tareas del repo · <repo>"
           },
           "kind": "toggle",
           "owner": "brain",
@@ -4009,7 +4507,8 @@
     {
       "key": "domains_template",
       "labels": {
-        "en": "Domains"
+        "en": "Domains",
+        "es": "Dominios"
       },
       "kind": "template",
       "module": "domains",
@@ -4018,96 +4517,116 @@
         {
           "key": "areas.areas",
           "labels": {
-            "en": "Areas"
+            "en": "Areas",
+            "es": "Áreas"
           },
           "block": {
-            "en": "Areas"
+            "en": "Areas",
+            "es": "Áreas"
           }
         },
         {
           "key": "projects.projects",
           "labels": {
-            "en": "Projects"
+            "en": "Projects",
+            "es": "Proyectos"
           },
           "block": {
-            "en": "Projects"
+            "en": "Projects",
+            "es": "Proyectos"
           }
         },
         {
           "key": "goals.goals",
           "labels": {
-            "en": "Goals"
+            "en": "Goals",
+            "es": "Objetivos"
           },
           "block": {
-            "en": "Goals"
+            "en": "Goals",
+            "es": "Objetivos"
           },
           "module": "planning"
         },
         {
           "key": "tasks.tasks",
           "labels": {
-            "en": "Tasks"
+            "en": "Tasks",
+            "es": "Tareas"
           },
           "block": {
-            "en": "Tasks"
+            "en": "Tasks",
+            "es": "Tareas"
           },
           "module": "tasks"
         },
         {
           "key": "meetings.meetings",
           "labels": {
-            "en": "Meetings"
+            "en": "Meetings",
+            "es": "Reuniones"
           },
           "block": {
-            "en": "Meetings"
+            "en": "Meetings",
+            "es": "Reuniones"
           }
         },
         {
           "key": "factories.factories",
           "labels": {
-            "en": "Factories"
+            "en": "Factories",
+            "es": "Fábricas"
           },
           "block": {
-            "en": "Factories"
+            "en": "Factories",
+            "es": "Fábricas"
           },
           "module": "factories"
         },
         {
           "key": "documents.documents",
           "labels": {
-            "en": "Documents"
+            "en": "Documents",
+            "es": "Documentos"
           },
           "block": {
-            "en": "Documents"
+            "en": "Documents",
+            "es": "Documentos"
           },
           "module": "documents"
         },
         {
           "key": "archive.closed_projects",
           "labels": {
-            "en": "Closed projects"
+            "en": "Closed projects",
+            "es": "Proyectos cerrados"
           },
           "block": {
-            "en": "Archive"
+            "en": "Archive",
+            "es": "Archivo"
           }
         },
         {
           "key": "archive.closed_goals",
           "labels": {
-            "en": "Closed goals"
+            "en": "Closed goals",
+            "es": "Objetivos cerrados"
           },
           "block": {
-            "en": "Archive"
+            "en": "Archive",
+            "es": "Archivo"
           },
           "module": "planning"
         },
         {
           "key": "archive.archived_factories",
           "labels": {
-            "en": "Archived factories"
+            "en": "Archived factories",
+            "es": "Fábricas archivadas"
           },
           "block": {
-            "en": "Archive"
+            "en": "Archive",
+            "es": "Archivo"
           },
           "module": "factories"
         }
@@ -4116,7 +4635,8 @@
         {
           "key": "my_notes",
           "labels": {
-            "en": "My notes"
+            "en": "My notes",
+            "es": "Mis notas"
           },
           "kind": "toggle",
           "owner": "you"
@@ -4126,7 +4646,8 @@
     {
       "key": "goals_template",
       "labels": {
-        "en": "Goals"
+        "en": "Goals",
+        "es": "Objetivos"
       },
       "kind": "template",
       "module": "planning",
@@ -4135,28 +4656,34 @@
         {
           "key": "how_are_the_key_results_moving.open",
           "labels": {
-            "en": "Open"
+            "en": "Open",
+            "es": "Abiertos"
           },
           "block": {
-            "en": "How are the key results moving?"
+            "en": "How are the key results moving?",
+            "es": "¿Cómo avanzan los resultados clave?"
           }
         },
         {
           "key": "how_are_the_key_results_moving.done",
           "labels": {
-            "en": "Done"
+            "en": "Done",
+            "es": "Completados"
           },
           "block": {
-            "en": "How are the key results moving?"
+            "en": "How are the key results moving?",
+            "es": "¿Cómo avanzan los resultados clave?"
           }
         },
         {
           "key": "which_projects_serve_it.projects",
           "labels": {
-            "en": "Projects"
+            "en": "Projects",
+            "es": "Proyectos"
           },
           "block": {
-            "en": "Which projects serve it?"
+            "en": "Which projects serve it?",
+            "es": "¿Qué proyectos aportan a este objetivo?"
           }
         }
       ],
@@ -4164,7 +4691,8 @@
         {
           "key": "my_notes",
           "labels": {
-            "en": "My notes"
+            "en": "My notes",
+            "es": "Mis notas"
           },
           "kind": "toggle",
           "owner": "you"
@@ -4174,7 +4702,8 @@
     {
       "key": "people_template",
       "labels": {
-        "en": "People"
+        "en": "People",
+        "es": "Personas"
       },
       "kind": "template",
       "database": "people",
@@ -4182,28 +4711,34 @@
         {
           "key": "which_meetings_were_they_in.upcoming",
           "labels": {
-            "en": "Upcoming"
+            "en": "Upcoming",
+            "es": "Próximas"
           },
           "block": {
-            "en": "Which meetings were they in?"
+            "en": "Which meetings were they in?",
+            "es": "¿En qué reuniones participó?"
           }
         },
         {
           "key": "which_meetings_were_they_in.past",
           "labels": {
-            "en": "Past"
+            "en": "Past",
+            "es": "Anteriores"
           },
           "block": {
-            "en": "Which meetings were they in?"
+            "en": "Which meetings were they in?",
+            "es": "¿En qué reuniones participó?"
           }
         },
         {
           "key": "what_are_they_working_on.projects",
           "labels": {
-            "en": "Projects"
+            "en": "Projects",
+            "es": "Proyectos"
           },
           "block": {
-            "en": "What are they working on?"
+            "en": "What are they working on?",
+            "es": "¿En qué está trabajando?"
           }
         }
       ],
@@ -4211,7 +4746,8 @@
         {
           "key": "my_notes",
           "labels": {
-            "en": "My notes"
+            "en": "My notes",
+            "es": "Mis notas"
           },
           "kind": "toggle",
           "owner": "you"
@@ -4221,7 +4757,8 @@
     {
       "key": "orgs_template",
       "labels": {
-        "en": "Orgs"
+        "en": "Orgs",
+        "es": "Organizaciones"
       },
       "kind": "template",
       "module": "orgs",
@@ -4230,19 +4767,23 @@
         {
           "key": "who_works_there.people",
           "labels": {
-            "en": "People"
+            "en": "People",
+            "es": "Personas"
           },
           "block": {
-            "en": "Who works there?"
+            "en": "Who works there?",
+            "es": "¿Quién trabaja ahí?"
           }
         },
         {
           "key": "which_projects.projects",
           "labels": {
-            "en": "Projects"
+            "en": "Projects",
+            "es": "Proyectos"
           },
           "block": {
-            "en": "Which projects?"
+            "en": "Which projects?",
+            "es": "¿Qué proyectos hay?"
           }
         }
       ],
@@ -4250,7 +4791,8 @@
         {
           "key": "my_notes",
           "labels": {
-            "en": "My notes"
+            "en": "My notes",
+            "es": "Mis notas"
           },
           "kind": "toggle",
           "owner": "you"
@@ -4260,7 +4802,8 @@
     {
       "key": "meetings_template",
       "labels": {
-        "en": "Meetings"
+        "en": "Meetings",
+        "es": "Reuniones"
       },
       "kind": "template",
       "database": "meetings",
@@ -4269,7 +4812,8 @@
         {
           "key": "transcript",
           "labels": {
-            "en": "Transcript"
+            "en": "Transcript",
+            "es": "Transcripción"
           },
           "kind": "toggle",
           "owner": "you"
@@ -4277,7 +4821,8 @@
         {
           "key": "my_notes",
           "labels": {
-            "en": "My notes"
+            "en": "My notes",
+            "es": "Mis notas"
           },
           "kind": "toggle",
           "owner": "you"
@@ -4285,7 +4830,8 @@
         {
           "key": "tasks",
           "labels": {
-            "en": "Tasks"
+            "en": "Tasks",
+            "es": "Tareas"
           },
           "kind": "toggle",
           "owner": "you"
@@ -4295,7 +4841,8 @@
     {
       "key": "factories_template",
       "labels": {
-        "en": "Factories"
+        "en": "Factories",
+        "es": "Fábricas"
       },
       "kind": "template",
       "module": "factories",
@@ -4304,10 +4851,12 @@
         {
           "key": "what_should_happen_next_here.tasks",
           "labels": {
-            "en": "Tasks"
+            "en": "Tasks",
+            "es": "Tareas"
           },
           "block": {
-            "en": "What should happen next here?"
+            "en": "What should happen next here?",
+            "es": "¿Qué es lo siguiente aquí?"
           },
           "module": "tasks"
         }
@@ -4316,7 +4865,8 @@
         {
           "key": "overview",
           "labels": {
-            "en": "Overview"
+            "en": "Overview",
+            "es": "Vista general"
           },
           "kind": "toggle",
           "owner": "brain"
@@ -4324,7 +4874,8 @@
         {
           "key": "my_notes",
           "labels": {
-            "en": "My notes"
+            "en": "My notes",
+            "es": "Mis notas"
           },
           "kind": "toggle",
           "owner": "you"
@@ -4334,7 +4885,8 @@
     {
       "key": "factories_database",
       "labels": {
-        "en": "Factories"
+        "en": "Factories",
+        "es": "Fábricas"
       },
       "kind": "database",
       "module": "factories",
@@ -4343,13 +4895,15 @@
         {
           "key": "open",
           "labels": {
-            "en": "Open"
+            "en": "Open",
+            "es": "Abiertas"
           }
         },
         {
           "key": "archived",
           "labels": {
-            "en": "Archived"
+            "en": "Archived",
+            "es": "Archivadas"
           }
         }
       ],
@@ -4358,7 +4912,8 @@
     {
       "key": "task_page",
       "labels": {
-        "en": "Tasks"
+        "en": "Tasks",
+        "es": "Tareas"
       },
       "kind": "page",
       "module": "tasks",
@@ -4368,7 +4923,8 @@
         {
           "key": "work_record",
           "labels": {
-            "en": "Work record"
+            "en": "Work record",
+            "es": "Registro de trabajo"
           },
           "kind": "toggle",
           "owner": "brain",

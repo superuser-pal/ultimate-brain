@@ -85,7 +85,10 @@ Every word that the program or a skill reads back is in `src/text/words.ts` and 
 | `WEEKLY`, `WEEKLY_LABELS` | the weekly row's headings with `Your note`, and the labels of its highlights |
 | `REPORT`, `PERSON_REPORT`, `ORG_REPORT` | the headings of a report, in their order |
 | `CLEANUP_VERBS`, `CLEANUP_VERBS_DONE` | the first word of a clean-up title, and what it becomes when the item is done |
-| `NOTION_TEXT` | "Proposed revision", "Proposed refresh · based on Notion", "From the brain", and the mark of an example row |
+| `NOTION_TEXT` | "Proposed revision", "Proposed refresh · based on Notion", "From the brain", the mark of an example row, "Done by the brain" before a comma and a date in a task's page, and "Repo tasks" before ` · ` and a repo's name |
+| `WHAT_CHANGED` | the first word of each line of a checked row's What changed, before `: ` |
+| `NOTE_HEADINGS` | the two `## ` headings the brain adds to a note: "Split into", the whole heading, and "Merged from", before the other note's title |
+| `TEST_QUESTIONS` | the fixed parts of `test-questions.md`: its title, its line of what it is for and when it was written, and `Answer` and `Note` |
 | `DEFAULT_TITLES` | the titles of a page nobody named |
 | `MONTHS`, `WEEKDAYS` | the short names in a date |
 | `PHRASES` | what a message tells you to say, one fixed form in each language |
@@ -95,6 +98,7 @@ Every word that the program or a skill reads back is in `src/text/words.ts` and 
 - **A set is in one language.** Where a file must hold a whole set of headings (a report), either language's full set is accepted and a mix is refused.
 - **A mistake in `SELECTION` shares private text.** Its reader stops on a line that is near one of the words in either language, as it does for English.
 - **Within a group, no spelling belongs to two words.**
+- **A short word is read only in its place.** `File`, `Dropped`, `Altered`, `For`, `Answer`, `Note` and their Spanish are ordinary words. The reader takes one only at the start of its line (after `- ` in `test-questions.md`), with the mark that follows it (`: `), in the field or file that the brain writes. `Done by the brain` needs its comma, `Repo tasks` its ` · `, and `Split into` is the whole heading.
 - **`Listo` is a status only in the row's own property.** The minutes' notice says it in a sentence («Márcala como Listo para confirmar»), so no word here is `Listo` alone, and no reader takes a status from a page's text.
 
 ## 5. Dates
@@ -132,7 +136,7 @@ The skills hold one text, in English (0181 §6). In a Spanish brain `styleLines(
 | Errors for the agent: every code that isn't in the list below, and every `{ pointer, message }` problem | the agent says what happened in its own words |
 | The problem report, commit messages, the log, file names, a factory's own files | read by others, or by the program |
 | `error:` and `warning:` before a line in the terminal | a mark, not a sentence |
-| Lines that are addresses (`ADDRESSES`): `Language:`, `Drop folder:`, `## My rules`, `Template version:`, and the headings of a note (`## Decision`, `## Context` …) | the program looks for them |
+| Lines that are addresses (`ADDRESSES`): `Language:`, `Drop folder:`, `## My rules`, `Template version:`, and the headings of a note (`## Decision`, `## Context` …), except the two of `NOTE_HEADINGS` | the program looks for them |
 | `Status: Active` and every other name or value of Notion inside the brain | names are translated where the brain meets Notion |
 
 **The errors a person meets,** so their text is in a catalog: `ALREADY_A_BRAIN`, `ALREADY_UNDONE`, `AGENT_NOT_FOUND`, `BRAIN_BUSY`, `BRAIN_CHANGED`, `BRAIN_CLI_NOT_FOUND`, `BRAIN_DIRTY`, `BRAIN_IS_PRODUCT_REPO`, `BRAIN_NOT_CONFIGURED`, `BRAIN_NOT_FOUND`, `BRAIN_NOT_GIT`, `CLEANUP_OFF`, `DIRTY_TREE`, `DROP_FOLDER_NOT_SET`, `GIT_IDENTITY_MISSING`, `GIT_OPERATION_IN_PROGRESS`, `MEMORY_CHANGED`, `MIGRATION_0027_FIRST`, `MODULE_OFF`, `NOT_A_TERMINAL`, `NOT_ACKNOWLEDGEABLE`, `NOTION_READ_INCOMPLETE`, `NOTION_TOKEN_NOT_IN_USE`, `NOTION_TOKEN_REFUSED`, `NOTION_UNREACHABLE`, `PACK_EDITED`, `PACK_NOT_COMMITTED`, `PACK_NOT_SAFE`, `RECOVERY_NEEDED`, `REPORT_NOT_SAFE`, `SCHEDULE_NOT_INSTALLED`, `SCHEDULE_NOT_SET`, `SCHEMA_VERSION_UNSUPPORTED`, `SECRET_FOUND`, `SECRET_STORE_UNAVAILABLE`, `SIGN_IN_NOT_FINISHED`, `SKILL_EDITED`, `SKILL_NOT_COMMITTED`, `SKILL_NOT_FOUND`, `SKILL_TREES_DIFFER`, `SKILL_VERSION_MOVED`, `SKILLS_DOWNGRADE`, `SKILLS_INCOMPATIBLE`, `SKILLS_PIN_INVALID`, `SKILLS_SNAPSHOT_MISSING`, `SWITCH_OFF`, `TARGET_NOT_EMPTY`, `UNDO_STALE`, `UNRELEASED_BUILD`, `UPGRADE_NEEDS_YOU`, `UPGRADE_NOT_COMMITTED`, `WRITE_CONFLICT`, `WRONG_BRAIN`. `scripts/language-check.mjs` reads the list from this paragraph.

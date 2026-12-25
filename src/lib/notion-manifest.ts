@@ -35,6 +35,15 @@ export function labelsRead(entry: { labels: Labels; former?: FormerLabels }, lan
   return [label(entry, language), ...(entry.former?.[language] ?? [])];
 }
 
+export const normalName = (text: string): string => text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+
+export function matching(present: readonly string[], wanted: readonly string[]): string[] {
+  const exact = present.filter((name) => wanted.includes(name));
+  if (exact.length > 0) return exact;
+  const normalWanted = wanted.map(normalName);
+  return present.filter((name) => normalWanted.includes(normalName(name)));
+}
+
 export function manifestDatabase(key: string, manifest = notionManifest()): ManifestDatabase | undefined {
   return manifest.databases.find((database) => database.key === key);
 }

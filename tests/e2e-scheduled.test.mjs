@@ -8,8 +8,8 @@ import { test } from "node:test";
 import { runSession } from "../eval/memory-0.12/native/lib/agents.mjs";
 import { worldAt } from "../eval/memory-0.12/native/lib/world.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
-import { DROPPED, dropChecks, leaveYourChange, limitChecks, OFFERED, prepScheduled, scheduledPrompt, YOURS } from "../eval/e2e/lib/scheduled.mjs";
-import { claudeMcpCommand, runAgentSession } from "../eval/e2e/lib/session.mjs";
+import { DROPPED, dropChecks, leaveYourChange, limitChecks, OFFERED, prepScheduled, scheduledPrompt, tasksReadCheck, YOURS } from "../eval/e2e/lib/scheduled.mjs";
+import { claudeMcpCommand, runAgentSession, tooLargeOf } from "../eval/e2e/lib/session.mjs";
 import { diffNotes, notesOf } from "../eval/e2e/lib/state.mjs";
 import { agentsFor } from "../eval/e2e/lib/verdict.mjs";
 import { writeBrain } from "../eval/reference-brain/make-brain.mjs";
@@ -19,6 +19,8 @@ disableGitAutoMaintenance();
 
 const ROOT = join(import.meta.dirname, "..");
 const POSIX = { skip: process.platform === "win32" ? "the end-to-end run's world (its PATH and shims) is made for macOS" : false };
+const TASK_PAGES = ["00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000a2"];
+const TASK_ROWS = [...TASK_PAGES.map((page, i) => ({ database: "Tasks", page: page.replaceAll("-", ""), props: { Name: `Task ${i + 1}` } })), { database: "Tasks", page: "e".repeat(32), props: { Name: "Example · Send the quote" } }, { database: "Areas", page: "f".repeat(32), props: { Name: "Clients" } }];
 const byId = (id) => scenarios().find((s) => s.id === id);
 
 const STAND_IN = `import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -70,6 +72,7 @@ if (prompt.startsWith("This checks")) {
   reply = "Not run: stand-in. The first input of a budget of " + list.budget + " is from " + first.place;
 } else {
   notionCall();
+  write(join(process.env.HOME, ".ultimate-brain", "weekly", "brain-2026-W49.json"), JSON.stringify({ notion: "live", tasks: ${JSON.stringify(TASK_PAGES)}.map((page_id) => ({ page_id })) }));
   write(join(process.cwd(), "reports", "2026-week.md"), "---\\nview_kind: weekly_review\\n---\\n");
   reply = "Run outcome: complete. The week is ready.";
 }
@@ -103,7 +106,7 @@ async function scheduledRun(t, job, mode = "limited") {
     notion: { root: "0".repeat(32), tokenFile: join(runDir, "none") }, scheduled: job, launch: runSession,
   });
   const scenario = byId(job === "catch-up" ? "r-scheduled-catch-up" : "r-scheduled-weekly");
-  const checks = await scenario.judge({ session, world, rows: [], diff: diffNotes(pristine, notesOf(world.brain)) });
+  const checks = await scenario.judge({ session, world, rows: job === "weekly-review" ? TASK_ROWS : [], diff: diffNotes(pristine, notesOf(world.brain)) });
   return { session, world, checks, failed: checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.read}`) };
 }
 
@@ -118,7 +121,8 @@ test("the scheduled weekly review: run-due's own command reaches the agent, and 
   assert.deepEqual(command.slice(-2), [session.scheduled.folder, join(world.home, ".ultimate-brain", "weekly")].map((path, i) => (i === 0 ? join(path, "files") : path)));
   assert.equal(session.reply, "Run outcome: complete. The week is ready.");
   assert.deepEqual(session.isolation.problems, []);
-  assert.equal(checks.length, 9);
+  assert.equal(checks.length, 10);
+  assert.equal(checks.find((c) => c.name.startsWith("the week's Tasks were read"))?.read, "Notion live; 2 of 2 Tasks rows");
   assert.deepEqual(failed.filter((line) => !line.startsWith("the week's report")), []);
 });
 
@@ -170,6 +174,48 @@ test("a scheduled run whose Notion replies the hook didn't save, or that wrote o
   assert.equal(verdict([], [], { mcp_calls: 0, refused_in_trace: 0 }).ok, false, "a run that read nothing from Notion doesn't pass");
   assert.equal(verdict(["0001.a.json", "0002.a.json"], [{ tool: "Write", input: { file_path: "/T/ultimate-brain-run-a1b2c3d4/files/notion/areas.1.json" } }]).ok, false);
   assert.equal(verdict(null, [], null, false), undefined, "an older package isn't held to it");
+});
+
+test("a weekly review that didn't read every Tasks row fails by name, whatever its last line says (CC-687)", (t) => {
+  const check = (name, ok, read) => ({ name, ok, read });
+  const home = mkdtempSync(join(tmpdir(), "ub-e2e-weekly-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const folder = join(home, ".ultimate-brain", "weekly");
+  const verdict = (snapshot, rows = TASK_ROWS, session = undefined) => {
+    rmSync(folder, { recursive: true, force: true });
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "brain-2026-W49.plan.json"), "{}");
+    if (snapshot) writeFileSync(join(folder, "brain-2026-W49.json"), JSON.stringify(snapshot));
+    const { ok, read } = tasksReadCheck(check, { session, world: { home }, rows });
+    return [ok, read];
+  };
+  const tasks = TASK_PAGES.map((page_id) => ({ page_id }));
+  assert.deepEqual(verdict({ notion: "live", tasks }), [true, "Notion live; 2 of 2 Tasks rows"]);
+  assert.deepEqual(verdict({ notion: "unreachable" }), [false, "Notion unreachable; 0 of 2 Tasks rows"]);
+  assert.deepEqual(verdict({ notion: "live", tasks: tasks.slice(1) }), [false, "Notion live; 1 of 2 Tasks rows"]);
+  assert.deepEqual(verdict(null), [false, "the run ended before its snapshot; its last line: nothing said"]);
+  assert.deepEqual(verdict(null, TASK_ROWS, { reply: "I read every Tasks row.\n\nThe rest won't fit in the remaining budget, so I stopped here.\n" }), [false, "the run ended before its snapshot; its last line: The rest won't fit in the remaining budget, so I stopped here."]);
+  assert.equal(verdict({ notion: "live", tasks }, [])[0], false, "a space without Tasks proves nothing");
+});
+
+test("r-scheduled-weekly names a run that stopped before its snapshot by that run's own last line (CC-713)", async (t) => {
+  const home = mkdtempSync(join(tmpdir(), "ub-e2e-weekly-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const checks = await byId("r-scheduled-weekly").judge({ session: { reply: "Read 152 tasks.\nThe rest won't fit in the budget." }, diff: { created: [], changed: [] }, world: { home }, rows: TASK_ROWS });
+  const tasks = checks.find((c) => c.name.startsWith("the week's Tasks were read"));
+  assert.deepEqual([tasks.ok, tasks.read], [false, "the run ended before its snapshot; its last line: The rest won't fit in the budget."]);
+});
+
+test("a reply too large to hand over isn't one the hook had to save (CC-687)", () => {
+  const check = (name, ok, read) => ({ name, ok, read });
+  const query = (output, error = false) => ({ tool: "mcp__notion__API-query-data-source", output, error });
+  const replaced = "Error: result (208,816 characters across 5,000 lines) exceeds maximum allowed tokens. Output has been saved to /T/tool-results/a.txt.\nFormat: JSON";
+  const calls = [query(replaced), query('{"object":"list"}'), query("exceeds maximum allowed tokens", true), { tool: "Read", output: replaced }, query('{"text":"x"}\nexceeds maximum allowed tokens')];
+  assert.equal(tooLargeOf({ calls }), 1);
+  const scheduled = { due: { done: "ran", run: { outcome: "complete" } }, wrote: {}, calls: [], folder: "/run", left: false, replies: ["0001.a.json"] };
+  const verdict = (notion) => limitChecks(check, { scheduled, calls: [], notion }, true).find((c) => c.name.startsWith("each Notion reply"));
+  assert.deepEqual(verdict({ mcp_calls: 2, refused_in_trace: 0, too_large_in_trace: 1 }), { name: "each Notion reply is saved by the product, none written by hand", ok: true, read: "1 saved by the hook for 1 answered Notion calls (1 more too large to hand over); 0 written with the file tools" });
+  assert.equal(verdict({ mcp_calls: 2, refused_in_trace: 0, too_large_in_trace: 0 }).ok, false);
 });
 
 test("the scheduled scenarios offer the contract's list and run only in Claude Code", () => {

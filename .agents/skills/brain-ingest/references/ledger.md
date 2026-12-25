@@ -16,7 +16,7 @@ The ledger lists what a run was given and records what became of each input. `br
 | A linked repo | `brain inputs list --only repo:<name>` |
 | What the user tags in an app ([pull.md](pull.md)) | `brain inputs list --only pull:<app> --pull <plan.json>`, `<app>` as in its rule (`gmail`, `drive`, `slack`, `teams`, `calendar`) |
 
-When Notion can't be read, pass `--notion-failed login` or `--notion-failed unreachable` in place of `--snapshot`. List before anything is published. An ingest on its own never passes `--unattended`, also when the user said to ask nothing.
+When Notion was tried and didn't answer, pass `--notion-failed login` or `unreachable` in place of `--snapshot`. List before anything is published. An ingest on its own never passes `--unattended`, also when the user said to ask nothing.
 
 **The user asked for only some of what the place holds** (one meeting, the Inbox without the meetings): take those in, then close the rest with `LEFT_BY_USER` (section 2). They stay Ready (a file stays in the queue). The report doesn't call them skipped or list them under Needs you: at most one short line says how many still wait ("3 more are Ready").
 

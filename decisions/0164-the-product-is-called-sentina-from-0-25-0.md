@@ -31,7 +31,7 @@ The old and the new package both provide the `brain` command, so the move from o
 Inside 0.25.0, before the README (CC-615), the demo (U-57) and GitHub's page (U-58), so each is made once. It is not among what can wait for a 0.25.x (0163 §14).
 
 ### 6. Before anything is published under the name
-The lawyer's answer is had in writing, with the countries and the kinds of product it covers (U-59). Planning and building don't wait for it; the first package and the renamed repositories do.
+The lawyer's answer is had in writing, with the countries and the kinds of product it covers (U-59). Planning and building don't wait for it. Everything that goes out under the name does: the package, the guides, the files of a new brain, the skills, the Notion template and the renamed repositories. `main` is always releasable, so CC-616 and CC-620 to CC-622 merge only after it; CC-615, U-57 and U-58 follow them.
 
 ## Consequences
 
