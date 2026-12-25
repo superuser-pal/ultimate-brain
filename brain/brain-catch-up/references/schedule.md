@@ -10,6 +10,8 @@ Start with `brain status`: note `schedule` (`recorded`, `agent`, `model`, `platf
 
 **What the user reads** (#720): plain words, one question, at most one step for them to do, and proof that it works before they leave. No run id, file path, folder of the brain's, permission rule, model id or setting name in what you write, unless the user asks for the details.
 
+**In Spanish** (`settings.language` is `es`, or setup speaks Spanish), say the weekly limit's sentences as [schedule-es.md](schedule-es.md) gives them. Otherwise never open it.
+
 ## 0. Offered once, by the brain
 
 When `brain status`'s `attention.warnings` holds `schedule-offer` (the brain has had a few catch-ups by hand, or an upgrade, and the schedule was never answered), offer it once, at a moment that makes sense: after a catch-up's report, or after an upgrade's. It doesn't wait for setup to be finished. Say what it takes before it starts, with the choice of none:

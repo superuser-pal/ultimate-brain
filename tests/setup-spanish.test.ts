@@ -13,6 +13,8 @@ const read = (path: string) => readFileSync(join(root, path), "utf8").replaceAll
 const SETUP = "brain/brain-setup";
 const CONNECT = "brain/brain-connect-notion";
 const SPANISH = `${SETUP}/references/es.md`;
+const SCHEDULE = "brain/brain-catch-up/references/schedule.md";
+const SCHEDULE_SPANISH = "brain/brain-catch-up/references/schedule-es.md";
 
 interface Text { file: string; heading: string; text: string }
 
@@ -85,8 +87,8 @@ function englishTexts(path: string): Text[] {
 
 interface Entry { file: string; heading: string; opening: string; text: string }
 
-function spanishEntries(): Entry[] {
-  const lines = read(SPANISH).split("\n");
+function spanishEntries(path: string): Entry[] {
+  const lines = read(path).split("\n");
   const found: Entry[] = [];
   let file = "";
   let heading = "";
@@ -95,10 +97,10 @@ function spanishEntries(): Entry[] {
     if (line.startsWith("## ") && line.endsWith(".md")) { file = line.slice(3); continue; }
     if (line.startsWith("### ")) { heading = line.slice(4); continue; }
     const entry = /^- "(.+?)" →(?: (.+))?$/.exec(line);
-    if (entry === null) { assert.ok(!line.startsWith("- "), `${SPANISH}:${at + 1} is no entry: ${line}`); if (line !== "```text") continue; }
-    if (entry === null) assert.fail(`${SPANISH}:${at + 1}: a block with no opening words above it`);
+    if (entry === null) { assert.ok(!line.startsWith("- "), `${path}:${at + 1} is no entry: ${line}`); if (line !== "```text") continue; }
+    if (entry === null) assert.fail(`${path}:${at + 1}: a block with no opening words above it`);
     if (entry[2] !== undefined) { found.push({ file, heading, opening: entry[1]!, text: entry[2] }); continue; }
-    assert.deepEqual([lines[at + 1], lines[at + 2]], ["", "```text"], `${SPANISH}:${at + 1}: its block follows`);
+    assert.deepEqual([lines[at + 1], lines[at + 2]], ["", "```text"], `${path}:${at + 1}: its block follows`);
     const end = lines.indexOf("```", at + 3);
     found.push({ file, heading, opening: entry[1]!, text: lines.slice(at + 3, end).join("\n") });
     at = end;
@@ -108,10 +110,11 @@ function spanishEntries(): Entry[] {
 
 const FILES = [`${SETUP}/SKILL.md`, ...readdirSync(join(root, SETUP, "references")).filter((name) => name !== "es.md").sort().map((name) => `${SETUP}/references/${name}`)];
 const english = FILES.flatMap(englishTexts);
-const spanish = spanishEntries();
+const sources = [...english, ...englishTexts(SCHEDULE)];
+const spanish = [...spanishEntries(SPANISH), ...spanishEntries(SCHEDULE_SPANISH)];
 const dedented = (text: string) => { const lines = text.split("\n"); const by = Math.min(...lines.filter((line) => line.trim() !== "").map((line) => /^ */.exec(line)![0].length)); return lines.map((line) => line.slice(by)).join("\n"); };
 const translates = (entry: Entry, text: Text) => text.file === entry.file && text.heading === entry.heading && text.text.trimStart().startsWith(entry.opening);
-const pairs = spanish.map((entry) => ({ entry, source: english.filter((text) => translates(entry, text)) }));
+const pairs = spanish.map((entry) => ({ entry, source: sources.filter((text) => translates(entry, text)) }));
 
 const names = new Map([...read(SPANISH).matchAll(/^\| (\p{Lu}[^|]*) \| (\p{Lu}[^|]*) \|$/gmu)].map(([, en, es]) => [en!, es!] as const));
 
@@ -125,7 +128,7 @@ test("every Spanish text of setup sits under the file, the heading and the first
   const translated = new Set(order(spanish));
   for (const file of new Set(spanish.map((entry) => entry.file))) {
     const of = (list: ReadonlyArray<{ file: string; heading: string }>) => order(list.filter((each) => each.file === file)).filter((place) => translated.has(place));
-    assert.deepEqual(of(spanish), of(english), `${file}: the headings are in the English order`);
+    assert.deepEqual(of(spanish), of(sources), `${file}: the headings are in the English order`);
   }
 });
 
@@ -165,6 +168,18 @@ function codes(text: string) {
     items: matches(text, /\[s\d[^\]]*\]/g),
   };
 }
+
+test("the schedule's Spanish sentences have one home, beside their English, which setup and every other schedule question read (CC-716)", () => {
+  assert.ok(spanishEntries(SCHEDULE_SPANISH).every(({ file }) => file === "schedule.md"));
+  assert.ok(spanishEntries(SPANISH).every(({ file }) => file !== "schedule.md"));
+  const limits = englishTexts(SCHEDULE).filter(({ text }) => /each weekly review|didn't choose one|next weekly review/i.test(text) && text.split(/\s+/).length >= FULL_SENTENCE_WORDS);
+  assert.equal(limits.length, 4);
+  for (const limit of limits) assert.equal(spanish.filter((entry) => translates(entry, limit)).length, 1, limit.text);
+  const leads = read(SCHEDULE).split("\n").filter((line) => line.includes("schedule-es.md"));
+  assert.equal(leads.length, 1);
+  assert.match(leads[0]!, /^\*\*In Spanish\*\* .*`settings\.language` is `es`.*Otherwise never open it\.$/);
+  for (const reader of [`${SETUP}/references/first-value.md`, "brain/brain-weekly-review/references/schedule.md"]) assert.ok(read(reader).includes("](../../brain-catch-up/references/schedule.md)"), reader);
+});
 
 test("each pair holds the same placeholders, code, numbers, names, paths and line marks", () => {
   for (const { entry, source } of pairs) {
