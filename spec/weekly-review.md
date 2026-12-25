@@ -438,8 +438,10 @@ The same outcome on both: the brain's jobs run at the user's slots, or within 15
 |---|---|---|
 | `minutes` | 10 | the slowest Sonnet run, 201 s, × 3 for a heavier week, rounded |
 | `max_judged` | 30 | clusters plus correction targets; Sonnet judged up to 30 within the time above |
-| `max_usd` | 3 | the dearest Sonnet run, 0.75, × 4. On Opus, the skill's schedule offer sets 8 (opus-1, 2.14, × 4) |
+| `max_usd` | 6 (0.23.0, CC-713; 3 before) | twice what a scheduled run on a larger brain costs, below. On Opus, the skill's schedule offer sets 16 (8 before), raised by as much |
 | the default model | **Sonnet, confirmed** | it covered every section within the limits at about a third of Opus's cost (0.58 to 0.75 against 2.14 a week). Opus read more and reasoned more specifically, which the attended trial (§14) checks; the user can pin Opus when turning on the schedule (0093 §4) |
+
+**Why `max_usd` is 6** (0.23.0, CC-713). 3 was the dearest Sonnet run of the trials, 0.75, × 4, and 8 was opus-1, 2.14, × 4, on a brain with 84 tasks. On the reference brain, with 152 tasks at 0.23.0, complete scheduled runs on Sonnet cost 1.86 and 1.51 USD at 0.21.0. 0.23.0-rc.2's had spent 0.99 when it stopped itself after the Tasks (§10), and would have come to roughly 2 to 3. The ceiling is there for a run that goes wrong, not for a normal run on a larger brain, which it would stop with no report. **A brain that recorded an amount keeps it:** `brain schedule install weekly-review --max-budget-usd` writes `settings.weekly.max_usd`, so a schedule the skill set before 0.23.0 usually holds 3. The product never raises an amount in `brain.json` by itself; the guide gives the command, `brain config set settings.weekly.max_usd 6`, and the next run reads it. A brain with none takes the new default at its upgrade.
 
 ## 13. Weekly review in Notion (0093 §2, 0096 §7)
 
