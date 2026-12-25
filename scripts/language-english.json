@@ -52,5 +52,5 @@
   {"file": "src/mcp/reads.ts", "why": "what the tools of Claude Desktop say to the agent"},
   {"file": "src/mcp/refusals.ts", "why": "what the tools of Claude Desktop say to the agent"},
   {"file": "src/mcp/server.ts", "why": "the local server's own log and start error"},
-  {"file": "src/mcp/tools.ts", "waits_for": "CC-701"}
+  {"file": "src/mcp/tools.ts", "why": "what the tools of Claude Desktop say to the agent; their titles are in src/text/desktop.ts"}
 ]
