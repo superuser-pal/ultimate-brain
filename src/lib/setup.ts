@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import { isRecord } from "./input.ts";
 import { databaseId, MODULES, missingFor, modulesOf, TASKS_FACTORY } from "./modules.ts";
 import type { ParsedLogLine } from "./log.ts";
-import { scanNotes, type Note } from "./notes.ts";
+import type { Note } from "./notes.ts";
 import { slugify } from "./paths.ts";
 import { scheduledBrains } from "./schedule.ts";
 import { expandPath, workTreeTop } from "./repos.ts";
@@ -113,8 +113,7 @@ export async function setupStatus(root: string, config: Record<string, unknown>,
   };
 }
 
-export async function setupFinished(root: string, config: Record<string, unknown>, lines: readonly ParsedLogLine[]): Promise<boolean> {
-  const notes = lines.length === 0 && databasesConnected(config) ? (await scanNotes(root)).notes : [];
+export function setupFinished(config: Record<string, unknown>, lines: readonly ParsedLogLine[], notes: readonly Note[]): boolean {
   return finishedBy(lines, config, ownerPerson(config, notes));
 }
 

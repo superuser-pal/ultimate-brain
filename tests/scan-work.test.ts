@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import fsPromises, { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import fsPromises, { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
@@ -9,9 +9,13 @@ import { test, type TestContext } from "node:test";
 import { Composer } from "yaml";
 
 import { withCjkNgrams } from "../src/lib/cjk.ts";
-import { compareCodePoints, scanNotes } from "../src/lib/notes.ts";
+import { lintBrain } from "../src/lib/lint.ts";
+import { compareCodePoints, isNotePath, parseNote, scanNotes, type Note } from "../src/lib/notes.ts";
+import { reportInputs } from "../src/lib/report-freshness.ts";
+import { passageHash } from "../src/lib/selection.ts";
 import { AREA, PROJECT, put } from "./answers-world.ts";
-import { excludableDecision } from "./exclusion-fixture.ts";
+import { excludableDecision, SECRET } from "./exclusion-fixture.ts";
+import { committedFixture } from "./fixture-templates.ts";
 import { brain, fixtureCopy, withPassages } from "./helpers.ts";
 import { ask, desktopWorld, refused } from "./mcp-world.ts";
 import { speedNotes } from "./speed-notes.ts";
@@ -186,4 +190,93 @@ test("a change of reach applies on the very next call, however the mark is writt
   const marked = shared.replace("lifecycle:", "reach: local\nlifecycle:");
   await writeFile(path, `\ufeff${marked.replaceAll("\n", "\r\n")}`);
   assert.match(JSON.stringify(await refused(dir, "read_note", { note_id: "dec-eeee0003" })), /NOTE_WITHHELD/, "Windows line endings and a byte order mark");
+});
+
+const waitingChange = (id: string, more: Record<string, unknown> = {}) => ({ id, type: "proposal", title: `Change ${id}`, kind: "update_fact", target: PROJECT, field: "budget", after: "95000 EUR", why: "Raised.", source: "mtg-8c4n2p7w", status: "pending", ...dates, ...more });
+
+async function waitingWorld(context: TestContext, language: "en" | "es" = "en"): Promise<string> {
+  const dir = await realpath(await committedFixture(context, { message: "scan work", branch: "main", edit: (config) => { config.settings = { ...config.settings, language, status_line: { show: "on" } }; } }));
+  await put(dir, "_proposals/2026-12-04-budget.md", waitingChange("prp-eeee0001"), "");
+  await put(dir, "reports/2026-12-04-weekly-review.md", { id: "vw-eeee0001", type: "view", view_kind: "weekly_review", title: "Week 49", week: "2026-W49", notion: "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f", counts: { actions: 3, doubtful: 1 }, generated_from: [], generated_at: NOW, ...dates }, "## Actions\n");
+  return dir;
+}
+
+test("the status line opens each note once, in both languages", async (context) => {
+  for (const [language, decision] of [["en", /2 decisions waiting/], ["es", /2 decisiones/]] as const) {
+    const dir = await waitingWorld(context, language);
+    await writeFile(join(dir, "knowledge/broken.md"), "---\nid: a\nid: b\n---\n");
+    const { notes, problems } = await scanNotes(dir);
+    const { result, opened } = await counted(context, dir, () => run(dir, ["status-line"]));
+    assert.match(result.items.join(" · "), decision);
+    assert.equal(problems.length, 1);
+    assert.deepEqual([...opened].filter(([path]) => isNotePath(path)).sort(), [...notes, ...problems].map(({ path }) => [path, 1]).sort());
+  }
+});
+
+test("the status line stays quiet when a note is broken, gone or being written", async (context) => {
+  const dir = await waitingWorld(context);
+  await writeFile(join(dir, "knowledge/broken.md"), "---\nid: [\n");
+  await writeFile(join(dir, "knowledge/half.md"), "");
+  await writeFile(join(dir, "knowledge/.half.md.tmp"), "---\nid: dec-");
+  const before = (await run(dir, ["status-line"])).line;
+  assert.match(before, /^Brain: .*2 decisions waiting/);
+  const gone = join(dir, "knowledge/gone.md");
+  await writeFile(gone, "---\nid: dec-eeee0009\ntype: decision\n---\n");
+  const readNote = fsPromises.readFile as (...args: any[]) => any;
+  const mocked = context.mock.method(fsPromises as { readFile: (...args: any[]) => any }, "readFile", async (...args: any[]) => {
+    if (args[0] === gone) await rm(gone, { force: true });
+    return readNote(...args);
+  });
+  syncBuiltinESMExports();
+  try {
+    const result = await brain(["status-line", "--brain", dir, "--now", NOW]);
+    assert.deepEqual([result.code, result.stdout, result.stderr], [0, `${before}\n`, ""]);
+    assert.equal(fs.existsSync(gone), false);
+  } finally {
+    mocked.mock.restore();
+    syncBuiltinESMExports();
+  }
+});
+
+test("an approval, an exclusion and a correction change the very next status line", async (context) => {
+  const dir = await waitingWorld(context);
+  const { exclude } = await excludableDecision(dir, "mtg-8c4n2p7w", PROJECT, true);
+  const items = async () => (await run(dir, ["status-line"])).items.filter((item: string) => /decision|week/.test(item));
+  const passage = `src-ex1a3b4c#¶2:${passageHash(SECRET)}`;
+  const second = "_proposals/2026-12-04-second.md";
+  await put(dir, second, waitingChange("prp-eeee0002", { field: "launch_date", after: "2027-03", source: "src-ex1a3b4c", passages: [passage] }), "");
+  await put(dir, "_proposals/2026-12-04-third.md", waitingChange("prp-eeee0003", { field: "phase" }), "");
+  assert.deepEqual(await items(), ["4 decisions waiting", "week: 4 to tick"]);
+  await exclude();
+  assert.deepEqual(await items(), ["3 decisions waiting", "week: 4 to tick"]);
+  await run(dir, ["apply"], { decisions: [{ proposal: "prp-eeee0003", action: "reject", decided_at: NOW, decided_by: "chat" }] });
+  assert.deepEqual(await items(), ["2 decisions waiting", "week: 4 to tick"]);
+  const report = join(dir, "reports/2026-12-04-weekly-review.md");
+  await writeFile(report, (await readFile(report, "utf8")).replace("actions: 3", "actions: 0"));
+  assert.deepEqual(await items(), ["2 decisions waiting", "week: 1 to tick"]);
+});
+
+test("a check maps the notes the same number of times for 2 reports as for 40", async (context) => {
+  const dir = await fixtureCopy(context);
+  const { notes, problems } = await scanNotes(dir);
+  const decision = notes.find(({ id }) => id === "dec-7k2m9q4x")!;
+  const body = `## Where it stands\n\nAuth moves ([decision](../${decision.path})).\n\n- [Again](../${decision.path})\n`;
+  const recorded = reportInputs(notes, body);
+  const report = (index: number): Note => {
+    const id = `vw-ffff${String(index).padStart(4, "0")}`;
+    const report_inputs = index % 2 === 0 ? recorded : { [decision.id]: { ...recorded[decision.id], facts: "sha256:0" } };
+    const attributes = { id, type: "view", view_kind: "report", title: id, generated_from: [decision.id], generated_at: NOW, report_inputs, ...dates };
+    return parseNote(`reports/2026-12-04-${id}.md`, `---\n${JSON.stringify(attributes)}\n---\n${body}`) as Note;
+  };
+  const work = [2, 40].map((reports) => {
+    let reads = 0;
+    const bystander = new Proxy(notes.find(({ type }) => type === "org")!, { get: (note, key) => { reads += 1; return Reflect.get(note, key); } });
+    const all = [...notes.map((note) => note.id === bystander.id ? bystander : note), ...Array.from({ length: reports }, (_, index) => report(index))];
+    reads = 0;
+    const issues = lintBrain({ root: dir, notes: all, problems, brainConfig: {}, indexMarkdown: undefined });
+    assert.equal(issues.filter(({ rule }) => rule === "report-stale").length, reports / 2);
+    return reads;
+  });
+  assert.ok(work[0]! > 0);
+  assert.equal(work[1], work[0]);
 });

@@ -42,3 +42,16 @@ Apple M4 Pro, 12 cores, 24 GB, macOS 26.6.2, Node 26.5.0. A made-up brain of 10,
 - **Output:** `same-search.mjs` found the candidates, order, scores and snippets of 560 questions, English and Spanish, the same before and after at 1,000 and at 10,000 notes, and on the brains of `eval/retrieval-0.24-es` with the Spanish originals too. `compare.mjs` found the 19 commands' output the same at both sizes.
 - **Not measured: Windows.** A runner's number needs `speed.yml` on `main`, and would be the runner's. A typical user's Windows computer stays unmeasured until someone runs `search.mjs` on one.
 - **Not measured on this build:** the gateway in Claude Desktop, which is outside the limit (decision [0181](../../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §11), and the first search after a restart, which is slower.
+
+## CC-709: the status line reads your notes once (2026-12-24)
+
+Apple M4 Pro, 12 cores, 24 GB, macOS, Node 26.5.0. A made-up brain of 10,000 notes with its status line on. Ten pairs of each command: the build without CC-709 (CC-707 and CC-708 included) and the build with it in turn, each run in a new process. Light tests ran beside it.
+
+| Command | Before, median ms | After, median ms | After ÷ before, median of pairs | Lowest to highest | Load before and after |
+|---|---|---|---|---|---|
+| `status-line` | 1752 | 1388 | 0.79 | 0.77 to 0.93 | 5.3 · 4.9 |
+| `status` | 6414 | 5082 | 0.79 | 0.78 to 0.81 | 4.9 · 5.8 |
+| `lint` | 5031 | 3836 | 0.76 | 0.75 to 0.77 | 5.8 · 4.4 |
+
+- **Output:** `compare.mjs` found the 20 commands' output the same before and after, at 1,000 and at 10,000 notes. `status-line`, `status` and `lint` also printed the same in English and Spanish, as text and as JSON, on the test fixture and on copies of both brains with stale reports, a broken note, a wrong branch, an interrupted write and unreadable exclusions.
+- **Not measured:** Windows, and `lint` on reports that record what they rest on: the made-up brain's reports don't.

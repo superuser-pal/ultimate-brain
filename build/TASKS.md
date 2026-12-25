@@ -402,7 +402,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Acceptance:** the built package holds both languages and its text files, by `test-extension.mjs` on macOS and Windows; the five tool titles are Spanish in a Spanish brain, and an English brain's tool list is unchanged. That Claude Desktop shows the Spanish name and description is not part of this: on 2026-12-24 no code that reads those files was found in version 19.56994.1 on macOS, which accepts the field.
 **What came out (2026-12-24):** the manifest page is unchanged since 2026-03-12, and the folder setting's title is still not in its list. It lists the tools' descriptions, so those are in the Spanish files too, in words for a person. **Claude Desktop 19.56994.1 on macOS accepts `localization`, but no code that reads the files was found in its own program:** until it does, the extension's own page can stay English there. The five titles don't depend on it: the server gives them in the brain's language.
 
-### CC-702 · Español closed: the whole product read in Spanish, and the check on the candidate · `todo`
+### CC-702 · Español closed: the whole product read in Spanish, and the check on the candidate · `in progress`
 **Release:** 0.24.0
 **Changelog:** development only: Español is checked as a whole, and from here on a change to a migration or a guide comes in both languages.
 **Live-only:** `r-spanish-words-1`, `r-spanish-words-2`, `r-spanish-row` and `r-scheduled-catch-up` on a Spanish brain, its schedule test included, pass in Claude Code, and each skill they ran kept its facts and exact words in both replies, or gets its fixed Spanish copy. Each skill that failed the check has its fixed copy, or the results show none did.
@@ -532,7 +532,7 @@ The coordinating session hands over the prototype and scripts. The prototype's s
 - [ ] CC-707's test of the very next call passes, for a Spanish question too.
 - [ ] No cache and no dependency is added; `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-709 · The status line reads your notes once, and the check of reports maps them once · `todo`
+### CC-709 · The status line reads your notes once, and the check of reports maps them once · `in progress`
 **Release:** 0.24.0
 **Changelog:** The status line and the check of your notes take less time on a large brain.
 **Output:** what CC-707 leaves because other rows own the files. `status-line` scans the whole brain twice, in `brain-attention.ts` and again in `src/commands/status-line.ts` (CC-689's): it opens the notes once and passes them on. `reportLinks` in `report-body.ts` (CC-693's) rebuilds its two maps on every call: `lint` gets them built once per run. Spec first: `spec/cli/status-line.md` §5.42 says that the notes are read once. `status` gets no time limit.

@@ -28,6 +28,7 @@ brain("init", out, "--owner", "Sam Ortiz");
 for (const [path, text] of files) write(path, text);
 for (const [path, record] of suppressions) write(path, `${JSON.stringify(record, null, 2)}\n`);
 write(".speed-brain.json", `${JSON.stringify(asked)}\n`);
+brain("status-line", "on", "--agent", "codex", "--brain", out);
 brain("index", "--brain", out);
 git("add", "-A");
 git("commit", "-qm", "Synthetic brain");
