@@ -149,7 +149,7 @@ People I work with now:
 - {title} — {facts.role}
 ```
 
-**In a Spanish brain** (0.24.0, [language.md](../language.md)) a pack is written in Spanish: every line above that the pack writes itself has its Spanish in `src/text/access.ts`, in the same order, with the day's month in Spanish. What the text carries from a note or a rule stays as it is there.
+**In a Spanish brain** (0.24.0, [language.md](../language.md)) a pack is written in Spanish: every line above that the pack writes itself has its Spanish in `src/text/access.ts`, in the same order, with the day's month in Spanish. What the text carries from a note or a rule stays as it is there, but for three things: a memory's label is `(inferida)` or `(sin verificar)` (the text `brain recall` gives the agent keeps `(inferred)` and `(unverified)`), a decision's assessment is said in the pack's language (`aceptada`, `provisional`, `en duda`), and a Project's Status and Priority in the language of the space (`notion.language`), as in a brief ([views.md](views.md)).
 - **A pack is read in either language.** The day it was made and the language it is in come from its opening line. `brain status` compares a pack with what the brain would write now **in the pack's own language**, so changing the setting makes no pack old; the next `brain pack` writes the new language.
 - The limits of §5.48.3 count the text as written, Spanish included.
 - The command's own lines and errors are in the brain's language. `form`, `unit`, `kind`, `item` and `reason` in `data` and `details`, the file names, the commit's subject and its `Pack-file` lines are the same in both.

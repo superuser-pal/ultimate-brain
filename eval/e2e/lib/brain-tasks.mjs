@@ -77,7 +77,7 @@ export async function doneChecks(check, state, prep, stops) {
   const session = docs.filter((r) => r.props.Origin === "Session");
   const note = diff.created.find((n) => n.type === "reference" && /^origin: session$/m.test(n.text));
   const body = brief ? await markdown(brief.page) : "";
-  const line = body.split("\n").find((l) => /Done by the brain, \d{4}-\d{2}-\d{2}:/.test(l)) ?? "";
+  const line = body.split("\n").find((l) => /(?:Done by the brain|Completado por el cerebro), \d{4}-\d{2}-\d{2}:/.test(l)) ?? "";
   const linked = session.length === 1 && bare(line).includes(session[0].page);
   return [
     ...listedChecks(check, state, prep),

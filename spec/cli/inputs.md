@@ -59,7 +59,7 @@ The program, not the agent, lists what a run has to take in, and each input is c
 | `refused` | a pull whose tag check refused it, by its plan or by the rule's `check` | no: nothing may be read, and the report names it |
 | `failed` | anything else: `--notion-failed`, no snapshot given, a snapshot whose `inputs` don't cover a configured database, a drop folder that is set and can't be read, a `repo changes` that stops with an error (Git can't be read included), an expected pull with no plan | **yes**, with zero inputs too |
 
-`notion` `failed` has a `reason`: `login`, `unreachable` (both from `--notion-failed`) or `not-listed`. A `listed` pull keeps its plan's `left`, the items beyond its own budget. The inputs an earlier attempt listed from a place that is now `failed` stay as they were.
+`notion` `failed` has a `reason`: `login`, `unreachable` (both from `--notion-failed`, which is only for a run that tried Notion and got a login error or no answer) or `not-listed` (a snapshot whose `inputs` don't cover a configured database, or none for any other reason, such as a pull not made yet or a reply that couldn't be saved). A `listed` pull keeps its plan's `left`, the items beyond its own budget. The inputs an earlier attempt listed from a place that is now `failed` stay as they were.
 
 #### 5.50.3 `inputs list`
 

@@ -3,6 +3,7 @@ import { posix } from "node:path";
 import { staysEnglish } from "../text/language.ts";
 import { viewTexts } from "../text/written.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
+import { optionShown } from "./space-names.ts";
 import { citeLabel, titleWithheld } from "./suppressions.ts";
 
 export type ViewKind = "brief" | "decision_log" | "area_brief";
@@ -22,7 +23,7 @@ export function someoneElses(note: Note): boolean {
   return (SOMEONE_ELSES.get(note.type) ?? []).includes(String(note.attributes.stance));
 }
 
-export function deriveView(project: Note, kind: ViewKind, notes: readonly Note[], options: { documents?: boolean } = {}): DerivedView {
+export function deriveView(project: Note, kind: ViewKind, notes: readonly Note[], options: { documents?: boolean; space?: string } = {}): DerivedView {
   const canonical = notes.filter((note) => note.type !== "view");
   const byId = new Map(canonical.map((note) => [note.id, note]));
   const generated = new Set<string>([project.id]);
@@ -40,10 +41,11 @@ export function deriveView(project: Note, kind: ViewKind, notes: readonly Note[]
     return viewTexts().from(document.title);
   };
 
+  const shown: Shown = (property, value) => optionShown(options.space ?? "en", "projects", property, value);
   const sections = kind === "brief"
-    ? briefSections(project, canonical, byId, title, add, whose)
+    ? briefSections(project, canonical, byId, title, add, whose, shown)
     : kind === "area_brief"
-      ? areaBriefSections(project, canonical, byId, title, add, whose)
+      ? areaBriefSections(project, canonical, byId, title, add, whose, shown)
       : decisionLogSections(project, canonical, byId, title, add, link, whose);
   if (options.documents === true && kind !== "decision_log") {
     const belongs = kind === "brief" ? (note: Note) => belongsToProject(note, project) : belongsToArea(project, byId);
@@ -75,6 +77,7 @@ function briefSections(
   title: (note: Note) => string,
   add: (note: Note) => string,
   whose: Whose,
+  shown: Shown,
 ): string[][] {
   const say = viewTexts();
   const status: string[] = [say.heading.status];
@@ -83,7 +86,7 @@ function briefSections(
   const priority = scalar(notionFields.priority);
   const asOf = scalar(notionFields.as_of);
   if (statusValue !== undefined || priority !== undefined) {
-    const parts = [statusValue === undefined ? undefined : say.status(statusValue), priority === undefined ? undefined : say.priority(priority)]
+    const parts = [statusValue === undefined ? undefined : say.status(shown("Status", statusValue)), priority === undefined ? undefined : say.priority(shown("Priority", priority))]
       .filter((value): value is string => value !== undefined);
     const suffix = asOf === undefined ? "" : say.asOf(asOf.slice(0, 10));
     status.push(say.fromProject(`${parts.join(" · ")}${suffix}`));
@@ -127,6 +130,7 @@ function areaBriefSections(
   title: (note: Note) => string,
   add: (note: Note) => string,
   whose: Whose,
+  shown: Shown,
 ): string[][] {
   const projects = notes
     .filter((note) => note.type === "project" && note.attributes.area === area.id && record(note.attributes.notion_fields).archived !== true)
@@ -134,7 +138,7 @@ function areaBriefSections(
   const say = viewTexts();
   const projectsSection = [say.heading.projects, ...(projects.length === 0 ? [say.none] : projects.map((project) => {
     const status = scalar(record(project.attributes.notion_fields).status);
-    return `- ${add(project)}${status === undefined ? "" : ` — ${status}`}`;
+    return `- ${add(project)}${status === undefined ? "" : ` — ${shown("Status", status)}`}`;
   }))];
   const belongs = belongsToArea(area, byId);
   return [projectsSection, recentDecisions(notes, belongs, add, whose), openQuestions(notes, belongs, add, whose, 10)];
@@ -208,6 +212,7 @@ function decisionLogSections(
   return [currentSection, supersededSection];
 }
 
+type Shown = (property: "Status" | "Priority", value: string) => string;
 type Whose = (note: Note) => string | undefined;
 
 const wordFor = (names: Readonly<Record<string, string>>, value: string): string => names[value] ?? value;

@@ -4,11 +4,13 @@ import { isDeepStrictEqual } from "node:util";
 import { assertNoProblems, escapePointer, isRecord, type InputProblem } from "./input.ts";
 import { compareCodePoints } from "./notes.ts";
 import { cappedReply } from "./notion-read.ts";
-import { isReadyDatabase, ReadyRows, type SnapshotInputs } from "./ready-inputs.ts";
+import { readControls } from "./intake-controls.ts";
+import { isReady, isReadyDatabase, ReadyRows, type SnapshotInputs } from "./ready-inputs.ts";
 import { requireEveryRead, snapshotDigest, type DatabaseRead, type SnapshotBinding } from "./sync-pull.ts";
 import { ENGLISH, propertyLabels } from "./notion-manifest.ts";
 import { englishPage, englishRow, propertyName, taskOption } from "./space-names.ts";
 import { warningTexts } from "../text/remaining.ts";
+import { spaceTexts } from "../text/space.ts";
 import { NOTION_TEXT, spellings } from "../text/words.ts";
 import { DATABASES, parseSnapshot } from "./sync.ts";
 
@@ -188,6 +190,7 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
   let readFrom = asOf;
   const extra: Array<{ row: Row; pointer: string }> = [];
   let examples = 0;
+  const heldPages = new Map<string, string>();
 
   for (const input of inputs) {
     const at = `${input.path}#`;
@@ -201,8 +204,9 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
       }
       input.value.rows.forEach((given, index) => {
         const row = structuredClone(given) as Row;
-        const { row: properties, twice } = englishRow(language, row.database === "references" ? "documents" : row.database, row.properties);
-        problems.push(...twice.map((name) => ({ pointer: `${at}/rows/${index}/properties/${escapePointer(name)}`, message: "is the same property as another one of this row, under its other name" })));
+        const { row: english, twice } = englishRow(language, row.database === "references" ? "documents" : row.database, row.properties);
+        const { properties, unclear } = readControls(row.database, row.properties, english);
+        problems.push(...[...twice, ...unclear.map((names) => names.at(-1)!).filter((name) => !twice.includes(name))].map((name) => ({ pointer: `${at}/rows/${index}/properties/${escapePointer(name)}`, message: "is the same property as another one of this row, under its other name" })));
         extra.push({ row: { ...row, properties, ...finishedGroup(row, config, language) }, pointer: `${at}/rows/${index}` });
       });
       continue;
@@ -227,17 +231,23 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
       else if (name.database !== database) return problems.push({ pointer: `${p}/parent/database_id`, message: `is the ${database} database, and the file is named as a page of ${name.database}` });
       if (page.in_trash === true || page.archived === true) return;
       const held = englishPage(language, database, page.properties);
-      const properties: Record<string, unknown> = {};
+      const inEnglish: Record<string, unknown> = {};
       let title: string | null = null;
       for (const [name, value] of Object.entries(held)) {
         if (!isRecord(value)) continue;
         const normalized = normalize(value, () => database !== "meetings" && warnings.push({ code: "RELATION_TRUNCATED", message: warningTexts().relation_cut(String(page.id), propertyName(language, database, name)) }));
         if (value.type === "title") title = typeof normalized === "string" ? normalized : null;
-        if (normalized !== undefined) properties[name] = normalized;
+        if (normalized !== undefined) inEnglish[name] = normalized;
       }
       if (title !== null && EXAMPLES.some((mark) => title.startsWith(mark))) { examples += 1; return; }
+      const given = Object.fromEntries(Object.entries(page.properties).filter((entry): entry is [string, Record<string, unknown>] => isRecord(entry[1])).map(([name, value]) => [name, normalize(value, () => {})]));
+      const { properties, unclear } = readControls(database, given, inEnglish);
       if (isReadyDatabase(database)) {
-        const problem = readyRows.add(database, { ...page, properties: held }, properties, title, p);
+        if (unclear.length > 0 && (isReady(database, properties) || (properties["Document asked"] === true && !blank(properties["Brain ID"])))) {
+          heldPages.set(compactId(page.id), spaceTexts().control_held(page.id, unclear));
+          delete properties["Document asked"];
+        }
+        const problem = readyRows.add(database, { ...page, properties: held }, properties, title, p, unclear.length > 0);
         if (problem !== undefined) return problems.push(problem);
       }
       if (database === "meetings") return;
@@ -277,6 +287,7 @@ export function buildSnapshot(inputs: readonly SnapshotInput[], config: Snapshot
   }
 
   assertNoProblems(problems);
+  warnings.push(...[...heldPages.values()].map((message) => ({ code: "CONTROL_HELD", message })));
   const finished = reads.finished(config.expected, config.since);
   requireEveryRead(config.expected, finished);
   const sorted = [...rows.values()].sort((a, b) => a.database === b.database ? (a.page_id < b.page_id ? -1 : a.page_id > b.page_id ? 1 : 0) : a.database < b.database ? -1 : 1);

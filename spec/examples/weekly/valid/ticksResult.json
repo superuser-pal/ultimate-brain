@@ -24,6 +24,13 @@
       "result": "open"
     },
     {
+      "label": "C4",
+      "proposal": "prp-8h3n6r2w",
+      "result": "ask",
+      "reason": "SPACE_SHARED",
+      "question": "C4 was ticked: change Atlas's budget from 80,000 to 95,000?"
+    },
+    {
       "label": "U1",
       "proposal": "prp-3c8v5n2x",
       "result": "undone"

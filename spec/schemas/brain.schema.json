@@ -90,7 +90,7 @@
           "properties": {
             "minutes": { "description": "Wall time from the Notion read before the run stops judging (the soft budget).", "type": "integer", "minimum": 1, "default": 10 },
             "max_judged": { "description": "Clusters plus correction targets one run judges (the soft budget).", "type": "integer", "minimum": 1, "default": 30 },
-            "max_usd": { "description": "The scheduled run's hard ceiling, claude -p --max-budget-usd.", "type": "number", "exclusiveMinimum": 0, "default": 3 },
+            "max_usd": { "description": "The scheduled run's hard ceiling, claude -p --max-budget-usd.", "type": "number", "exclusiveMinimum": 0, "default": 6 },
             "schedule": { "description": "Whether the user chose the weekly schedule (the entry itself is the machine's, cli.md §5.21).", "enum": ["on", "off"], "default": "off" }
           }
         },
@@ -456,6 +456,10 @@
           "description": "The language the Notion space was made in (decision 0181 §8, spec/language.md §1). Never changed while databases holds an id. Absent: English.",
           "enum": ["en", "es"],
           "default": "en"
+        },
+        "shared": {
+          "description": "The user's answer to whether anyone else can edit the Notion space (decision 0181 §5, §9; spec/weekly-review.md §15.4). Only false lets a ticked change to a fact be applied without the user's session. Absent: never answered, counts as shared.",
+          "type": "boolean"
         },
         "template_version": {
           "description": "The number of the last Notion migration the user's space includes (decision 0078, spec/setup.md §9). Absent: unknown.",

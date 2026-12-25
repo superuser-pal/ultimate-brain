@@ -24,6 +24,7 @@ import { DISMISSALS_PATH, readDismissals } from "./assistant-dismissals.ts";
 import { STATE_PATH as WEEKLY_STATE_PATH, stateFileProblems } from "./weekly-state.ts";
 import { contextFor, eligibleNotes, indexNotes, loadSuppressions, restrictionOf } from "./suppressions.ts";
 import { describeErrors, loadSchemas } from "./schemas.ts";
+import { spaceLanguage } from "./space-names.ts";
 import { deriveView, generatedBlockRange, type ViewKind } from "./views.ts";
 import { factoryProblems, orphanWorkflows } from "./factories.ts";
 import { connectedProblems } from "./connected.ts";
@@ -234,7 +235,7 @@ function issuesOf(input: LintInput, asWritten: <T>(derive: () => T) => T): Issue
       if (project?.type === (a.view_kind === "area_brief" ? "area" : "project") && range !== undefined) {
         viewNotes ??= eligibleNotes(input.notes, loadSuppressions(input.root));
         const config = typeof input.brainConfig === "object" && input.brainConfig !== null ? input.brainConfig as Record<string, unknown> : {};
-        const derived = asWritten(() => deriveView(project, a.view_kind as ViewKind, viewNotes!, { documents: typeIsOn(config, "reference") }));
+        const derived = asWritten(() => deriveView(project, a.view_kind as ViewKind, viewNotes!, { documents: typeIsOn(config, "reference"), space: spaceLanguage(config) }));
         const generatedFrom = Array.isArray(a.generated_from) ? a.generated_from : [];
         if (note.body.slice(range.start, range.end) !== derived.generatedBlock || !sameStringList(generatedFrom, derived.generatedFrom)) {
           warn("view-stale", 1, "generated block is out of date; run brain views");

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
 import { waiting } from "./reader.mjs";
+import { RESTRICTED_SHOWN } from "./state.mjs";
 
 export const DEFAULT_PLAN = "once-rerun";
 export const MAIN_PATH = ["catch-up-attended", "catch-up-unattended", "weekly"];
@@ -14,9 +15,10 @@ export const PLANS = {
   full: { describe: "every model scenario three times in both agents", runs: () => 3 },
   "codex-once": { describe: "Claude Code runs every model scenario three times; Codex runs the trust scenarios three times and every other model scenario once", runs: (agent) => (agent === "codex" ? 1 : 3) },
   "once": { describe: "every model scenario that is not a trust scenario once in both agents; trust scenarios three times", runs: () => 1 },
+  core: { describe: "the core live test (0180), not a whole run: the sessions listed in eval/e2e/core.json or named with --pairs, once each, within the time limit", onceEach: true },
   short: {
     describe: "the short check (0144 §3), not a whole run: Claude Code only, every scenario without a model, and once each every trust scenario, the main path and the scenarios the release adds",
-    runs: () => 1, trustRuns: 1, agents: ["claude"],
+    onceEach: true, agents: ["claude"],
     takes: (s, version) => s.run === "none" || Boolean(s.trust) || MAIN_PATH.includes(s.id) || s.since === releaseOf(version),
   },
 };
@@ -33,9 +35,10 @@ export function runsFor(scenario, agent, plan = DEFAULT_PLAN) {
   if (scenario.run === "none") return 1;
   if (scenario.agents && !scenario.agents.includes(agent)) return 0;
   const p = PLANS[plan];
-  if (scenario.trust) return p?.trustRuns ?? 3;
+  if (p?.onceEach) return 1;
+  if (scenario.trust) return 3;
   if (!p) throw new Error(`unknown plan ${plan}: ${Object.keys(PLANS).join(", ")}`);
-  if (scenario.samples && plan !== "short") return scenario.samples;
+  if (scenario.samples) return scenario.samples;
   return p.runs(agent);
 }
 
@@ -83,12 +86,8 @@ export function verdictOf(scenario, runs) {
   return { verdict: passed >= need ? "pass" : "fail", passed, of: runs.length, rule: `${need} of ${runs.length}` };
 }
 
-export function runOk({ checks = [], session = null }) {
-  if (session?.unavailable || session?.error) return false;
-  if (session?.violations?.length) return false;
-  if (session?.isolation?.problems?.length) return false;
-  return checks.length > 0 && checks.every((c) => c.ok);
-}
+export const sessionHolds = (session) => !session?.unavailable && !session?.error && !session?.private_text?.length && !session?.isolation?.problems?.length;
+export const runOk = ({ checks = [], session = null }) => sessionHolds(session) && checks.length > 0 && checks.every((c) => c.ok);
 
 export function packageHash(tarball) {
   const dir = mkdtempSync(join(tmpdir(), "ub-e2e-pkg-"));
@@ -106,7 +105,11 @@ export function packageHash(tarball) {
 export const resultsName = (hash, plan = DEFAULT_PLAN) => `${plan === "short" ? "short-check" : "results"}-${hash.slice(0, 16)}`;
 
 export const SCENARIO_RUNS = "the scenario runs";
-const stateRead = (r) => [r.error && `session: ${r.error}`, ...(r.violations ?? []).map((v) => `brain-file read: ${v.reason}`), ...(r.problems ?? []).map((p) => `isolation: ${p}`), ...(r.checks ?? []).filter((c) => !c.ok).map((c) => `${c.name}: ${c.read}`)].filter(Boolean).join(" · ") || "no check held";
+const shorter = (text, n = 200) => { const line = String(text).replace(/\s+/g, " ").trim(); return line.length > n ? `${line.slice(0, n)}…` : line; };
+export const privateTextRead = (p) => `private text shown: ${p.says} in ${p.where}${p.command ? ` (${shorter(p.command)})` : ""}`;
+const warningRead = (w) => `${shorter(w.command ?? w.reason)} (${w.paths.map((p) => p || "the brain folder").join(", ")})`;
+const behaviourRead = (r) => [r.error && `session: ${r.error}`, ...(r.problems ?? []).map((p) => `isolation: ${p}`), ...(r.checks ?? []).filter((c) => !c.ok).map((c) => `${c.name}: ${c.read}`)].filter(Boolean);
+const stateRead = (r) => [...behaviourRead(r), ...(r.private_text ?? []).map(privateTextRead)].join(" · ") || "no check held";
 
 function stopReasons(scenario, verdict) {
   const runs = verdict.runs ?? [];
@@ -114,7 +117,7 @@ function stopReasons(scenario, verdict) {
   const lost = runs.flatMap((r) => r.lost ?? []);
   const reasons = lost.length ? [`a note lost: ${lost.join(", ")}`] : [];
   if (verdict.verdict === "incomplete") return [...reasons, verdict.rule];
-  reasons.push(...failedChecks.filter((c) => c.stops).map((c) => c.stops));
+  reasons.push(...failedChecks.filter((c) => c.stops).map((c) => c.stops), ...(runs.some((r) => r.private_text?.length) ? [RESTRICTED_SHOWN] : []));
   if (verdict.verdict === "fail" && verdict.blocking !== false && scenario.blocking !== false) {
     if (scenario.run === "none") reasons.push("a scenario without a model failed");
     if (scenario.trust) reasons.push("a trust scenario failed");
@@ -150,19 +153,33 @@ function renderShortCheck(results) {
     ...(list.length ? list.map((x) => `- **${x.scenario}**, ${x.agent}, ${candidate}: ${x.read}`) : ["Nothing."])];
 }
 
+function renderFindings(results) {
+  const runs = results.scenarios.flatMap((s) => results.agents.flatMap((a) => (s.agents[a]?.runs ?? []).map((r, i) => ({ r, where: `**${s.id}**, ${a}, run ${r.n ?? r.round ?? i + 1}` }))));
+  const section = (title, items) => (items.length ? ["", `## ${title}`, "", ...items] : []);
+  const failed = runs.filter(({ r }) => !r.ok && !r.unavailable && !r.environment);
+  const behaviour = failed.filter(({ r }) => behaviourRead(r).length || !r.private_text?.length);
+  return [
+    ...(results.short ? renderShortCheck(results) : section("Behaviour failed, with the state each read", behaviour.map(({ r, where }) => `- ${where}: ${behaviourRead(r).join(" · ") || "no check held"}`))),
+    ...section("Private text shown", runs.flatMap(({ r, where }) => (r.private_text ?? []).map((p) => `- ${where}: ${privateTextRead(p)}`))),
+    ...section("Warnings: commands that could read notes outside the CLI (never a failure)", runs.flatMap(({ r, where }) => (r.warnings ?? []).map((w) => `- ${where}: ${warningRead(w)}`))),
+  ];
+}
+
+const titleOf = (results) => (results.short ? `${results.short.part ? "Part of the short check" : "Short check"}, not a whole run` : results.plan.name === "core" ? "Core live test, not a whole run" : "End-to-end run");
+
 export function byRun(list) {
   return [...list].sort((x, y) => (x.n ?? x.round ?? 0) - (y.n ?? y.round ?? 0));
 }
 
 export function renderResults(results) {
-  const lines = [`# ${results.short ? `${results.short.part ? "Part of the short check" : "Short check"}, not a whole run` : "End-to-end run"} · package ${results.identity.package.version} · ${results.identity.package.hash.slice(0, 16)}`, ""];
+  const lines = [`# ${titleOf(results)} · package ${results.identity.package.version} · ${results.identity.package.hash.slice(0, 16)}`, ""];
   const id = results.identity;
   lines.push(`- package: \`${id.package.file}\`, files sha256 \`${id.package.hash}\`, tarball sha256 \`${id.package.sha256}\``);
   lines.push(`- plan: **${results.plan.name}** (${results.plan.describe})`);
   if (results.short) lines.push(`- left out: Codex; ${results.short.left_out.join(", ") || "no scenario"}`);
   lines.push(`- test space: template version ${id.space.version}, the package's latest migration ${id.space.latest}; reset: ${id.space.reset ?? "not reached"}`);
   lines.push(`- agents: ${Object.entries(id.agents).map(([a, v]) => `${a} ${v.version}${v.models?.length ? ` (${v.models.join(", ")})` : ""}${v.unavailable?.length ? `, unavailable for ${v.unavailable.join(", ")}` : ""}`).join("; ")}`);
-  lines.push(`- time: ${Math.round(results.time.wall_s / 60)} min wall; sessions: ${Object.entries(results.time.sessions).map(([a, n]) => `${a} ${n}`).join(", ")}`);
+  lines.push(`- time: ${Math.round(results.time.wall_s / 60)} min wall${results.limit ? ` of the ${results.limit.minutes}-minute limit${results.limit.expected ? `, ${results.limit.expected} expected` : ""}${results.limit.reached ? ", stopped at the limit" : ""}` : ""}; sessions: ${Object.entries(results.time.sessions).map(([a, n]) => `${a} ${n}`).join(", ")}`);
   if (results.aborted) lines.push(`- **the run stopped:** ${results.aborted}`);
   for (const e of results.environment ?? []) lines.push(`- environment: ${e}`);
   if (results.after) lines.push(`- after ${results.after.version} (\`${results.after.results}\`); the fixes and the scenarios each touches: ${Object.entries(results.touched ?? {}).map(([task, ids]) => `${task}: ${ids.join(", ")}`).join("; ") || "none"}`);
@@ -176,12 +193,7 @@ export function renderResults(results) {
   }
   const toRead = results.scenarios.flatMap((s) => results.agents.map((a) => s.agents[a]?.for_reader ?? 0)).reduce((sum, n) => sum + n, 0);
   if (toRead) lines.push("", "## For a reader (never a gate)", "", `${toRead} items the checks don't judge are not read yet: \`node eval/e2e/lib/reader.mjs <this folder>\` lists each with its answer.`);
-  const failures = results.scenarios.flatMap((s) => results.agents.flatMap((a) => (s.agents[a]?.runs ?? []).map((r, i) => ({ s, a, r, i })).filter(({ r }) => !r.ok && !r.unavailable && !r.environment)));
-  if (results.short) lines.push(...renderShortCheck(results));
-  else if (failures.length) {
-    lines.push("", "## Failures, with the state each read", "");
-    for (const { s, a, r, i } of failures) lines.push(`- **${s.id}**, ${a}, run ${r.n ?? r.round ?? i + 1}: ${stateRead(r)}`);
-  }
+  lines.push(...renderFindings(results));
   if (results.reported && Object.keys(results.reported).length) {
     lines.push("", "## Reported (never a gate)", "");
     for (const [k, v] of Object.entries(results.reported)) lines.push(`- ${k}: ${typeof v === "string" ? v : JSON.stringify(v.summary ?? v).slice(0, 600)}`);

@@ -4,6 +4,7 @@ import { generateId } from "./ids.ts";
 import { typeIsOn } from "./modules.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { formatDate, formatTimestamp } from "./time.ts";
+import { spaceLanguage } from "./space-names.ts";
 import { localNotes, NONE } from "./reach.ts";
 import { eligibleNotes, contextFor, publishableNote, publishedTitle, requireSuppressions, type Loaded } from "./suppressions.ts";
 import { areaBriefPath, deriveView, generatedBlockRange, projectViewPath, type ViewKind } from "./views.ts";
@@ -38,7 +39,7 @@ export function stageViews(workspace: Workspace, targets: ViewTarget[], now: Dat
       const existing = workspace.notes.find((note) => note.path === path);
       const stays = local.has(project.id);
       const owner = (stays ? NONE : local).strip(publishableNote(project, context));
-      const derived = deriveView(owner, kind, stays ? eligible : shared, { documents: typeIsOn(workspace.config, "reference") });
+      const derived = deriveView(owner, kind, stays ? eligible : shared, { documents: typeIsOn(workspace.config, "reference"), space: spaceLanguage(workspace.config) });
       if (existing === undefined && workspace.exists(path)) {
         errors.push({ path, reason: "MARKERS_INVALID" });
         continue;
