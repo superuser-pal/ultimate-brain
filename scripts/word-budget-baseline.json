@@ -39,7 +39,7 @@
     {
       "operation": "answer a question from the brain, write a report on a subject, or \"make my context pack\"",
       "skill": "brain-query",
-      "words": 3033
+      "words": 3036
     },
     {
       "operation": "link a repo with its kit, show, change or unlink a link, check its health, show its tasks, start a new repo",

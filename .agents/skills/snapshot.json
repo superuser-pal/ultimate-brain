@@ -284,8 +284,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "3e0b1f2eb197ea66d9fd4869b542ab8f792815f4e394b7ee2f28651665cb42fc",
-          "bytes": 18433
+          "sha256": "2e485c29c023a233763ffae88671db5314459568fde553457893822680b376b4",
+          "bytes": 18495
         },
         {
           "path": "references/key-layer.md",
@@ -306,6 +306,11 @@
           "path": "references/report.md",
           "sha256": "615889b561fa1e5ca35a7d73d62a3c2ba7786ef613cce5000f058dbd1c342938",
           "bytes": 8239
+        },
+        {
+          "path": "references/words-es.md",
+          "sha256": "5ead8e7c2f1e974aeb71d098e08511d1885752aca0560587c52cfab58398e6ff",
+          "bytes": 6888
         },
         {
           "path": "references/writing.md",

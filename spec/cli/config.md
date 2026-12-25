@@ -40,6 +40,18 @@ brain config unset notion.databases.questions --json
 
 Errors: `INPUT_INVALID` (value not JSON, result fails schema, `schema_version`), `USAGE` (`get` on a path that does not exist; a malformed path), `OUTSIDE_ROOT` (a symbolic `AGENTS.md` on a `settings.style` write).
 
+**The language settings** (0.24.0, [0181](../../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §8; [language.md](../language.md) §1). `settings.language` and `notion.language` take `"en"` or `"es"`.
+- A `set` or `unset` of `settings.language` rewrites the brain's style block and returns `files`, as a `settings.style` path does: in Spanish the line for the agent (language.md §6) comes before the style lines. Setting it and unsetting it leaves `AGENTS.md` as it was, byte for byte.
+- A `set` or `unset` that would change the language of a connected space (an id in `notion.databases`) is refused with `INPUT_INVALID` and writes nothing. No key means English.
+
+```sh
+brain config set settings.language '"es"' --json
+```
+```json
+{ "data": { "path": "settings.language", "previous": null, "value": "es",
+            "files": [ { "path": "AGENTS.md", "action": "created" } ] } }
+```
+
 #### 5.3.1 The style block and the style lines (0081)
 
 The brain's `settings.style` (schema §12) reaches the agent as text in the instructions it reads every session: a **style block** in the brain's `AGENTS.md`, and a **style paragraph** in each linked folder's instruction block (§5.12). Both are made of the **style lines**, one per dial whose effective value isn't Standard's, in the order explain, length, directness:
@@ -79,3 +91,5 @@ The user's response style, from the brain's `settings.style`. It shapes your own
 ```
 
 The style is changed only from a session in the brain; a linked folder takes the change the next time its block is written: by `brain link` there, and from 0.13.0 by `brain upgrade` for a project registered in `brain.json` `repos`, whose upgrade writes what `brain link` would (0077 §4, CC-184).
+
+**In a Spanish brain** (0.24.0) the block and the paragraph have the language line first, also with every dial at Standard, and their opening sentence names `settings.style` and `settings.language` in place of `settings.style`. Nothing else in them changes.

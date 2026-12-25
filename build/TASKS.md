@@ -310,7 +310,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] CC-186 can cite this row for AR-04: the reason, what stays in its place and what would reopen it.
 - [ ] `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-688 · The language contract: two settings, one catalog and the words read in both languages · `todo`
+### CC-688 · The language contract: two settings, one catalog and the words read in both languages · `done` (#858)
 **Release:** 0.24.0
 **Changelog:** development only: the contract of the second language, with the two settings and the words the brain reads in both.
 **Output:** contract first, per [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §6 to §8.
