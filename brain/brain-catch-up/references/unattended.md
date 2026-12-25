@@ -10,7 +10,7 @@ The prompt a schedule runs ([schedule.md](schedule.md)), or the user by hand. No
 
 **The run's rules.** It applies each line of "My rules" in the brain's AGENTS.md as written: a rule the user stated is their decision. It writes only what `brain schedule show` lists for the job; a write outside that list is left for a session. A command that refuses with `NOT_IN_A_JOB` is the user's: never work around it, go on, and name it in the report. When a commit is stopped because the secret scan couldn't run or found something, never pass it yourself: leave the files uncommitted and name it as a failure.
 
-**Note the time** right after the first command (`node -p "Math.floor(Date.now() / 1000)"`): the log line needs the seconds the run took.
+**Note the time** right after the first command (`date +%s`): the log line needs the seconds the run took.
 
 **Off the working branch: stop at once** (decision 0086 §2, spec/cli.md §6.1). The run's first command is `brain status`. When its `branch` has `on_working` `false` (another branch checked out, or a detached `HEAD`) or `working` `null`, the run stops there: no read, no Notion call, no commit, no push and no log line, nothing written in the brain or in Notion. Its last line of output, which the scheduler's log keeps, is exactly:
 
@@ -33,7 +33,7 @@ Then do the read-only pass (step 1), but never interpret a What to fix: in step 
    | What to fix on a report (`report_fixes`) | **Skip** it: it waits for an attended run, and the report isn't refreshed meanwhile |
    | A meeting or Inbox row with a pre-check blocker, a likely new version, or a long attachment ("which parts matter?") | **Skip** it whole: the meeting or the row stays Ready, a file stays in the queue |
    | An input that is not Ready (unconfirmed), or confirmed less than 2 minutes ago (`TOO_FRESH`) | **Skip**; it is never set to Ready by the run. Named under Needs you |
-   | A selected input with a blocker (`SELECTION_UNMAPPABLE`, `SELECTION_UNREADABLE`, `UNNUMBERED_LINE`, or minutes with no transcript, named with selection.md's fix), or a re-read that changes the transcript | **Skip** it whole and name it with the line; nothing is ever ingested as the whole transcript |
+   | A selected input with a blocker (`SELECTION_UNMAPPABLE`, `SELECTION_UNREADABLE`, `UNNUMBERED_LINE`, or minutes with no transcript, named with selection.md's fix), or a re-read that changes the transcript | **Skip** it whole and name it with the line and `reason`; nothing is ever ingested as the whole transcript |
    | A confirmed, settled selected input; a re-read with the same transcript | **Default**: the extract is written without asking (the report states that an edit in the confirming minute cannot be detected) |
    | An input's parts (brain-ingest references/parts.md) | **None asked**: the source, the notes as `draft`, and per part a `review_notes` with its `subject` and each change that needs a yes, all pending (parts.md, "Unattended"); the next session asks them as one question per source |
    | An item "possible Task" (`legacy_tasks`), an ambiguous owner, a Waiting On offer | **Skip**: no Task; named under Needs you |

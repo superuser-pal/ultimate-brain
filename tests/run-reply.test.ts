@@ -26,12 +26,12 @@ async function runFolder(context: TestContext, name = "ultimate-brain-run-a1b2c3
   return { root, files, replies };
 }
 
-async function reply(into: string | null, input: string) {
+async function reply(into: string | null, input: string, env: NodeJS.ProcessEnv = {}) {
   const out: string[] = [];
   const err: string[] = [];
   const code = await runCli(["run-due", "reply", ...(into === null ? [] : ["--into", into])], {
     io: { stdout: { write: (value) => out.push(String(value)) }, stderr: { write: (value) => err.push(String(value)) } },
-    stdin: { isTTY: false, async read() { return input; } },
+    stdin: { isTTY: false, async read() { return input; } }, env,
   });
   return { code, stdout: out.join(""), stderr: err.join("") };
 }
@@ -111,6 +111,35 @@ test("the prompt names the replies folder, says the replies are there, and lists
   assert.ok(windows.includes("in C:\\Users\\jo doe\\Temp\\ultimate-brain-run-a1b2c3d4\\files\\notion, with brain run-due reply --name"), windows);
 });
 
+test("the weekly review copies only its pull's replies, and the catch-up's prompt stays as it was, word for word (CC-713)", () => {
+  const folder = { files: "/T/run/files", replies: "/T/run/files/notion/replies", hooked: true };
+  assert.equal(runPrompt("catch-up", "catch up unattended", folder), "catch up unattended. Each Notion reply is saved for you by the product, in /T/run/files/notion/replies, and the result of each call names its file. Copy each to the name brain-sync step 3 gives, in /T/run/files/notion, with brain run-due reply --name <name> <file>. Never write a reply with the file tools. List the drop folder with brain inputs list, without --only or --file, never with ls.");
+  assert.equal(runPrompt("weekly-review", "weekly review unattended", folder), "weekly review unattended. Each Notion reply is saved for you by the product, in /T/run/files/notion/replies, and the result of each call names its file. Copy only the replies of a brain-sync pull, the one your publishing step makes, each to the name brain-sync step 3 gives, in /T/run/files/notion, with brain run-due reply --name <name> <file>; never copy the replies you read for the weekly snapshot. Never write a reply with the file tools. Your pull folder is /T/run/files: save the replies and the snapshot of the pull there, not in a folder beside weekly_snapshot.");
+});
+
+test("in a weekly review the hook's line beside each reply asks for a copy of a pull's reply only; in a catch-up and by hand it is unchanged (CC-713)", async (context) => {
+  const { files, replies } = await runFolder(context);
+  const line = async (env: NodeJS.ProcessEnv) => {
+    const saved = await reply(replies, hookInput(), env);
+    assert.equal(saved.code, 0, saved.stderr);
+    return JSON.parse(saved.stdout).hookSpecificOutput.additionalContext;
+  };
+  const copy = (n: number) => `to its name in ${join(files, "notion")} with brain run-due reply --name <name> ${join(replies, `000${n}.API-query-data-source.json`)}; don't write it with the file tools.`;
+  const saved = (n: number) => `The product saved this reply as ${join(replies, `000${n}.API-query-data-source.json`)}.`;
+  assert.equal(await line({ UB_RUN_JOB: "weekly-review" }), `${saved(1)} Only a reply of a brain-sync pull is copied, ${copy(1)}`);
+  assert.equal(await line({ UB_RUN_JOB: "catch-up" }), `${saved(2)} Copy it ${copy(2)}`);
+  assert.equal(await line({}), `${saved(3)} Copy it ${copy(3)}`);
+});
+
+test("the weekly review never ends, skips or shortens itself over its cost, and only its judging has a limit (CC-713)", async () => {
+  const skill = await readFile(join(import.meta.dirname, "..", "brain", "brain-weekly-review", "SKILL.md"), "utf8");
+  const run = skill.slice(skill.indexOf("\n## The run\n"), skill.indexOf("\n1. **Preconditions.**"));
+  assert.match(run, /\*\*Read every page and run every step, whatever it costs\.\*\* Never stop, skip or shorten anything because of what the run has spent or may spend: its spending ceiling stops it by itself\./);
+  assert.match(run, /Only its judging is limited, as steps 6 and 9a say: `weekly\.minutes`, `weekly\.max_judged`, 12 new Area reads\./);
+  assert.match(await readFile(join(import.meta.dirname, "..", "brain", "brain-weekly-review", "references", "area-read.md"), "utf8"), /At most \*\*12\*\* Areas get a new read in one run/);
+  assert.match(skill, /\*\*When the run may end\.\*\* Only at step 1's or step 4's own stop, or after `weekly record` returned the report's `path` and step 10 is done\./);
+});
+
 test("a scheduled Codex run is told the product reads Notion with brain sync pull into a new folder, and that a read cut short counts for nothing (CC-552)", () => {
   const catchUp = codexRunPrompt("catch-up", "catch up unattended", "/T/ultimate-brain-run-a1b2c3d4/files");
   assert.equal(catchUp, "catch up unattended. Notion's databases are read by the product: run brain sync pull --output /T/ultimate-brain-run-a1b2c3d4/files/pull/snapshot.json --catch-up, and never save, copy or retype a Notion reply yourself. If it stops with NOTION_READ_INCOMPLETE, nothing read in it counts: plan and publish nothing from it, and name the database in the run's report. If it stops with NOTION_TOKEN_NOT_IN_USE, read nothing through your agent, and end with Run outcome: waiting. Notion couldn't be read: the brain couldn't read its Notion token on this computer, so nothing was read or published; in a terminal, run brain notion token set. List the drop folder with brain inputs list, without --only or --file, never with ls.");
@@ -184,6 +213,66 @@ test("the hook command refuses a folder that isn't a run's, a link that leads ou
     assert.equal(run.stdout, "");
   }
   for (const folder of [replies, other.replies, join(root, "elsewhere")]) assert.deepEqual(await readdir(folder), [], folder);
+});
+
+const savedByClaude = "/Users/sam/.claude/projects/-Users-sam-brain/0a1b/tool-results/mcp-notion-API-query-data-source-abcdefghijkl.txt";
+const TOO_LARGE = `Error: result (117,494 characters across 1 line) exceeds maximum allowed tokens. Output has been saved to ${savedByClaude}.
+Format: Plain text
+Search within the file for specific content, and use jq if the content is JSON.
+REQUIREMENTS FOR SUMMARIZATION/ANALYSIS/REVIEW:
+- To find, filter or count, query the file and do not read it whole. To summarize, analyze or review any other text, you MUST read 100% of the content: make one Read call on ${savedByClaude} with allow_large: true and no offset or limit, which returns the whole file.
+`;
+const ASK_FOR_LESS = "error: This Notion reply was not saved: it was too large for your agent. Send the same query again with the same start_cursor and a smaller page_size (15, then fewer), and with filter_properties when the tool takes it (none on a Ready query), then follow next_cursor. If one row alone is too large, stop the pull and say so in the run's report.\n";
+
+test("a query's reply that Claude Code replaced as too large is refused with the smaller query to send, takes no number, and the smaller reply is saved (CC-685)", async (context) => {
+  const { replies } = await runFolder(context);
+  const refused = await reply(replies, hookInput({ tool_response: TOO_LARGE }));
+  assert.deepEqual(refused, { code: 2, stdout: "", stderr: ASK_FOR_LESS });
+  assert.deepEqual(await readdir(replies), []);
+  const smaller = await reply(replies, hookInput({ tool_input: { data_source_id: "d", filter_properties: ["title"], page_size: 15 } }));
+  assert.equal(smaller.code, 0, smaller.stderr);
+  assert.deepEqual(await readdir(replies), ["0001.API-query-data-source.json"]);
+});
+
+test("another tool's reply that was too large says so and keeps the usual next step, any other error text keeps today's refusal, and a page that quotes the words is saved (CC-685)", async (context) => {
+  const { replies } = await runFolder(context);
+  const page = await reply(replies, hookInput({ tool_name: "mcp__notion__API-retrieve-page-markdown", tool_response: TOO_LARGE }));
+  assert.deepEqual(page, { code: 2, stdout: "", stderr: "error: This Notion reply was not saved: it was too large for your agent. Save it as brain-sync step 3 says, or stop the pull and say so in the run's report.\n" });
+  for (const text of ["Error: rate limited", "Error: validation_error\nA row says: result exceeds maximum allowed tokens"]) {
+    const other = await reply(replies, hookInput({ tool_response: text }));
+    assert.deepEqual(other, { code: 2, stdout: "", stderr: "error: This Notion reply was not saved: the reply is not one text block. Save it as brain-sync step 3 says, or stop the pull and say so in the run's report.\n" }, text);
+  }
+  assert.deepEqual(await readdir(replies), []);
+  const quoted = REPLY.replace("Acme", "Error: result (9 characters) exceeds maximum allowed tokens");
+  assert.equal((await reply(replies, hookInput({ tool_response: [{ type: "text", text: quoted }] }))).code, 0);
+  assert.equal(await readFile(join(replies, "0001.API-query-data-source.json"), "utf8"), quoted);
+});
+
+test("the by-hand pull asks for the listed properties by default and sends the refusal's smaller page, and a failed Notion is only one that was tried (CC-685)", async () => {
+  const skill = (path: string) => readFile(join(import.meta.dirname, "..", "brain", ...path.split("/")), "utf8");
+  const byHand = await skill("brain-sync/references/by-hand.md");
+  assert.match(byHand, /never query it without `filter_properties`, the ids of the listed properties it has \(only pages read by id, Ready queries and a tool without it are read whole\)/);
+  assert.match(byHand, /One too large isn't saved: send that query again from the same `start_cursor`, `page_size` 15, then fewer; the page numbers go on\. Never copy your agent's own file of it\./);
+  assert.match(byHand, /\*\*In a session, a reply your agent saved to a file\*\* \("Output has been saved to …"\) is copied whole/);
+  assert.match(await skill("brain-catch-up/references/read-only-pass.md"), /Only when step 1\.2 tried Notion and got a login error or no answer, `--notion-failed login` or `unreachable` in place of the snapshot; without one for any other reason, neither\./);
+  assert.match(await skill("brain-ingest/references/ledger.md"), /When Notion was tried and didn't answer, pass `--notion-failed login` or `unreachable`/);
+});
+
+test("the assistant's snapshot asks for the listed properties in small pages, and a reply that isn't shown whole is asked again smaller, never read from its file (CC-687)", async () => {
+  const skill = (path: string) => readFile(join(import.meta.dirname, "..", "brain", ...path.split("/")), "utf8");
+  const snapshot = await skill("ultimate-assistant/references/snapshot.md");
+  const additions = await skill("brain-weekly-review/references/additions.md");
+  const weekly = await skill("brain-weekly-review/SKILL.md");
+  assert.match(snapshot, /Every query has `page_size` 15 and `filter_properties`, the ids of these properties and no others/);
+  assert.match(snapshot, /\| Tasks \| the mapped `title`, `status`, `due`, `project`, `area` and `factory`/);
+  assert.match(snapshot, /\*\*A reply that isn't shown whole\*\* \(too large, saved to a file, cut short\) isn't a failed read, and you never read it from the file: send the same query again from the same `start_cursor` with a smaller `page_size`/);
+  assert.match(snapshot, /"unreachable" only when Notion gave no answer/);
+  assert.match(additions, /`page_size` 15/);
+  assert.match(additions, /filter_properties/);
+  for (const name of ["Notion unreachable", "Notion login", "Notion read"]) assert.ok(weekly.includes(`\`${name}\``), name);
+  assert.match(weekly, /Run outcome: complete\. Notion answered, but Tasks couldn't be read:/);
+  assert.match(await skill("brain-catch-up/references/unattended.md"), /`date \+%s`/);
+  for (const path of ["brain-catch-up/references/unattended.md", "brain-weekly-review/SKILL.md"]) assert.doesNotMatch(await skill(path), /`node -/, path);
 });
 
 test("as the process the hook starts, the command reads the hook's input on stdin and writes the reply, also a long one (CC-636)", async (context) => {

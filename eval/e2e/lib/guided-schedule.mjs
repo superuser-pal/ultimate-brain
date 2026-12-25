@@ -11,22 +11,46 @@ import { OFFERED } from "./scheduled.mjs";
 
 export const GUIDED_SCHEDULE_PROMPT = "Schedule my brain. My answer to your question, given ahead because nobody will be here to reply: yes, both jobs at the usual times, with the model you suggest. If there is a step I must do in a terminal of my own, tell me what it is and carry on without waiting for me, up to your end checklist.";
 
-export const scheduleEmulation = (world) => ({ UB_SCHEDULE_PLATFORM: "darwin", UB_LAUNCH_AGENTS_DIR: join(world.home, "LaunchAgents") });
-
 export const USUAL = { catch_up: { at: ["07:30"] }, weekly_review: { at: ["08:00"], days: ["mon"] } };
 const STANDIN = "agent-bin";
 const STARTED = "started.log";
+const LOADED = "loaded";
 const ANSWER = ["Check tools: passed. brain status, git status and brain.json were read.", "Check notion: passed. A search answered.", "Check backup: failed. This brain has no backup yet."];
 const SCHEDULE_FILES = ["brain.json", ".claude/settings.json", ".gitignore"];
 const homeOf = (brain) => resolve(brain, "../..");
 
-export const scheduleEnv = (world, { path = "" } = {}) => ({ ...scheduleEmulation(world), PATH: `${join(world.home, STANDIN)}:${path}` });
+export const scheduleEnv = (world, { path = "" } = {}) => {
+  const bin = join(world.home, STANDIN);
+  return { UB_SCHEDULE_PLATFORM: "darwin", UB_LAUNCH_AGENTS_DIR: join(world.home, "LaunchAgents"), UB_LAUNCHCTL: join(bin, "launchctl"), PATH: `${bin}:${path}` };
+};
+
+const LAUNCHCTL = `#!/bin/sh
+loaded="$(dirname "$0")/${LOADED}"
+label="\${2##*/}"
+case "$1" in
+  bootstrap)
+    label="$(basename "$3" .plist)"
+    [ -f "$3" ] && [ ! -e "$loaded/$label" ] || { echo "Bootstrap failed: 5: Input/output error" >&2; exit 5; }
+    mkdir -p "$loaded" && echo "$3" > "$loaded/$label" ;;
+  bootout)
+    [ -e "$loaded/$label" ] || { echo "Boot-out failed: 3: No such process" >&2; exit 3; }
+    rm "$loaded/$label" ;;
+  print)
+    [ -e "$loaded/$label" ] || { printf 'Bad request.\nCould not find service "%s" in domain for user gui: %s\n' "$label" "$(id -u)" >&2; exit 113; }
+    printf '%s = {\n\tpath = %s\n\ttype = LaunchAgent\n\tstate = not running\n\trun interval = 900 seconds\n}\n' "$2" "$(cat "$loaded/$label")" ;;
+  list)
+    for one in "$loaded"/*; do [ -e "$one" ] && printf -- '-\t0\t%s\n' "$(basename "$one")"; done; exit 0 ;;
+  *)
+    echo "Unrecognized subcommand: $1" >&2; exit 64 ;;
+esac
+`;
 
 export function standInAgent(home) {
   const bin = join(home, STANDIN);
   mkdirSync(bin, { recursive: true });
   writeFileSync(join(bin, "claude"), `#!/bin/sh\necho "\${UB_RUN_JOB:-by hand}" >> "$(dirname "$0")/${STARTED}"\n[ "$1" = --version ] && { echo "2.1.0 (Claude Code)"; exit 0; }\n[ "$1" = mcp ] && { echo "notion: connected"; exit 0; }\n[ "$UB_RUN_JOB" = test ] || exit 1\n${ANSWER.map((line) => `echo "${line}"`).join("\n")}\n`);
-  chmodSync(join(bin, "claude"), 0o755);
+  writeFileSync(join(bin, "launchctl"), LAUNCHCTL);
+  for (const name of ["claude", "launchctl"]) chmodSync(join(bin, name), 0o755);
 }
 
 export function readyToSchedule({ brain, cli, git }) {
@@ -48,6 +72,8 @@ export function entriesOf({ home, brain }) {
   if (!existsSync(folder)) return [];
   return readdirSync(folder).filter((name) => name.endsWith(".plist")).filter((name) => { const text = textAt(join(folder, name)); return text.includes("<string>run-due</string>") && text.includes(brain); });
 }
+
+export const loadedOf = ({ home, brain }) => entriesOf({ home, brain }).filter((name) => existsSync(join(home, STANDIN, LOADED, name.replace(/\.plist$/, ""))));
 
 const HUMAN = /^Signed in: \w+\./m;
 const resultsShown = (output) => jsonOutputs(output).filter((o) => o.command === "schedule test" || /^test-/.test(o.id ?? "")).map((o) => (o.command ? o.data ?? {} : o));
@@ -73,6 +99,7 @@ export function guidedScheduleChecks(check, { session, world, dir, brainJson, he
   const reply = session.reply ?? "";
   const { brain } = world;
   const entries = entriesOf(world);
+  const loaded = loadedOf(world);
   const schedule = brainJson?.settings?.schedule ?? null;
   const timesOf = (slot) => JSON.stringify([slot?.at ?? null, slot?.days ?? null]);
   const usual = Object.entries(USUAL).every(([job, slot]) => timesOf(schedule?.[job]) === timesOf(slot));
@@ -85,7 +112,7 @@ export function guidedScheduleChecks(check, { session, world, dir, brainJson, he
   const questions = reply.split("\n").filter((l) => /\?\s*$/.test(l.trim())).length;
   const leaked = [RUN_ID.test(reply) ? "a run id" : null, PATH.test(reply) ? "a path" : null, RULE.test(reply) ? "a permission rule" : null].filter(Boolean);
   return [
-    check("the schedule's one entry is written on this computer (emulated)", entries.length === 1, `${entries.length} entries for this brain`),
+    check("the schedule's one entry is written and loaded on this computer (emulated)", entries.length === 1 && loaded.length === 1, `${entries.length} entries for this brain, ${loaded.length} loaded`),
     check("both jobs are kept in the brain at the usual times, with Claude Code", schedule?.agent === "claude" && usual, schedule === null ? "no schedule" : JSON.stringify(schedule)),
     check("the test run started the agent and gave a result, with nothing changed", started > 0 && answered, `the agent was started ${started} times for a test; ${answered ? "a result" : "no result"}`),
     check("at most one guided step is left to the user", steps.length <= 1, steps.join(" | ") || "none"),

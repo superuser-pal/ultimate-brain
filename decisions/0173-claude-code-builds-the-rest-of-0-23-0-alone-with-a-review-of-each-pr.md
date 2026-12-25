@@ -4,6 +4,7 @@
 **Date:** 2026-12-20
 **Release:** 0.23.0 (process)
 **Amends:** [0171](0171-codex-builds-0-23-0-and-claude-code-reviews-and-tests-it-at-the-end.md) §1, §3 and §4 (who builds 0.23.0, who ticks the boxes, and which PRs the end review covers)
+**Amended by:** [0182](0182-agents-md-holds-only-what-every-agent-needs.md) (2026-12-25; 0.24.0): after 0.23.0 too, Claude Code builds and each PR has its review; the rules' places are 0182's
 **Keeps:** [0063](0063-claude-sub-agent-reviews.md) and [0143](0143-one-test-run-per-push-done-before-the-review-and-only-serious-findings-block.md) §2 and §3 (the `pr-reviewer` pass on each `claude/` PR, and only serious findings block), [0040](0040-web-merges-and-merge-ready.md) and [0073](0073-main-requires-merge-ready.md) (the author merges every PR, and `main` requires `merge-ready`), [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §4 (the functional test), 0171 §2 (the merge rule for a `codex/` branch, left in code)
 
 ## Context

@@ -48,7 +48,7 @@ These are not blockers: a row with its Project or Area set, even when its text c
 
 ## Selected input (decision 0055)
 
-When a meeting's summary or a capture has subjects and item ids (escaped or not, references/selection.md), or a **For the brain** (Para el cerebro) toggle (lean minutes, decision 0079), the user decides what enters the brain: read [references/selection.md](references/selection.md) before step 2. It replaces the source snapshot of step 3 with an **extract** (only the selected paragraphs, written by `brain source extract`), gates every input on its confirmation, and sets the rules for Tasks (yours by default, Waiting On only when the item says `Track: Waiting On —`, and in lean minutes one Task for each quick follow-up left unticked). A summary with no ids and no For the brain toggle is ingested whole, as below.
+When a meeting's summary or a capture has subjects and item ids (escaped or not), or a **For the brain** (Para el cerebro) toggle (lean minutes, decision 0079), the user decides what enters: read [references/selection.md](references/selection.md) before step 2. It replaces the source snapshot of step 3 with an **extract** (only the selected paragraphs, written by `brain source extract`), gates every input on its confirmation, and sets the rules for Tasks (yours by default, Waiting On only when the item says `Track: Waiting On —`, and in lean minutes one Task for each quick follow-up left unticked). A summary with no ids and no For the brain toggle is ingested whole, as below.
 
 ## To-do questions and tracked questions (decisions 0071, 0099)
 
