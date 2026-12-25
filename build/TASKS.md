@@ -211,7 +211,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] Each item of issue #851 is in the acceptance of CC-716, CC-717 or CC-718.
 - [ ] `node scripts/task.mjs check`, the test of `eval/e2e/history.mjs` (`tests/e2e-short-check.test.mjs`), and the leak and PR format checks pass.
 
-### CC-716 · The scheduled weekly review finishes in a large Notion space, at a low cost · `todo`
+### CC-716 · The scheduled weekly review finishes in a large Notion space, at a low cost · `in progress`
 **Release:** 0.24.0
 **Changelog:** A scheduled weekly review of a large Notion space goes on to the end and costs less: you set its spending limit when you schedule it, and it publishes its row to Notion within it.
 **Live-only:** on 0.24.0's first candidate, in Claude Code, on the reference brain with no saved Notion token: `r-scheduled-weekly` passes.
@@ -226,6 +226,8 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 
 **Acceptance:**
 - [ ] The schedule question names the weekly limit and records the user's amount; with no answer about it, the proposed amount is recorded and said in the closing summary.
+- [ ] Scheduling again keeps an amount the brain already holds, unless the user gives another.
+- [ ] "Change my weekly limit to 4 dollars" records it, with no other setting touched.
 - [ ] A complete scheduled run on the reference brain, on Sonnet, costs no more than 1.86 USD, the dearer of 0.21.0's two complete runs. The PR gives the measured cost beside rc.3's 2.82.
 - [ ] No step of the weekly skill asks the agent to write Notion rows out by hand when their replies are saved.
 - [ ] The skill says which steps always run, the publication included, and that only the judging gets shorter.
