@@ -13,7 +13,7 @@ import { SetupTokenOutput } from "../lib/setup-token-output.ts";
 import { BrainError } from "../lib/errors.ts";
 import { atomicWriteFile } from "../lib/fs-safe.ts";
 import { isRecord } from "../lib/input.ts";
-import { JOB_TABLE, jobCost, runsPerMonth } from "../lib/job-table.ts";
+import { belowKnownCost, JOB_TABLE, jobCost, runsPerMonth } from "../lib/job-table.ts";
 import { readMyRules } from "../lib/my-rules.ts";
 import { runChanges, runChangesLines } from "../lib/run-changes.ts";
 import { workTreeTop } from "../lib/repos.ts";
@@ -122,7 +122,7 @@ export const scheduleInstallCommand: Command = {
     const ordered = orderObject(next);
     const config = budgetOption === undefined ? brain!.config : job === "weekly-review" ? withWeeklyBudget(brain!.config, Number(budgetOption)) : withCatchUpBudget(brain!.config, Number(budgetOption));
     validate(config, ordered);
-    const warnings: Warning[] = [];
+    const warnings: Warning[] = job === "weekly-review" && budgetOption !== undefined ? limitWarnings(withSchedule(config, ordered)) : [];
     const entry = await plan(context, JOB_NAMES.filter((name) => isSlot(slotOf(ordered, name))), agent, warnings);
     for (const label of [labelFor(root, RUN_DUE), ...PER_JOB(root)]) await scheduler.preflight(label);
 
@@ -135,6 +135,15 @@ export const scheduleInstallCommand: Command = {
     return { data, warnings: dedupe(warnings), human: describe(data, dryRun) + (data.cron === null ? "" : `${data.cron.join("\n")}\n`) };
   },
 };
+
+export function limitWarnings(config: Record<string, unknown>): Warning[] {
+  const setting = scheduleSetting(config);
+  const object = typeof setting === "object" && setting !== null ? setting : null;
+  if (object?.agent === "codex") return [];
+  const limit = weeklySettings(config).max_usd;
+  const known = belowKnownCost("weekly-review", object === null ? null : jobModel(object, "weekly-review"), limit);
+  return known === null ? [] : [{ code: "LIMIT_BELOW_COST", message: scheduleTexts().limit_below_cost(limit, known.per_run_usd) }];
+}
 
 export const scheduleListCommand: Command = {
   name: "schedule list",

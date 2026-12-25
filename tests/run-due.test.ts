@@ -220,7 +220,9 @@ test("each scheduled job's limits.json carries the reply hook, its prompt names 
       const limits = JSON.parse(await readFile(spawnInput.command[spawnInput.command.indexOf("--settings") + 1]!, "utf8"));
       assert.deepEqual(limits.hooks, hookOf(runId), job);
       assert.equal(spawnInput.command[spawnInput.command.indexOf("-p") + 1], promptOf(job, runId));
-      if (job === "weekly-review") assert.ok(promptOf(job, runId).includes(`Your pull folder is ${join(runFolderOf(runId), "files")}:`));
+      if (job === "weekly-review") assert.ok(promptOf(job, runId).includes(`--output ${join(runFolderOf(runId), "files", "pull", "snapshot.json")} `));
+      assert.equal(spawnInput.env.UB_RUN_REPLIES, job === "weekly-review" ? repliesOf(runId) : undefined);
+      assert.equal(spawnInput.env.MAX_MCP_OUTPUT_TOKENS, job === "weekly-review" ? "1000000" : undefined, "the catch-up's environment is as it was");
       const [script, ...args] = limits.hooks.PostToolUse[0].hooks[0].args;
       assert.equal(script, BRAIN_JS);
       const input = JSON.stringify({ hook_event_name: "PostToolUse", tool_name: "mcp__notion__API-query-data-source", tool_input: {}, tool_response: [{ type: "text", text }] });
@@ -1059,6 +1061,33 @@ test("codex gets every variable of the run's environment, and the weekly review'
   const ran = await runDue(weekly, iso(2026, 11, 23, 8, 10), { agent: monday.process });
   assert.equal(ran.json.data.job, "weekly-review");
   assert.deepEqual(monday.calls[0]!.command, [join(weekly.bin, "claude"), "-p", promptOf("weekly-review", ran.json.data.run.id), "--model", CLAUDE_MODEL, "--max-budget-usd", "1.5", ...limitsOf(weekly, ran.json.data.run.id)]);
+});
+
+test("a weekly review its limit stopped says so in plain words, with what was and wasn't done, and isn't tried again (CC-716)", async (context) => {
+  const stopped = { code: 1, stdout: "Error: Exceeded USD budget (6)\n" };
+  const reportNote = (generated: string, published: string) => `---\nid: view-7k2m9q4x\ntype: view\ntitle: Week 48\nstatus: draft\nview_kind: weekly_review\ngenerated_at: ${generated}\n${published}---\nThe week.\n`;
+  const cases = [
+    [null, "nothing", "before it wrote its report, so there is no review from it"],
+    [reportNote("2020-01-01T08:00:00Z", ""), "nothing", "before it wrote its report, so there is no review from it"],
+    [reportNote("2099-01-01T08:00:00Z", ""), "report", "after it wrote its report in your brain and before the week's row was in Notion"],
+    [reportNote("2099-01-01T08:00:00Z", "last_synced: 2099-01-01T08:05:00Z\nnotion_published:\n  Name: Week 48\n"), "published", "after the week's row was in Notion; only its last steps are missing"],
+  ] as const;
+  for (const [note, reached, words] of cases) {
+    const w = await world(context, { job: "weekly-review" });
+    const agent = fakeAgent(stopped, async ({ cwd }) => {
+      if (note === null) return;
+      await mkdir(join(cwd, "reports"), { recursive: true });
+      await writeFile(join(cwd, "reports", "2026-11-23-weekly-review.md"), note);
+      await git(cwd, "add", "-A");
+      await git(cwd, "commit", "-q", "-m", "weekly");
+    });
+    const { run } = (await runDue(w, iso(2026, 11, 23, 8, 10), { agent: agent.process })).json.data;
+    assert.deepEqual([run.outcome, run.reason, run.reached], ["failed", "spending-limit", reached], JSON.stringify(run));
+    const { warnings } = (await cli(w, ["status"], { now: iso(2026, 11, 23, 9, 0) })).json.data.attention;
+    const { message } = warnings.find((warning: any) => warning.key === "run-problem:weekly-review");
+    assert.ok(message.includes(`reached the spending limit you set and stopped ${words}; say "change my weekly limit to 8 dollars" for more, or "weekly review" to do it now`), message);
+    assert.notEqual((await runDue(w, iso(2026, 11, 23, 9, 30), { agent: agent.process })).json.data.done, "ran", "a second run would reach the same limit");
+  }
 });
 
 test("a real agent process reads UB_RUN_SLOT back from its environment, under each agent", async (context) => {

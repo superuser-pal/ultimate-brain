@@ -17,6 +17,7 @@ import type { StatusSkills } from "./skills-pin.ts";
 import type { VersionResult } from "./version-check.ts";
 import { atClock, dayMonth, weekdayDay } from "../text/dates.ts";
 import { inLanguage, language, staysEnglish } from "../text/language.ts";
+import { weeklySettings } from "./weekly-state.ts";
 import { attentionTexts, type InBoth } from "../text/status.ts";
 
 export interface AttentionWarning {
@@ -89,6 +90,7 @@ function problemWords(job: Job, input: AttentionInput): { words: string; when: s
     let words = problems[reason];
     if (reason === "wrote-outside") words = said.wrote_outside((last.paths ?? []).join(", "));
     if (reason === "incomplete") words = leftOutWords(last.open ?? 0, last.places ?? ["all"]);
+    if (reason === "spending-limit") words = said.spending_limit(job, last.reached, String(Math.ceil((weeklySettings(input.config).max_usd * 4) / 3)));
     if (reason === "agent-not-found") words = said.agent_not_found(agent);
     if (reason === "skill-not-allowed") words = said.skill_not_allowed(last.skill ?? said.its_skill, last.skill ?? said.skill);
     if (reason === "skill-duplicate") words = said.skill_duplicate(last.skill ?? said.alike);

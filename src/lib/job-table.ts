@@ -58,7 +58,15 @@ export interface RunCost {
   measured: string;
 }
 
-export const RUN_COSTS: readonly RunCost[] = [];
+export const RUN_COSTS: readonly RunCost[] = [
+  { job: "weekly-review", model: "claude-sonnet-5-5", per_run_usd: 1.86, measured: "0.21.0" },
+];
+
+export function belowKnownCost(job: Job, model: string | null, limit: number, table: readonly RunCost[] = RUN_COSTS): RunCost | null {
+  const costs = table.filter((cost) => cost.job === job);
+  const known = costs.find((cost) => cost.model === model) ?? costs.sort((a, b) => b.per_run_usd - a.per_run_usd)[0];
+  return known !== undefined && limit < known.per_run_usd ? known : null;
+}
 
 export interface JobCost {
   per_run_usd: number | null;
