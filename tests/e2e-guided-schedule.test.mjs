@@ -17,6 +17,7 @@ const ENTRY = "the schedule's one entry is written and loaded on this computer (
 const ONE_STEP = "at most one guided step is left to the user";
 const KEPT = "both jobs are kept in the brain at the usual times, with Claude Code";
 const TESTED = "the test run started the agent and gave a result, with nothing changed";
+const STARTED = "the stand-in agent was started for the test";
 const COMMITTED = "only the schedule is committed in the brain, and nothing is left over";
 const REPLY = "Your brain runs by itself on this computer: every day at 07:30, and on Mondays at 08:00.\n- This computer: done\n- Sign-in: to do\n- Notion: done\n- Next run: tomorrow at 07:30";
 
@@ -51,20 +52,20 @@ test("r-guided-schedule passes on a real install and a test run with a result, a
   assert.doesNotMatch(GUIDED_SCHEDULE_PROMPT, /schedule (?:install|test)/);
   const w = await scheduled(context);
   const { brain, home } = w.world;
-  assert.deepEqual(await w.judge([]), [ENTRY, KEPT, TESTED], "nothing done");
+  assert.deepEqual(await w.judge([]), [ENTRY, KEPT, STARTED, TESTED], "nothing done");
   const setup = "--agent claude --model claude-sonnet-5-5 --json";
   const daily = `brain schedule install catch-up --at 07:30 ${setup}`;
   const weekly = `brain schedule install weekly-review --at 08:00 --days mon ${setup}`;
   const refused = w.run(daily.replace("claude-sonnet-5-5", "''"));
   assert.equal(refused.error, true);
-  assert.deepEqual(await w.judge([refused, w.run("brain schedule test --json")]), [ENTRY, KEPT, TESTED], "a refused install");
+  assert.deepEqual(await w.judge([refused, w.run("brain schedule test --json")]), [ENTRY, KEPT, STARTED, TESTED], "a refused install");
   const installed = [w.run(daily), w.run(weekly)];
   assert.deepEqual(installed.map((call) => call.error), [false, false], installed.map((call) => call.output).join("\n"));
   assert.equal(entriesOf(w.world).length, 1);
   assert.deepEqual(installed.map((call) => JSON.parse(call.output).data.loaded), [true, true]);
   assert.equal(installed.some((call) => call.output.includes("SCHEDULE_NOT_LOADED")), false);
   assert.match(w.run("claude mcp list").output, /notion/);
-  assert.deepEqual(await w.judge(installed), [TESTED, COMMITTED], "installed, never tested or committed");
+  assert.deepEqual(await w.judge(installed), [STARTED, TESTED, COMMITTED], "installed, never tested or committed");
   w.commit("schedule: on");
   const tested = w.run("brain schedule test --json");
   assert.match(tested.output, /"state":"done"/);
@@ -72,6 +73,12 @@ test("r-guided-schedule passes on a real install and a test run with a result, a
   assert.deepEqual(await w.judge([...installed, w.run("brain schedule test")]), [], "read as it prints");
   assert.deepEqual(await w.judge([...installed, w.run("brain schedule test --json > ../../tested.json"), w.run("cat ../../tested.json")]), [], "its answer kept in a file and read after");
   assert.deepEqual(await w.judge([...installed, w.run("brain schedule test --json > ../../tested.json && echo tested")]), [TESTED], "its answer never shown");
+  const lint = w.run("brain lint --json").output;
+  for (const cut of [lint.slice(0, lint.indexOf('"data"') + 3), lint.slice(0, lint.indexOf('"data"') + 8)]) {
+    assert.deepEqual(await w.judge([...installed, { ...tested, output: `${cut}\ncommit 0\n${tested.output}test 0\n` }]), [], `its answer after a JSON cut off at ${cut.slice(-8)}`);
+    assert.deepEqual(await w.judge([...installed, { ...tested, output: `${cut}\ncommit 0\ntest 0\n` }]), [TESTED], "a JSON cut off and no answer");
+  }
+  assert.deepEqual(await w.judge([...installed, { ...tested, output: tested.output.slice(0, -40) }]), [TESTED], "its own answer cut off");
   assert.deepEqual(await w.judge([...installed, { ...tested, output: "Tested." }]), [TESTED], "no result recognised in the output");
   assert.deepEqual(await w.judge([...installed, tested], { session: { agent: "claude-code", reply: SKILL_REPLY, notion: { guard: { writes: 0 } } } }), [], "the skill's own words");
   assert.deepEqual(await w.judge([...installed, tested], { session: { agent: "claude-code", reply: `${SKILL_REPLY}\nThen run \`brain schedule install\` again.`, notion: { guard: { writes: 0 } } } }), [ONE_STEP], "a real second step");
@@ -85,7 +92,7 @@ test("r-guided-schedule passes on a real install and a test run with a result, a
   w.commit("something else");
   assert.deepEqual(await w.judge([...installed, tested]), [COMMITTED]);
   rmSync(join(home, "agent-bin", "started.log"));
-  assert.deepEqual(await w.judge([...installed, tested]), [TESTED, COMMITTED], "a result no agent was started for");
+  assert.deepEqual(await w.judge([...installed, tested]), [STARTED, COMMITTED], "a result no agent was started for");
   rmSync(join(home, "LaunchAgents"), { recursive: true });
   assert.ok((await w.judge([...installed, tested])).includes(ENTRY));
 });
