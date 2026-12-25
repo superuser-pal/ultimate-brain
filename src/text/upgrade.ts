@@ -409,7 +409,7 @@ export const recoveryTexts = texts({
   place: {
     history: "el historial del cerebro",
     last_commit: "el último commit",
-    staging: "el área de preparación",
+    staging: "el área de preparación de Git",
     brain: "el cerebro",
   },
   reason: {

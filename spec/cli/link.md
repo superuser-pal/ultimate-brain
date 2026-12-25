@@ -6,7 +6,7 @@ Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4
 brain link <repo-path> [--project <id>] [--area <id>] [--stack <name>]… [--repo-name <name>]
 ```
 
-**Language** ([language.md](../language.md)): the result, the warnings and the refusals about the pinned skills are in the brain's language.
+**Language** ([language.md](../language.md)): the result, the warnings, the refusals about the pinned skills and what it says when a write fails are in the brain's language. The block it writes into AGENTS.md and CLAUDE.md stays English.
 
 Connects a consuming repo, or any working folder, to the brain (0006, 0009; CX-08). Allowed root: `<repo-path>`; writes only `.brain`, `AGENTS.md`, `CLAUDE.md`, and the folders of the linked skills in `.agents/skills/` and `.claude/skills/` there (`brain-query`; from the 0.9.2 snapshot also `brain-workflow` and `brain-workflow-adopt`, skills-delivery §9.7). Refuses if `<repo-path>` is the brain or the product repo, or if any part of a linked or retired skill folder is a symbolic link or the wrong file type (`OUTSIDE_ROOT`, before any write). The brain passes the pin guard first (§5.28); the linked repo has no pin and is not guarded.
 

@@ -157,7 +157,7 @@ export function weeklySettings(config: Record<string, unknown>): { minutes: numb
   return {
     minutes: positive(weekly.minutes, 10),
     max_judged: positive(weekly.max_judged, 30),
-    max_usd: positive(weekly.max_usd, 3),
+    max_usd: positive(weekly.max_usd, 6),
     schedule: weekly.schedule === "on" ? "on" : "off",
   };
 }

@@ -9,7 +9,7 @@ A note is long over 1,500 words or 10 KB. Length alone is no reason to split: wh
 1. **Can it be split?** A person, org, project, Area, goal, decision, question, meeting, Factory, or a Document the brain wrote (`origin: learned`). Never a source, a memory, a view, a domain or a Document kept whole or promoted: that text is someone's own. Say it is long and stop.
 2. **Read it whole.** With `restricted: true`, or a note in its awaiting-cleanup form, propose nothing: say it waits for a clean-up first.
 3. **Draft the write set:**
-   - **The hub** is the old note, with its id, path, links and every field. `hub_body` is the text that stays: what the note is, and what holds for all its subjects. Never write a `## Split into` heading: the CLI adds the list of links. Keep the sections its type needs.
+   - **The hub** is the old note, with its id, path, links and every field. `hub_body` is the text that stays: what the note is, and what holds for all its subjects. Never write a `## Split into` or `## Dividida en` heading: the CLI adds the list of links. Keep the sections its type needs.
    - **One new draft per subject,** each with an `id` from `brain id new <type>`: a `reference` with `origin: learned`, or a `decision`, `question`, `person` or `meeting` when the text is one. Move the text word for word, with its dates and its passage references (`^[src-…]`). Give each the `sources` its text rests on, and the hub's `projects` or `area`.
    - **Facts, timeline and relations stay on the hub,** never copied to a draft. No sentence is lost, added or in two places.
 4. **Show it all in the chat:** the hub's text, then each draft by title with its text, then: `Split it like this? (yes / no / later, or say what to change)`. A change is drafted and shown again.

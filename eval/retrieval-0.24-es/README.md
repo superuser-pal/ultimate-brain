@@ -15,7 +15,7 @@ The cases of [spec/retrieval.md](../../spec/retrieval.md) §5.6 and their gate (
 | `score.mjs`, `lib.mjs` | The scorer; `--checkout <folder>` scores another version of the code, `--dev` hides what is held, `--fails` names the development misses |
 | `identity.mjs`, `short-english.mjs` | English questions, before against after, byte for byte |
 | `results-before.txt`, `results.txt` | The code before Spanish search, and with it |
-| `costs.mjs`, `results-costs.txt` | Time and output tokens of the same questions, before against after (§7) |
+| `costs.mjs`, `results-costs.txt` | Time and output tokens, before against after in pairs (§7.1); `--try` runs one question of each set and prints no time |
 
 ```sh
 S=$(mktemp -d)
@@ -46,6 +46,8 @@ node eval/retrieval-0.24-es/identity.mjs $S --before <checkout of the commit bef
 | of which accents / short, 8 each | 8 / 8 | 8 / 8 |
 
 **The gate is not "90% of questions".** On the two blind sets together the search finds 71 of 80 questions, against 69 before, with the right note first 58 times against 52. What it gains there is word forms and dates; distant synonyms gain nothing (8 of 16, against 9), so the 17 of 20 of the `dev` questions doesn't carry over. A distant synonym that no short list should hold stays a miss, and there the agent's second try is what answers: it found 29 of 30 here.
+
+**Cost (§7.1, limit 1.25).** After over before, one pass on a quiet machine (load 1.9 to 3.0): the command takes 1.001 times as long for a Spanish question and for an English one, no interval of the times passes 1.03, and their 95th percentiles stay under 1.03. A Spanish answer has 1.009 times the tokens, 1.048 at the 95th percentile; an English one has the same.
 
 ## What was tried for distant synonyms
 

@@ -8,6 +8,8 @@ brain log find <op> [<key>=<value>…] [--json]
 
 Finds the log's lines (§3.9) of one op, and only those whose pairs hold every `<key>=<value>` given. Read-only: it writes nothing and reads no note. It is how a skill reads the log; a skill never opens or searches the files of `log/`. It is administrative access (eligibility.md §7), so nothing it prints is an answer's evidence. `minutes check --page` (§5.36) stays how a skill asks whether a page has minutes.
 
+**Language** (0.24.0, [language.md](../language.md)): the warning about a line that can't be read is in the brain's language. The log is English.
+
 It is a command of its own, not an option of `brain log`, because `log` writes: a rule that holds for a writing command must not stop a lookup. So `find` is no op `brain log` can write.
 
 ```sh

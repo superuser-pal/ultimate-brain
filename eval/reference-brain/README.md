@@ -55,7 +55,7 @@ NOTION_TOKEN=… node eval/reference-brain/reset.mjs --check                    
   | `Area brain brief` | an Area | its heading kept, its content the seed's, which has none: emptied |
   | `Project brief` | a Project | its heading kept, its content the seed's text, or none when the seed has none |
   | `Decision log` | a Project | its heading kept, its content the seed's, which has none: emptied |
-  | `Workflow`, `Repo tasks · <repo>` | both | no template and no seed row has one: removed whole |
+  | `Workflow`, `Repo tasks · <repo>` or, in a Spanish space, `Tareas del repo · <repo>` | both | no template and no seed row has one: removed whole |
 
   Every other block is kept: the template's, and one of yours that only resembles a section (another name, a plain toggle, a heading that doesn't open, a block inside another). Content that already matches is not written; blank lines and bold don't count as a difference. A heading that the page lacks is never added: when the seed has text for it, it is counted as not found. On a page the same reset created, it first waits up to 30 seconds for the template's heading when the seed has text for it. The last line gives the counts: set back, removed, already the seed's, not found.
 - **`--pull`** saves each query reply as a file, `<database key>.<n>.json` (`people.1.json`), as `brain sync snapshot` takes them. `brain sync snapshot --input <folder>` reads them, so `brain sync plan` can compare the space with the Git brain.

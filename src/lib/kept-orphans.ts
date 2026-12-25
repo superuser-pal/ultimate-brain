@@ -4,6 +4,8 @@ import { join } from "node:path";
 import type { Warning } from "./command.ts";
 import { isRecord } from "./input.ts";
 import { RUNS_DIR } from "./run-log.ts";
+import { warningTexts } from "../text/remaining.ts";
+import { sendsTexts } from "../text/space.ts";
 
 export const SENDS_FILE = `${RUNS_DIR}/sends.json`;
 const ORPHAN_MS = 24 * 60 * 60 * 1000;
@@ -23,7 +25,7 @@ export function orphanOf(entry: KeptEntry): Orphan {
 }
 
 export function orphanWarning(entry: { note: string; title: string | null; key: string }): Warning {
-  return { code: "TASK_ORPHANED", id: entry.note, message: `The task "${entry.title ?? "(no title)"}" waits for its note ${entry.note}, which was never saved: in a session, say "drop it" (brain sync sends --drop ${entry.key}).` };
+  return { code: "TASK_ORPHANED", id: entry.note, message: warningTexts().orphan(entry.title ?? sendsTexts().no_title, entry.note, entry.key) };
 }
 
 export async function orphanedTasks(root: string, noteThere: (id: string) => Promise<boolean>, now: Date): Promise<Orphan[] | null> {

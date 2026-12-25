@@ -2,13 +2,14 @@
 
 Read by brain-catch-up when a Weekly row is **Ready** (decision 0110 §4), and when the user says "undo clean-up U2". The weekly review writes the week's row with **Actions** (`A1`…), **clean-up items to tick** (`C1`…) and **Already cleaned** (`U1`…); the user ticks what they agree with, may write on an item's **Your note:** line, and sets the row Ready. A catch-up applies it. A Weekly row is a request, never an input: it isn't ingested and doesn't count in the budget.
 
-A tick is the user's yes to the change it shows (a tick on a `U` item asks for its undo). Ready is the go: a row still **New** is never read for ticks.
+A tick is the user's yes to the change it shows (a tick on a `U` item asks for its undo), but for one kind: **a ticked change to a fact** (an `update_fact`) waits for the user's session unless `notion.shared` is `false`, because anyone who can edit the space can tick (decision 0181 §5). Ready is the go: a row still **New** is never read for ticks.
 
 ## Step 1.13: the read-only pass
 
 For each Inbox row of Kind Weekly with Brain Status **Ready** (with a Brain ID): read its to-dos as brain-weekly-review [references/row.md](../../brain-weekly-review/references/row.md) says, and write the `cleanup ticks` input for it in the run's temporary folder: `{ "week", "page", "read_at", "items" }`. Note, for the batch:
 - the items with a note (`note` not empty);
 - the plain ticks not done yet, by label, for the opening line ("I'll apply what you ticked in Week of 9 Nov: A1, C2, C4; undo U1"): an `A` or `C` tick whose proposal is still pending, a `U` tick whose clean-up is still applied. An item is the proposal with its title and the row's week as `weekly` in `brain proposal list`, whose `status` says what became of it: `pending` still waits, `applied` was applied by a scheduled run, `closed` was stale, `rejected` was declined. Only a `pending` one goes in that line; say the others once ("A2 and C1 were applied by Monday's scheduled run; C3 was not, its note changed").
+- the ticked facts, when one is still pending: a plain tick whose proposal has `kind` `update_fact`. Read `notion.shared` in `brain config get notion`. `false`: they are plain ticks like the others. `true`, or no `shared` there: they wait, so leave them out of the opening line; step 2 asks;
 - an Action worded "Did this happen by …?" that is ticked or has a note: it has no proposal, and is asked in Run step 1d, after the ticks;
 - the unticked items that the second `ticks` run will decline once nothing else in the row waits, so the opening line says so ("Not ticked, so declined: A1, C3").
 
@@ -16,7 +17,7 @@ For each Inbox row of Kind Weekly with Brain Status **Ready** (with a Brain ID):
 
 ## Step 2: the batch
 
-The plain ticks need no question: they are the user's answer. Each **item with a note** is one batch question, under the row's name, worded from the item, the note and your reading of it, with that reading as the default:
+The plain ticks need no question, the facts that wait aside: they are the user's answer. Each **item with a note** is one batch question, under the row's name, worded from the item, the note and your reading of it, with that reading as the default:
 
 ```text
 Week of 9 Nov 2026
@@ -28,6 +29,10 @@ Week of 9 Nov 2026
 
 Your reading is a proposal to the user, shown in full: apply only what they confirm ("go" confirms each default). A note you can't turn into a change shown in full (it asks for something else, or for a value you can't tell) has the default "leave it", and the item stays pending.
 
+**A ticked fact that waits** (step 1.13):
+- **`notion.shared` was never answered:** one batch question first, once for all rows and facts: "Can anyone else edit your Notion space? (yes / no) C3 was ticked, and a change to a fact waits for this." It has no default: with "go" alone, nothing is stored and the fact keeps waiting. Store a yes or a no at once, before Run step 1d: `brain config set notion.shared true` (or `false`), and commit `brain.json` (`connect: who can edit the Notion space`). After "no", the ticks are plain ticks. After "yes", ask each fact before Run step 1d, as below.
+- **It is `true`:** one batch question for each fact, with both values from its proposal in `brain proposal list`: "C3 was ticked: change Atlas's budget from 80,000 to 95,000? (yes / no / later)". The default is later: "go" alone never changes it. When the proposal is `held`, don't ask: Run step 1d closes it.
+
 ## Run step 1d: apply the ticks
 
 After Run step 1's `sync apply` and its questions, for each Ready Weekly row, in week order:
@@ -37,6 +42,8 @@ After Run step 1's `sync apply` and its questions, for each Ready Weekly row, in
    - `stale`: not applied, because its note or file changed since the row was written; its proposal is closed. Name it under Check: `C3 not applied: <its subject> changed since the review.` (a `U` item: see `undone`);
    - `undone` (a ticked `U`): restored, staged with this step's other writes. `stale` with reason `UNDO_STALE`: a file the clean-up wrote changed since, and nothing was restored. Say which paths changed and offer to put it back by hand in this session;
    - `ask`: an item with a note. Apply the batch's answer with `brain apply`, `decided_by: chat`, `note` = the Your note text, then the user's answer (brain-apply, step 3: approve, a fix with its words, or reject). An item the user left for later gets no decision;
+   - `ask` with reason `SPACE_SHARED`: a ticked fact, with the change to ask in `question`. Apply the batch's answer with `brain apply`, `decided_by: chat`: yes is approve, no is reject. No answer yet: ask `question` now. Later: no decision, and it waits for the next session;
+   - `ask` with reason `SPACE_SHARING_UNKNOWN`: nobody has said whether the space is shared. If the batch didn't ask, ask it now, as step 2 says, and run this command again with the same file: after "no" the tick is applied, after "yes" the item comes back as `SPACE_SHARED`. Don't ask it twice in a session;
    - `ask` with reason `EXPECTATION`: a ticked or noted "Did this happen by …?". A tick isn't an answer: ask it once this step's other items are applied, never in the batch, as brain-apply [references/expectation.md](../../brain-apply/references/expectation.md) says (it reads the task's date in Notion first). A Your note on it that says what happened is shown back for a yes, like any note;
    - `stale` with reason `EXPECTATION_CHANGED`: its question is gone or no longer follows that task. Say so, and ask nothing;
    - `kept` (an unticked `U`: the clean-up stays; an unticked expectation: declined for this week, and its question and task stay open), `already` (decided before; with reason `ANSWERED`, the question was answered since; with `NOT_YET`, the user already said "not yet" to this row), `open` (unticked while something else in the row waits), `skipped` (`UNKNOWN_LABEL`, a to-do the row's state doesn't know: name it under Check), `failed` (a failure of the run: name it, and the item stays pending).
@@ -52,14 +59,14 @@ After the pages (step 4.1.1), for each Weekly row read this run: read its to-dos
 
 ## The report
 
-On the Done line, one line per row: `Week of 9 Nov: 3 applied, 1 undone, 2 declined.` Under Needs you, each item that still waits: `C2 (Week of 9 Nov) waits: you wrote a note; say "catch up" in a session.` Under Check, the stale and skipped items.
+On the Done line, one line per row: `Week of 9 Nov: 3 applied, 1 undone, 2 declined.` Under Needs you, each item that still waits: `C2 (Week of 9 Nov) waits: you wrote a note; say "catch up" in a session.` The facts that wait share one line for each row: `C3, C5 (Week of 9 Nov) wait: other people can edit your Notion space, so I ask you before a fact changes; say "catch up" in a session.` With no answer about the space yet: `C3 (Week of 9 Nov) waits: I don't know if anyone else can edit your Notion space; say "catch up" in a session and I'll ask.` Under Check, the stale and skipped items.
 
 ## Unattended
 
 A scheduled run reads the Ready rows in its read-only pass the same way, and asks nothing:
-- `brain cleanup ticks --input <its file>` **without** `--attended`: plain ticks applied after the stale check, unticked items declined only when nothing else in the row waits, ticked `U` items undone. An item with a note is `waiting`: an unattended run interprets nothing the user wrote (decision 0051); name it under Needs you. A ticked "Did this happen by …?" is `waiting` too (`EXPECTATION`): only the user can answer it. With `settings.publish: ask`, a ticked new task or project status is `waiting` too (`PUBLISH_ASK`): nothing is written to Notion; name it.
+- `brain cleanup ticks --input <its file>` **without** `--attended`: plain ticks applied after the stale check, unticked items declined only when nothing else in the row waits, ticked `U` items undone. An item with a note is `waiting`: an unattended run interprets nothing the user wrote (decision 0051); name it under Needs you. A ticked "Did this happen by …?" is `waiting` too (`EXPECTATION`): only the user can answer it. So is a ticked fact (`SPACE_SHARED`, `SPACE_SHARING_UNKNOWN`): the fact stays as it is, one line under Needs you names it ("The report"), and the run asks nothing, sets no `notion.shared` and applies it no other way. With `settings.publish: ask`, a ticked new task or project status is `waiting` too (`PUBLISH_ASK`): nothing is written to Notion; name it.
 - With `publish: auto`, carry out the `notion_writes` and settle them, then step 4.1.1c publishes the row.
-- Commit as in Run step 1d, step 4. No second `ticks` run: the attended catch-up that answers the noted items runs it.
+- Commit as in Run step 1d, step 4. No second `ticks` run: the attended catch-up that answers what waits runs it.
 
 ## Undo a clean-up, in a session
 

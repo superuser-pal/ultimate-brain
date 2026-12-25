@@ -1,4 +1,4 @@
-# "Audit my knowledge"
+# "Audit my knowledge", «Audita mi conocimiento»
 
 Is the brain ready for what the user is about to use it for? The session reads, compares and reports in the chat. It writes **one file,** `test-questions.md`, and nothing else: no note, no proposal, no setting, nothing in Notion (spec/knowledge-upkeep.md §4). The user can ask for each fix afterwards. With nobody there, don't run it: say `The audit runs only when you ask in a chat.`
 

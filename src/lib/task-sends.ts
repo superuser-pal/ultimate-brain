@@ -11,6 +11,7 @@ import { RUNS_DIR } from "./run-log.ts";
 import { record, renderQuestionTask, renderTasks } from "./sync.ts";
 import { formatTimestamp } from "./time.ts";
 import type { Workspace } from "./workspace.ts";
+import { warningTexts } from "../text/remaining.ts";
 
 export const SENDS_PATH = SENDS_FILE;
 const RECENT_MS = 10 * 60_000;
@@ -367,7 +368,7 @@ export function waitingBodies(writes: WriteRecord): WaitingBody[] {
 }
 
 export function bodyLines(bodies: readonly WaitingBody[]): string[] {
-  return bodies.map((body) => `${body.note}: the Scope of a task made in Notion waits to be written in a session (brain sync sends --body-written ${body.write} once it is)`);
+  return bodies.map((body) => warningTexts().scope_waits(body.note, body.write));
 }
 
 export function checkBodies(items: unknown, keep: boolean): void {

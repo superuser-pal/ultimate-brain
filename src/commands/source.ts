@@ -12,6 +12,8 @@ import { renderCheckedRow } from "../lib/source-check.ts";
 import { rowInEnglish } from "../lib/space-names.ts";
 import { readFile } from "node:fs/promises";
 import { planForget, type ForgetTarget } from "../lib/forget.ts";
+import { sourcePrintedTexts } from "../text/findings.ts";
+import { staysEnglish } from "../text/language.ts";
 
 export const sourceFullTextCommand: Command = {
   name: "source full-text",
@@ -39,9 +41,9 @@ export const sourceDiffCommand: Command = {
     const note = workspace.get(id);
     if (note === undefined) throw new BrainError("UNKNOWN_ID", `No note with id ${id}`);
     const invalid = (message: string): never => { throw new BrainError("INPUT_INVALID", message, [{ pointer: "", message }]); };
-    if (note.type !== "source") invalid(`${id} is a ${note.type}, not a source`);
+    if (note.type !== "source") invalid(staysEnglish(`${id} is a ${note.type}, not a source`));
     const replaces = note.attributes.replaces;
-    if (typeof replaces !== "string") invalid(`${id} has no replaces: it is the first version`);
+    if (typeof replaces !== "string") invalid(staysEnglish(`${id} has no replaces: it is the first version`));
     const earlier = workspace.get(replaces as string);
     if (earlier === undefined) throw new BrainError("UNKNOWN_ID", `No note with id ${String(replaces)}`);
     const context = contextFor(workspace.notes, requireSuppressions(brain!.root));
@@ -55,7 +57,7 @@ export const sourceDiffCommand: Command = {
     const diff = lines.join("\n");
     return {
       data: { id: note.id, replaces: earlier.id, removed: lines.filter((line) => line.startsWith("- ")).length, added: lines.filter((line) => line.startsWith("+ ")).length, diff },
-      human: diff === "" ? "no lines changed\n" : `${diff}\n`,
+      human: diff === "" ? sourcePrintedTexts().same : `${diff}\n`,
     };
   },
 };
@@ -77,7 +79,7 @@ export const sourceExtractPlanCommand: Command = {
     };
     const workspace = await Workspace.open(brain!);
     const data = buildExtractPlan(workspace.notes, { page, summary: await read(summaryPath), transcript: await read(transcriptPath), previous: args.options.previous as string | undefined });
-    return { data, human: data.ok ? `${data.passages.length} paragraph(s) would enter the extract; write ${data.write_required ? "required" : "not required"}\n` : `blocked: ${data.problems.map((problem) => `${problem.code} ${problem.id ?? ""} ${problem.reason}`).join("; ")}\n` };
+    return { data, human: data.ok ? sourcePrintedTexts().extract(data.passages.length, data.write_required) : sourcePrintedTexts().blocked(data.problems.map((problem) => `${problem.code} ${problem.id ?? ""} ${problem.reason}`).join("; ")) };
   },
 };
 
@@ -99,7 +101,7 @@ export const sourceCleanupPlanCommand: Command = {
     const page = inputOption(args.options);
     const workspace = await Workspace.open(brain!);
     const plan = cleanupPlan(workspace.notes, requireSuppressions(brain!.root), page);
-    return { data: plan, human: `${plan.notes.length} note(s), ${plan.tasks.length} Task(s), ${plan.documents.length} Document(s) affected\n` };
+    return { data: plan, human: sourcePrintedTexts().affected(plan.notes.length, plan.tasks.length, plan.documents.length) };
   },
 };
 
@@ -132,7 +134,7 @@ export const sourceCheckCommand: Command = {
     const workspace = await Workspace.open(brain!);
     const data = renderCheckedRow(workspace, await readJsonInput(input, "source check"));
     const row = rowInEnglish(workspace.config, data.database, data.properties);
-    return { data, human: `checked row: ${String(row.Name)} (changed from ${String((row["Changed from"] as string[])[0])})\n` };
+    return { data, human: sourcePrintedTexts().checked(String(row.Name), String((row["Changed from"] as string[])[0])) };
   },
 };
 
@@ -152,7 +154,6 @@ export const sourceForgetCommand: Command = {
     const workspace = await Workspace.open(brain!);
     const data = planForget(workspace, target, now, dryRun);
     if (!dryRun && data.forgotten.length > 0) await workspace.commit([{ op: "source-forget", id: "-", title: "", pairs: [["inputs", data.forgotten.length], ["sources", data.forgotten.reduce((sum, entry) => sum + entry.sources.length, 0)]] }], now);
-    const count = data.forgotten.length;
-    return { data, human: `${dryRun ? "dry run: " : ""}${count} ${count === 1 ? "item" : "items"} forgotten${data.already.length > 0 ? `, ${data.already.length} already` : ""}\n` };
+    return { data, human: sourcePrintedTexts().forgotten(data.forgotten.length, data.already.length, dryRun) };
   },
 };
