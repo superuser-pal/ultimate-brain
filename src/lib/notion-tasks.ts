@@ -10,6 +10,8 @@ import {
   type Judging, type Rendered, type SendEntry, type TaskOutcome, type TaskRow,
 } from "./task-sends.ts";
 import type { Workspace } from "./workspace.ts";
+import { staysEnglish } from "../text/language.ts";
+import { taskTexts } from "../text/status.ts";
 
 export interface TaskSettled { key: string; write: string; outcome: TaskOutcome | "left"; page_id?: string | null; reason?: "RECENT" | "NOT_READ" }
 export interface TaskItem { key: string; note: string; result: "written" | "waiting" | "orphaned" | "unknown" | "refused" | "dropped" | "unsure" | "left"; page_id?: string; write?: string; waiting?: string; code?: string; message?: string; status?: number | null }
@@ -74,7 +76,7 @@ async function queryWindow(reader: Reader, sources: SourceCache, databaseId: str
   const rows: TaskRow[] = [];
   let cursor: string | undefined;
   for (;;) {
-    const answer = await reader.request("POST", `/data_sources/${source.source}/query`, { page_size: 100, filter, ...(cursor === undefined ? {} : { start_cursor: cursor }) });
+    const answer = await reader.request("POST", staysEnglish(`/data_sources/${source.source}/query`), { page_size: 100, filter, ...(cursor === undefined ? {} : { start_cursor: cursor }) });
     if (!ok(answer)) return null;
     const body = answer.body as { results?: unknown; has_more?: unknown; next_cursor?: unknown };
     if (!Array.isArray(body.results)) return null;
@@ -173,15 +175,16 @@ async function createOne(reader: Reader, writes: WriteRecord, source: string, pr
 }
 
 export function taskLines(reply: TasksReply): string {
+  const said = taskTexts();
   const lines: string[] = [];
-  for (const settled of reply.settled) if (settled.outcome === "left") lines.push(`${settled.key}: a task not confirmed is left for the next run (${settled.reason === "RECENT" ? "sent less than 10 minutes ago" : "Notion couldn't be read"})`);
+  for (const settled of reply.settled) if (settled.outcome === "left") lines.push(said.left(settled.key, settled.reason === "RECENT"));
   for (const item of reply.items) {
     if (item.result === "written") continue;
-    if (item.result === "unsure") lines.push(`${item.note}: a task may be in Notion under another title; it is asked in your next session, and nothing is made until then`);
-    else if (item.result === "dropped") lines.push(`${item.note}: a kept task is no longer wanted (${item.code}): ${item.message}`);
-    else if (item.result === "orphaned") lines.push(`${item.note}: a task kept over a day ago waits for a note that isn't in the brain; it is asked in your next session (brain sync sends --drop ${item.key})`);
-    else if (item.result === "waiting") lines.push(`${item.note}: a task waits for ${item.waiting === "note" ? "its note" : "its links to be published"}`);
-    else lines.push(`${item.note}: a task ${item.result}${item.status === undefined || item.status === null ? "" : ` (${item.status})`}`);
+    if (item.result === "unsure") lines.push(said.unsure(item.note));
+    else if (item.result === "dropped") lines.push(said.dropped(item.note, String(item.code), String(item.message)));
+    else if (item.result === "orphaned") lines.push(said.orphaned(item.note, item.key));
+    else if (item.result === "waiting") lines.push(said.waiting(item.note, item.waiting === "note"));
+    else lines.push(said.other(item.note, said.results[item.result], item.status ?? null));
   }
   lines.push(...bodyLines(reply.bodies));
   return lines.map((line) => `${line}\n`).join("");

@@ -798,3 +798,45 @@ test("status's words for what a scheduled run left out", () => {
   assert.equal(leftOutWords(2, ["notion:login", "repo:acme-api"]), "didn't account for everything: 2 inputs left out, Notion login, linked repo");
   assert.equal(leftOutWords(0, ["all"]), "didn't list its inputs");
 });
+
+test("a scheduled run leaves a meeting whose left-out passage can't be read: nothing is saved, the reason names the line, and the next run lists it again", async (context) => {
+  const transcript = "The launch is in May.\n\nThe budget is final. The secret figure is zebra95.\n\nBob may leave.";
+  const minutes = (title: string, selection: string, entry: string) => `## Launch [s1]\n- Launch in May [s1.i1]\n- The budget is final [s1.i2]\n\n## ${title} [s2]\n- The figure [s2.i1]\n\n<details>\n<summary>For the brain</summary>\n[s1] Selection: Use in brain\n[s1.i1] "launch is in May"\n[s1.i2] "budget is final"\n[s2] Selection: ${selection}\n${entry}\n</details>\n`;
+  for (const [given, line, write] of [
+    [minutes("Money", "Meeting only", "[s2.i1] \"Bob may leave\" ‘secret figure’"), "‘secret figure’", "write each of its quotes as \"…\""],
+    [minutes("Money", "Use in brain", "[s2.i1] \"Meeting only\": \"secret figure\""), "[s2.i1] \"Meeting only\"", "write Meeting only: [s2.i1] \"…\""],
+    [minutes("Money \"Meeting only\"", "Use in brain", "[s2.i1] \"secret figure\""), "## Money \"Meeting only\" [s2]", "write [s2] Selection: Meeting only"],
+    [minutes("Dinero", "Usar en el cerebro", "[s2.i1] «Solo la reunión»: \"secret figure\""), "[s2.i1] «Solo la reunión»", "write Solo la reunión: [s2.i1] \"…\""],
+    [minutes("Dinero «Solo la reunión»", "Usar en el cerebro", "[s2.i1] \"secret figure\""), "## Dinero «Solo la reunión» [s2]", "write [s2] Selección: Solo la reunión"],
+  ] as const) {
+    const world = await newWorld(context);
+    const meeting = meetingRow(row(7), DAY);
+    const listed = await list(world, at("06:30"), [], ["--unattended"], [meeting]);
+    assert.deepEqual(idsOf(listed.open), [idOf(row(7))]);
+    const [summary, said] = [join(world.home, "summary.md"), join(world.home, "transcript.md")];
+    await writeFile(summary, given);
+    await writeFile(said, transcript);
+    const files = ["--page", row(7), "--summary", summary, "--transcript", said];
+    const plan = await ok(world, ["source", "extract-plan", ...files], at("06:31"));
+    assert.deepEqual([plan.ok, plan.body], [false, null]);
+    assert.ok(plan.problems.some((problem: Json) => problem.reason.includes(line) && problem.reason.includes(write)), JSON.stringify(plan.problems));
+    const before = await readdir(world.dir, { recursive: true });
+    const refusal = await refused(world, ["source", "extract", ...files, "--title", "Test", "--date", DAY], at("06:32"));
+    assert.match(refusal.message, /blocked/);
+    assert.deepEqual(await readdir(world.dir, { recursive: true }), before, "nothing is written");
+    await notClosed(world, listed.run, idOf(row(7)), at("06:33"), "--taken");
+    await close(world, listed.run, idOf(row(7)), at("06:34"), "--deferred", "question", "--code", "SELECTION");
+    const ended = await finish(world, listed.run, at("06:35"));
+    assert.deepEqual([ended.counts.inputs, ended.counts.skipped], [0, 1], JSON.stringify(ended));
+    await logLine(world, at("06:36"));
+    const next = await list(world, at("07:30"), [], ["--unattended"], [meeting]);
+    assert.deepEqual(idsOf(next.open), [idOf(row(7))]);
+  }
+});
+
+test("a scheduled run is told to name the line and the reason of an input it skips", async () => {
+  for (const path of ["brain/brain-ingest/references/selection.md", "brain/brain-catch-up/references/unattended.md"]) {
+    const rule = (await readFile(join(import.meta.dirname, "..", path), "utf8")).split("\n").find((text) => /skip.*it|skip the input/i.test(text) && /`reason`/.test(text));
+    assert.match(rule ?? "", /the line and (?:the problem's )?`reason`/, path);
+  }
+});

@@ -42,7 +42,7 @@ Never drop an operation yourself: only the user's "drop" does (`--state dropped`
 **`create_task`** (target `wi-`):
 1. **Look up first, before every attempt** (a retry too: a call that timed out may still have created the page): query the Tasks database for Brain ID = the item's id. A hit means an earlier attempt created it: use that page (`done --page <it>`), never a second one.
 2. Otherwise `brain workflow render <wf> --item <wi>`. `payload` is in the form of `brain sync tasks` (`database_id`, `properties` with each property's `type` and `value`, `pending_relations`): create the page in that database with those properties, typed as given. Leave out `pending_relations` (they are pages that don't exist yet).
-3. Write the **Work record** toggle (below) with `toggle.markdown`.
+3. Write the Work record toggle (below), named `toggle.heading`, with `toggle.markdown`.
 
 **`update_task`** (target `wi-`): set the payload's `title` and `status` on `item.notion.page` (the property names and status type from `brain workflow render <wf> --item <wi>`'s `properties`), and `Brain ID` when the payload has `brain_id`. A render property with `"mode": "if_empty"` (a taken task's Brain ID; the Area of an item moved to a Factory) is written only while the page's property is empty: read it first, and leave a value the user set. Then refresh the Work record toggle with that render's `toggle.markdown`.
 
@@ -59,7 +59,7 @@ Never drop an operation yourself: only the user's "drop" does (`--state dropped`
 
 ## The toggles
 
-**Work record** (on a task page), **Workflow** (on the destination page): find the toggle heading with that exact name and replace its children; if the page has none, append the toggle heading at the end of the page, whatever other toggles it has. Write through the block API, as brain-ingest's references/notion.md "Writing a section through the MCP" describes, each block call as brain-sync's references/writes.md, "Writing a block", says; never through the Markdown page update, which flattens toggles. On a **Project** page with no toggle headings at all, first append empty "Brief" and "Decision log" toggle headings, so the next render can fill them. Everything outside the toggle is the user's.
+**Work record** (on a task page) and **Workflow** (on the destination page). Take the name from the command, never from here: `render`'s `toggle.heading` and `summary`'s `heading` are the space's own (`Registro de trabajo` and `Flujo de trabajo` in a Spanish space). Find the toggle heading with that exact name and replace its children; if the page has none, append the toggle heading at the end of the page, whatever other toggles it has. Write through the block API, as brain-ingest's references/notion.md "Writing a section through the MCP" describes, each block call as brain-sync's references/writes.md, "Writing a block", says; never through the Markdown page update, which flattens toggles. On a **Project** page with no toggle headings at all, first append empty "Brief" and "Decision log" toggle headings ("Resumen del proyecto" and "Registro de decisiones" when `brain.json` has `notion.language: "es"`), so the next render can fill them. Everything outside the toggle is the user's.
 
 `render`'s `toggle.markdown` and `summary`'s `markdown` are the exact text: write them as they are. Refresh an item's Work record after its task operation, and at the end of a run for each item with a page whose progress or criteria changed in the run.
 

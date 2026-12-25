@@ -1,23 +1,32 @@
+import { MINUTES, MINUTES_PREFIXES, readPattern, wordRead } from "../text/words.ts";
 import {
-  controlLike, DEPENDS, foldLine, LIST, looksLikeToken, mixedScript, normalize, parseSummary, QUOTE, ScopeToggles, SCOPE_FIELD, SECTION,
-  SELECTION_LINE, selectionOf, summaryLines, TICKED, TODO,
+  anchorsOf, CONTROL, controlInMarks, controlLike, DEPENDS, endsInControl, foldLine, holdsControl, LIST, looksLikeToken, markedOnItem, mixedScript, nearDependsOn, nearSelectionLine, normalize, parseSummary, QUICK, QUOTE, quotesControl,
+  ScopeToggles, SCOPE_FIELD, SECTION, SELECTION_LABEL, SELECTION_LINE, selectionOf, summaryLines, TICKED, titleControl, TODO, TOKEN, TRACK, unreadQuote, withoutQuotes,
   type Item, type LeanItem, type Problem, type Quick, type Scope, type Selection, type Subject, type Summary, type Unnumbered,
 } from "./selection.ts";
 
+const FOR_THE_BRAIN = new RegExp(`^${readPattern(MINUTES.for_the_brain)}$`, "i");
+
 function forTheBrain(text: string): boolean {
-  return normalize(text.replace(/^#{1,6}\s*/, "").replace(/[*_`]/g, "")).replace(/\s*:$/, "").toLowerCase() === "for the brain";
+  return FOR_THE_BRAIN.test(normalize(text.replace(/^#{1,6}\s*/, "").replace(/[*_`]/g, "")).replace(/\s*:$/, ""));
 }
 
 const SUMMARY_TAG = /^<summary>\s*(.*?)\s*<\/summary>$/i;
-const GROUP = /^#{0,6}\s*(quick follow[- ]?ups|tasks for the brain|tasks)\s*(?:\([^)]*\))?\s*:?$/i;
-const IN_ONE_LINE = /^#{0,6}\s*in one line\s*:/i;
-const IN_ONE_LINE_HEADING = /^#{0,6}\s*in one line\s*:?$/i;
-const EMPHASISED_PREFIX = /^([*_]+)(decided|open|concern|idea|waiting on\b[^:*_]*)(?:\1\s*:|\s*:\1)\s*/i;
+const QUICK_GROUP = new RegExp(`^${QUICK}`, "i");
+const GROUP = new RegExp(`^#{0,6}\\s*(${QUICK}|${readPattern(MINUTES.tasks_for_the_brain)}|tasks)\\s*(?:\\([^)]*\\))?\\s*:?$`, "i");
+const ONE_LINE = readPattern(MINUTES.in_one_line);
+const IN_ONE_LINE = new RegExp(`^#{0,6}\\s*${ONE_LINE}\\s*:`, "i");
+const IN_ONE_LINE_HEADING = new RegExp(`^#{0,6}\\s*${ONE_LINE}\\s*:?$`, "i");
 const MARKER = /^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/;
-const TOKEN = /^(meeting only|use in brain)\s*:\s*/i;
-const TRACK = /^track\s*:\s*waiting on\s*[—–-]\s*/i;
-const PREFIX = /^(decided|open|concern|idea|waiting on\b([^:]*))\s*:/i;
-const ATTENDEES = /^(?:[-*+]\s+)?(?:attendees|projects)\s*:/i;
+const { waiting_on: WAITING_WORD, track: _track, ...SIMPLE_PREFIXES } = MINUTES_PREFIXES;
+const SIMPLE = readPattern(...Object.values(SIMPLE_PREFIXES));
+const WAITING = `${readPattern(WAITING_WORD)}\\b`;
+const EMPHASISED_PREFIX = new RegExp(`^([*_]+)(${SIMPLE}|${WAITING}[^:*_]*)(?:\\1\\s*:|\\s*:\\1)\\s*`, "i");
+const PREFIX = new RegExp(`^(${SIMPLE}|${WAITING}([^:]*))\\s*:`, "i");
+const ATTENDEES = new RegExp(`^(?:[-*+]\\s+)?${readPattern(MINUTES.attendees, MINUTES.projects)}\\s*:`, "i");
+const SELECTION_START = new RegExp(`^${SELECTION_LABEL}\\s*:`, "i");
+const TOGGLE_SELECTION = new RegExp(`^\\[(s\\d+)\\]\\s*${SELECTION_LABEL}\\s*:\\s*(.*)$`, "i");
+const QUOTE_ENTRY = new RegExp(`^(?:(${CONTROL})\\s*:\\s*)?\\[(s\\d+\\.i\\d+)\\]\\s*(?:→|->|—|–|:)?\\s*(.*)$`, "i");
 
 function unwrapTags(text: string): string {
   return text.replace(/[`*_]*(\[(?:s\d+(?:\.i\d+)?|q\d+)\])[`*_]*/gi, "$1");
@@ -63,7 +72,8 @@ export function readSummary(markdown: string): Summary {
   return isLean(markdown) ? parseLean(markdown) : parseSummary(markdown);
 }
 
-interface QuoteEntry { explicit: Selection | null; anchors: string[]; depends_on: string[] }
+interface QuoteEntry { explicit: Selection | null; anchors: string[]; unread?: string; depends_on: string[] }
+const unreadOf = (entry: QuoteEntry | undefined): { unread?: string } => (entry?.unread === undefined ? {} : { unread: entry.unread });
 
 export function parseLean(markdown: string): Summary {
   const subjects: Subject[] = [];
@@ -103,7 +113,7 @@ export function parseLean(markdown: string): Summary {
   const itemLine = (line: string): boolean => !line.startsWith("#") && tagOf(line.replace(MARKER, "")).kind === "item";
   const selectionLine = (line: string): boolean => {
     const tag = subjectHeading(line);
-    return SELECTION_LINE.test(line) || (tag.kind === "subject" && /^selection\s*:/i.test(tag.rest));
+    return SELECTION_LINE.test(line) || (tag.kind === "subject" && SELECTION_START.test(tag.rest));
   };
   for (const [index, foldedLine] of folded.entries()) {
     if (foldedLine === null) continue;
@@ -115,7 +125,7 @@ export function parseLean(markdown: string): Summary {
     if (summaries.includes(index)) { unreadable(null, "a second For the brain toggle: only the first is read"); continue; }
     const line = toggles.read(index, foldedLine, {
       lastItem, quick: group === "quick", subject: block?.id ?? null,
-      ends: (text) => text.startsWith("#") || subjectHeading(text).kind === "subject" || selectionLine(text),
+      ends: (text) => text.startsWith("#") || subjectHeading(text).kind === "subject" || selectionLine(text) || nearSelectionLine(text),
       endsUnclosed: (text, bare) => itemLine(text) || GROUP.test(bare) || SECTION.test(bare) || IN_ONE_LINE.test(bare) || IN_ONE_LINE_HEADING.test(bare) || (LIST.test(text) && !SCOPE_FIELD.test(text)),
       isItem: itemLine,
     });
@@ -125,7 +135,7 @@ export function parseLean(markdown: string): Summary {
     if (IN_ONE_LINE_HEADING.test(bare)) { group = null; block = null; lastItem = null; oneLine = true; continue; }
     if (forTheBrain(bare)) { unreadable(null, `a For the brain line outside a toggle: only the toggle is read: ${line.slice(0, 60)}`); continue; }
     const groupLine = GROUP.exec(bare);
-    if (groupLine !== null) { group = /^quick/i.test(groupLine[1] ?? "") ? "quick" : "tasks"; block = null; lastItem = null; oneLine = false; continue; }
+    if (groupLine !== null) { group = QUICK_GROUP.test(groupLine[1] ?? "") ? "quick" : "tasks"; block = null; lastItem = null; oneLine = false; continue; }
     if (selectionLine(line)) { unreadable(block?.id ?? null, `a Selection line outside the For the brain toggle: ${line.slice(0, 60)}`); continue; }
     const heading = subjectHeading(line);
     if (heading.kind === "subject") {
@@ -135,7 +145,7 @@ export function parseLean(markdown: string): Summary {
       group = null;
       lastItem = null;
       oneLine = false;
-      if (controlLike(block.title) || mixedScript(block.title)) unreadable(block.id, `a selection token in a subject title is not a control: ${block.title.slice(0, 40)}`);
+      if (controlLike(block.title) || endsInControl(block.title) || mixedScript(block.title)) unreadable(block.id, titleControl(line, block.id, true));
       continue;
     }
     if (line.startsWith("#") || SECTION.test(bare)) { group = null; lastItem = null; oneLine = false; }
@@ -145,6 +155,7 @@ export function parseLean(markdown: string): Summary {
     }
     if (line.startsWith("#")) {
       if (heading.kind !== "none") unreadable(block?.id ?? null, `a line with an id that is not an item: ${line.slice(0, 60)}`);
+      else if (holdsControl(line)) unreadable(block?.id ?? null, `unreadable selection control: ${line.slice(0, 60)}`);
       continue;
     }
     const tag = tagOf(line.replace(MARKER, ""));
@@ -183,7 +194,8 @@ export function parseLean(markdown: string): Summary {
 
   function checkControls(id: string, rest: string): RegExpExecArray | null {
     const prefix = PREFIX.exec(rest.replace(/^[*_]+/, "").replace(/^([^:]*?)[*_]+:/, "$1:"));
-    if (TOKEN.test(rest) || (prefix === null && looksLikeToken(rest))) unreadable(id, `a selection token on a readable line: it is marked in the For the brain toggle: ${rest.slice(0, 40)}`);
+    if (controlInMarks(rest)) unreadable(id, markedOnItem(rest, id, true));
+    else if (TOKEN.test(rest) || (prefix === null && looksLikeToken(rest))) unreadable(id, `a selection token on a readable line: it is marked in the For the brain toggle: ${rest.slice(0, 40)}`);
     else if (controlLike(rest) || mixedScript(rest)) unreadable(id, `unreadable item token: ${rest.slice(0, 40)}`);
     return prefix;
   }
@@ -196,8 +208,7 @@ export function parseLean(markdown: string): Summary {
     const emphasised = EMPHASISED_PREFIX.exec(rest);
     if (emphasised !== null) rest = `${emphasised[2]}: ${rest.slice(emphasised[0].length)}`;
     const prefix = checkControls(id, rest);
-    const word = (prefix?.[1] ?? "").toLowerCase();
-    const kind = prefix === null ? null : word.startsWith("waiting on") ? "waiting_on" : (word as LeanItem["prefix"]);
+    const kind = prefix === null ? null : wordRead(SIMPLE_PREFIXES, prefix[1] ?? "") ?? "waiting_on";
     const name = kind === "waiting_on" ? normalize((prefix?.[2] ?? "").replace(/[*_]/g, "")) || null : null;
     const named = subjectOfId(id);
     const place = group === "tasks" ? "tasks" : "subject";
@@ -213,7 +224,7 @@ export function parseLean(markdown: string): Summary {
     if (forTheBrain(bare)) { unreadable(null, `a For the brain line that is not the toggle's summary: ${line.slice(0, 60)}`); return; }
     if (ATTENDEES.test(bare)) return;
     const body = unwrapTags(line.replace(/^(?:[-*+]|\d+[.)])\s+/, ""));
-    const choice = /^\[(s\d+)\]\s*selection\s*:\s*(.*)$/i.exec(body);
+    const choice = TOGGLE_SELECTION.exec(body);
     if (choice !== null) {
       const id = (choice[1] ?? "").toLowerCase();
       const raw = normalize(choice[2] ?? "");
@@ -222,9 +233,11 @@ export function parseLean(markdown: string): Summary {
       if (selectionOf(raw) === null) unreadable(id, `unreadable selection: ${raw}`);
       return;
     }
-    const entry = /^(?:(meeting only|use in brain)\s*:\s*)?\[(s\d+\.i\d+)\]\s*(?:→|->|—|–|:)?\s*(.*)$/i.exec(body);
+    const entry = QUOTE_ENTRY.exec(body);
     if (entry === null) {
-      if (controlLike(body) || mixedScript(body)) unreadable(null, `unreadable selection control: ${line.slice(0, 60)}`);
+      const markedId = /\[(s\d+\.i\d+)\]/i.exec(body)?.[1]?.toLowerCase();
+      if (markedId !== undefined && controlInMarks(body)) unreadable(markedId, markedOnItem(line, markedId, true));
+      else if (controlLike(body) || mixedScript(body)) unreadable(null, `unreadable selection control: ${line.slice(0, 60)}`);
       else if (/\[s\d+(?:\.i\d+)?\]/i.test(body)) unreadable(null, `a line with an id that is not an item: ${line.slice(0, 60)}`);
       return;
     }
@@ -237,10 +250,11 @@ export function parseLean(markdown: string): Summary {
     if (depends !== null) rest = rest.slice(0, depends.index).trim();
     const other = normalize(rest.replace(QUOTE, " "));
     if (entry[1] !== undefined && after !== null) unreadable(id, "a selection token both before and after the id of a quote entry");
-    else if ((after === null && looksLikeToken(rest)) || controlLike(other) || mixedScript(rest)) unreadable(id, `unreadable item token in a quote entry: ${rest.slice(0, 40)}`);
+    else if (controlInMarks(rest)) unreadable(id, markedOnItem(line, id, true));
+    else if ((after === null && looksLikeToken(rest)) || controlLike(other) || mixedScript(rest) || quotesControl(rest) || holdsControl(withoutQuotes(rest)) || nearDependsOn(rest)) unreadable(id, `unreadable item token in a quote entry: ${rest.slice(0, 40)}`);
     if (entries.has(id)) { problems.push({ code: "SELECTION_UNMAPPABLE", id, reason: "duplicate quote entry" }); return; }
     const token = entry[1] ?? after?.[1];
-    entries.set(id, { explicit: token === undefined ? null : selectionOf(token), anchors: [...rest.matchAll(QUOTE)].map((match) => normalize(match[1] ?? "")), depends_on: dependsOn });
+    entries.set(id, { explicit: token === undefined ? null : selectionOf(token), anchors: anchorsOf(rest), ...unreadQuote(rest, line), depends_on: dependsOn });
   }
 
   const subjectIds = new Set(subjects.map((entry) => entry.id));
@@ -262,19 +276,19 @@ export function parseLean(markdown: string): Summary {
     joined.add(item.id);
     if (entry === undefined) problems.push({ code: "NO_QUOTE_ENTRY", id: item.id, reason: "a readable line with no quote entry" });
     else { item.anchors = entry.anchors; item.depends_on = entry.depends_on; }
-    return { id: item.id, subject: item.subject, explicit: entry?.explicit ?? null, waiting_on: item.track, text: item.text, anchors: item.anchors, depends_on: item.depends_on, line: item.line };
+    return { id: item.id, subject: item.subject, explicit: entry?.explicit ?? null, waiting_on: item.track, text: item.text, anchors: item.anchors, ...unreadOf(entry), depends_on: item.depends_on, line: item.line };
   });
   for (const item of quickItems) {
     const entry = entries.get(item.id);
     joined.add(item.id);
-    if (entry !== undefined) Object.assign(item, { explicit: entry.explicit, anchors: entry.anchors, depends_on: entry.depends_on });
+    if (entry !== undefined) Object.assign(item, { explicit: entry.explicit, anchors: entry.anchors, ...unreadOf(entry), depends_on: entry.depends_on });
   }
   const orphans: Item[] = [];
   for (const [id, entry] of entries) {
     if (joined.has(id)) continue;
     problems.push({ code: "ORPHAN_QUOTE_ENTRY", id, reason: "a quote entry with no readable line" });
     const named = subjectOfId(id);
-    orphans.push({ id, subject: named === "s0" ? null : named, explicit: entry.explicit, waiting_on: false, text: "", anchors: entry.anchors, depends_on: entry.depends_on, line: "" });
+    orphans.push({ id, subject: named === "s0" ? null : named, explicit: entry.explicit, waiting_on: false, text: "", anchors: entry.anchors, ...unreadOf(entry), depends_on: entry.depends_on, line: "" });
   }
 
   const seen = new Set<string>();

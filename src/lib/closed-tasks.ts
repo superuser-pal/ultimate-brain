@@ -5,13 +5,16 @@ import { BrainError } from "./errors.ts";
 import { assertNoProblems, isRecord, type InputProblem } from "./input.ts";
 import { modulesOf, taskFactoryProperty } from "./modules.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
+import { rowInEnglish, spaceLanguage, taskOption } from "./space-names.ts";
 import { normalize } from "./sync-snapshot.ts";
 import { formatTimestamp, normalizeTimestamp } from "./time.ts";
+import { findingsTexts } from "../text/findings.ts";
+import { staysEnglish } from "../text/language.ts";
+import { NOTION_TEXT, readPattern } from "../text/words.ts";
 
 export const CLOSED_TASKS_PATH = "_assistant/closed-tasks.json";
 export const READ_CAP = 50;
 export const QUESTION_CAP = 10;
-export const BRAIN_LINE = "Done by the brain, ";
 
 export const ANSWERS = ["waiting", "accepted", "taken", "declined", "skipped"] as const;
 export type Answer = (typeof ANSWERS)[number];
@@ -47,16 +50,16 @@ export function readStore(root: string): Store {
   const path = join(root, CLOSED_TASKS_PATH);
   if (!existsSync(path)) return { bookmark: null, offers: [] };
   let value: unknown;
-  try { value = JSON.parse(readFileSync(path, "utf8")); } catch { unreadable("isn't readable JSON"); }
-  if (!isRecord(value) || value.version !== 1 || Object.keys(value).some((key) => !["version", "bookmark", "offers"].includes(key))) unreadable("isn't of version 1");
+  try { value = JSON.parse(readFileSync(path, "utf8")); } catch { unreadable(staysEnglish("isn't readable JSON")); }
+  if (!isRecord(value) || value.version !== 1 || Object.keys(value).some((key) => !["version", "bookmark", "offers"].includes(key))) unreadable(staysEnglish("isn't of version 1"));
   const bookmark = value.bookmark;
-  if (!isRecord(bookmark) || normalizeTimestamp(bookmark.at) === undefined || !Array.isArray(bookmark.passed) || !bookmark.passed.every((id) => typeof id === "string" && id !== "")) unreadable("has no bookmark of a time and a list of passed pages");
-  if (!Array.isArray(value.offers)) unreadable("has no offers list");
+  if (!isRecord(bookmark) || normalizeTimestamp(bookmark.at) === undefined || !Array.isArray(bookmark.passed) || !bookmark.passed.every((id) => typeof id === "string" && id !== "")) unreadable(staysEnglish("has no bookmark of a time and a list of passed pages"));
+  if (!Array.isArray(value.offers)) unreadable(staysEnglish("has no offers list"));
   const seen = new Set<string>();
   const offers: Offer[] = (value.offers as unknown[]).map((offer, index) => {
-    if (!isRecord(offer) || typeof offer.page_id !== "string" || offer.page_id === "" || normalizeTimestamp(offer.seen) === undefined || normalizeTimestamp(offer.at) === undefined || !(ANSWERS as readonly string[]).includes(String(offer.answer))) unreadable(`offer ${index} isn't { page_id, seen, answer, at }`);
-    if ((offer.answer === "taken") !== (typeof offer.source === "string")) unreadable(`offer ${index}: a taken offer, and only one, names its source`);
-    if (seen.has(compactId(offer.page_id))) unreadable(`repeats the page ${offer.page_id}`);
+    if (!isRecord(offer) || typeof offer.page_id !== "string" || offer.page_id === "" || normalizeTimestamp(offer.seen) === undefined || normalizeTimestamp(offer.at) === undefined || !(ANSWERS as readonly string[]).includes(String(offer.answer))) unreadable(staysEnglish(`offer ${index} isn't { page_id, seen, answer, at }`));
+    if ((offer.answer === "taken") !== (typeof offer.source === "string")) unreadable(staysEnglish(`offer ${index}: a taken offer, and only one, names its source`));
+    if (seen.has(compactId(offer.page_id))) unreadable(staysEnglish(`repeats the page ${offer.page_id}`));
     seen.add(compactId(offer.page_id));
     return { page_id: offer.page_id, seen: stamp(String(offer.seen)), answer: offer.answer as Answer, at: stamp(String(offer.at)), ...(typeof offer.source === "string" ? { source: offer.source } : {}) };
   });
@@ -71,6 +74,7 @@ export function serializeStore(store: { bookmark: Bookmark; offers: readonly Off
 
 export interface ClosedConfig {
   database: string; title: string; status: string; statusType: "status" | "select"; wontDo: string;
+  asked: { done: string; wontDo: string }; rowInEnglish: (properties: Record<string, unknown>) => Record<string, unknown>;
   project: string; area: string; factory: string; documentAsked: string; agent: string;
 }
 
@@ -79,10 +83,14 @@ export function closedConfig(config: Record<string, unknown>): ClosedConfig {
   const tasks = isRecord(notion.tasks) ? notion.tasks : {};
   const properties = isRecord(tasks.properties) ? tasks.properties : {};
   const name = (key: string): string => typeof properties[key] === "string" ? (properties[key] as string) : "";
+  const named = typeof tasks.wont_do_status === "string" && tasks.wont_do_status.trim() !== "" ? tasks.wont_do_status : undefined;
+  const space = spaceLanguage(config);
   return {
     database: typeof tasks.database === "string" ? tasks.database : "",
     title: name("title"), status: name("status"), statusType: tasks.status_type === "status" ? "status" : "select",
-    wontDo: typeof tasks.wont_do_status === "string" && tasks.wont_do_status.trim() !== "" ? tasks.wont_do_status : "Won't Do",
+    wontDo: named ?? "Won't Do",
+    asked: { done: taskOption(space, "Status", "Done"), wontDo: named ?? taskOption(space, "Status", "Won't Do") },
+    rowInEnglish: (row) => rowInEnglish(config, "tasks", row),
     project: name("project"), area: name("area"), factory: modulesOf(config).factories ? taskFactoryProperty(config) : "",
     documentAsked: name("document_asked"), agent: name("agent"),
   };
@@ -91,7 +99,7 @@ export function closedConfig(config: Record<string, unknown>): ClosedConfig {
 export function closedQuery(config: ClosedConfig, at: string): Record<string, unknown> {
   const status = (value: string) => ({ property: config.status, [config.statusType]: { equals: value } });
   return {
-    filter: { and: [{ or: [status("Done"), status(config.wontDo)] }, { timestamp: "last_edited_time", last_edited_time: { on_or_after: at } }] },
+    filter: { and: [{ or: [status(config.asked.done), status(config.asked.wontDo)] }, { timestamp: "last_edited_time", last_edited_time: { on_or_after: at } }] },
     sorts: [{ timestamp: "last_edited_time", direction: "ascending" }],
     page_size: 100,
   };
@@ -163,7 +171,7 @@ export function pageTexts(pageId: string, children: ReadonlyMap<string, unknown[
       }
       if (type === "toggle") {
         if (text.trim() === "" && inner.length === 0) continue;
-        entries.push({ owner, heading: 0, list: true, lines: [`${indent}<details>`, `${indent}<summary>${text}</summary>`] }, ...inner, { owner, heading: 0, list: true, lines: [`${indent}</details>`] });
+        entries.push({ owner, heading: 0, list: true, lines: [`${indent}<details>`, staysEnglish(`${indent}<summary>${text}</summary>`)] }, ...inner, { owner, heading: 0, list: true, lines: [`${indent}</details>`] });
         continue;
       }
       if (type === "code") { if (text.trim() !== "") entries.push({ owner, heading: 0, list: false, lines: ["```" + (typeof body.language === "string" ? body.language : ""), ...text.split("\n"), "```"] }); }
@@ -196,10 +204,10 @@ export function pageTexts(pageId: string, children: ReadonlyMap<string, unknown[
 function ownerOf(block: Record<string, unknown>, text: string): "yours" | "agents" {
   const author = isRecord(block.created_by) ? block.created_by.type : undefined;
   if (author === "bot") return "agents";
-  return block.type === "paragraph" && text.startsWith(BRAIN_LINE) ? "agents" : "yours";
+  return block.type === "paragraph" && new RegExp(`^${readPattern(NOTION_TEXT.done_by_the_brain)}, `).test(text) ? "agents" : "yours";
 }
 
-interface Row { page_id: string; last_edited: string; properties: Record<string, unknown> }
+interface Row { page_id: string; last_edited: string; status: unknown; properties: Record<string, unknown> }
 
 const BLOCKS_FILE = /^blocks\.([0-9a-fA-F-]{32,36})\.([1-9]\d*)\.json$/;
 
@@ -224,7 +232,7 @@ export function planClosed(inputs: readonly ClosedInput[], context: { config: Cl
     for (const [name, value] of Object.entries(page.properties)) if (isRecord(value)) { const read = normalize(value, () => undefined); if (read !== undefined) properties[name] = read; }
     const key = compactId(page.id);
     const seen = rows.get(key);
-    if (seen === undefined || Date.parse(edited) >= Date.parse(seen.last_edited)) rows.set(key, { page_id: page.id, last_edited: edited, properties, byQuery: byQuery || (seen?.byQuery ?? false) });
+    if (seen === undefined || Date.parse(edited) >= Date.parse(seen.last_edited)) rows.set(key, { page_id: page.id, last_edited: edited, status: config.status === "" ? undefined : properties[config.status], properties: config.rowInEnglish(properties), byQuery: byQuery || (seen?.byQuery ?? false) });
     else if (byQuery) seen.byQuery = true;
   };
 
@@ -291,7 +299,7 @@ export function planClosed(inputs: readonly ClosedInput[], context: { config: Cl
     const projects = [...new Set(pagesOf(row, config.project).map((page) => noteOf("project", page)).filter((id): id is string => id !== undefined))].sort(compareCodePoints);
     const area = pagesOf(row, config.area).map((page) => noteOf("area", page)).find((id): id is string => id !== undefined) ?? null;
     const item: ClosedItem = {
-      page_id: row.page_id, title: typeof title === "string" ? title : "", state, status: String(row.properties[config.status]), last_edited: row.last_edited,
+      page_id: row.page_id, title: typeof title === "string" ? title : "", state, status: String(row.status), last_edited: row.last_edited,
       projects, area, agent: config.agent !== "" && typeof row.properties[config.agent] === "string" && fold(row.properties[config.agent] as string) === "brain",
       offer: unchanged && pending ? (offer.answer as "waiting" | "accepted") : null,
     };
@@ -364,21 +372,22 @@ export function questionOf(plan: ClosedPlan, value: unknown, notes: readonly Not
   const start = from - 1;
   const window = offered.slice(start, start + QUESTION_CAP);
   const titleOf = (id: string): string => { const note = notes.find((n) => n.id === id); return typeof note?.attributes.title === "string" ? note.attributes.title : id; };
+  const said = findingsTexts().closed;
   const lines = window.map((item, index) => {
     const letter = String.fromCharCode(97 + index);
     const judgement = entry(item);
     const agent = item.agent || judgement.by === "agent";
-    const label = item.state === "done" && agent ? `${item.status}, by an agent` : item.status;
+    const label = item.state === "done" && agent ? said.by_agent(item.status) : item.status;
     const place = item.projects[0] ?? item.area;
-    const body = judgement.why === true ? "no reason given. Why?" : `"${judgement.keep!.trim()}"${item.state === "wont_do" ? ` → a decision${place === undefined || place === null ? "" : ` on ${titleOf(place)}`}` : ""}`;
+    const body = judgement.why === true ? said.no_reason : said.keep(judgement.keep!.trim(), item.state === "wont_do", place === undefined || place === null ? undefined : titleOf(place));
     return `  ${letter}) ${item.title} (${label}): ${body}`;
   });
   const more = offered.length - start - window.length;
   const text = window.length === 0 ? "" : [
-    offered.length === 1 ? "1 task you closed has something to keep:" : `${offered.length} tasks you closed have something to keep:`,
+    said.heading(offered.length),
     ...lines,
-    ...(more > 0 ? [`  ${more} more wait: say "more" to see them.`] : []),
-    "  Take in all, all except …, or none?",
+    ...(more > 0 ? [said.more(more)] : []),
+    said.ask,
   ].join("\n") + "\n";
   return {
     text, shown: window.map((item, index) => ({ letter: String.fromCharCode(97 + index), page_id: item.page_id })),

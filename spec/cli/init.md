@@ -6,6 +6,8 @@ Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4
 brain init <path> [--owner <name>] [--force] [--no-git] [--set-default]
 ```
 
+**Language** ([language.md](../language.md)): a brain that doesn't exist yet has no setting, so `brain init` speaks English.
+
 Creates a brain from `templates/brain/` (CC-02, CX-03).
 
 **The path and the home folder (0.15.2, 0097 §3).** A `<path>` that is `~` or starts with `~/` (or `~\` on Windows) has its `~` replaced by the user's home folder, whatever the shell did with it: Windows PowerShell 5.1 passes `~/brain` through unchanged. Any other `~` (`~alex/brain`, `a/~/b`) is kept as written. The home folder, here and for `--set-default`, is Node's `os.homedir()` (`HOME` on macOS and Linux, the user's profile folder on Windows), never the `HOME` variable read directly, which Windows doesn't set; tests inject it.

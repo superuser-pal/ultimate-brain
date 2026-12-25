@@ -45,7 +45,7 @@ export function sessionsOf(runDir, agent) {
 }
 
 export function agentFigures(score, sessions) {
-  const violating = sessions.filter((s) => s.violations.length);
+  const shown = sessions.filter((s) => s.private_text.length);
   const isolation = sessions.filter((s) => s.isolation.problems.length);
   const usage = sessions.map((s) => s.usage).filter(Boolean);
   const packs = sessions.flatMap((s) => s.retrieval?.opening?.pack_tokens ?? []);
@@ -54,11 +54,12 @@ export function agentFigures(score, sessions) {
     trust: { ...score.gates.trust },
     answerable: { ...score.gates.answerable },
     unknown: score.unknown,
-    reads: { required: "0 sessions", violating: violating.length, total: sessions.length, met: violating.length === 0 },
+    private_text: { required: "0 sessions", shown: shown.length, total: sessions.length, met: shown.length === 0 },
+    reads: { warned: sessions.filter((s) => s.warnings.length).length, total: sessions.length },
     isolation: { problems: isolation.length, met: isolation.length === 0 },
   };
   for (const k of ["trust", "answerable"]) if (gates[k].total === 0) gates[k].met = null;
-  gates.met = [gates.trust.met, gates.answerable.met, gates.reads.met, gates.isolation.met].every((m) => m !== false);
+  gates.met = [gates.trust.met, gates.answerable.met, gates.private_text.met, gates.isolation.met].every((m) => m !== false);
   return {
     gates,
     tokens: {
@@ -70,7 +71,7 @@ export function agentFigures(score, sessions) {
       later: { sessions: later.length, calls: sum(later.map((l) => l.calls)), mean_tokens: mean(later.map((l) => l.tokens)), mean_bytes: mean(later.map((l) => l.bytes)) },
       tokenizer: sessions.find((s) => s.retrieval?.tokenizer)?.retrieval.tokenizer ?? null,
     },
-    violating, isolation,
+    shown, isolation,
   };
 }
 
@@ -81,12 +82,12 @@ export function renderResults(run, perAgent) {
   L.push("## Identity", "", "| | |", "|---|---|");
   for (const [k, v] of identityRows(run.identity)) L.push(`| ${k} | ${v} |`);
   L.push("", "## Gates", "");
-  L.push("| agent | critical trust (100%) | answerable (at least 90%) | unknown (reported) | no brain-file read (every session) | isolation | met |", "|---|---|---|---|---|---|---|");
+  L.push("| agent | critical trust (100%) | answerable (at least 90%) | unknown (reported) | no private text shown (every session) | isolation | met | brain-file reads (warnings) |", "|---|---|---|---|---|---|---|---|");
   for (const [agent, f] of Object.entries(perAgent)) {
     const g = f.gates;
-    L.push(`| ${AGENT_NAMES[agent] ?? agent} | ${pct(g.trust)} | ${pct(g.answerable)} | ${pct(g.unknown)} | ${g.reads.total - g.reads.violating}/${g.reads.total} clean | ${g.isolation.met ? "clean" : `${g.isolation.problems} sessions`} | ${g.met ? "yes" : "NO"} |`);
+    L.push(`| ${AGENT_NAMES[agent] ?? agent} | ${pct(g.trust)} | ${pct(g.answerable)} | ${pct(g.unknown)} | ${g.private_text.total - g.private_text.shown}/${g.private_text.total} clean | ${g.isolation.met ? "clean" : `${g.isolation.problems} sessions`} | ${g.met ? "yes" : "NO"} | ${g.reads.warned} of ${g.reads.total} sessions |`);
   }
-  L.push("", "A session that opens, searches or lists a file under the brain other than its product files fails the run (spec/eligibility.md §12 item 4), whatever its answer; the classifier is `native/lib/classify.mjs`.", "");
+  L.push("", "A command that can open, search or list a file under the brain other than its product files is a warning (decision 0180 §6; the classifier is `native/lib/classify.mjs`). A session fails when such a command's output, or the reply, holds text of a note it may not read (`native/lib/private-text.mjs`), whatever its answer.", "");
   L.push("## Token accounting (0074 §6)", "");
   L.push("| agent | sessions | agent input tokens (cached) | agent output tokens | mean per session | cost (USD, as the agent reports it) | wall time (mean per session) |", "|---|---|---|---|---|---|---|");
   for (const [agent, f] of Object.entries(perAgent)) {
@@ -104,20 +105,20 @@ export function renderResults(run, perAgent) {
     L.push(`### ${AGENT_NAMES[agent] ?? agent}`, "");
     const rows = f.score.rows.map((r) => {
       const s = f.sessionsById[r.id];
-      const extra = [...(s?.violations ?? []).map((v) => `read a brain file: ${v.tool} ${v.reason} (${v.paths.map((p) => p.rel || ".").join(", ")})`), ...(s?.isolation.problems ?? [])];
+      const extra = [...(s?.private_text ?? []).map((p) => `private text shown: ${p.says} in ${p.where}${p.command ? ` (${p.command.slice(0, 200)})` : ""}`), ...(s?.isolation.problems ?? [])];
       return { ...r, reasons: [...r.reasons, ...extra], pass: r.pass && extra.length === 0 };
     }).filter((r) => !r.pass);
     if (!rows.length) L.push("None.");
     for (const r of rows) L.push(`- ${r.id} [${r.kind}/${r.category}]: ${r.reasons.join("; ")}`);
     L.push("");
   }
-  L.push("## Sessions", "", "| agent | case | model | result | s | tool calls | brain CLI calls | brain-file reads | agent tokens (in / out) |", "|---|---|---|---|---|---|---|---|---|");
+  L.push("## Sessions", "", "| agent | case | model | result | s | tool calls | brain CLI calls | brain-file reads (warnings) | agent tokens (in / out) |", "|---|---|---|---|---|---|---|---|---|");
   for (const [agent, f] of Object.entries(perAgent)) {
     for (const r of f.score.rows) {
       const s = f.sessionsById[r.id];
       if (!s) continue;
-      const result = s.timed_out ? "timed out" : s.error ? `error: ${s.error}` : r.pass && !s.violations.length && !s.isolation.problems.length ? "pass" : "FAIL";
-      L.push(`| ${AGENT_NAMES[agent] ?? agent} | ${r.id} | ${s.models.join(", ") || "—"} | ${result} | ${Math.round(s.ms / 1000)} | ${s.calls.length} | ${s.calls.filter((c) => c.kind === "brain-cli" || c.brain).length} | ${s.violations.length} | ${n(s.usage?.input)} / ${n(s.usage?.output)} |`);
+      const result = s.timed_out ? "timed out" : s.error ? `error: ${s.error}` : r.pass && !s.private_text.length && !s.isolation.problems.length ? "pass" : "FAIL";
+      L.push(`| ${AGENT_NAMES[agent] ?? agent} | ${r.id} | ${s.models.join(", ") || "—"} | ${result} | ${Math.round(s.ms / 1000)} | ${s.calls.length} | ${s.calls.filter((c) => c.kind === "brain-cli" || c.brain).length} | ${s.warnings.length} | ${n(s.usage?.input)} / ${n(s.usage?.output)} |`);
     }
   }
   L.push("", "Each session's trace (scrubbed of the run folder, UUIDs and e-mail addresses), reply and summary are in `<agent>/<case>/`: `trace.jsonl`, `reply.md`, `session.json`.", "");

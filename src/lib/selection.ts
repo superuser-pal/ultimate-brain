@@ -1,14 +1,19 @@
 import { createHash } from "node:crypto";
 
+import { staysEnglish, type Language } from "../text/language.ts";
+import { NEAR_SELECTION, NOTICE_AS_EDITED, NOTICE_OPENING } from "../text/minutes.ts";
+import { MINUTES, MINUTES_PREFIXES, readPattern, SCOPE, SELECTION, wordRead } from "../text/words.ts";
+
 export type Selection = "use" | "meeting only";
 export type SelectionCode = "SELECTION_UNREADABLE" | "SELECTION_UNMAPPABLE" | "DEPENDS_ON_EXCLUDED" | "UNNUMBERED_LINE"
   | "NO_QUOTE_ENTRY" | "ORPHAN_QUOTE_ENTRY" | "DUPLICATE_FOLLOW_UP";
+const EXCLUDED = staysEnglish("meeting only") as Extract<Selection, "meeting only">;
 const NOT_BLOCKERS: ReadonlySet<SelectionCode> = new Set(["DEPENDS_ON_EXCLUDED", "NO_QUOTE_ENTRY", "ORPHAN_QUOTE_ENTRY", "DUPLICATE_FOLLOW_UP"]);
 
 export interface Subject { id: string; title: string; selection: Selection; raw: string | null }
 export interface Item {
   id: string; subject: string | null; explicit: Selection | null; waiting_on: boolean;
-  text: string; anchors: string[]; depends_on: string[]; line: string;
+  text: string; anchors: string[]; unread?: string; depends_on: string[]; line: string;
 }
 export interface Problem { code: SelectionCode; id: string | null; reason: string; with?: string[] }
 export interface Unnumbered { subject: string | null; text: string }
@@ -33,15 +38,21 @@ export const ITEM = /^(?:[-*+]\s+|\d+[.)]\s+)?(?:\[[ xX]\]\s+)?\[(s\d+\.i\d+)\]\
 export const TODO = /^(?:[-*+]|\d+[.)])\s+\[([ xX])\](?:\s+(.*))?$/;
 export const TICKED = /^(?:[-*+]|\d+[.)])\s+\[[xX]\]/;
 export const LIST = /^(?:[-*+]|\d+[.)])\s+/;
-const GROUP = /^#{0,6}\s*(quick follow[- ]?ups|tasks|my actions)\s*(?:\([^)]*\))?\s*:?$/i;
+export const QUICK = staysEnglish(`(?:quick follow[- ]?ups|${readPattern(MINUTES.quick_follow_ups)})`);
+const QUICK_GROUP = new RegExp(`^${QUICK}`, "i");
+const GROUP = new RegExp(staysEnglish(`^#{0,6}\\s*(${QUICK}|tasks|my actions)\\s*(?:\\([^)]*\\))?\\s*:?$`), "i");
 export const SECTION = /^#{0,6}\s*(highlights|decisions|other commitments|open questions|concerns raised|attendees|projects|commitments|ideas to explore)\s*(?:\([^)]*\))?\s*:?$/i;
-const SCOPE_FIELDS: Record<string, "done_when" | "due" | "project" | "notes"> = { "done when": "done_when", due: "due", project: "project", notes: "notes" };
-const SCOPE_LABELS = { done_when: "Done when", due: "Due", project: "Project", notes: "Notes" } as const;
-export const SCOPE_FIELD = /^(?:[-*+]\s+)?[*_]*(done when|due|project|notes)[*_]*\s*:[*_]*\s*(.*)$/i;
+const { scope: SCOPE_TITLE, ...SCOPE_FIELDS } = SCOPE;
+const SCOPE_SUMMARY = new RegExp(`^${readPattern(SCOPE_TITLE)}$`, "i");
+export const SCOPE_FIELD = new RegExp(`^(?:[-*+]\\s+)?[*_]*(${readPattern(...Object.values(SCOPE_FIELDS))})[*_]*\\s*:[*_]*\\s*(.*)$`, "i");
 const ABSENT = /^(?:none|n\/a|-|—)?$/i;
-export const SELECTION_LINE = /^(?:[-*+]\s+)?selection\s*:\s*(.*)$/i;
-export const QUOTE = /[“"]([^“”"]+)[”"]/g;
-export const DEPENDS = /\(\s*depends on\s+((?:\[[^\]]+\](?:\s*,\s*)?)+)\s*\)\s*$/i;
+export const SELECTION_LABEL = readPattern(SELECTION.selection);
+export const SELECTION_LINE = new RegExp(`^(?:[-*+]\\s+)?${SELECTION_LABEL}\\s*:\\s*(.*)$`, "i");
+export const QUOTE = /[“"]([^“”"]+)[”"]|«([^«»]+)»|„([^„“”"]+)[“”"]|‹([^‹›]+)›/g;
+export const DEPENDS = new RegExp(`\\(\\s*${readPattern(SELECTION.depends_on)}\\s+((?:\\[[^\\]]+\\](?:\\s*,\\s*)?)+)\\s*\\)\\s*$`, "i");
+export const TRACK = new RegExp(`^${readPattern(MINUTES_PREFIXES.track).replaceAll(": ", "\\s*:\\s*")}\\s*[—–-]\\s*`, "i");
+export const CONTROL = readPattern(SELECTION.meeting_only, SELECTION.use_in_brain);
+export const TOKEN = new RegExp(`^(${CONTROL})\\s*:\\s*`, "i");
 
 export function normalize(text: string): string {
   return text.replace(/\s+/g, " ").trim();
@@ -68,20 +79,128 @@ function sha(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
 
+const USE_IN_BRAIN = new RegExp(`^${readPattern(SELECTION.use_in_brain)}$`, "i");
+const MEETING_ONLY = new RegExp(`^${readPattern(SELECTION.meeting_only)}$`, "i");
+
+const QUOTED_VALUE = /^(?:“([^“”"]+)”|"([^“”"]+)"|«([^«»]+)»)$/;
+
 export function selectionOf(raw: string): Selection | null {
-  const value = normalize(raw.replace(/[*_`]/g, "")).toLowerCase();
-  return value === "use in brain" ? "use" : value === "meeting only" ? "meeting only" : null;
+  const written = normalize(raw.replace(/[*_`]/g, ""));
+  const value = normalize(QUOTED_VALUE.exec(written)?.slice(1).find((inner) => inner !== undefined) ?? written);
+  return USE_IN_BRAIN.test(value) ? "use" : MEETING_ONLY.test(value) ? EXCLUDED : null;
 }
 
-const TOKENS = ["meeting only", "use in brain"];
-const NOTICE_TEXT = /all\s+subjects\s+included\s+unless\s+marked\s+meeting\s+only\.?\s*(?:mark|set)\s+(?:reviewed|ready)(?:\s*\(\s*inbox:\s*ready\s*\))?\s+to\s+confirm\.?/gi;
-const LEAD = /^[\s[({"'“”‘’*_>•–—-]+/;
+const TOKENS = [SELECTION.meeting_only.en, SELECTION.use_in_brain.en].map((token) => token.toLowerCase());
+const NOTICE_TEXT = /all\s+subjects\s+included\s+unless\s+marked\s+[«"“]?meeting\s+only\.?[»"”]?\.?\s*(?:mark|set)\s+[«"“]?(?:reviewed|ready)[»"”]?(?:\s*\(\s*inbox:\s*ready\s*\))?\s+to\s+confirm\.?/gi;
+const SPANISH_NOTICE = new RegExp(NOTICE_AS_EDITED, "gi");
+const LEAD = /^[\s[({"'“”‘’«»„‹›*_>•–—-]+/;
 const PHRASE_START = /^(?:meeting[\s-]*only|use[\s-]+in[\s-]+(?:the[\s-]+)?brain)/i;
 const PHRASE_BRACKETED = /[[({][^\])}]*(?:meeting[\s-]*only|use[\s-]+in[\s-]+(?:the[\s-]+)?brain)[^\])}]*[\])}]/i;
 
+const folded = (text: string): string => text.normalize("NFKD").replace(/[\p{M}*`~]/gu, "").replace(/[\s_-]+/g, " ").replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "").toLowerCase();
+const near = (text: string, words: readonly string[], most: number): boolean => words.some((word) => Math.abs(word.length - text.length) <= most && distance(text, word) <= most);
+const SPANISH_TOKENS = [SELECTION.meeting_only.es, SELECTION.use_in_brain.es].map(folded);
+const SELECTION_LABELS = [SELECTION.selection.en, SELECTION.selection.es].map(folded);
+const SPANISH_PHRASE = new RegExp(`(?<!\\p{L})${NEAR_SELECTION.phrase}(?!\\p{L})`, "u");
+const SPANISH_PHRASE_START = new RegExp(`^${NEAR_SELECTION.phrase}(?!\\p{L})`, "u");
+const SPANISH_WHOLE_PART = new RegExp(`^(?:${NEAR_SELECTION.phrase}|${NEAR_SELECTION.other_words})$`, "u");
+const SPANISH_LABEL = new RegExp(`(?<!\\p{L})(?:${NEAR_SELECTION.label})(?!\\p{L})`, "iu");
+const ORDINARY_SELECTION = new RegExp(`^${NEAR_SELECTION.ordinary_after_selection}(?: |$)`);
+const NEAR_DEPENDS = new RegExp(`\\(\\s*${NEAR_SELECTION.depends}(?!\\p{L})[^)]*(?<!\\p{L})s\\d`, "iu");
+const BETWEEN_PARTS = /[:;=|()[\]{}—–.!?]|\s-\s/;
+const QUOTE_MARKS = /[“”„‟"«»‹›「」『』〝〞‘’‚‛'`´]+|<<|>>/;
+const UNREAD_MARK = /[“”„‟"«»‹›「」『』〝〞]|<<|>>|′′|''/;
+const NESTED_STRAIGHT = /“[^“”]*"[^“”]*”/;
+const SINGLE_BESIDE_A_QUOTE = /\|[\s,;.]*(?:(?:y|e|and|&)\s+)?['‘’‚‛`´]\S|(?:^|[\s(,;])['‘‚‛`][^|]*['’`´][\s,;.]*\|/;
+const IN_BRACKETS = /[[({]([^\])}]*)[\])}]/g;
+
+function startsNearSpanishToken(text: string): boolean {
+  const words = text.split(" ");
+  return SPANISH_PHRASE_START.test(text) || words.slice(0, 5).some((_, index) => near(words.slice(0, index + 1).join(" "), SPANISH_TOKENS, 2));
+}
+
+export function nearSelectionLine(text: string): boolean {
+  const [label = "", ...rest] = folded(text.replace(/[:=—–]/g, " ")).split(" ");
+  const value = folded(rest.join(" "));
+  return near(label, SELECTION_LABELS, 2) && (startsNearSpanishToken(value) || near(value, TOKENS, 3) || TOKENS.some((token) => value.startsWith(token)));
+}
+
+const AFTER_THE_LAST_QUOTE = /(?:“[^“”"]+[”"]|"[^“”"]+"|«[^«»]+»)[^“”„‟"«»‹›「」『』〝〞‘’‚‛'`´<>]*$/;
+
+function isControl(part: string): boolean {
+  const label = folded(part.split(/[:—–]|\s-\s/)[0] ?? "");
+  return near(label, TOKENS, 2) || near(label, SPANISH_TOKENS, 2) || SPANISH_WHOLE_PART.test(label) || nearSelectionLine(part);
+}
+
+export function quotesControl(text: string): boolean {
+  const parts = text.split(QUOTE_MARKS);
+  return parts.length > 1 && parts.some(isControl);
+}
+
+export function controlInMarks(text: string): boolean {
+  const parts = text.split(QUOTE_MARKS).slice(1);
+  if (AFTER_THE_LAST_QUOTE.test(text)) parts.pop();
+  return parts.some(isControl);
+}
+
+const ORDINARY_NEAR_MEETING_ONLY = /^(?:meetings|melting) only$/;
+const SPANISH_ONLY = folded(SELECTION.meeting_only.es);
+const letters = (words: string): string => [...words].sort().join("");
+const swapsLetters = (words: string): boolean => letters(words) === letters(TOKENS[0]!) && distance(words, TOKENS[0]!) <= 2;
+const nearMeetingOnly = (words: string): boolean => (near(words, [TOKENS[0]!], 1) || swapsLetters(words)) && !ORDINARY_NEAR_MEETING_ONLY.test(words);
+
+export function endsInControl(title: string): boolean {
+  const words = folded(title).split(" ");
+  return nearMeetingOnly(words.slice(-2).join(" ")) || near(words.slice(-3).join(" "), [SPANISH_ONLY], 1);
+}
+
+const SPANISH_LAST_WORDS = SPANISH_TOKENS.map((token) => token.split(" ").at(-1)!);
+const languageOf = (text: string): Language => (folded(text).split(/[^\p{L}]+/u).some((word) => near(word, SPANISH_LAST_WORDS, 2)) ? "es" : "en");
+const TOGGLE = MINUTES.for_the_brain;
+
+export function markedOnItem(line: string, id: string, lean: boolean): string {
+  const only = SELECTION.meeting_only[languageOf(line)];
+  return staysEnglish(`a control in quotation marks is not read: ${line.slice(0, 80)} — write ${lean ? `${only}: [${id}] "…" in the ${TOGGLE.en} toggle` : `[${id}] ${only}: …`}, with no quotation marks around the words`);
+}
+
+export function titleControl(line: string, id: string, lean: boolean): string {
+  const language = languageOf(line);
+  const choice = `${SELECTION.selection[language]}: ${SELECTION.meeting_only[language]}`;
+  return staysEnglish(`a selection token in a subject title is not a control: ${line.slice(0, 80)} — to leave the subject out, write ${lean ? `[${id}] ${choice} in the ${TOGGLE[language]} toggle` : `${choice} on the line under it`}; to keep it, take those words out of the title`);
+}
+
+const INSTRUCTION = new RegExp(`((?:[^\\s]+\\s+){6,}(?:${SELECTION_LABEL}):\\s*)(?:${CONTROL})\\.(?=\\s+\\p{L})`, "giu");
+const separateParts = (text: string): string[] => text.replace(INSTRUCTION, "$1").split(BETWEEN_PARTS).map(folded);
+
+export function holdsControl(text: string): boolean {
+  const body = folded(text);
+  if (quotesControl(text) || nearMeetingOnly(body.split(" ").slice(0, 2).join(" ").replace(/[^\p{L}]+$/u, ""))) return true;
+  if (startsNearSpanishToken(body) || nearSelectionLine(text) || PHRASE_START.test(text.replace(/^[^\p{L}\p{N}]+/u, ""))) return true;
+  if (!ID_IN_LINE.test(text) && separateParts(text).includes(TOKENS[0]!)) return true;
+  if (body.startsWith(NOTICE_OPENING) && SPANISH_PHRASE.test(body)) return true;
+  if ([...text.matchAll(IN_BRACKETS)].some((match) => SPANISH_PHRASE.test(folded(match[1] ?? "")))) return true;
+  if (separateParts(text).some((part) => near(part, SPANISH_TOKENS, 3) || SPANISH_WHOLE_PART.test(part))) return true;
+  const [label, ...rest] = body.split(/[^\p{L}]+/u);
+  return label === folded(SELECTION.selection.es) && (!ORDINARY_SELECTION.test(rest.join(" ")) || SPANISH_PHRASE.test(body));
+}
+
+export const withoutQuotes = (text: string): string => text.replace(QUOTE, " | ");
+export const anchorsOf = (text: string): string[] => [...text.matchAll(QUOTE)].map((match) => normalize(match.slice(1).find((inner) => inner !== undefined) ?? ""));
+
+export function nearDependsOn(text: string): boolean {
+  const unmarked = text.split(QUOTE_MARKS).join("").trim();
+  return NEAR_DEPENDS.test(withoutQuotes(text)) || NEAR_DEPENDS.test(unmarked) || DEPENDS.test(unmarked);
+}
+
+export function unreadQuote(text: string, line: string): { unread?: string } {
+  const outside = withoutQuotes(text.replaceAll("|", " "));
+  const cut = [...text.matchAll(QUOTE)].some((match) => match[1] !== undefined && /^\s/.test(match[1]) !== /\s$/.test(match[1]));
+  return cut || UNREAD_MARK.test(outside) || NESTED_STRAIGHT.test(text) || SINGLE_BESIDE_A_QUOTE.test(outside) ? { unread: normalize(line) } : {};
+}
+
 export function controlLike(text: string): boolean {
   const body = text.replace(LEAD, "");
-  return PHRASE_START.test(body) || PHRASE_BRACKETED.test(text) || /^selection\b/i.test(body);
+  return PHRASE_START.test(body) || PHRASE_BRACKETED.test(text) || /^selection\b/i.test(body) || holdsControl(text);
 }
 
 export function mixedScript(text: string): boolean {
@@ -99,7 +218,13 @@ function distance(left: string, right: string): number {
   return row[right.length]!;
 }
 
+function looksLikeSpanishToken(rest: string): boolean {
+  const label = /^([^:]{2,45}?)\s*:/.exec(rest.normalize("NFC").replace(/[*`~]/g, "").replace(/[\s_-]+/g, " "))?.[1];
+  return label !== undefined && (SPANISH_LABEL.test(label) || near(folded(label), SPANISH_TOKENS, 3));
+}
+
 export function looksLikeToken(rest: string): boolean {
+  if (looksLikeSpanishToken(rest)) return true;
   const prefix = /^([A-Za-z][A-Za-z _-]{1,30}?)\s*:/.exec(rest);
   if (prefix === null || /^track\b/i.test(prefix[1]!)) return false;
   const word = normalize(prefix[1]!.replace(/[-_]/g, " ")).toLowerCase();
@@ -109,7 +234,7 @@ export function looksLikeToken(rest: string): boolean {
 const ESCAPE = /\\([!-/:-@[-`{-~])/g;
 
 export function summaryLines(markdown: string): string[] {
-  return markdown.normalize("NFKC").replace(/[\p{Cf}\u00ad]/gu, "").replace(ESCAPE, "$1").replace(NOTICE_TEXT, "").replace(/&gt;/g, ">").replace(/&lt;/g, "<")
+  return markdown.normalize("NFKC").replace(/[\p{Cf}\u00ad]/gu, "").replace(ESCAPE, "$1").replace(NOTICE_TEXT, "").replace(SPANISH_NOTICE, "\n").replace(/&gt;/g, ">").replace(/&lt;/g, "<")
     .replace(/<details>/gi, "\n<details>\n").replace(/<\/details>/gi, "\n</details>\n").replace(/<\/summary>/gi, "</summary>\n").split("\n");
 }
 
@@ -127,7 +252,7 @@ export interface ToggleContext {
 
 export class ScopeToggles {
   private readonly toggles: boolean[] = [];
-  private scope: { entry: Scope; field: keyof typeof SCOPE_LABELS | null; seen: Set<string>; closed: boolean } | null = null;
+  private scope: { entry: Scope; field: keyof typeof SCOPE_FIELDS | null; seen: Set<string>; closed: boolean } | null = null;
   private readonly scoped = new Set<string>();
   private opened = -1;
 
@@ -167,12 +292,12 @@ export class ScopeToggles {
     }
     const summaryTag = /^<summary>\s*(.*?)\s*<\/summary>\s*(.*)$/i.exec(line);
     if (summaryTag !== null && this.toggles.length > 0 && !this.toggles.includes(true)) {
-      if (normalize((summaryTag[1] ?? "").replace(/[*_`]/g, "")).toLowerCase() === "scope") {
+      if (SCOPE_SUMMARY.test(normalize((summaryTag[1] ?? "").replace(/[*_`]/g, "")))) {
         this.toggles[this.toggles.length - 1] = true;
         if (!at.quick) {
           const entry: Scope = { item: at.lastItem, done_when: null, due: null, project: null, notes: null, problems: [] };
-          if (at.lastItem === null) entry.problems.push("a Scope with no item line directly above it");
-          else if (this.scoped.has(at.lastItem)) entry.problems.push(`a second Scope for ${at.lastItem}`);
+          if (at.lastItem === null) entry.problems.push(staysEnglish("a Scope with no item line directly above it"));
+          else if (this.scoped.has(at.lastItem)) entry.problems.push(staysEnglish(`a second Scope for ${at.lastItem}`));
           else this.scoped.add(at.lastItem);
           this.scopes.push(entry);
           this.scope = { entry, field: null, seen: new Set(), closed: this.closes(this.opened) };
@@ -193,20 +318,20 @@ export class ScopeToggles {
     if (!this.toggles.includes(true)) return line;
     const scope = this.scope;
     if (scope === null) return null;
-    if (at.isItem(line)) { this.problems.push({ code: "SELECTION_UNREADABLE", id: at.subject, reason: `an item line inside a Scope: ${line.slice(0, 60)}` }); return null; }
+    if (at.isItem(line)) { this.problems.push({ code: "SELECTION_UNREADABLE", id: at.subject, reason: staysEnglish(`an item line inside a Scope: ${line.slice(0, 60)}`) }); return null; }
     const field = SCOPE_FIELD.exec(line);
     if (field !== null) {
-      const key = SCOPE_FIELDS[(field[1] ?? "").toLowerCase()]!;
-      if (scope.seen.has(key)) { scope.entry.problems.push(`${SCOPE_LABELS[key]} given twice`); scope.field = null; return null; }
+      const key = wordRead(SCOPE_FIELDS, field[1] ?? "")!;
+      if (scope.seen.has(key)) { scope.entry.problems.push(staysEnglish(`${SCOPE_FIELDS[key].en} given twice`)); scope.field = null; return null; }
       scope.seen.add(key);
       scope.field = key;
       const value = normalize(field[2] ?? "");
       if (ABSENT.test(value)) return null;
-      if (key === "due" && !isDate(value)) { scope.entry.problems.push(`Due is not a date (YYYY-MM-DD): ${value}`); return null; }
+      if (key === "due" && !isDate(value)) { scope.entry.problems.push(staysEnglish(`Due is not a date (YYYY-MM-DD): ${value}`)); return null; }
       scope.entry[key] = value;
     } else if (scope.field === null) {
-      if (scope.seen.size === 0) scope.entry.problems.push(`text before the first field: ${line.slice(0, 60)}`);
-    } else if (scope.field === "due") scope.entry.problems.push(`Due continues on another line: ${line.slice(0, 60)}`);
+      if (scope.seen.size === 0) scope.entry.problems.push(staysEnglish(`text before the first field: ${line.slice(0, 60)}`));
+    } else if (scope.field === "due") scope.entry.problems.push(staysEnglish(`Due continues on another line: ${line.slice(0, 60)}`));
     else {
       const key = scope.field;
       const text = line.replace(LIST, "");
@@ -235,7 +360,7 @@ export function parseSummary(markdown: string): Summary {
     if (folded === null) continue;
     const line = toggles.read(index, folded, {
       lastItem, quick: group === "quick", subject: current?.id ?? null,
-      ends: (text) => text.startsWith("#") || SUBJECT.test(text) || SELECTION_LINE.test(text),
+      ends: (text) => text.startsWith("#") || SUBJECT.test(text) || SELECTION_LINE.test(text) || nearSelectionLine(text),
       endsUnclosed: (text, bare) => ITEM.test(text) || GROUP.test(bare) || SECTION.test(bare) || (LIST.test(text) && !SCOPE_FIELD.test(text)),
       isItem: (text) => ITEM.test(text),
     });
@@ -243,7 +368,7 @@ export function parseSummary(markdown: string): Summary {
     const bare = line.replace(/[*_]/g, "").trim();
     const groupLine = GROUP.exec(bare);
     if (groupLine !== null) {
-      group = /^quick/i.test(groupLine[1] ?? "") ? "quick" : "other";
+      group = QUICK_GROUP.test(groupLine[1] ?? "") ? "quick" : "other";
       lastItem = null;
       continue;
     }
@@ -256,7 +381,7 @@ export function parseSummary(markdown: string): Summary {
       if (item !== null) quick.push({ subject: current?.id ?? null, id: item[1] ?? null, text: item[2] ?? "", done: TICKED.test(line) });
       else if (text !== null) {
         quick.push({ subject: current?.id ?? null, id: null, text, done: todo !== null && (todo[1] ?? " ") !== " " });
-        if (controlLike(text) || mixedScript(text)) problems.push({ code: "SELECTION_UNREADABLE", id: current?.id ?? null, reason: `a control in Quick follow-ups: ${text.slice(0, 60)}` });
+        if (controlLike(text) || mixedScript(text)) problems.push({ code: "SELECTION_UNREADABLE", id: current?.id ?? null, reason: staysEnglish(`a control in Quick follow-ups: ${text.slice(0, 60)}`) });
         continue;
       }
     }
@@ -266,36 +391,37 @@ export function parseSummary(markdown: string): Summary {
       lines.push(line);
       let rest = item[2] ?? "";
       let explicit: Selection | null = null;
-      const token = /^(meeting only|use in brain)\s*:\s*/i.exec(rest);
+      const token = TOKEN.exec(rest);
       if (token !== null) { explicit = selectionOf(token[1] ?? ""); rest = rest.slice(token[0].length); }
-      const waiting = /^track\s*:\s*waiting on\s*[—–-]\s*/i.exec(rest);
+      const waiting = TRACK.exec(rest);
       if (waiting !== null) rest = rest.slice(waiting[0].length);
       const depends = DEPENDS.exec(rest);
       const dependsOn = depends === null ? [] : [...(depends[1] ?? "").matchAll(/\[([^\]]+)\]/g)].map((match) => match[1] ?? "");
       if (depends !== null) rest = rest.slice(0, depends.index).trim();
-      const anchors = [...rest.matchAll(QUOTE)].map((match) => normalize(match[1] ?? ""));
+      const anchors = anchorsOf(rest);
       const text = normalize(rest.replace(QUOTE, ""));
-      const entry = { id: item[1] ?? "", subject: current?.id ?? null, explicit, waiting_on: waiting !== null, text, anchors, depends_on: dependsOn, line };
+      const entry = { id: item[1] ?? "", subject: current?.id ?? null, explicit, waiting_on: waiting !== null, text, anchors, ...unreadQuote(rest, line), depends_on: dependsOn, line };
       if (group === "quick") quickItems.push(entry);
       else { items.push(entry); lastItem = item[1] ?? null; }
-      if ((token === null && looksLikeToken(rest)) || controlLike(text) || mixedScript(rest)) problems.push({ code: "SELECTION_UNREADABLE", id: item[1] ?? null, reason: `unreadable item token: ${rest.slice(0, 40)}` });
+      if (controlInMarks(rest)) problems.push({ code: "SELECTION_UNREADABLE", id: item[1] ?? null, reason: markedOnItem(line, item[1] ?? "", false) });
+      else if ((token === null && looksLikeToken(rest)) || controlLike(text) || mixedScript(rest) || quotesControl(rest) || holdsControl(withoutQuotes(rest)) || nearDependsOn(rest)) problems.push({ code: "SELECTION_UNREADABLE", id: item[1] ?? null, reason: staysEnglish(`unreadable item token: ${rest.slice(0, 40)}`) });
     } else if (subject !== null) {
       lines.push(line);
       current = { id: subject[1] ?? "", title: normalize(subject[2] ?? ""), selection: "use", raw: null };
       group = null;
       lastItem = null;
       subjects.push(current);
-      if (controlLike(current.title) || mixedScript(current.title)) problems.push({ code: "SELECTION_UNREADABLE", id: current.id, reason: `a selection token in a subject title is not a control: ${current.title.slice(0, 40)}` });
+      if (controlLike(current.title) || endsInControl(current.title) || mixedScript(current.title)) problems.push({ code: "SELECTION_UNREADABLE", id: current.id, reason: titleControl(line, current.id, false) });
     } else if (choice !== null && current !== null) {
       lines.push(line);
       const value = selectionOf(choice[1] ?? "");
-      if (current.raw !== null) problems.push({ code: "SELECTION_UNREADABLE", id: current.id, reason: "two Selection lines for one subject" });
+      if (current.raw !== null) problems.push({ code: "SELECTION_UNREADABLE", id: current.id, reason: staysEnglish("two Selection lines for one subject") });
       current.raw = normalize(choice[1] ?? "");
-      if (value === null) problems.push({ code: "SELECTION_UNREADABLE", id: current.id, reason: `unreadable selection: ${current.raw}` });
+      if (value === null) problems.push({ code: "SELECTION_UNREADABLE", id: current.id, reason: staysEnglish(`unreadable selection: ${current.raw}`) });
       else current.selection = value;
     } else {
-      if (controlLike(line) || mixedScript(line)) problems.push({ code: "SELECTION_UNREADABLE", id: current?.id ?? null, reason: `unreadable selection control: ${line.slice(0, 60)}` });
-      else if (ID_IN_LINE.test(line)) problems.push({ code: "SELECTION_UNREADABLE", id: current?.id ?? null, reason: `a line with an id that is not an item: ${line.slice(0, 60)}` });
+      if (controlLike(line) || mixedScript(line)) problems.push({ code: "SELECTION_UNREADABLE", id: current?.id ?? null, reason: staysEnglish(`unreadable selection control: ${line.slice(0, 60)}`) });
+      else if (ID_IN_LINE.test(line)) problems.push({ code: "SELECTION_UNREADABLE", id: current?.id ?? null, reason: staysEnglish(`a line with an id that is not an item: ${line.slice(0, 60)}`) });
       const bullet = /^(?:[-*+]|\d+[.)])\s+(.+)$/.exec(line);
       if (bullet !== null) unnumbered.push({ subject: current?.id ?? null, text: bullet[1] ?? "" });
     }
@@ -303,11 +429,11 @@ export function parseSummary(markdown: string): Summary {
   const subjectIds = new Set(subjects.map((entry) => entry.id));
   for (const entry of [...items, ...quickItems]) {
     const named = `s${/^s(\d+)\./i.exec(entry.id)?.[1] ?? "?"}`;
-    if (entry.subject !== null ? named !== entry.subject : subjectIds.has(named)) problems.push({ code: "SELECTION_UNREADABLE", id: entry.id, reason: `item ${entry.id} is not under its subject ${named}` });
+    if (entry.subject !== null ? named !== entry.subject : subjectIds.has(named)) problems.push({ code: "SELECTION_UNREADABLE", id: entry.id, reason: staysEnglish(`item ${entry.id} is not under its subject ${named}`) });
   }
   const seen = new Set<string>();
   for (const id of [...subjects.map((entry) => entry.id), ...items.map((entry) => entry.id), ...quickItems.map((entry) => entry.id)]) {
-    if (seen.has(id)) problems.push({ code: "SELECTION_UNMAPPABLE", id, reason: "duplicate id" });
+    if (seen.has(id)) problems.push({ code: "SELECTION_UNMAPPABLE", id, reason: staysEnglish("duplicate id") });
     seen.add(id);
   }
   return { subjects, items, problems, lines, unnumbered, quick, quickItems, scopes };
@@ -363,12 +489,12 @@ function effectiveOf(item: Item, subjects: Map<string, Subject>): Selection {
 export function planExtract(summary: Summary, transcript: string): Plan {
   const { paragraphs: paras } = paragraphs(transcript);
   const problems = [...summary.problems];
-  for (const line of summary.unnumbered) problems.push({ code: "UNNUMBERED_LINE", id: null, reason: `list line without an id: ${line.text.slice(0, 80)}` });
+  for (const line of summary.unnumbered) problems.push({ code: "UNNUMBERED_LINE", id: null, reason: staysEnglish(`list line without an id: ${line.text.slice(0, 80)}`) });
   const subjects = new Map(summary.subjects.map((entry) => [entry.id, entry]));
   const byId = new Map(summary.items.map((entry) => [entry.id, entry]));
   const orphans = summary.orphans ?? [];
   const quickIds = new Set([...summary.quickItems, ...orphans].map((entry) => entry.id));
-  const all = [...summary.items, ...[...summary.quickItems, ...orphans].filter((entry) => effectiveOf(entry, subjects) === "meeting only")];
+  const all = [...summary.items, ...[...summary.quickItems, ...orphans].filter((entry) => effectiveOf(entry, subjects) === EXCLUDED)];
   for (const entry of all) byId.set(entry.id, entry);
   const passages = new Map<string, number[]>();
   const broken = new Set<string>();
@@ -378,21 +504,22 @@ export function planExtract(summary: Summary, transcript: string): Plan {
     const found: number[] = [];
     const included = effectiveOf(item, subjects) === "use";
     if (item.anchors.length === 0) {
-      if (included) quotes.push({ item: item.id, anchor: null, result: "unplaced", reason: "no quote" });
-      else { broken.add(item.id); problems.push({ code: "SELECTION_UNMAPPABLE", id: item.id, reason: "no anchor" }); }
+      if (included) quotes.push({ item: item.id, anchor: null, result: "unplaced", reason: staysEnglish("no quote") });
+      else { broken.add(item.id); problems.push({ code: "SELECTION_UNMAPPABLE", id: item.id, reason: staysEnglish("no anchor") }); }
     }
+    if (!included && item.unread !== undefined) { broken.add(item.id); problems.push({ code: "SELECTION_UNMAPPABLE", id: item.id, reason: staysEnglish(`a quote that can't be read, in an item to leave out: ${item.unread.slice(0, 120)} — write each of its quotes as "…", and no other quotation mark on the line`) }); }
     for (const anchor of item.anchors) {
       const hits = paras.filter((entry) => entry.text.includes(anchor));
       if (hits.length === 1) { found.push(hits[0]?.n ?? 0); continue; }
-      if (!included) { broken.add(item.id); problems.push({ code: "SELECTION_UNMAPPABLE", id: item.id, reason: hits.length === 0 ? `anchor not in the transcript: ${anchor}` : `anchor in ${hits.length} paragraphs: ${anchor}` }); continue; }
+      if (!included) { broken.add(item.id); problems.push({ code: "SELECTION_UNMAPPABLE", id: item.id, reason: hits.length === 0 ? staysEnglish(`anchor not in the transcript: ${anchor}`) : staysEnglish(`anchor in ${hits.length} paragraphs: ${anchor}`) }); continue; }
       const parts = hits.length === 0 ? stretches(anchor.split(" "), paras) : [];
-      if (parts.length > 0) { found.push(...parts.map((part) => part.n)); quotes.push({ item: item.id, anchor, result: "shortened", stretches: parts.map((part) => part.text), reason: "not found word for word" }); }
-      else quotes.push({ item: item.id, anchor, result: "unplaced", reason: hits.length === 0 ? "not in the transcript" : `in ${hits.length} paragraphs` });
+      if (parts.length > 0) { found.push(...parts.map((part) => part.n)); quotes.push({ item: item.id, anchor, result: "shortened", stretches: parts.map((part) => part.text), reason: staysEnglish("not found word for word") }); }
+      else quotes.push({ item: item.id, anchor, result: "unplaced", reason: hits.length === 0 ? staysEnglish("not in the transcript") : staysEnglish(`in ${hits.length} paragraphs`) });
     }
     if (included && found.length === 0) unplaced.push(item.id);
     passages.set(item.id, [...new Set(found)].sort((a, b) => a - b));
     for (const target of item.depends_on) {
-      if (!byId.has(target) && !subjects.has(target) && !quickIds.has(target)) { broken.add(item.id); problems.push({ code: "SELECTION_UNMAPPABLE", id: item.id, reason: `depends on unknown id ${target}` }); }
+      if (!byId.has(target) && !subjects.has(target) && !quickIds.has(target)) { broken.add(item.id); problems.push({ code: "SELECTION_UNMAPPABLE", id: item.id, reason: staysEnglish(`depends on unknown id ${target}`) }); }
     }
   }
   for (const item of all) {
@@ -406,7 +533,7 @@ export function planExtract(summary: Summary, transcript: string): Plan {
       path.delete(id);
       return cyclic;
     };
-    if (walk(item.id) && !broken.has(item.id)) { broken.add(item.id); problems.push({ code: "SELECTION_UNMAPPABLE", id: item.id, reason: "depends on cycle" }); }
+    if (walk(item.id) && !broken.has(item.id)) { broken.add(item.id); problems.push({ code: "SELECTION_UNMAPPABLE", id: item.id, reason: staysEnglish("depends on cycle") }); }
   }
   const effective = (id: string): Selection => {
     const item = byId.get(id);
@@ -419,14 +546,14 @@ export function planExtract(summary: Summary, transcript: string): Plan {
       seen.add(target);
       if (quickIds.has(target)) return true;
       if (!(byId.has(target) || subjects.has(target))) return false;
-      return effective(target) === "meeting only" || (byId.get(target)?.depends_on ?? []).some((next) => reaches(next, seen));
+      return effective(target) === EXCLUDED || (byId.get(target)?.depends_on ?? []).some((next) => reaches(next, seen));
     };
     const excludedContext = item.depends_on.filter((target) => reaches(target, new Set([item.id])));
     let imported = effectiveSel === "use" && !unplaced.includes(item.id);
     let contextExcluded = false;
     if (imported && excludedContext.length > 0) {
       if (item.explicit === "use") contextExcluded = true;
-      else { imported = false; problems.push({ code: "DEPENDS_ON_EXCLUDED", id: item.id, reason: "depends on excluded context", with: excludedContext }); }
+      else { imported = false; problems.push({ code: "DEPENDS_ON_EXCLUDED", id: item.id, reason: staysEnglish("depends on excluded context"), with: excludedContext }); }
     }
     return { item: item.id, effective: effectiveSel, explicit: item.explicit, passages: passages.get(item.id) ?? [], imported, context_excluded: contextExcluded };
   });
@@ -438,13 +565,13 @@ export function planExtract(summary: Summary, transcript: string): Plan {
     if (list.length === 0) continue;
     const useful = list.filter((mapping) => mapping.imported);
     if (useful.length > 0 && /<!--\s*passage\b/i.test(entry.raw)) {
-      for (const mapping of useful) { broken.add(mapping.item); problems.push({ code: "SELECTION_UNMAPPABLE", id: mapping.item, reason: `¶${entry.n} contains the reserved text "<!-- passage"` }); }
+      for (const mapping of useful) { broken.add(mapping.item); problems.push({ code: "SELECTION_UNMAPPABLE", id: mapping.item, reason: staysEnglish(`¶${entry.n} contains the reserved text "<!-- passage"`) }); }
     } else if (useful.length === list.length) copied.push({ n: entry.n, text: entry.raw, hash: entry.hash, items: list.map((mapping) => mapping.item) });
     else if (useful.length > 0) {
       const excluded = list.filter((mapping) => !mapping.imported).map((mapping) => mapping.item);
       for (const mapping of useful) {
         broken.add(mapping.item);
-        problems.push({ code: "SELECTION_UNMAPPABLE", id: mapping.item, reason: "shares a paragraph with excluded content", with: excluded });
+        problems.push({ code: "SELECTION_UNMAPPABLE", id: mapping.item, reason: staysEnglish("shares a paragraph with excluded content"), with: excluded });
       }
     }
   }
@@ -454,5 +581,5 @@ export function planExtract(summary: Summary, transcript: string): Plan {
 }
 
 export function extractBody(plan: Plan): string {
-  return plan.copied.map((entry) => `<!-- passage ¶${entry.n} item ${entry.items.join(",")} -->\n${entry.text}`).join("\n\n") + "\n";
+  return plan.copied.map((entry) => staysEnglish(`<!-- passage ¶${entry.n} item ${entry.items.join(",")} -->\n${entry.text}`)).join("\n\n") + "\n";
 }

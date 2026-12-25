@@ -11,6 +11,7 @@ import { ownNames } from "../lib/own-skills.ts";
 import { competingCopies } from "../lib/skills-competing.ts";
 import { homeOf, pinState, snapshotInvalid } from "../lib/skills-pin.ts";
 import { packageProblem, packageSnapshot, sha256 } from "../lib/skills-snapshot.ts";
+import { linkTexts, upgradeTexts } from "../text/upgrade.ts";
 
 export const linkCommand: Command = {
   name: "link",
@@ -21,6 +22,7 @@ export const linkCommand: Command = {
   needsBrain: true,
   async run({ args, brain, environment }) {
     const [requested] = args.positionals;
+    const say = linkTexts();
     if (requested === undefined) throw new BrainError("USAGE", "brain link needs a repository path");
     const root = await openRepo(requested);
     if (root === brain!.root || await isProductRepository(root)) {
@@ -31,10 +33,10 @@ export const linkCommand: Command = {
     const source = await linkSource(brain!.root, warnings);
     const { notes } = await scanNotes(brain!.root);
     const { planned, marker, retired, names } = await planLinkedRepo(root, { notes, config: brain!.config, brainRoot: brain!.root, home: environment.homeDirectory, source, options: args.options });
-    await applyLinkedRepo(root, planned, retired, `brain link "${root}" again with the same options`);
+    await applyLinkedRepo(root, planned, retired, say.again(root));
 
     const competing = competingCopies({ treeRoot: root, names, home: homeOf(environment.env), brainRoot: brain!.root });
-    if (competing.length > 0) warnings.push({ code: "SKILLS_COMPETING", message: `${competing.length} competing skill copies; see data.skills.competing and remove them.` });
+    if (competing.length > 0) warnings.push({ code: "SKILLS_COMPETING", message: upgradeTexts().competing(competing.length) });
 
     const yours = [...source.folders?.keys() ?? []];
 
@@ -46,7 +48,7 @@ export const linkCommand: Command = {
         skills: { source: source.source, name: source.manifest.name, version: source.manifest.version, integrity: source.manifest.integrity, names, competing, yours },
       },
       warnings,
-      human: `Linked ${root} to the brain.\n${yours.map((name) => `${name} here is the product's; your version stays in your brain.\n`).join("")}`,
+      human: say.done(root, yours.map((name) => say.product_here(name)).join("")),
     };
   },
 };
@@ -75,7 +77,7 @@ async function linkSource(brainRoot: string, warnings: Warning[]): Promise<LinkS
       if (replaced.includes(skill)) {
         const shipped = pkg!.reason === null && pkg!.manifest!.name === manifest.name && pkg!.manifest!.version === manifest.version ? pkg!.manifest!.skills.find((entry) => entry.name === skill.name) : undefined;
         if (shipped === undefined || JSON.stringify(shipped.files) !== JSON.stringify(skill.files)) {
-          throw new BrainError("SKILLS_SNAPSHOT_MISSING", `The installed ultimate-brain ${product.version} doesn't ship the pinned ${skill.name} (${manifest.name} ${manifest.version}), and the brain holds your version of it, which a linked folder never gets. Run brain upgrade in the brain, then brain link again.`, {
+          throw new BrainError("SKILLS_SNAPSHOT_MISSING", linkTexts().not_shipped(product.version, skill.name, manifest.name, manifest.version), {
             state: pin.state, name: manifest.name, version: manifest.version, cli: manifest.cli, running: product.version, installed_by: pin.lock.installed_by, path: `.agents/skills/${skill.name}`,
           });
         }
@@ -86,7 +88,7 @@ async function linkSource(brainRoot: string, warnings: Warning[]): Promise<LinkS
         let bytes: Buffer | null = null;
         try { if ((await lstat(join(brainRoot, path))).isFile()) bytes = await readFile(join(brainRoot, path)); } catch {}
         if (bytes === null || bytes.length !== file.bytes || sha256(bytes) !== file.sha256) {
-          throw new BrainError("SKILLS_SNAPSHOT_MISSING", `${path} differs from the pinned skills (${manifest.name} ${manifest.version}). Run brain upgrade in the brain, then brain link again.`, {
+          throw new BrainError("SKILLS_SNAPSHOT_MISSING", linkTexts().differs(path, manifest.name, manifest.version), {
             state: pin.state, name: manifest.name, version: manifest.version, cli: manifest.cli, running: product.version, installed_by: pin.lock.installed_by, path,
           });
         }
@@ -97,7 +99,7 @@ async function linkSource(brainRoot: string, warnings: Warning[]): Promise<LinkS
   const pkg = packageSnapshot(product.root, product.version);
   const problem = packageProblem(pkg);
   if (problem !== null) throw snapshotInvalid(problem, product.version);
-  warnings.push({ code: "SKILLS_UNPINNED", message: `The brain's skills are not pinned; the linked repo got the skills of ultimate-brain ${product.version}. Run brain upgrade in the brain.` });
+  warnings.push({ code: "SKILLS_UNPINNED", message: linkTexts().unpinned(product.version) });
   return { source: "package", manifest: pkg.manifest!, folder: pkg.folder, skills: pkg.manifest!.skills.filter((skill) => skill.targets.includes("linked_repo")) };
 }
 

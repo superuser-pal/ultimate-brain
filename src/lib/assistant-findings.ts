@@ -4,6 +4,10 @@ import { isRecord } from "./input.ts";
 import { modulesOf } from "./modules.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import { linkedRepos, projectsOf } from "./repos.ts";
+import { optionShown, propertyName, spaceLanguage, taskOption, taskStatusInEnglish } from "./space-names.ts";
+import { dayMonth as dayMonthOf, type Moment } from "../text/dates.ts";
+import { findingsTexts } from "../text/findings.ts";
+import { staysEnglish } from "../text/language.ts";
 
 export const TASK_OVERDUE_DAYS = 3;
 export const TASK_STALLED_DAYS = 14;
@@ -18,25 +22,22 @@ export const SIGNALS = [
 ] as const;
 export type Signal = (typeof SIGNALS)[number];
 
-const CATEGORY: Record<Signal, "overdue" | "stalled" | "no next step" | "structure"> = {
-  task_overdue: "overdue", task_stalled: "stalled", project_stalled: "stalled", project_no_next_step: "no next step",
-  project_done_but_open: "no next step", project_misplaced: "structure", project_duplicate: "structure",
+const NO_NEXT_STEP = staysEnglish("no next step");
+const CATEGORY: Record<Signal, string> = {
+  task_overdue: "overdue", task_stalled: "stalled", project_stalled: "stalled", project_no_next_step: NO_NEXT_STEP,
+  project_done_but_open: NO_NEXT_STEP, project_misplaced: "structure", project_duplicate: "structure",
   task_no_project: "structure", area_no_domain: "structure", area_empty: "structure", no_area: "structure",
 };
-const CATEGORY_ORDER = ["overdue", "stalled", "no next step", "structure"];
+const CATEGORY_ORDER = ["overdue", "stalled", NO_NEXT_STEP, "structure"];
 const RANK_ORDER: readonly Signal[] = [
   "task_overdue", "project_stalled", "task_stalled", "project_no_next_step", "project_done_but_open",
   "project_misplaced", "project_duplicate", "task_no_project", "area_no_domain", "area_empty", "no_area",
 ];
 
-export const SIGNAL_LABELS: Record<Signal, string> = {
-  task_overdue: "overdue tasks", task_stalled: "stalled tasks", project_stalled: "stalled projects",
-  project_no_next_step: "projects with no next step", project_done_but_open: "finished projects still open",
-  project_misplaced: "misplaced projects", project_duplicate: "duplicate projects", task_no_project: "tasks with no project",
-  area_no_domain: "Areas without a Domain", area_empty: "empty Areas", no_area: "rows with no Area",
-};
+export const signalLabel = (signal: Signal): string => findingsTexts().signals[signal];
+export const SIGNAL_LABELS: Record<Signal, string> = findingsTexts.all.en.signals;
 
-const STOP_WORDS = new Set("a an and the of for to in on project de del la el los las y en para proyecto".split(" "));
+const STOP_WORDS = new Set(staysEnglish("a an and the of for to in on project de del la el los las y en para proyecto").split(" "));
 const ACTIVITY_KINDS = ["task_done", "meeting", "note", "source", "project_note"] as const;
 type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
@@ -191,9 +192,9 @@ export function taskStateOf(snapshot: Pick<Snapshot, "task_statuses">, config: R
   const statusGroups = new Map((snapshot.task_statuses ?? []).map((option) => [norm(option.name), option.group]));
   return (status) => {
     if (status === null || status.trim() === "") return "open";
-    const key = norm(status);
+    const key = norm(taskStatusInEnglish(config, status));
     if (key === norm(wontDo)) return "dropped";
-    const group = statusGroups.get(key) ?? null;
+    const group = statusGroups.get(norm(status)) ?? null;
     if (group === "complete" || (group === null && key === "done")) return "done";
     if (key === norm(waitingOn)) return "waiting";
     if (key === "someday") return "someday";
@@ -203,6 +204,7 @@ export function taskStateOf(snapshot: Pick<Snapshot, "task_statuses">, config: R
 
 export function computeFindings(input: FindingsInput): FindingsResult {
   const { snapshot, notes, config } = input;
+  const { subject: named, activity: activityNames, evidence: found, advice } = findingsTexts();
   const live = snapshot.notion === "live";
   const modules = modulesOf(config);
   const tasksOn = modules.tasks;
@@ -248,15 +250,19 @@ export function computeFindings(input: FindingsInput): FindingsResult {
   const projectRowByPage = new Map(projectRows.map((row) => [row.page_id, row]));
   const titleOf = (id: string | null): string => (id === null ? "" : projects.get(id)?.title ?? areas.get(id)?.title ?? domains.get(id)?.title ?? notes.find((note) => note.id === id)?.attributes.title as string ?? id);
 
+  const space = spaceLanguage(config);
+  const statusProperty = propertyName(space, "projects", "Status");
+  const projectStatusShown = (value: string): string => optionShown(space, "projects", "Status", value);
   const optionNames = (snapshot.task_statuses ?? []).map((option) => option.name);
-  const option = (name: string): string | null => optionNames.find((candidate) => norm(candidate) === norm(name)) ?? null;
+  const means = (candidate: string, name: string): boolean => norm(taskStatusInEnglish(config, candidate)) === norm(name);
+  const option = (name: string): string | null => optionNames.find((candidate) => norm(candidate) === norm(taskOption(space, "Status", name)) && means(candidate, name)) ?? optionNames.find((candidate) => means(candidate, name)) ?? null;
   const stateOf = taskStateOf(snapshot, config);
   const tasks: Task[] = live && tasksOn ? (snapshot.tasks ?? []).map((row) => ({
     row, state: stateOf(row.status),
     projects: row.projects.map((pageId) => projectByPage.get(pageId)).filter((project): project is Project => project !== undefined),
   })) : [];
   const tasksOfProject = (project: Project) => (project.page === null ? [] : tasks.filter((task) => task.row.projects.includes(project.page!)));
-  const doneStatus = option("Done") ?? (snapshot.task_statuses ?? []).find((o) => o.group === "complete" && norm(o.name) !== norm(wontDo))?.name ?? null;
+  const doneStatus = option("Done") ?? (snapshot.task_statuses ?? []).find((o) => o.group === "complete" && !means(o.name, wontDo))?.name ?? null;
   const droppedStatus = option(wontDo);
   const waitingStatus = option(waitingOn);
   const somedayStatus = option("Someday");
@@ -326,11 +332,11 @@ export function computeFindings(input: FindingsInput): FindingsResult {
   const finish = (drafts: Draft[]): Recommendation[] => drafts
     .filter((draft) => draft.keep !== false && !(draft.notionOwned && !live))
     .map((draft, index) => ({ letter: String.fromCharCode(97 + index), action: draft.action, value: draft.value, label: draft.label }));
-  const taskStatus = (value: string | null): Draft => ({ action: "set_task_status", value, label: `mark it ${value}`, notionOwned: true, keep: value !== null });
-  const projectStatus = (project: Project, value: string): Draft => ({ action: "set_project_status", value, label: `set Status to ${value}`, notionOwned: true, keep: project.page !== null });
+  const taskStatus = (value: string | null): Draft => ({ action: "set_task_status", value, label: advice.mark_task(String(value)), notionOwned: true, keep: value !== null });
+  const projectStatus = (project: Project, value: string): Draft => ({ action: "set_project_status", value, label: advice.set_status(projectStatusShown(value), statusProperty), notionOwned: true, keep: project.page !== null });
   const hasCancelled = (snapshot.project_statuses ?? []).some((name) => name.trim().toLowerCase() === "cancelled");
   const cancelProject = (project: Project): Draft => ({ ...projectStatus(project, "Cancelled"), keep: project.page !== null && hasCancelled });
-  const addTask = (project: Project): Draft => ({ action: "add_task", value: { project: project.id }, label: "add a next step", notionOwned: true, keep: tasksOn });
+  const addTask = (project: Project): Draft => ({ action: "add_task", value: { project: project.id }, label: advice.add_next_step, notionOwned: true, keep: tasksOn });
   const taskOffers = (): StatusOffer[] => (live ? [waitingStatus, somedayStatus].filter((value): value is string => value !== null).map((value) => ({ action: "set_task_status", value })) : []);
   const projectOffers = (project: Project): StatusOffer[] => (live && project.page !== null ? [{ action: "set_project_status", value: "On Hold" }] : []);
 
@@ -352,7 +358,7 @@ export function computeFindings(input: FindingsInput): FindingsResult {
       subject: { kind: "task", id: null, page_id: task.row.page_id, title: task.row.title, current: { status: task.row.status, due: task.row.due, projects: task.row.projects, areas: task.row.areas } },
       project: placed?.id ?? null, area: placed !== undefined ? placed.area : ownArea?.id ?? null,
       evidence, recommendations, status_offers: offers,
-      text: { subject: `"${task.row.title}" (task${placed === undefined ? "" : ` in ${placed.title}`})`, evidence: evidenceText, title: task.row.title, days },
+      text: { subject: named.task(task.row.title, placed?.title), evidence: evidenceText, title: task.row.title, days },
       subjectKeys: [`notion:${task.row.page_id}`],
       reach: reach ?? new Set([...task.projects.map((project) => project.id), ...areaIds, ...areaIds.map(domainOf).filter((id): id is string => id !== null)]),
     });
@@ -361,19 +367,19 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     key: `${signal}:${project.id}`, signal,
     subject: { kind: "project", id: project.id, page_id: project.page, title: project.title, current: { status: project.status, archived: project.archived, area: project.area } },
     project: project.id, area: project.area, evidence, recommendations, status_offers: offers,
-    text: { subject: `${project.title} (project)`, evidence: evidenceText, title: project.title, days },
+    text: { subject: named.project(project.title), evidence: evidenceText, title: project.title, days },
     subjectKeys: [project.id], reach: new Set(reachOfProject(project)),
   });
   const areaFinding = (area: Area, signal: Signal, evidence: Record<string, unknown>, evidenceText: string, recommendations: Recommendation[]) => add({
     key: `${signal}:${area.id}`, signal,
     subject: { kind: "area", id: area.id, page_id: area.page, title: area.title, current: { archived: area.archived, domain: area.domain } },
     project: null, area: area.id, evidence, recommendations, status_offers: [],
-    text: { subject: `${area.title} (area)`, evidence: evidenceText, title: area.title, days: null },
+    text: { subject: named.area(area.title), evidence: evidenceText, title: area.title, days: null },
     subjectKeys: [area.id], reach: new Set(reachOfArea(area)),
   });
 
   const taskRecommendations = () => finish([
-    { action: "set_task_due", value: null, label: "give it a new due date", notionOwned: true },
+    { action: "set_task_due", value: null, label: advice.new_due_date, notionOwned: true },
     taskStatus(doneStatus), taskStatus(droppedStatus),
   ]);
 
@@ -381,10 +387,10 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     const overdue = runs("task_overdue") && isActive(task) && task.row.due !== null && age(task.row.due) >= TASK_OVERDUE_DAYS;
     if (overdue) {
       const late = age(task.row.due!);
-      taskFinding(task, "task_overdue", { due: task.row.due, days_late: late, status: task.row.status }, `due ${dayMonth(task.row.due!)}, ${count(late, "day")} late`, taskRecommendations(), taskOffers(), late);
+      taskFinding(task, "task_overdue", { due: task.row.due, days_late: late, status: task.row.status }, found.due(dayMonth(task.row.due!), late), taskRecommendations(), taskOffers(), late);
     } else if (runs("task_stalled") && isActive(task) && age(task.row.last_edited) >= TASK_STALLED_DAYS) {
       const idle = age(task.row.last_edited);
-      taskFinding(task, "task_stalled", { last_edited: task.row.last_edited, days_idle: idle, status: task.row.status }, `no edit for ${count(idle, "day")} (status ${task.row.status ?? "empty"})`, taskRecommendations(), taskOffers(), idle);
+      taskFinding(task, "task_stalled", { last_edited: task.row.last_edited, days_idle: idle, status: task.row.status }, found.not_edited(idle, task.row.status), taskRecommendations(), taskOffers(), idle);
     }
     if (runs("task_no_project") && isOpen(task)) {
       const closed: string[] = [];
@@ -397,16 +403,16 @@ export function computeFindings(input: FindingsInput): FindingsResult {
       if (task.row.projects.length === 0 || closed.length === task.row.projects.length) {
         let areaId: string | null = null;
         if (task.row.areas.length > 0) {
-          const named = task.row.areas.map((pageId) => areaByPage.get(pageId)).filter((area): area is Area => area !== undefined && !area.archived);
-          areaId = named.length === 1 ? named[0]!.id : null;
+          const open = task.row.areas.map((pageId) => areaByPage.get(pageId)).filter((area): area is Area => area !== undefined && !area.archived);
+          areaId = open.length === 1 ? open[0]!.id : null;
         } else {
           const fromProjects = new Set(closed.map((pageId) => projectByPage.get(pageId)?.area ?? null).filter((id): id is string => id !== null));
           areaId = fromProjects.size === 1 ? [...fromProjects][0]! : null;
         }
         const linked = linkedProject(task.row.title, areaId, [...projects.values()]);
-        const recommendations = linked === null ? [] : finish([{ action: "set_task_project", value: linked.id, label: `put it in ${linked.title}`, notionOwned: true }]);
-        const gap = task.row.projects.length === 0 ? "no project" : "its project is closed";
-        taskFinding(task, "task_no_project", { projects: closed, named: linked?.id ?? null }, linked === null ? gap : `${gap}; the task names ${linked.title}`, recommendations, [], null);
+        const recommendations = linked === null ? [] : finish([{ action: "set_task_project", value: linked.id, label: advice.put_in(linked.title), notionOwned: true }]);
+        const gap = task.row.projects.length === 0 ? found.no_project : found.project_closed;
+        taskFinding(task, "task_no_project", { projects: closed, named: linked?.id ?? null }, linked === null ? gap : found.names_project(gap, linked.title), recommendations, [], null);
       }
     }
   }
@@ -432,21 +438,20 @@ export function computeFindings(input: FindingsInput): FindingsResult {
       if (last !== undefined && age(last.date) >= PROJECT_STALLED_DAYS) {
         stalled = true;
         const idle = age(last.date);
-        const kindLabel = { task_done: "task done", meeting: "meeting", note: "note", source: "source", project_note: "project note" }[last.kind];
         projectFinding(project, "project_stalled", { last_activity: { date: last.date, kind: last.kind, ref: last.ref }, days_idle: idle },
-          `nothing done or mentioned for ${count(idle, "day")} (last: ${kindLabel} ${last.title}, ${dayMonth(last.date)})`,
+          found.project_idle(idle, activityNames[last.kind], last.title, dayMonth(last.date)),
           finish([projectStatus(project, "On Hold"), addTask(project), projectStatus(project, "Done"), cancelProject(project)]), projectOffers(project), idle);
       }
     }
     if (runs("project_no_next_step") && active && !doneButOpen && !stalled && !own.some(isNextStep) && !rollupTargetsProject(project)) {
       const evidence = { tasks_someday: own.filter((task) => task.state === "someday").length, tasks_done: own.filter((task) => task.state === "done").length, tasks_dropped: own.filter((task) => task.state === "dropped").length };
-      projectFinding(project, "project_no_next_step", evidence, "Active with no next step", finish([addTask(project), projectStatus(project, "On Hold"), projectStatus(project, "Done"), cancelProject(project)]), projectOffers(project), null);
+      projectFinding(project, "project_no_next_step", evidence, found.no_next_step, finish([addTask(project), projectStatus(project, "On Hold"), projectStatus(project, "Done"), cancelProject(project)]), projectOffers(project), null);
     }
     if (doneButOpen) {
       const done = own.filter((task) => task.state === "done").length;
       const dropped = own.filter((task) => task.state === "dropped").length;
       projectFinding(project, "project_done_but_open", { tasks_done: done, tasks_dropped: dropped },
-        `every task done (${done} done${dropped > 0 ? `, ${dropped} dropped` : ""}), Status still ${project.status ?? "empty"}`,
+        found.all_done(done, dropped, project.status === null ? null : projectStatusShown(project.status), statusProperty),
         finish([projectStatus(project, "Done"), addTask(project)]), [], null);
     }
     if (project.live) {
@@ -461,9 +466,9 @@ export function computeFindings(input: FindingsInput): FindingsResult {
           const [areaId, n] = suggested;
           const oldPage = project.area === null ? null : areas.get(project.area)?.page ?? null;
           const moving = oldPage === null ? 0 : own.filter((task) => isOpen(task) && task.row.areas.includes(oldPage)).length;
-          const label = `move it to ${titleOf(areaId)}${moving > 0 ? ` (and its ${count(moving, "open task")} that ${moving === 1 ? "names" : "name"} ${titleOf(project.area)})` : ""}`;
+          const label = advice.move_project(titleOf(areaId), moving, titleOf(project.area));
           projectFinding(project, "project_misplaced", { area: project.area, suggested_area: areaId, notes: n, of: total },
-            `in ${titleOf(project.area)}, but ${n} of its ${total} notes are in ${titleOf(areaId)}`,
+            found.misplaced(titleOf(project.area), n, total, titleOf(areaId)),
             finish([{ action: "move_project", value: areaId, label, notionOwned: false }]), [], null);
         }
       }
@@ -484,9 +489,9 @@ export function computeFindings(input: FindingsInput): FindingsResult {
         subject: { kind: "project_pair", ids: [duplicate.id, survivor.id], titles: [duplicate.title, survivor.title] },
         project: survivor.id, area: survivor.area,
         evidence: { survivor: survivor.id, duplicate: duplicate.id, shared_tokens: shared },
-        recommendations: finish([{ action: "merge_projects", value: { target: duplicate.id, merge_into: survivor.id }, label: `merge ${duplicate.title} into ${survivor.title}${moving > 0 ? ` (and move its ${count(moving, "open task")})` : ""}`, notionOwned: false }]),
+        recommendations: finish([{ action: "merge_projects", value: { target: duplicate.id, merge_into: survivor.id }, label: advice.merge_projects(duplicate.title, survivor.title, moving), notionOwned: false }]),
         status_offers: [],
-        text: { subject: `${duplicate.title} and ${survivor.title} (projects)`, evidence: "look like the same project", title: `${duplicate.title} and ${survivor.title}`, days: null },
+        text: { subject: named.projects(duplicate.title, survivor.title), evidence: found.same_project, title: named.pair(duplicate.title, survivor.title), days: null },
         subjectKeys: [p.id, q.id], reach: new Set([...reachOfProject(p), ...reachOfProject(q)]),
       });
     }
@@ -497,8 +502,8 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     if (area.archived) continue;
     if (runs("area_no_domain") && area.domain === null) {
       const only = openDomains.length === 1 ? openDomains[0]! : null;
-      areaFinding(area, "area_no_domain", {}, "no Domain", finish([
-        { action: "set_area_domain", value: only?.id ?? null, label: only === null ? "put it in a Domain" : `put it in ${only.title}`, notionOwned: false, keep: openDomains.length > 0 },
+      areaFinding(area, "area_no_domain", {}, found.no_domain, finish([
+        { action: "set_area_domain", value: only?.id ?? null, label: only === null ? advice.put_in_domain : advice.put_in(only.title), notionOwned: false, keep: openDomains.length > 0 },
       ]));
     }
     if (runs("area_empty")) {
@@ -509,7 +514,7 @@ export function computeFindings(input: FindingsInput): FindingsResult {
       if (!busy) {
         const kept = own.filter((project) => !project.archived);
         areaFinding(area, "area_empty", { projects_on_hold: kept.filter((project) => project.status === "On Hold").length, projects_done: kept.filter((project) => project.status === "Done").length },
-          "nothing active", finish([{ action: "archive_area", value: true, label: "archive it", notionOwned: true, keep: area.page !== null }]));
+          found.nothing_active, finish([{ action: "archive_area", value: true, label: advice.archive, notionOwned: true, keep: area.page !== null }]));
       }
     }
   }
@@ -523,12 +528,12 @@ export function computeFindings(input: FindingsInput): FindingsResult {
   };
   const suggestionOf = (evidence: NoAreaEvidence): Area[] => suggestedAreas(evidence).map((id) => areas.get(id)!).sort(byTitle);
   const placeText = (evidence: NoAreaEvidence, distinct: number, suggested: readonly Area[]): string => {
-    const names = (list: readonly Area[]) => list.map((area) => area.title).join(" and ");
-    if (evidence.basis === "projects") return evidence.candidates.length <= 2 ? `no Area, its projects are in ${names(suggested)}` : `no Area, its projects are in ${distinct} Areas`;
-    if (evidence.basis === "none") return "no Area, nothing to go by";
-    if (suggested.length === 1) return `no Area, ${evidence.candidates[0]!.count} of its ${evidence.of} related notes are in ${suggested[0]!.title}`;
-    if (suggested.length === 2) return `no Area, its related notes are split between ${names(suggested)}`;
-    return "no Area, its related notes point nowhere clearly";
+    const names = suggested.map((area) => area.title);
+    if (evidence.basis === "projects") return evidence.candidates.length <= 2 ? found.projects_in(names) : found.projects_in_many(distinct);
+    if (evidence.basis === "none") return found.nothing_to_go_by;
+    if (suggested.length === 1) return found.notes_in(evidence.candidates[0]!.count, evidence.of, names[0]!);
+    if (suggested.length === 2) return found.notes_split(names);
+    return found.notes_unclear;
   };
   const reachOfAreas = (ids: readonly string[]) => [...ids, ...ids.map(domainOf).filter((id): id is string => id !== null)];
   const factoryList = factoriesOn(config) ? factoriesOf(config) : [];
@@ -548,8 +553,8 @@ export function computeFindings(input: FindingsInput): FindingsResult {
       const evidence: NoAreaEvidence = counted.length > 0 ? { basis: "projects", candidates, of: counted.length } : { basis: "none", candidates: [], of: 0 };
       const suggested = suggestionOf(evidence);
       const drafts: Draft[] = suggested.length === 0
-        ? [{ action: "set_task_area", value: null, label: "put it in an Area (say which)", notionOwned: true }]
-        : suggested.map((area) => ({ action: "set_task_area", value: area.id, label: `put it in ${area.title}`, notionOwned: true, keep: area.page !== null }));
+        ? [{ action: "set_task_area", value: null, label: advice.put_in_area, notionOwned: true }]
+        : suggested.map((area) => ({ action: "set_task_area", value: area.id, label: advice.put_in(area.title), notionOwned: true, keep: area.page !== null }));
       const reach = new Set([...task.projects.map((project) => project.id), ...reachOfAreas(task.projects.map((project) => project.area).filter((id): id is string => id !== null)), ...reachOfAreas(suggested.map((area) => area.id))]);
       taskFinding(task, "no_area", { ...evidence }, placeText(evidence, distinct, suggested), finish(drafts), [], null, reach);
     }
@@ -567,7 +572,6 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     }
     return null;
   };
-  const SUBJECT_TEXT = { meeting: "meeting", document: "Document", source: "inbox" } as const;
   const placedNotes = notes.filter((other) => !["view", "proposal", "memory"].includes(other.type) && liveArea(other.attributes.area) !== undefined);
   const naming = new Map<string, Set<Note>>();
   for (const other of placedNotes) for (const value of stringsIn(other.attributes)) naming.set(value, (naming.get(value) ?? new Set()).add(other));
@@ -579,8 +583,8 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     let basis: NoAreaEvidence["basis"] = "projects";
     if (counted.length === 0) {
       const people = new Set(peopleOf(subject));
-      const named = naming.get(subject.id) ?? new Set<Note>();
-      counted = placedNotes.filter((other) => other.id !== subject.id && (named.has(other) || peopleOf(other).some((id) => people.has(id))))
+      const namers = naming.get(subject.id) ?? new Set<Note>();
+      counted = placedNotes.filter((other) => other.id !== subject.id && (namers.has(other) || peopleOf(other).some((id) => people.has(id))))
         .map((other) => String(other.attributes.area));
       basis = counted.length > 0 ? "related" : "none";
     }
@@ -588,15 +592,15 @@ export function computeFindings(input: FindingsInput): FindingsResult {
     const evidence: NoAreaEvidence = { basis, candidates, of: counted.length };
     const suggested = suggestionOf(evidence);
     const drafts: Draft[] = suggested.length === 0
-      ? [{ action: "place_note", value: null, label: "put it in an Area (say which)", notionOwned: false }]
-      : suggested.map((area) => ({ action: "place_note", value: area.id, label: `put it in ${area.title}`, notionOwned: false }));
+      ? [{ action: "place_note", value: null, label: advice.put_in_area, notionOwned: false }]
+      : suggested.map((area) => ({ action: "place_note", value: area.id, label: advice.put_in(area.title), notionOwned: false }));
     const title = String(subject.attributes.title ?? subject.id);
     const placed = firstProject(own);
     add({
       key: `no_area:${subject.id}`, signal: "no_area",
       subject: { kind, id: subject.id, page_id: str(subject.attributes.notion), title, current: { area: null, projects: list(subject.attributes.projects) } },
       project: placed?.id ?? null, area: null, evidence: { ...evidence }, recommendations: finish(drafts), status_offers: [],
-      text: { subject: `${title} (${SUBJECT_TEXT[kind]})`, evidence: placeText(evidence, distinct, suggested), title, days: null },
+      text: { subject: named[kind](title), evidence: placeText(evidence, distinct, suggested), title, days: null },
       subjectKeys: [subject.id],
       reach: new Set([...own.map((project) => project.id), ...reachOfAreas(own.map((project) => project.area).filter((id): id is string => id !== null)), ...reachOfAreas(suggested.map((area) => area.id))]),
     });
@@ -692,9 +696,10 @@ function oldestStatuses(notes: readonly Note[]): string | null {
   return dates[0] ?? null;
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const datePart = (value: string, from: number, to: number): number => Number(value.slice(from, to));
+const calendarDay = (value: string): Moment => ({ year: datePart(value, 0, 4), month: datePart(value, 5, 7), day: datePart(value, 8, 10), weekday: 0, hour: 0, minute: 0 });
 export function dayMonth(value: string): string {
-  return `${Number(value.slice(8, 10))} ${MONTHS[Number(value.slice(5, 7)) - 1]}`;
+  return dayMonthOf(calendarDay(value));
 }
 export function dayMonthYear(value: string): string {
   return `${dayMonth(value)} ${value.slice(0, 4)}`;

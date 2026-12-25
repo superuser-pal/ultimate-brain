@@ -15,6 +15,9 @@ import { requireSwitch, switchLabel } from "./switches.ts";
 import { answerNote, citeLabel, contextFor, requireSuppressions, titleWithheld } from "./suppressions.ts";
 import { formatDate, formatTimestamp } from "./time.ts";
 import type { Workspace } from "./workspace.ts";
+import { findingsTexts } from "../text/findings.ts";
+import { staysEnglish } from "../text/language.ts";
+import { readPattern, said, WHAT_CHANGED, wordRead, type Word } from "../text/words.ts";
 
 export interface NoteInput {
   type: string;
@@ -69,39 +72,39 @@ export function checkNoteInput(value: unknown, pointer: string, withId = true, d
   const problems = unknownKeys(value, distinctFrom ? [...keys, "distinct_from"] : keys, pointer);
   const at = (key: string, message: string) => problems.push({ pointer: `${pointer}/${key}`, message });
   if (distinctFrom && value.distinct_from !== undefined) {
-    if (!ENTITY_TYPES.has(String(value.type))) at("distinct_from", "goes only with a person or an org");
-    else if (!Array.isArray(value.distinct_from) || value.distinct_from.length === 0 || value.distinct_from.some((id) => typeof id !== "string")) at("distinct_from", "must be a non-empty list of note ids");
+    if (!ENTITY_TYPES.has(String(value.type))) at("distinct_from", staysEnglish("goes only with a person or an org"));
+    else if (!Array.isArray(value.distinct_from) || value.distinct_from.length === 0 || value.distinct_from.some((id) => typeof id !== "string")) at("distinct_from", staysEnglish("must be a non-empty list of note ids"));
   }
 
   if (value.type === "concept") {
-    at("type", "concept is retired since 0.9.1: write a reference with origin: learned (decision 0071)");
+    at("type", staysEnglish("concept is retired since 0.9.1: write a reference with origin: learned (decision 0071)"));
   } else if (typeof value.type !== "string" || !NEW_NOTE_TYPES.has(value.type)) {
-    at("type", `must be one of ${[...NEW_NOTE_TYPES].join(", ")} (views and proposals have their own commands)`);
+    at("type", staysEnglish(`must be one of ${[...NEW_NOTE_TYPES].join(", ")} (views and proposals have their own commands)`));
   }
-  if (typeof value.title !== "string" || value.title === "") at("title", "must be a non-empty string");
+  if (typeof value.title !== "string" || value.title === "") at("title", staysEnglish("must be a non-empty string"));
   if (value.id !== undefined) {
     const prefix = TYPE_PREFIX[String(value.type)];
     if (typeof value.id !== "string" || prefix === undefined || !new RegExp(`^${prefix}-[0-9a-hjkmnp-tv-z]{8}$`).test(value.id)) {
-      at("id", `must be a ${prefix ?? "<prefix>"}- id from brain id new`);
+      at("id", staysEnglish(`must be a ${prefix ?? "<prefix>"}- id from brain id new`));
     }
   }
-  if (value.file_date !== undefined && !isDate(value.file_date)) at("file_date", "must be a real date, YYYY-MM-DD");
-  if (typeof value.body !== "string") at("body", "must be a string");
-  else if (value.type === "source" && value.body.includes("\r")) at("body", "must use LF line endings (a source is hashed byte for byte)");
+  if (value.file_date !== undefined && !isDate(value.file_date)) at("file_date", staysEnglish("must be a real date, YYYY-MM-DD"));
+  if (typeof value.body !== "string") at("body", staysEnglish("must be a string"));
+  else if (value.type === "source" && value.body.includes("\r")) at("body", staysEnglish("must use LF line endings (a source is hashed byte for byte)"));
   if (!isRecord(value.frontmatter)) {
-    at("frontmatter", "must be an object");
+    at("frontmatter", staysEnglish("must be an object"));
   } else {
     const forbidden = value.type === "source" ? [...FORBIDDEN_KEYS, "content_hash"] : FORBIDDEN_KEYS;
     for (const key of Object.keys(value.frontmatter)) {
-      if (forbidden.includes(key)) at(`frontmatter/${escapePointer(key)}`, "is set by the CLI");
+      if (forbidden.includes(key)) at(`frontmatter/${escapePointer(key)}`, staysEnglish("is set by the CLI"));
     }
     if (value.type === "source") {
-      if (value.frontmatter.keep !== undefined) at("frontmatter/keep", "is the name before 0.6.0: use only_keep");
+      if (value.frontmatter.keep !== undefined) at("frontmatter/keep", staysEnglish("is the name before 0.6.0: use only_keep"));
       for (const key of ["notion_text", "notion_parts", "notion_text_requested"]) {
-        if (value.frontmatter[key] !== undefined) at(`frontmatter/${key}`, "is retired in 0.6.0: Keep as document gives the whole text");
+        if (value.frontmatter[key] !== undefined) at(`frontmatter/${key}`, staysEnglish("is retired in 0.6.0: Keep as document gives the whole text"));
       }
     }
-    if (value.type === "reference" && value.frontmatter.origin === undefined) at("frontmatter/origin", "is required on a new Document: whole, part, promoted, workflow or session");
+    if (value.type === "reference" && value.frontmatter.origin === undefined) at("frontmatter/origin", staysEnglish("is required on a new Document: whole, part, promoted, workflow or session"));
   }
   return problems;
 }
@@ -121,7 +124,7 @@ export function stageNotes(
   assertNoProblems([...pulledProblems(workspace, given, pointerOf), ...emptyCaptureProblems(given, pointerOf)]);
   for (const name of new Set(given.flatMap((item) => (isPulled(item) ? [String(item.frontmatter.pulled_by)] : [])))) requireSwitch(workspace.config, name);
   const { items, removals } = takeKeysOut(workspace, given);
-  if (!modulesOf(workspace.config).domains && items.some((item) => item.type === "domain")) throw new BrainError("MODULE_OFF", "The Domains module is off: brain modules on domains");
+  if (!modulesOf(workspace.config).domains && items.some((item) => item.type === "domain")) throw new BrainError("MODULE_OFF", findingsTexts().modules.domains);
   const existing = workspace.ids();
   const seen = new Set<string>();
   const clashes: InputProblem[] = [];
@@ -140,9 +143,9 @@ export function stageNotes(
     const earlier = items.slice(0, index).find((candidate) => candidate.id === parent);
     const type = existingParent?.type ?? earlier?.type;
     const attached = existingParent !== undefined ? existingParent.attributes.attached_to : earlier?.frontmatter.attached_to;
-    const problem = type === undefined ? `${String(parent)} is not an existing source or one earlier in the batch`
-      : type !== "source" ? `${String(parent)} is a ${type}, not a source`
-      : attached !== undefined ? `${String(parent)} is attached to ${String(attached)} itself; attach to that source instead`
+    const problem = type === undefined ? staysEnglish(`${String(parent)} is not an existing source or one earlier in the batch`)
+      : type !== "source" ? staysEnglish(`${String(parent)} is a ${type}, not a source`)
+      : attached !== undefined ? staysEnglish(`${String(parent)} is attached to ${String(attached)} itself; attach to that source instead`)
       : undefined;
     if (problem !== undefined) parents.push({ pointer: `${pointerOf(index)}/frontmatter/attached_to`, message: problem });
   });
@@ -152,9 +155,9 @@ export function stageNotes(
     const earlier = item.type === "source" ? item.frontmatter.replaces : undefined;
     if (earlier === undefined) return;
     const type = workspace.get(String(earlier))?.type ?? items.slice(0, index).find((candidate) => candidate.id === earlier)?.type;
-    const problem = type === undefined ? `${String(earlier)} is not an existing source or one earlier in the batch`
-      : type !== "source" ? `${String(earlier)} is a ${type}, not a source`
-      : replaced.has(String(earlier)) ? `${String(earlier)} is already replaced by ${replaced.get(String(earlier))}`
+    const problem = type === undefined ? staysEnglish(`${String(earlier)} is not an existing source or one earlier in the batch`)
+      : type !== "source" ? staysEnglish(`${String(earlier)} is a ${type}, not a source`)
+      : replaced.has(String(earlier)) ? staysEnglish(`${String(earlier)} is already replaced by ${replaced.get(String(earlier))}`)
       : undefined;
     if (problem !== undefined) parents.push({ pointer: `${pointerOf(index)}/frontmatter/replaces`, message: problem });
     replaced.set(String(earlier), item.id ?? `/notes/${index}`);
@@ -186,6 +189,7 @@ export function stageNotes(
     const lf = item.body.replace(/\r\n?/g, "\n");
     const body = lf === "" || lf.endsWith("\n") ? lf : `${lf}\n`;
     const attributes: Record<string, unknown> = { type: item.type, title: item.title, ...item.frontmatter };
+    if (item.type === "source" && Array.isArray(attributes.changes)) attributes.changes = changesInEnglish(attributes.changes);
     if (KNOWLEDGE_TYPES.has(item.type)) attributes.lifecycle = options.lifecycle ?? (NO_LIFECYCLE_PROPERTY.has(item.type) ? "reviewed" : "draft");
     if (item.type === "reference" && attributes.origin === "whole") {
       const source = String((attributes.sources as unknown[])[0]);
@@ -249,7 +253,7 @@ export function stageNotes(
   return result;
 }
 
-const EMPTY_CAPTURE = "EMPTY_CAPTURE: the capture has no text (a blank body, or only a default name) and no file. A row with no text and no file is not taken in: leave it out and name it under Check. A row with a real Name has that Name as its text: put it in the body. Only if a file is on the row, write the file's source in this batch with attached_to = this capture's id, or give that file's name in frontmatter.file_name";
+const EMPTY_CAPTURE = staysEnglish("EMPTY_CAPTURE: the capture has no text (a blank body, or only a default name) and no file. A row with no text and no file is not taken in: leave it out and name it under Check. A row with a real Name has that Name as its text: put it in the body. Only if a file is on the row, write the file's source in this batch with attached_to = this capture's id, or give that file's name in frontmatter.file_name");
 
 function hasNoTextOfItsOwn(item: NoteInput): boolean {
   return item.type === "source" && item.frontmatter.kind === "capture" && item.frontmatter.extract !== true && isNoText(item.body);
@@ -304,23 +308,23 @@ function pulledProblems(workspace: Workspace, items: readonly NoteInput[], point
     const app = /^app:([^/]*)\//.exec(key)?.[1];
     const row = kind === "row";
     const database = databases.find((entry) => `database:${entry.name}` === pulledBy);
-    if (keysRemoved !== undefined) at("keys_removed", "is set by the CLI");
-    if ((app === "slack" || app === "teams") && replaces !== undefined) at("replaces", `goes on no ${switchLabel(app)} message: a message is never a version`);
+    if (keysRemoved !== undefined) at("keys_removed", staysEnglish("is set by the CLI"));
+    if ((app === "slack" || app === "teams") && replaces !== undefined) at("replaces", staysEnglish(`goes on no ${switchLabel(app)} message: a message is never a version`));
     if (pulledBy !== undefined && app !== "drive" && typeof replaces === "string") {
       const replaced = workspace.get(replaces)?.attributes.source_key ?? items.slice(0, index).find((candidate) => candidate.id === replaces)?.frontmatter.source_key;
-      if (replaced !== undefined && replaced !== key) at("replaces", "must be an earlier version of the same item: a source with the same source_key");
+      if (replaced !== undefined && replaced !== key) at("replaces", staysEnglish("must be an earlier version of the same item: a source with the same source_key"));
     }
-    if (row && !key.startsWith("notion:") && app !== "sheets") at("source_key", "a database row is keyed notion:<row page id> or app:sheets/<spreadsheet id>/<row key>");
-    if (row) for (const field of ROW_REFUSED) if (item.frontmatter[field] !== undefined) at(field, "is not allowed on a database row: it has no Inbox row, and its body is the mapped values");
+    if (row && !key.startsWith("notion:") && app !== "sheets") at("source_key", staysEnglish("a database row is keyed notion:<row page id> or app:sheets/<spreadsheet id>/<row key>"));
+    if (row) for (const field of ROW_REFUSED) if (item.frontmatter[field] !== undefined) at(field, staysEnglish("is not allowed on a database row: it has no Inbox row, and its body is the mapped values"));
     if (pulledBy === undefined) {
-      if (key.startsWith("app:") || row) at("pulled_by", "is required on a pulled item: the switch it was pulled under");
+      if (key.startsWith("app:") || row) at("pulled_by", staysEnglish("is required on a pulled item: the switch it was pulled under"));
       return;
     }
-    if (!key.startsWith("app:") && !row) at("pulled_by", "goes only on an app: key or a database row");
+    if (!key.startsWith("app:") && !row) at("pulled_by", staysEnglish("goes only on an app: key or a database row"));
     else if (row || app === "sheets") {
       const expected = app === "sheets" ? "sheets" : "notion";
-      if (database?.state !== "source" || database.app !== expected) at("pulled_by", `must be database:<name> of a connected ${expected} database in source mode (brain.json databases)`);
-    } else if (app !== pulledBy) at("pulled_by", "must be the app of its source key");
+      if (database?.state !== "source" || database.app !== expected) at("pulled_by", staysEnglish(`must be database:<name> of a connected ${expected} database in source mode (brain.json databases)`));
+    } else if (app !== pulledBy) at("pulled_by", staysEnglish("must be the app of its source key"));
   });
   return problems;
 }
@@ -362,32 +366,32 @@ function documentProblems(workspace: Workspace, items: readonly NoteInput[], poi
     if (item.type !== "reference") return;
     const at = (key: string, message: string) => problems.push({ pointer: `${pointerOf(index)}/${key}`, message });
     const { origin, sources, promoted_from: from, question } = item.frontmatter;
-    if (origin === "part") return at("frontmatter/origin", "a part is no longer written: the part goes to the Inbox as a checked row, whose Document is whole (decision 0098 §4)");
-    if (origin === "session" && sources !== undefined) return at("frontmatter/sources", "a Session Document is the session's own text and names no source (decision 0133 §3)");
+    if (origin === "part") return at("frontmatter/origin", staysEnglish("a part is no longer written: the part goes to the Inbox as a checked row, whose Document is whole (decision 0098 §4)"));
+    if (origin === "session" && sources !== undefined) return at("frontmatter/sources", staysEnglish("a Session Document is the session's own text and names no source (decision 0133 §3)"));
     if (question !== undefined) {
-      if (typeof question !== "string" || workspace.get(question)?.type !== "question") at("frontmatter/question", `${String(question)} is not an existing question`);
+      if (typeof question !== "string" || workspace.get(question)?.type !== "question") at("frontmatter/question", staysEnglish(`${String(question)} is not an existing question`));
       const id = Array.isArray(sources) && typeof sources[0] === "string" ? sources[0] : undefined;
       const kind = id === undefined ? undefined : workspace.get(id)?.attributes.kind ?? items.slice(0, index).find((candidate) => candidate.id === id && candidate.type === "source")?.frontmatter.kind;
-      if (origin !== "whole" || kind !== "task") at("frontmatter/question", "goes only on a whole Document kept from a task (a task source)");
+      if (origin !== "whole" || kind !== "task") at("frontmatter/question", staysEnglish("goes only on a whole Document kept from a task (a task source)"));
     }
     if (origin === "whole") {
       if (!Array.isArray(sources) || sources.length !== 1 || typeof sources[0] !== "string" || !sources[0].startsWith("src-")) {
-        return at("frontmatter/sources", "a whole Document names exactly one source (src-)");
+        return at("frontmatter/sources", staysEnglish("a whole Document names exactly one source (src-)"));
       }
       const id = sources[0];
       const existing = workspace.get(id);
       const earlier = items.slice(0, index).find((candidate) => candidate.id === id && candidate.type === "source");
       const hash = existing?.type === "source" ? existing.attributes.content_hash : earlier !== undefined ? sha256(writtenBody(earlier.body)) : undefined;
-      if (hash === undefined) return at("frontmatter/sources", `${id} is not an existing source or one earlier in the batch`);
-      if (sha256(writtenBody(item.body)) !== hash) at("body", `a whole Document's body must be ${id}'s body byte for byte`);
+      if (hash === undefined) return at("frontmatter/sources", staysEnglish(`${id} is not an existing source or one earlier in the batch`));
+      if (sha256(writtenBody(item.body)) !== hash) at("body", staysEnglish(`a whole Document's body must be ${id}'s body byte for byte`));
     }
     if (origin === "promoted" && typeof from === "string") {
       const type = workspace.get(from)?.type;
-      if (type !== "decision") return at("frontmatter/promoted_from", `${from} is not an existing decision`);
+      if (type !== "decision") return at("frontmatter/promoted_from", staysEnglish(`${from} is not an existing decision`));
       const lifecycle = workspace.get(from)?.attributes.lifecycle;
-      if (lifecycle !== "reviewed" && lifecycle !== "disputed") return at("frontmatter/promoted_from", `${from} is ${String(lifecycle)}: only a reviewed or disputed note is promoted (approve it first)`);
+      if (lifecycle !== "reviewed" && lifecycle !== "disputed") return at("frontmatter/promoted_from", staysEnglish(`${from} is ${String(lifecycle)}: only a reviewed or disputed note is promoted (approve it first)`));
       const other = promoted.get(from);
-      if (other !== undefined) return at("frontmatter/promoted_from", `${from} is already promoted to ${other}`);
+      if (other !== undefined) return at("frontmatter/promoted_from", staysEnglish(`${from} is already promoted to ${other}`));
       promoted.set(from, item.id ?? `${pointerOf(index)}`);
     }
   });
@@ -395,7 +399,16 @@ function documentProblems(workspace: Workspace, items: readonly NoteInput[], poi
 }
 
 export const CHECKABLE_KINDS = new Set(["document", "email", "chat", "note"]);
-export const CHANGE_LINE = /^(Dropped|Altered): [^\n]*\S[^\n]*$/;
+const CHANGES = { dropped: WHAT_CHANGED.dropped, altered: WHAT_CHANGED.altered };
+export const CHANGE_LINE = new RegExp(`^(${readPattern(CHANGES.dropped, CHANGES.altered)}): ([^\\n]*\\S[^\\n]*)$`);
+
+const changeLines = (lines: readonly string[], mark: (word: Word) => string): string[] => lines.map((line) => {
+  const [, given, text] = CHANGE_LINE.exec(line) ?? [];
+  const change = wordRead(CHANGES, given ?? "");
+  return change === undefined ? line : `${mark(CHANGES[change])}: ${text}`;
+});
+export const changesInEnglish = (lines: readonly string[]): string[] => changeLines(lines, (word) => word.en);
+export const changesSaid = (lines: readonly string[]): string[] => changeLines(lines, said);
 
 function checkedSourceProblems(workspace: Workspace, items: readonly NoteInput[], pointerOf: (index: number) => string): InputProblem[] {
   const problems: InputProblem[] = [];
@@ -405,14 +418,14 @@ function checkedSourceProblems(workspace: Workspace, items: readonly NoteInput[]
     const f = item.frontmatter;
     const key = typeof f.source_key === "string" ? f.source_key : "";
     if (f.kind === "task") {
-      if (!key.startsWith("notion:")) at("source_key", "a task source is keyed by its task page: notion:<page id>");
+      if (!key.startsWith("notion:")) at("source_key", staysEnglish("a task source is keyed by its task page: notion:<page id>"));
       for (const field of ["notion", "digest", "only_keep", "attached_to", "extract", "checked_from"]) {
-        if (f[field] !== undefined) at(field, "is not allowed on a task source: it has no Inbox row, and its body is the page's text word for word (decision 0100 §2)");
+        if (f[field] !== undefined) at(field, staysEnglish("is not allowed on a task source: it has no Inbox row, and its body is the page's text word for word (decision 0100 §2)"));
       }
       return;
     }
     if (f.checked_from === undefined) {
-      if (f.changes !== undefined) at("changes", "goes only with checked_from, on a checked row's source (decision 0098 §5)");
+      if (f.changes !== undefined) at("changes", staysEnglish("goes only with checked_from, on a checked row's source (decision 0098 §5)"));
       return;
     }
     const original = String(f.checked_from);
@@ -420,13 +433,13 @@ function checkedSourceProblems(workspace: Workspace, items: readonly NoteInput[]
     const earlier = items.slice(0, index).find((candidate) => candidate.id === original);
     const type = existing?.type ?? earlier?.type;
     const kind = existing !== undefined ? existing.attributes.kind : earlier?.frontmatter.kind;
-    if (type !== "source") at("checked_from", type === undefined ? `${original} is not an existing source or one earlier in the batch` : `${original} is a ${type}, not a source`);
-    else if (typeof kind !== "string" || !CHECKABLE_KINDS.has(kind)) at("checked_from", `${original} is a ${String(kind ?? "minutes")} source: only a document, email, chat or note is checked as a row (capture-and-review §12.1)`);
-    else if (f.kind !== kind) at("kind", `must be ${kind}, the kind of its original ${original}`);
-    if (!key.startsWith("notion:")) at("source_key", "a checked row's source is keyed by its Inbox row: notion:<row page id>");
-    if (!Array.isArray(f.changes) || f.changes.length === 0) at("changes", "must list what the change dropped or altered, one line each");
-    else f.changes.forEach((line, position) => { if (typeof line !== "string" || !CHANGE_LINE.test(line)) at(`changes/${position}`, "must be one line starting Dropped: or Altered:, with text after it"); });
-    if (f.only_keep !== undefined) at("only_keep", "is not allowed on a checked row's source: its Document, when asked, is a whole one (decision 0098 §4)");
+    if (type !== "source") at("checked_from", type === undefined ? staysEnglish(`${original} is not an existing source or one earlier in the batch`) : staysEnglish(`${original} is a ${type}, not a source`));
+    else if (typeof kind !== "string" || !CHECKABLE_KINDS.has(kind)) at("checked_from", staysEnglish(`${original} is a ${String(kind ?? "minutes")} source: only a document, email, chat or note is checked as a row (capture-and-review §12.1)`));
+    else if (f.kind !== kind) at("kind", staysEnglish(`must be ${kind}, the kind of its original ${original}`));
+    if (!key.startsWith("notion:")) at("source_key", staysEnglish("a checked row's source is keyed by its Inbox row: notion:<row page id>"));
+    if (!Array.isArray(f.changes) || f.changes.length === 0) at("changes", staysEnglish("must list what the change dropped or altered, one line each"));
+    else f.changes.forEach((line, position) => { if (typeof line !== "string" || !CHANGE_LINE.test(line)) at(`changes/${position}`, staysEnglish("must be one line starting Dropped: or Altered:, with text after it")); });
+    if (f.only_keep !== undefined) at("only_keep", staysEnglish("is not allowed on a checked row's source: its Document, when asked, is a whole one (decision 0098 §4)"));
   });
   return problems;
 }

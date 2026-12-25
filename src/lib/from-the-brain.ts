@@ -1,7 +1,8 @@
 import { posix } from "node:path";
 
+import { NOTION_TEXT, said } from "../text/words.ts";
+
 export const FROM_THE_BRAIN_MARKER = "<!-- from-the-brain -->";
-const HEADING = "## From the brain";
 const LINE = /^- (\S.*?) \(\[([^\]\n]+)\]\(([^)\s]+)\)\)$/;
 
 export function sectionLine(line: string): { text: string; title: string; link: string } | null {
@@ -34,7 +35,7 @@ export function withSectionLines(body: string, lines: readonly string[]): string
   if (fresh.length === 0) return body;
   if (section === null) {
     const base = body === "" || body.endsWith("\n") ? body : `${body}\n`;
-    return `${base}\n${FROM_THE_BRAIN_MARKER}\n${HEADING}\n\n${fresh.join("\n")}\n`;
+    return `${base}\n${FROM_THE_BRAIN_MARKER}\n## ${said(NOTION_TEXT.from_the_brain)}\n\n${fresh.join("\n")}\n`;
   }
   return `${body.replace(/\n+$/, "")}\n${fresh.join("\n")}\n`;
 }

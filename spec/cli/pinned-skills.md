@@ -2,6 +2,8 @@ Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4
 
 ### 5.28 Pinned skills (0059, [skills-delivery.md](../skills-delivery.md))
 
+**Language** ([language.md](../language.md)): the refusals of the skills pin are in the brain's language; `details`, its `reason` included, stays English.
+
 Every brain pins the operational skills it uses in `skills.lock.json` at its root (skills-delivery §3). CC-100 builds this section. The formats, the command changes to `init`, `link`, `upgrade` and `lint`, rollback and the transition are in skills-delivery.md. CC-100 rewrites §3.5, §5.1, §5.2, §5.10, §5.12 and §5.15 to match, in the same PR as the code.
 
 **Pin guard.** Every command except `init` resolves a brain (§4). After resolution and the `RECOVERY_NEEDED` check, and before reading input or writing anything, each such command determines the brain's state (skills-delivery §3, rows 1 to 4 only).

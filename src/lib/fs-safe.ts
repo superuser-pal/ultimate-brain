@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path
 import { randomBytes } from "node:crypto";
 
 import { BrainError } from "./errors.ts";
+import { recoveryTexts } from "../text/upgrade.ts";
 
 export type AtomicWriteData = string | Uint8Array;
 
@@ -85,11 +86,11 @@ export async function atomicCreateFile(
       await linkFile(temporary, target);
     } catch (error) {
       if (!isNodeError(error) || !["ENOTSUP", "EPERM", "ENOSYS", "EXDEV"].includes(error.code ?? "")) {
-        if (isNodeError(error) && error.code === "EEXIST") throw new BrainError("WRITE_CONFLICT", `A file appeared while creating ${targetPath}`);
+        if (isNodeError(error) && error.code === "EEXIST") throw new BrainError("WRITE_CONFLICT", recoveryTexts().appeared(targetPath));
         throw error;
       }
       const direct = await open(target, "wx", 0o600).catch((openError: unknown) => {
-        if (isNodeError(openError) && openError.code === "EEXIST") throw new BrainError("WRITE_CONFLICT", `A file appeared while creating ${targetPath}`);
+        if (isNodeError(openError) && openError.code === "EEXIST") throw new BrainError("WRITE_CONFLICT", recoveryTexts().appeared(targetPath));
         throw openError;
       });
       try {

@@ -86,4 +86,6 @@ It writes, as one operation (§3.6, all or nothing):
 { "data": { "rule": "drive", "check": { "state": "passed", "at": "2026-12-07T09:20:00Z" }, "passed_added": 11, "skipped_added": 2, "log": "log/2026-12.md" } }
 ```
 
+**Language** (0.24.0, [language.md](../language.md)): the human lines are in the brain's language; `action`, `check`, `why` and `reason` in `data` are the same in both.
+
 Errors: `USAGE`, `INPUT_UNREADABLE`, `INPUT_INVALID`, `UNKNOWN_ID` (`pull rule`), `SWITCH_OFF`, `RULE_NOT_FOUND`, `RULE_REFUSED`, `DATABASE_NOT_FOUND`, `CONNECTED_UNREADABLE`, `SUPPRESSIONS_UNREADABLE` (`pull plan`).

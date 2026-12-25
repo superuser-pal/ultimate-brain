@@ -10,6 +10,8 @@ import {
   byteOrder, canonicalManifest, firstSchemaError, manifestOrderAndIntegrity, packageSnapshot, sha256, TREES, unlistedEntries,
   type Manifest, type PackageSnapshot,
 } from "./skills-snapshot.ts";
+import { staysEnglish } from "../text/language.ts";
+import { pinTexts } from "../text/upgrade.ts";
 
 export interface Lock { format: 1; installed_by: string; snapshot: Manifest }
 export type PinState = "unpinned" | "invalid" | "incompatible" | "missing" | "drift" | "pinned";
@@ -24,7 +26,7 @@ export function readLock(root: string): LockRead {
     const code = (error as NodeJS.ErrnoException).code;
     return code === "ENOENT" || code === "ENOTDIR" ? { kind: "absent" } : { kind: "invalid", reason: "unreadable" };
   }
-  if (!metadata.isFile()) return { kind: "invalid", reason: "not a file" };
+  if (!metadata.isFile()) return { kind: "invalid", reason: staysEnglish("not a file") };
   let text: string;
   try { text = readFileSync(path, "utf8"); } catch { return { kind: "invalid", reason: "unreadable" }; }
   return parseLock(text);
@@ -32,9 +34,9 @@ export function readLock(root: string): LockRead {
 
 export function parseLock(text: string): LockRead {
   let value: unknown;
-  try { value = JSON.parse(text); } catch { return { kind: "invalid", reason: "not JSON" }; }
+  try { value = JSON.parse(text); } catch { return { kind: "invalid", reason: staysEnglish("not JSON") }; }
   const validate = loadSchemas().skillsLock;
-  if (!validate(value)) return { kind: "invalid", reason: `schema: ${firstSchemaError(validate.errors)}` };
+  if (!validate(value)) return { kind: "invalid", reason: staysEnglish(`schema: ${firstSchemaError(validate.errors)}`) };
   const lock = value as Lock;
   const reason = manifestOrderAndIntegrity(lock.snapshot);
   return reason === null ? { kind: "valid", lock } : { kind: "invalid", reason };
@@ -113,14 +115,13 @@ function sandboxLeftover(path: string): boolean {
 
 export const PIN_EXEMPT = new Set(["status", "lint", "upgrade", "recover", "run-due", "status-line", "secrets scan", "skills own", "skills changes", "skills looked", "skills product", "skills check"]);
 
-const npm = (version: string) => `npm install -g ultimate-brain@${version}`;
+const npm = (version: string) => staysEnglish(`npm install -g ultimate-brain@${version}`);
 
 export function incompatibleMessage(lock: Lock, running: string): string {
   const { name, version, cli } = lock.snapshot;
-  const head = `This brain's skills (${name} ${version}) need ultimate-brain ${cli}; this CLI is ${running}.`;
-  return isNewerThanRange(running, cli)
-    ? `${head} Run brain upgrade to install the skills this CLI ships, or keep these skills with ${npm(lock.installed_by)}.`
-    : `${head} Install the version that pinned them: ${npm(lock.installed_by)}.`;
+  const say = pinTexts();
+  const head = say.needs_cli(name, version, cli, running);
+  return isNewerThanRange(running, cli) ? say.newer_cli(head, npm(lock.installed_by)) : say.older_cli(head, npm(lock.installed_by));
 }
 
 function details(pin: Pin, running: string): Record<string, string> {
@@ -138,12 +139,12 @@ export function guardPin(root: string, runningVersion: () => string): void {
   const version = () => (running ??= runningVersion());
   const pin = pinState(root, version, { drift: false });
   if (pin.state === "invalid") {
-    throw new BrainError("SKILLS_PIN_INVALID", `${LOCK} is invalid (${pin.reason}). Run brain upgrade to rewrite it.`, details(pin, version()));
+    throw new BrainError("SKILLS_PIN_INVALID", pinTexts().invalid(LOCK, pin.reason), details(pin, version()));
   }
   if (pin.state === "incompatible") throw new BrainError("SKILLS_INCOMPATIBLE", incompatibleMessage(pin.lock!, version()), details(pin, version()));
   if (pin.state === "missing") {
     const { name, version: pinned } = pin.lock!.snapshot;
-    throw new BrainError("SKILLS_SNAPSHOT_MISSING", `Pinned skill ${pin.missing!.skill} is missing from ${pin.missing!.tree} (${name} ${pinned}). Run brain upgrade to restore it.`, details(pin, version()));
+    throw new BrainError("SKILLS_SNAPSHOT_MISSING", pinTexts().missing(pin.missing!.skill, pin.missing!.tree, name, pinned), details(pin, version()));
   }
 }
 

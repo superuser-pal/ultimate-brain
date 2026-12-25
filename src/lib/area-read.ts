@@ -1,8 +1,12 @@
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
 
+import { dayMonth, dayMonthYear } from "../text/dates.ts";
+import { inLanguage, language, staysEnglish } from "../text/language.ts";
+import { spellings, WEEKLY } from "../text/words.ts";
+import { areaReadTexts } from "../text/written.ts";
 import { readDismissals } from "./assistant-dismissals.ts";
-import { archivedInBrain, computeFindings, count, dayMonth, dayMonthYear, matchRows, taskStateOf, type Snapshot } from "./assistant-findings.ts";
+import { archivedInBrain, computeFindings, matchRows, taskStateOf, type Snapshot } from "./assistant-findings.ts";
 import type { Warning } from "./command.ts";
 import { BrainError } from "./errors.ts";
 import { serializeNewFile } from "./frontmatter.ts";
@@ -41,7 +45,7 @@ export interface AreaReading {
 }
 
 export function areaReadPath(area: Note): string {
-  return `areas/briefs/${posix.basename(area.path, ".md")}.read.md`;
+  return staysEnglish(`areas/briefs/${posix.basename(area.path, ".md")}.read.md`);
 }
 
 function areaArchived(note: Note): boolean {
@@ -89,7 +93,7 @@ export function readArea(workspace: Workspace, area: Note, options: { snapshot: 
   const shownById = new Map(shown.map((note) => [note.id, note]));
   const today = formatDate(now);
   const live = options.snapshot !== null && options.snapshot.notion === "live" ? options.snapshot : null;
-  if (live === null) warnings.push({ code: "NO_SNAPSHOT", message: "no live Notion snapshot: meetings to review, overdue tasks and task deadlines count nothing" });
+  if (live === null) warnings.push({ code: "NO_SNAPSHOT", message: areaReadTexts().noSnapshot });
 
   const belongs = (note: Note): boolean => note.attributes.area === area.id || list(note.attributes.projects).some((id) => byId.get(id)?.attributes.area === area.id);
   const targetBelongs = (id: unknown): boolean => {
@@ -121,15 +125,17 @@ export function readArea(workspace: Workspace, area: Note, options: { snapshot: 
     .sort(byTitle);
 
   const named = new Set<string>();
-  const lines: AreaLines = {
+  const linesNow = (): AreaLines => ({
     waiting: waitingLine(workspace, live, area, local, targetBelongs, belongs, today),
     gone_quiet: goneQuietLine(workspace, options.snapshot, now, area, shownById, named),
     next_deadline: nextDeadlineLine(workspace, live, area, local, shown, belongs, today, named),
     goals: goalsLine(shown, area, named),
     cleanup: cleanupLine(workspace, options.week, local, targetBelongs),
-  };
+  });
+  const lines = linesNow();
+  const linesHashed = language() === "en" ? lines : inLanguage("en", linesNow);
 
-  const inputs = `sha256:${createHash("sha256").update(JSON.stringify([projects.map((project) => [project.id, project.status]), lines]), "utf8").digest("hex")}`;
+  const inputs = `sha256:${createHash("sha256").update(JSON.stringify([projects.map((project) => [project.id, project.status]), linesHashed]), "utf8").digest("hex")}`;
   const context = contextFor(all, loaded);
   const areaTitle = publishedTitle(local.strip(publishableNote(area, context))) ?? area.id;
   return {
@@ -169,17 +175,18 @@ function waitingLine(workspace: Workspace, live: Snapshot | null, area: Note, lo
   const meetings = (live?.meetings_to_review ?? []).filter((row) => row.date <= today && row.areas.some((page) => areaPages.get(page)?.id === area.id)).length;
   const overdue = tasksOf(workspace, live, area, local, belongs).filter((task) => task.belongs && task.open && task.due !== null && task.due < today).length;
   const proposals = waitingProposals(workspace, undefined).waiting.filter((proposal) => targetBelongs(proposal.target) && !local.names(workspace.get(String(proposal.id))?.raw ?? "")).length;
+  const say = areaReadTexts();
   const parts = [
-    meetings > 0 ? `${count(meetings, "meeting")} to review` : null,
-    overdue > 0 ? `${count(overdue, "task")} overdue` : null,
-    proposals > 0 ? `${count(proposals, "proposal")} waiting` : null,
+    meetings > 0 ? say.toReview(meetings) : null,
+    overdue > 0 ? say.overdue(overdue) : null,
+    proposals > 0 ? say.proposals(proposals) : null,
   ].filter((part): part is string => part !== null);
-  return parts.length === 0 ? null : `Waiting on you: ${parts.join(" · ")}`;
+  return parts.length === 0 ? null : say.waiting(parts.join(" · "));
 }
 
 function firstThree(items: readonly string[]): string {
   const shownItems = items.slice(0, NAMED_MAX);
-  return items.length > NAMED_MAX ? [...shownItems, `and ${items.length - NAMED_MAX} more`].join("; ") : shownItems.join("; ");
+  return items.length > NAMED_MAX ? [...shownItems, areaReadTexts().more(items.length - NAMED_MAX)].join("; ") : shownItems.join("; ");
 }
 
 function goneQuietLine(workspace: Workspace, snapshot: Snapshot | null, now: Date, area: Note, shown: ReadonlyMap<string, Note>, named: Set<string>): string | null {
@@ -193,7 +200,7 @@ function goneQuietLine(workspace: Workspace, snapshot: Snapshot | null, now: Dat
     .sort(byTitle);
   if (stalled.length === 0) return null;
   for (const project of stalled.slice(0, NAMED_MAX)) named.add(project.id);
-  return `Gone quiet: ${firstThree(stalled.map((project) => project.title))}`;
+  return areaReadTexts().goneQuiet(firstThree(stalled.map((project) => project.title)));
 }
 
 function liveProject(note: Note, row: { status: string | null; archived: boolean } | undefined): boolean {
@@ -230,7 +237,7 @@ function nextDeadlineLine(workspace: Workspace, live: Snapshot | null, area: Not
   const next = candidates[0];
   if (next === undefined) return null;
   if (next.id !== null) named.add(next.id);
-  return `Next deadline: ${next.title} · ${dayMonth(next.date)}`;
+  return areaReadTexts().nextDeadline(next.title, dayMonth(next.date.slice(0, 10)));
 }
 
 function goalsLine(shown: readonly Note[], area: Note, named: Set<string>): string | null {
@@ -240,7 +247,7 @@ function goalsLine(shown: readonly Note[], area: Note, named: Set<string>): stri
     .sort(byTitle);
   if (goals.length === 0) return null;
   for (const goal of goals.slice(0, NAMED_MAX)) named.add(goal.id);
-  return `Goals: ${firstThree(goals.map((goal) => (typeof goal.progress === "number" ? `${goal.title} · ${Math.round(goal.progress * 100)}%` : goal.title)))}`;
+  return areaReadTexts().goals(firstThree(goals.map((goal) => (typeof goal.progress === "number" ? `${goal.title} · ${Math.round(goal.progress * 100)}%` : goal.title))));
 }
 
 const ITEM = /^- \[[ xX]\] ([UC])(\d+) · /;
@@ -249,7 +256,8 @@ function cleanupLine(workspace: Workspace, report: Note | null, local: LocalNote
   if (report === null) return null;
   const row: Record<string, { proposal: string }> = readState(workspace.root)?.weeks[text(report.attributes.week)]?.row ?? {};
   const lines = report.body.split("\n");
-  const start = lines.findIndex((line) => line.trimEnd() === "## Clean-up");
+  const headings = spellings(WEEKLY.clean_up).map((name) => `## ${name}`);
+  const start = lines.findIndex((line) => headings.includes(line.trimEnd()));
   let cleaned = 0;
   let waiting = 0;
   if (start >= 0) {
@@ -264,8 +272,9 @@ function cleanupLine(workspace: Workspace, report: Note | null, local: LocalNote
       else waiting += 1;
     }
   }
-  const parts = [cleaned > 0 ? `${cleaned} cleaned` : null, waiting > 0 ? `${waiting} ${waiting === 1 ? "waits" : "wait"} for you in this week's review` : null].filter((part): part is string => part !== null);
-  return parts.length === 0 ? null : `Clean-up: ${parts.join(" · ")}`;
+  const say = areaReadTexts();
+  const parts = [cleaned > 0 ? say.cleaned(cleaned) : null, waiting > 0 ? say.waits(waiting) : null].filter((part): part is string => part !== null);
+  return parts.length === 0 ? null : say.cleanUp(parts.join(" · "));
 }
 
 export interface BriefInput { highlights: string[]; recommendation: string | null }
@@ -297,11 +306,12 @@ export function checkBriefInput(value: unknown): BriefInput {
 }
 
 export function readBody(input: BriefInput, lines: AreaLines, asOf: string, by: ReadBy): string {
+  const say = areaReadTexts();
   return [
-    `As of ${dayMonthYear(asOf)} · from ${by === "weekly" ? "the weekly review" : "a session"}`,
-    "Highlights:",
+    say.asOf(dayMonthYear(asOf.slice(0, 10)), by),
+    say.highlights,
     ...input.highlights.map((highlight) => `- ${highlight}`),
-    `Recommendation: ${input.recommendation ?? "None."}`,
+    say.recommendation(input.recommendation),
     ...[lines.waiting, lines.gone_quiet, lines.next_deadline, lines.goals, lines.cleanup].filter((line): line is string => line !== null),
   ].join("\n");
 }
@@ -313,7 +323,7 @@ export function stageRead(workspace: Workspace, area: Note, reading: AreaReading
   const attributes = {
     id,
     type: "view",
-    title: `${reading.area.title} — read`,
+    title: areaReadTexts().title(reading.area.title),
     view_kind: "area_read",
     area: area.id,
     as_of: formatTimestamp(now),

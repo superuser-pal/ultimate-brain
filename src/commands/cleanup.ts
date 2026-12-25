@@ -17,12 +17,17 @@ import type { PageWrite } from "../lib/notion-change.ts";
 import { parseNote } from "../lib/notes.ts";
 import { decisionFingerprint, stageProposals } from "../lib/proposals.ts";
 import { loadSchemas } from "../lib/schemas.ts";
+import { optionShown, spaceLanguage } from "../lib/space-names.ts";
 import { requireSuppressions } from "../lib/suppressions.ts";
 import { formatTimestamp } from "../lib/time.ts";
 import { cleanupAuto, findTidyItems, type TidyItem } from "../lib/tidy.ts";
 import { followsTask, openQuestion } from "../lib/weekly-additions.ts";
 import { localDate, readState, serializeState, STATE_PATH } from "../lib/weekly-state.ts";
 import { Workspace } from "../lib/workspace.ts";
+import { findingsTexts } from "../text/findings.ts";
+import { staysEnglish } from "../text/language.ts";
+
+export const untickedNote = (config: Readonly<Record<string, unknown>>): string => findingsTexts().cleanup.unticked(optionShown(spaceLanguage(config), "inbox", "Brain Status", "Ready"));
 
 const exec = promisify(execFile);
 const MAX_ITEMS = 20;
@@ -46,7 +51,7 @@ export const cleanupPlanCommand: Command = {
     const workspace = await Workspace.open(brain!);
     const plan = await findTidyItems(brain!.root, workspace.notes, requireSuppressions(brain!.root), now, localDate(now));
     const lines = plan.items.map((item) => `${item.tidy}  ${item.title}`);
-    return { data: plan, human: `${lines.length === 0 ? "Nothing to clean up." : lines.join("\n")}${plan.held > 0 ? `\n${plan.held} held (undone or declined before)` : ""}\n` };
+    return { data: plan, human: findingsTexts().cleanup.plan(lines, plan.held) };
   },
 };
 
@@ -68,7 +73,7 @@ async function applyItem(root: string, brain: NonNullable<Parameters<Command["ru
   const proposalPath = workspace.get(id)!.path;
   if (written.some((path) => path !== proposalPath && touched.has(path))) return { deferred: true };
   const title = String(workspace.get(id)!.attributes.title ?? item.title);
-  await commitJournaled(root, workspace, [{ op: "tidy", id, title, pairs: [["tidy", item.tidy]] }], now, `Clean-up: ${title}`, { trailers: [`Cleanup: ${id}`] });
+  await commitJournaled(root, workspace, [{ op: "tidy", id, title, pairs: [["tidy", item.tidy]] }], now, staysEnglish(`Clean-up: ${title}`), { trailers: [staysEnglish(`Cleanup: ${id}`)] });
   for (const path of written) if (path !== proposalPath) touched.add(path);
   return { proposal: id, tidy: item.tidy, title, commit: (await git(root, ["rev-parse", "HEAD"])).trim() };
 }
@@ -85,7 +90,7 @@ export const cleanupApplyCommand: Command = {
     const raw = args.options.max as string | undefined;
     const max = raw === undefined ? MAX_ITEMS : Number(raw);
     if (!Number.isInteger(max) || max < 1 || max > MAX_ITEMS) throw new BrainError("USAGE", `--max must be a whole number from 1 to ${MAX_ITEMS}`);
-    if (!cleanupAuto(brain!.config)) throw new BrainError("CLEANUP_OFF", "settings.cleanup.auto is off: nothing is applied alone; the weekly run offers these items to tick instead");
+    if (!cleanupAuto(brain!.config)) throw new BrainError("CLEANUP_OFF", findingsTexts().cleanup.off);
     requireAgreed(root);
     await assertCleanTree(root);
     const workspace = await Workspace.open(brain!);
@@ -108,11 +113,12 @@ export const cleanupApplyCommand: Command = {
         if (notBack) { left += tried.length - index - 1; break; }
       }
     }
-    const human = [...applied.map((item) => `cleaned  ${item.title}`), ...failed.map((item) => `failed   ${item.title} (${item.reason})`)];
+    const said = findingsTexts().cleanup;
+    const human = [...applied.map((item) => said.cleaned(item.title)), ...failed.map((item) => said.failed(item.title, item.reason))];
     return {
       data: { applied, failed, deferred, left },
       exitCode: failed.length > 0 ? 1 : 0,
-      human: `${human.length === 0 ? "Nothing to clean up." : human.join("\n")}${deferred + left > 0 ? `\n${deferred + left} wait for next week` : ""}\n`,
+      human: said.applied(human, deferred + left),
     };
   },
 };
@@ -124,9 +130,9 @@ async function undoPlan(root: string, workspace: Workspace, id: string): Promise
   if (note === undefined || note.type !== "proposal") throw new BrainError("UNKNOWN_ID", `No proposal with id ${id}`);
   const a = note.attributes;
   const decision = isRecord(a.decision) ? a.decision : {};
-  if (a.status === "closed" && a.closed_reason === "undone") throw new BrainError("ALREADY_UNDONE", `${id} was undone already`);
+  if (a.status === "closed" && a.closed_reason === "undone") throw new BrainError("ALREADY_UNDONE", findingsTexts().cleanup.already_undone(id));
   if (a.status !== "applied" || decision.decided_by !== "cleanup") throw new BrainError("NOT_A_CLEANUP", `${id} is not a clean-up item the weekly run applied alone`);
-  const commit = (await git(root, ["log", "--format=%H", `--grep=^Cleanup: ${id}$`])).trim().split("\n")[0] ?? "";
+  const commit = (await git(root, ["log", "--format=%H", staysEnglish(`--grep=^Cleanup: ${id}$`)])).trim().split("\n")[0] ?? "";
   if (commit === "") throw new BrainError("NOT_A_CLEANUP", `No commit carries the trailer Cleanup: ${id}`);
   const status = (await git(root, ["diff-tree", "--no-commit-id", "--name-status", "-r", "--relative", "--root", commit])).split("\n").filter((line) => line !== "");
   const restored: Restoring["restored"] = [];
@@ -160,7 +166,7 @@ function stageUndo(workspace: Workspace, plan: Restoring, now: Date): string[] {
   return remove;
 }
 
-const staleError = (id: string, changed: string[]): BrainError => new BrainError("UNDO_STALE", `${id} can't be undone alone: ${changed.join(", ")} changed since the clean-up`, changed.map((path) => ({ path, message: "changed since the clean-up" })));
+const staleError = (id: string, changed: string[]): BrainError => new BrainError("UNDO_STALE", findingsTexts().cleanup.stale(id, changed.join(", ")), changed.map((path) => ({ path, message: staysEnglish("changed since the clean-up") })));
 
 export const cleanupUndoCommand: Command = {
   name: "cleanup undo",
@@ -179,9 +185,9 @@ export const cleanupUndoCommand: Command = {
     await assertCleanTree(root);
     const remove = stageUndo(workspace, plan, now);
     const log: LogEntry[] = [{ op: "tidy-undo", id, title: plan.title, pairs: [["restored", plan.restored.length]] }];
-    await commitJournaled(root, workspace, log, now, `Undo clean-up: ${plan.title}`, { trailers: [`Cleanup-undo: ${id}`], remove });
+    await commitJournaled(root, workspace, log, now, staysEnglish(`Undo clean-up: ${plan.title}`), { trailers: [staysEnglish(`Cleanup-undo: ${id}`)], remove });
     const commit = (await git(root, ["rev-parse", "HEAD"])).trim();
-    return { data: { proposal: id, restored: plan.restored.map((entry) => entry.path), commit }, human: `Undone: ${plan.title} (${plan.restored.length} file${plan.restored.length === 1 ? "" : "s"} restored)\n` };
+    return { data: { proposal: id, restored: plan.restored.map((entry) => entry.path), commit }, human: findingsTexts().cleanup.undone(plan.title, plan.restored.length) };
   },
 };
 
@@ -302,7 +308,7 @@ export const cleanupTicksCommand: Command = {
     for (const item of unticked) {
       const slot = row[item.label]!;
       if (holding) { results.push({ label: item.label, proposal: slot.proposal, result: "open" }); continue; }
-      const outcome = decide(slot.proposal, "reject", "unticked when the row was set Ready").decisions[0]!;
+      const outcome = decide(slot.proposal, "reject", untickedNote(workspace.config)).decisions[0]!;
       const declined = outcome.result === "closed" && outcome.reason === undefined;
       results.push({ label: item.label, proposal: slot.proposal, result: declined ? "declined" : "failed", ...(declined ? {} : { reason: outcome.reason ?? outcome.result.toUpperCase() }) });
     }
@@ -317,7 +323,7 @@ export const cleanupTicksCommand: Command = {
     return {
       data: { week, results, notion_writes: writes, done },
       exitCode: results.some((result) => result.result === "failed") ? 1 : 0,
-      human: `${results.map((result) => `${result.label} ${result.result}${result.reason === undefined ? "" : ` (${result.reason})`}`).join("\n")}${done ? "\nThe row is done." : ""}\n`,
+      human: findingsTexts().cleanup.ticks(results.map((result) => `${result.label} ${result.result}${result.reason === undefined ? "" : ` (${result.reason})`}`).join("\n"), done),
     };
   },
 };

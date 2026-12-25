@@ -15,6 +15,7 @@ const BRIEF = "resumen";
 const MEMORIES = "memorias";
 const CLEAN_UP = "limpieza";
 const CATCH_UP = "ponte al día";
+const CATCH_UP_NAME = "Ponte al día";
 const TAKE_IN = "procesar";
 const TO_SORT = "Por organizar";
 const DROP_FOLDER = "carpeta de entrada";
@@ -145,6 +146,28 @@ export const NOTION_TEXT = {
   proposed_refresh: word("Proposed refresh · based on Notion", "Actualización propuesta · según Notion"),
   from_the_brain: word("From the brain", "Del cerebro"),
   example: word("Example · ", "Ejemplo · "),
+  done_by_the_brain: word("Done by the brain", `${DONE} por el cerebro`),
+  repo_tasks: word("Repo tasks", "Tareas del repo"),
+} as const satisfies Words;
+
+export const WHAT_CHANGED = {
+  file: word("File", "Archivo"),
+  dropped: word("Dropped", "Descartado"),
+  altered: word("Altered", "Modificado"),
+} as const satisfies Words;
+
+export const NOTE_HEADINGS = {
+  split_into: word("Split into", "Dividida en"),
+  merged_from: word("Merged from", "Texto fusionado de"),
+} as const satisfies Words;
+
+export const TEST_QUESTIONS = {
+  title: word("Test questions", "Preguntas de prueba"),
+  for: word("For", "Para"),
+  written_on: word("Written on", "Escritas el"),
+  written_by: word('by "Audit my knowledge"; the next audit asks them again.', "con «Audita mi conocimiento»; la próxima auditoría las vuelve a hacer."),
+  answer: word("Answer", "Respuesta"),
+  note: word("Note", "Nota"),
 } as const satisfies Words;
 
 export const DEFAULT_TITLES = {
@@ -185,6 +208,8 @@ export const PHRASES = {
   yes_to: word("yes 1, 2b", "sí 1, 2b"),
   schedule_my_brain: word("schedule my brain", "programa mi cerebro"),
   test_my_schedule: word("test my schedule", "prueba mi horario"),
+  stop_the_catch_up: word("stop the daily catch-up", `quita ${CATCH_UP_NAME} del horario`),
+  stop_the_weekly_review: word("stop the weekly review", `quita la ${WEEKLY_REVIEW} del horario`),
   let_skill_run: (skill: string) => word(`let my ${skill} run on schedule`, `deja que mi ${skill} se ejecute según el horario`),
   weekly_review: word("weekly review", WEEKLY_REVIEW),
   weekly_corrections: word("weekly review corrections", `correcciones de la ${WEEKLY_REVIEW}`),
@@ -281,12 +306,17 @@ export function wordRead<Key extends string>(group: Readonly<Record<Key, Word>>,
   return (Object.keys(group) as Key[]).find((key) => spellings(group[key]).some((spelling) => folded(spelling) === read));
 }
 
-const ACCENTED: Readonly<Record<string, string>> = { a: "[aá]", e: "[eé]", i: "[ií]", o: "[oó]", u: "[uúü]", n: "[nñ]" };
+const ACCENTED: Readonly<Record<string, string>> = {
+  a: "[aá]\\u0301?", e: "[eé]\\u0301?", i: "[ií]\\u0301?", o: "[oó]\\u0301?", u: "[uúü][\\u0301\\u0308]?", n: "[nñ]\\u0303?",
+};
 
 function patternOf(spelling: string, chosen: Word): string {
   const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   if (spelling === chosen.en) return escaped(spelling);
-  return [...spelling].map((letter) => ACCENTED[letter.normalize("NFD")[0]!] ?? escaped(letter)).join("");
+  return [...spelling].map((letter) => {
+    const decomposed = letter.normalize("NFD");
+    return ACCENTED[decomposed[0]!] ?? (decomposed === letter ? escaped(letter) : `(?:${letter}|${decomposed})`);
+  }).join("");
 }
 
 export function readPattern(...chosen: readonly Word[]): string {
