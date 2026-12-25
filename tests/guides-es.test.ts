@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import * as words from "../src/text/words.ts";
+import { brain, fixtureCopy } from "./helpers.ts";
 
 const root = join(import.meta.dirname, "..");
 const GUIDES = "brain/brain-howto/references";
@@ -174,6 +175,70 @@ test("the table of names in both languages is the manifest's", async () => {
   }
 });
 
+const SETUP_GUIDE = "https://github.com/superuser-pal/ultimate-brain/blob/main/docs/setup.md";
+const GOING_BACK = "#going-back-to-an-earlier-version";
+
+test("the setup guide has the section on going back that both guides send you to, and it holds what the short version leaves out", async () => {
+  const setup = await read("docs/setup.md");
+  const heading = setup.split("\n").find((line) => /^## /.test(line) && `#${slug(line.slice(3))}` === GOING_BACK);
+  assert.ok(heading);
+  const part = setup.split(`\n${heading}\n`)[1]!.split(/\n## /)[0]!;
+  for (const step of ["git revert", "brain config unset settings.language", "brain config unset notion.language", "brain config unset notion.shared", "brain notion token remove", "brain upgrade", "disconnect Notion first"]) assert.ok(part.includes(step), step);
+});
+
+test("each brain config command of the guides works as written, in any shell, and the one for the language returns a Spanish brain to English", async (context) => {
+  for (const file of ["guide.md", "es/guide.md"]) {
+    const commands = (await read(`${GUIDES}/${file}`)).split("\n").flatMap(code).filter((text) => text.startsWith("brain config "));
+    assert.ok(commands.includes("brain config unset settings.language"), file);
+    const dir = await fixtureCopy(context);
+    const config = async () => JSON.parse(await readFile(join(dir, "brain.json"), "utf8")) as { settings?: { language?: string } };
+    assert.equal((await brain(["config", "set", "settings.language", '"es"', "--brain", dir])).code, 0);
+    assert.equal((await config()).settings?.language, "es");
+    for (const command of commands) {
+      assert.match(command, /^[\w. -]+$/, `${file}: ${command} has nothing a shell reads in its own way`);
+      const ran = await brain([...command.split(" ").slice(1), "--brain", dir]);
+      assert.equal(ran.code, 0, `${file}: ${command}: ${JSON.stringify(ran)}`);
+    }
+    assert.equal((await config()).settings?.language, undefined, file);
+  }
+});
+
+test("each tab and name in the guide's table of the Spaces is the manifest's for that Space", async () => {
+  const { en, es } = await lines("guide.md");
+  const known = await names();
+  const pages = (JSON.parse(await read("notion/manifest.json")) as { pages: Array<{ kind: string; labels: words.Word; views?: Array<{ block?: words.Word }> }> }).pages;
+  const start = en.findIndex((line) => line.startsWith("| Space | "));
+  const cells = (line: string) => line.split(" | ").at(-1)!.replace(/ \|$/, "").replaceAll("**", "");
+  const inside = (text: string) => spans(text, /\(([^()]+)\)/g).map((list) => list.split(/, | y | and /));
+  const tabs = (text: string) => text.replace(/ \([^()]*\)/g, "").split(". ")[0]!.replace(/\.$/, "").split(" · ");
+  const problems: string[] = [];
+  let checked = 0;
+  for (let at = start + 2; en[at]!.startsWith("|"); at += 1) {
+    const name = bold(en[at]!)[0]!;
+    const [there, here] = [cells(en[at]!), cells(es[at]!)];
+    if (name !== "Home") {
+      const page = pages.find((each) => each.labels.en === name && each.views?.some(({ block }) => block !== undefined));
+      assert.ok(page, name);
+      const spanish = tabs(here);
+      assert.equal(spanish.length, tabs(there).length, name);
+      tabs(there).forEach((tab, i) => {
+        const block = page.views!.find((view) => view.block?.en === tab)?.block;
+        assert.ok(block, `${name}: ${tab}`);
+        checked += 1;
+        if (block.es !== spanish[i]) problems.push(`${name}: ${tab} → ${block.es}, not ${spanish[i]}`);
+      });
+    }
+    inside(there).forEach((list, group) => list.forEach((each, i) => {
+      const labels = known.get(each);
+      if (labels === undefined) return;
+      checked += 1;
+      if (!labels.has(inside(here)[group]?.[i] ?? "")) problems.push(`${name}: ${each} → ${[...labels].join(" or ")}, not ${inside(here)[group]?.[i]}`);
+    }));
+  }
+  assert.deepEqual(problems, []);
+  assert.ok(checked > 45, `${checked} names`);
+});
+
 test("both guides say how to change the language, that a space keeps its own, how to go back, and that a tick is trusted, not proven", async () => {
   const [en, es] = await Promise.all([`${GUIDES}/guide.md`, `${GUIDES}/es/guide.md`].map(read)) as [string, string];
   const section = (text: string, title: string) => text.slice(text.indexOf(`\n## ${title}\n`)).split(/\n## /)[1]!;
@@ -183,7 +248,7 @@ test("both guides say how to change the language, that a space keeps its own, ho
   ] as const) {
     const part = section(text, title);
     for (const word of words) assert.ok(part.includes(word), word);
-    const steps = ["brain config set settings.language es", "brain config unset settings.language", "brain config get notion", "brain config unset notion.language"].map((step) => part.indexOf(step));
+    const steps = ["`brain config unset settings.language`", `](${SETUP_GUIDE}${GOING_BACK})`, "\n1. ", "\n2. ", "`brain upgrade`", "\n3. "].map((step) => part.indexOf(step));
     assert.ok(steps.every((at, i) => at >= 0 && (i === 0 || at > steps[i - 1]!)), steps.join(", "));
   }
   assert.match(en, /\*\*A tick is trusted, not proven\.\*\*/);
@@ -193,7 +258,7 @@ test("both guides say how to change the language, that a space keeps its own, ho
 test("a link to the README or the setup guide says that page is in English until 0.25.0", async () => {
   for (const [file, says] of [["guide.md", "in English"], ["es/guide.md", "en inglés"], ["everyday-guide.md", "in English"], ["es/everyday-guide.md", "en inglés"]] as const) {
     const linked = (await read(`${GUIDES}/${file}`)).split("\n").filter((line) => /\]\([^)]*(#readme|README\.md|docs\/setup\.md)[^)]*\)/.test(line));
-    assert.equal(linked.length, file.endsWith("everyday-guide.md") ? 0 : 1, file);
+    assert.equal(linked.length, file.endsWith("everyday-guide.md") ? 0 : 2, file);
     for (const line of linked) assert.ok(line.includes(says) && line.includes("0.25.0"), line);
   }
 });
