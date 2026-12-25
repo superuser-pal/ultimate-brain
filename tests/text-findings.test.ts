@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { pathToFileURL } from "node:url";
 
 import { computeFindings, dayMonth, SIGNALS, type Snapshot } from "../src/lib/assistant-findings.ts";
 import { questionOf, type ClosedItem, type ClosedPlan } from "../src/lib/closed-tasks.ts";
@@ -34,7 +35,7 @@ const STAMP = "2026-11-09T08:00:00Z";
 const both = <T>(make: () => T): T[] => LANGUAGES.map((each) => inLanguage(each, make));
 
 test("no file of the area holds a text of its own", async () => {
-  const check = await import(join(ROOT, "scripts/language-check.mjs"));
+  const check = await import(pathToFileURL(join(ROOT, "scripts/language-check.mjs")).href);
   const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
   const rules = { codes: check.personCodes(read("spec/language.md")), names: new Set([...check.manifestNames(JSON.parse(read("notion/manifest.json"))), ...check.commandNames(FILES.map(read))]) };
   const found = FILES.flatMap((path) => check.textsOf(path, read(path), rules).filter(({ kept }: { kept: boolean }) => !kept).map(({ shape, line }: { shape: string; line: number }) => `${path}:${line} ${shape}`));
