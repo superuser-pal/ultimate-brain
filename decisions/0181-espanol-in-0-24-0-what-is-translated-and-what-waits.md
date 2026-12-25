@@ -4,7 +4,7 @@
 **Date:** 2026-12-24
 **Release:** 0.24.0 (CC-354)
 **Amends:** [0106](0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) §5.1 (the README and `docs/setup.md` wait for 0.25.0), §5.3 (no conversion of a space; two settings, not one) and §5.4 (the skills' texts have no Spanish copy, setup's screens aside); [0116](0116-a-personal-context-system-the-key-layer-and-the-access-layer-in-0-20-0.md) §8 (0106 §5 is no longer followed word for word); [0118](0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §7 (one more copy, for the Spanish template); [0110](0110-the-weekly-row-scheduling-on-mac-and-windows-and-0-16-x-folded-into-0-17-0.md) §4 (a tick on a fact, in a space others can edit); [0163](0163-from-github-to-your-first-answer-in-0-25-0-and-the-beta-opens-on-it.md) §2 (the Spanish of `docs/setup.md` joins the README's); [0170](0170-narrow-0-23-0-and-move-four-features-to-1-next.md) (1.next holds two more candidates)
-**Keeps:** 0106 §5.2 (names are translated), §5.5 (English users see nothing change) and §5.6 (contract first, then the author's template), and the rest of §5.1, §5.3 and §5.4; [0084](0084-the-notion-template-is-the-authors-emptied-space-with-example-rows.md)'s scrub and scan; [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7 (Spanish search and a time limit for 10,000 notes are in 0.24.0); [0051](0051-unattended-catch-up-and-schedules.md) (a scheduled run interprets nothing you wrote); one place to decide, the session or a tick (0096, 0110)
+**Keeps:** 0106 §5.2 (names are translated), §5.5 (English users see nothing change; CC-695's privacy fixes, in the consequences below, are the one exception) and §5.6 (contract first, then the author's template), and the rest of §5.1, §5.3 and §5.4; [0084](0084-the-notion-template-is-the-authors-emptied-space-with-example-rows.md)'s scrub and scan; [0144](0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7 (Spanish search and a time limit for 10,000 notes are in 0.24.0); [0051](0051-unattended-catch-up-and-schedules.md) (a scheduled run interprets nothing you wrote); one place to decide, the session or a tick (0096, 0110)
 
 ## Context
 0106 §5 set Español's rules on 2026-11-18 and left its breakdown to an opening scope review. The author answered it on 2026-12-24, after three studies of that day: how a second language fits the program, what each Notion name is in Spanish, and whether an approval given in Notion can be proven.
@@ -107,10 +107,11 @@ You say so. `notion.shared` in `brain.json` is `true` or `false`, from one quest
 | §5.4 every message in both languages | CC-688 |
 | §5.4 the guides have the same sections | CC-700 |
 | §5.4 the author reads the Spanish; from then on a PR changes both languages | CC-702 for the list and the rule; CC-714 for the read, quoted in 0.24.0's section of `build/TASKS.md` |
-| §5.5 English users see nothing change | CC-688, whose check every later PR runs |
+| §5.5 English users see nothing change | CC-688, whose check every later PR runs; CC-695 makes the one exception |
 | §5.6 the contract first, then the author's template | CC-688, then U-40 |
 
 ## Consequences
+- **CC-695 changes what an English brain does with a line that may be meant to keep text out.** Three cases that pass today stop the input and ask: "Meeting only" in quotation marks, an excluded line whose quote mark can't be read, and a title that ends in those words. The author, 2026-12-24: "it will be fixed in 0.24.0". Every other result that changes is listed in its PR with its test, and either stops such a line, or reads a mark or a Spanish word that wasn't read before.
 - `build/TASKS.md` holds CC-688 to CC-712 and CC-714; CC-598 and U-40 are rewritten; CC-565 is in `1.next`; CC-615 gains the setup page's Spanish.
 - A Spanish space can't go back to a version before 0.24.0, which looks for English names. A brain with Spanish replies or an answer about sharing goes back by removing the key first. The guide says so.
 - A sentence of a skill may be worded a little differently from one day to the next.
