@@ -22,6 +22,7 @@ import { scheduleFacts } from "../lib/schedule-status.ts";
 import { setupLine, setupStatus } from "../lib/setup.ts";
 import { effectiveStyle, type Style } from "../lib/style.ts";
 import { contextFor, indexNotes, loadSuppressions, restrictionOf } from "../lib/suppressions.ts";
+import { spaceLanguage, taskOption } from "../lib/space-names.ts";
 import { normalizeTimestamp } from "../lib/time.ts";
 import { installedProduct } from "../lib/skills.ts";
 import { homeOf, statusSkills } from "../lib/skills-pin.ts";
@@ -205,6 +206,6 @@ export function tasksStatusNote(config: Record<string, unknown>, input: unknown,
   if (!isRecord(input) || Object.keys(input).some((key) => !["database", "property", "as_of", "options"].includes(key)) || typeof input.database !== "string" || input.database === "" || input.database !== tasks.database || typeof input.property !== "string" || input.property === "" || input.property !== properties.status || normalizeTimestamp(input.as_of) === undefined || Date.parse(String(input.as_of)) > now.getTime() || !Array.isArray(input.options) || !input.options.every((option) => typeof option === "string")) {
     throw new BrainError("INPUT_INVALID", "Tasks schema snapshot is invalid or does not match the configured database and status property");
   }
-  const option = typeof tasks.wont_do_status === "string" ? tasks.wont_do_status : "Won't Do";
+  const option = typeof tasks.wont_do_status === "string" ? tasks.wont_do_status : taskOption(spaceLanguage(config), "Status", "Won't Do");
   return modulesOf(config).tasks && !input.options.includes(option) ? statusTexts().tasks_status(option, String(input.as_of)) : null;
 }

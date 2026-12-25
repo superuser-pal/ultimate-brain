@@ -7,6 +7,8 @@ import { compareCodePoints, type Note } from "./notes.ts";
 import { bodyHash } from "./proposals.ts";
 import { queryWords } from "./query.ts";
 import { holdsWholeText, prose, referencesOf, reflectTokens } from "./reflect.ts";
+import { staysEnglish } from "../text/language.ts";
+import { weeklyTexts } from "../text/weekly.ts";
 
 const exec = promisify(execFile);
 
@@ -42,7 +44,7 @@ export function claimParts(claim: string): { note: string; kind: Claim["kind"]; 
 export async function titleChanges(root: string, since: string, notes: readonly Note[]): Promise<TitleChange[]> {
   let log: string;
   try {
-    log = (await exec("git", ["-C", root, "log", `--since=${since}T00:00:00`, "--format=%x01%H %cs", "--name-only", "--no-renames", "--"], { maxBuffer: 64 * 1024 * 1024 })).stdout;
+    log = (await exec("git", ["-C", root, "log", `--since=${since}T00:00:00`, staysEnglish("--format=%x01%H %cs"), "--name-only", "--no-renames", "--"], { maxBuffer: 64 * 1024 * 1024 })).stdout;
   } catch {
     return [];
   }
@@ -114,7 +116,7 @@ export function meaningChanges(notes: readonly Note[], titles: readonly TitleCha
         .sort((a, b) => compareCodePoints(String(b.attributes.updated), String(a.attributes.updated)))[0];
       const title = titleOf(note, note.id);
       keep({ claim, kind: "fact", note: note.id, title, old, new: entry.value, date: learned, source: String(entry.source ?? "notion-edit"),
-        why: typeof applied?.attributes.why === "string" ? applied.attributes.why : `${title}: ${field.replaceAll("_", " ")} is now ${String(entry.value)}, was ${String(old[0])}.` });
+        why: typeof applied?.attributes.why === "string" ? applied.attributes.why : weeklyTexts().why.fact(title, field.replaceAll("_", " "), String(entry.value), String(old[0])) });
     }
   }
   for (const proposal of proposals) {
@@ -125,14 +127,14 @@ export function meaningChanges(notes: readonly Note[], titles: readonly TitleCha
       const older = byId.get(a.supersedes);
       const newer = typeof a.target === "string" ? byId.get(a.target) : undefined;
       if (older?.type !== "decision" || newer === undefined || !isNew(date, older.id)) continue;
-      keep({ claim: older.id, kind: "supersede", note: older.id, title: titleOf(older, older.id), old: [titleOf(older, older.id)], new: titleOf(newer, newer.id), date, source: String(a.source), why: typeof a.why === "string" ? a.why : `${titleOf(newer, newer.id)} replaced ${titleOf(older, older.id)}.` });
+      keep({ claim: older.id, kind: "supersede", note: older.id, title: titleOf(older, older.id), old: [titleOf(older, older.id)], new: titleOf(newer, newer.id), date, source: String(a.source), why: typeof a.why === "string" ? a.why : weeklyTexts().why.replaced(titleOf(newer, newer.id), titleOf(older, older.id)) });
     }
     if (a.kind === "add_to_note" && typeof a.fingerprint === "string" && a.fingerprint.startsWith("promotion:") && typeof a.target === "string") {
       const claim = `${a.target}:rule:${proposal.id}`;
       const target = byId.get(a.target);
       const text = isRecord(a.decision) && typeof a.decision.value === "string" ? a.decision.value : String(a.content ?? "");
       if (target === undefined || text.trim() === "" || !isNew(date, claim)) continue;
-      keep({ claim, kind: "rule", note: target.id, title: titleOf(target, target.id), old: [], new: text, date, source: String(a.source), why: typeof a.why === "string" ? a.why : `A rule added to ${titleOf(target, target.id)}.` });
+      keep({ claim, kind: "rule", note: target.id, title: titleOf(target, target.id), old: [], new: text, date, source: String(a.source), why: typeof a.why === "string" ? a.why : weeklyTexts().why.rule(titleOf(target, target.id)) });
     }
   }
   for (const change of titles) {
@@ -140,7 +142,7 @@ export function meaningChanges(notes: readonly Note[], titles: readonly TitleCha
     const claim = `${change.id}:title`;
     if (note === undefined || !isNew(change.date, claim)) continue;
     const title = titleOf(note, note.id);
-    keep({ claim, kind: "title", note: note.id, title, old: change.old, new: title, date: change.date, source: "notion-edit", why: `Renamed from "${change.old[0]}" to "${title}".` });
+    keep({ claim, kind: "title", note: note.id, title, old: change.old, new: title, date: change.date, source: "notion-edit", why: weeklyTexts().why.renamed(String(change.old[0]), title) });
   }
   return [...out.values()];
 }
@@ -163,7 +165,7 @@ export function computeClaims(input: { eligible: readonly Note[]; all: readonly 
     const note = byId.get(parts.note);
     if (note === undefined) continue;
     const title = titleOf(note, note.id);
-    changes.set(entry.claim, { claim: entry.claim, kind: parts.kind, note: note.id, title, old: entry.old, new: entry.new, date: entry.date, source: entry.source, why: `${title}: ${String(entry.old[0] ?? "")} → ${String(entry.new)} (queued from an earlier week).` });
+    changes.set(entry.claim, { claim: entry.claim, kind: parts.kind, note: note.id, title, old: entry.old, new: entry.new, date: entry.date, source: entry.source, why: weeklyTexts().why.queued(title, String(entry.old[0] ?? ""), String(entry.new)) });
   }
 
   const waiting = new Map<string, Map<string, string>>();

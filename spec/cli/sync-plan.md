@@ -81,7 +81,7 @@ Planning the same snapshot again is free until the brain publishes: it needs no 
 - **Tracked tasks (0.16.0, 0101 §6).** A `tasks` row (§5.14.1) is matched to the tracked question whose `task` is its `page_id`; a row no tracked question names → `ignored`, `NOT_TRACKED`, unless it was passed for Document asked or for its empty Area (below: then only those rules read it). Its state, by assistant.md §3.1's task states on the mapped status (compared case-insensitively after trimming):
   - `"gone": true` → `gone` (in the trash);
   - `"unreadable": true` → `unreadable`;
-  - the status is the dropped status (`notion.tasks.wont_do_status`, default `Won't Do`) → `dropped`;
+  - the status is the dropped status (`notion.tasks.wont_do_status`, default `Won't Do`; from 0.24.0 a status in a Spanish space is compared by its English name, notion-manifest.md §7, and `status` keeps the name read) → `dropped`;
   - else, its `status_group` is `complete`, or (a select, `status_group` `null`) the status is `Done` → `done`;
   - anything else, an empty status included, or no status read → not finished: nothing to ask.
 

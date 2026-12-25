@@ -1,3 +1,4 @@
+import { LANGUAGES, inLanguage } from "../text/language.ts";
 import { isRecord } from "./input.ts";
 import { ENGLISH, label, labelsRead, manifestDatabase, matching, normalName, notionManifest, type ManifestDatabase, type ManifestProperty } from "./notion-manifest.ts";
 import type { NotionAnswer, NotionSend } from "./notion-read.ts";
@@ -63,6 +64,11 @@ export function propertyName(language: string, database: string, name: string): 
   if (whole !== undefined) return whole.label;
   const [head, rest] = splitName(name);
   return `${known.find((entry) => entry.english === head)?.label ?? head}${rest}`;
+}
+
+export function rowForSpace(config: Readonly<Record<string, unknown>>, database: string, row: Row): Row {
+  const language = spaceLanguage(config);
+  return Object.fromEntries(Object.entries(row).map(([name, value]) => [propertyName(language, database, name), propertyValue(language, database, name, value)]));
 }
 
 export function englishPropertyName(language: string, database: string, name: string): string {
@@ -149,6 +155,10 @@ export function rowInEnglish(config: Readonly<Record<string, unknown>>, database
   return { ...byKey, ...englishRow(language, database, byName).row };
 }
 
+export function taskStatusInEnglish(config: Readonly<Record<string, unknown>>, status: string): string {
+  return String(rowInEnglish(config, OWN_MAP, { status }).status);
+}
+
 export function rowsInEnglish(config: Readonly<Record<string, unknown>>, database: string, rows: readonly Row[]): readonly Row[] {
   return spaceLanguage(config) === ENGLISH ? rows : rows.map((row) => rowInEnglish(config, database, row));
 }
@@ -231,6 +241,17 @@ export function spaceSections(language: string, database: string, sections: Reco
     const section = known.find((entry) => label(entry) === name);
     return [section === undefined ? name : label(section, language), text];
   }));
+}
+
+export function sectionName(config: Readonly<Record<string, unknown>>, database: string, name: string): string {
+  const known = notionManifest().pages.filter((page) => page.database === database).flatMap((page) => page.sections);
+  const section = known.find((entry) => label(entry) === name);
+  return section === undefined ? name : label(section, spaceLanguage(config));
+}
+
+export function inSpaceLanguage<T>(config: Readonly<Record<string, unknown>>, write: () => T): T {
+  const space = spaceLanguage(config);
+  return inLanguage(LANGUAGES.find((language) => language === space) ?? ENGLISH, write);
 }
 
 export interface DatabaseNames { name: string; properties: Record<string, string>; options: Record<string, Record<string, string>> }

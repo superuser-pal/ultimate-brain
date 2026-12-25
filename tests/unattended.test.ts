@@ -35,7 +35,7 @@ async function setConfig(dir: string, change: (config: Record<string, any>) => v
 test("max_inputs: status shows 10 by default and the value set; 0 and a fraction are refused", async (context) => {
   const dir = await fixtureCopy(context);
   assert.deepEqual((await run(dir, ["status"])).json.data.settings, { publish: "ask", push: "auto", unattended: { max_inputs: 10 },
-    style: { preset: "standard", explain: "some", length: "normal", directness: "context-first" }, weekly: { minutes: 10, max_judged: 30, max_usd: 3, schedule: "off" } });
+    style: { preset: "standard", explain: "some", length: "normal", directness: "context-first" }, weekly: { minutes: 10, max_judged: 30, max_usd: 6, schedule: "off" } });
   assert.equal((await run(dir, ["config", "set", "settings.unattended.max_inputs", "4"])).code, 0);
   assert.equal((await run(dir, ["status"])).json.data.settings.unattended.max_inputs, 4);
   for (const value of ["0", "2.5", '"10"']) {

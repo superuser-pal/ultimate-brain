@@ -4,7 +4,7 @@ How a change reaches a brain (decision 0038). npm is the only channel: the packa
 
 ## The rules
 
-- **One release per planned set** (decision [0118](../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §1). A release is one planned set of the release sequence in [build/TASKS.md](../build/TASKS.md), and nothing is published between two of them. `main` stays releasable: merge only what you would publish tonight.
+- **One release per planned set** (decision [0118](../decisions/0118-one-release-per-planned-set-the-reference-brain-and-one-end-to-end-run.md) §1). A release is one planned set of [the roadmap's table](roadmap.md#roadmap-to-100), in its order, and nothing is published between two of them. `main` stays releasable: merge only what you would publish tonight.
 - **The one exception:** a fix for a trust, data-loss or recovery fault in a released version ships as a patch as soon as it is ready, once the live test's trust sessions and the fix's own scenario pass on it ([a patch](#a-patch-for-a-trust-data-loss-or-recovery-fault)). Any other fix, a beta tester's finding included, waits for the next planned release.
 - **A release's live test takes at most two hours** (decision [0180](../decisions/0180-a-release-s-live-test-takes-at-most-two-hours.md)): one short list of sessions, `core`, each run once, and the run stops by itself at the limit. You are told how long it will take before you are asked to start anything.
 - **Every release is cut in [the order below](#each-release):** the freeze, a candidate, [its check](#which-check-a-release-gets), the release, then the template and the author's space.
@@ -31,7 +31,21 @@ On each push to a PR, once (decision 0143 §1), and on each push to `main`. [017
 - **After a commit that changes only the task list,** a job that passed on an earlier commit of the PR leaves its suite out ([0177](../decisions/0177-a-commit-of-the-task-list-only-keeps-the-tests-that-passed.md)).
 - **On `main` macOS always runs,** and `release.mjs` refuses while `main`'s newest CI run isn't green ([step 5](#step-5)).
 - **A `test-macos` that was cancelled without a failed step,** mostly because GitHub had no runner, is started again by `rerun-macos`, up to three attempts in all. The commit must still be an open PR's head or `main`'s newest, with no other run of the job there running or passed. One you cancel by hand comes back too: cancel it again. After the third attempt, or after a failure, rerun it by hand.
+- **`pr-format` checks the PR itself:** the branch name, the task id in the title, that the head has the task's own row with its `**Changelog:**` line, that no other task's line was lost, and [the rules above](#the-rules) on table rows, the Status column and decision numbers. The `pre-push` hook checks the task rows and the types first.
 - **`merge-ready` is computed again** when the `CI` workflow completes.
+
+## From a task to its merge
+
+For the session that hands tasks out and follows their PRs. What a builder does is in [builder.md](../.claude/agents/builder.md), and what a reviewer does in [pr-reviewer.md](../.claude/agents/pr-reviewer.md).
+
+1. **Start it:** `node scripts/task.mjs start <task-id>` makes the branch and the worktree and sets the row to `in progress`. `--from <branch>` starts it in a stack, `--new` is for a task with no row yet, and `--resume` for a task whose first part merged while its row carries the rest. Run the script with no arguments for the full usage (decision 0046). `--codex` makes a `codex/` branch: none is made now ([0182](../decisions/0182-agents-md-holds-only-what-every-agent-needs.md)).
+2. **Hand it out:** launch the `builder` sub-agent with the task id, its worktree and anything settled since the row was written.
+3. **Get it reviewed:** once the PR is open and its row says `done` (#N), launch the `pr-reviewer` sub-agent with only the PR number, the worktree and the head.
+   - **Serious findings block,** and only they (decision [0143](../decisions/0143-one-test-run-per-push-done-before-the-review-and-only-serious-findings-block.md) §3; [pr-reviewer.md](../.claude/agents/pr-reviewer.md#report) says which are serious). Once they are fixed, and the small ones along the way, continue the same reviewer (SendMessage) to recheck. A new PR gets a new reviewer.
+   - **With only small findings** the reviewer posts the pass and lists them. Put them in one issue, triaged at the next planning session, and don't change the passed PR for them.
+   - **A design question,** or a serious finding still disputed after one fix round, goes to the user.
+4. **A stack** is reviewed bottom first, and the user merges it bottom-up. Each PR above the bottom is a draft until its base is on `main` (decision 0046). Then retarget it (`gh pr edit <N> --base main`), have the reviewer pass its head again if it changed, and only then mark it ready (`gh pr ready <N>`).
+5. **When the user says a PR is merged,** run `node scripts/task.mjs clean`, which removes every merged task's worktree; `done <task-id>` removes one.
 
 ## Once per machine
 
@@ -49,7 +63,7 @@ For the end-to-end run ([step 3](#each-release)), also once:
 
 ## The ruleset on `main`
 
-Decision 0073: a repository ruleset requires the `merge-ready` commit status on `main`. The user turns it on or changes it; agents don't change repository settings. In **Settings → Rules → Rulesets → New branch ruleset**:
+Decision 0073: a repository ruleset requires the `merge-ready` commit status on `main`. The user turns it on or changes it; agents don't change repository settings. Agents act through the admin account that the bypass below lets through, so the ruleset doesn't stop them: the `pre-push` hook and Claude Code's deny rules do (0038). In **Settings → Rules → Rulesets → New branch ruleset**:
 
 - **Name** `main requires merge-ready`, **Enforcement status** Active.
 - **Bypass list:** Repository admin, set to **Always allow**, so `release.mjs` can push its release commit.
@@ -106,7 +120,7 @@ The order of decision [0118](../decisions/0118-one-release-per-planned-set-the-r
 | 0.23.0 | the live test, `core`, in Claude Code. No session runs in Codex, and the release notes say so (0180 §4). Before its first candidate, [the list](#the-list) is triaged, and Claude Code reviews the PRs Codex built (#799 to #802) and runs their tests, its findings in one issue and each one a 0.23.0 task or closed with its reason ([0171](../decisions/0171-codex-builds-0-23-0-and-claude-code-reviews-and-tests-it-at-the-end.md) §4, [0173](../decisions/0173-claude-code-builds-the-rest-of-0-23-0-alone-with-a-review-of-each-pr.md) §4) |
 | 0.24.0 | the live test, `core`, in Claude Code, its list with the sessions CC-702 adds; the Spanish retrieval test (§3) fits in the same two hours (0180 §4) |
 | 0.25.0 | the live test, `core`, in Claude Code, with the setup scenario on a fresh copy (`--setup-copy`), in at most two hours (0180 §1), and the whole journey run by agents on a clean Mac and a clean Windows PC, in both apps and both languages (CC-617; [0163](../decisions/0163-from-github-to-your-first-answer-in-0-25-0-and-the-beta-opens-on-it.md) §13). On its candidate: the author's attended setup (U-31), then the readiness recheck (U-32). Once it is released, the beta's invitations (U-28) |
-| 1.0.0 | after 0.25.x's fixes, the complete native run in both agents (CC-186 with CC-206), which 1.0.0's scope review plans so that it fits in two hours (0180 §5), with no trust, data-loss or recovery issue open (0163 §13; [0145](../decisions/0145-the-roadmap-in-one-document-1-0-0-is-the-beta-and-the-first-month-after-it.md) §2). The bar of 3 testers for 2 weeks is full production's |
+| 1.0.0 | after 0.25.x's fixes, the complete native run in both agents (CC-186 with CC-206), which 1.0.0's scope review plans so that it fits in two hours (0180 §5), with no trust, data-loss or recovery issue open and the evidence for the architecture review's twenty findings reviewed (CC-186) (0163 §13; [0145](../decisions/0145-the-roadmap-in-one-document-1-0-0-is-the-beta-and-the-first-month-after-it.md) §2). The bar of 3 testers for 2 weeks is full production's |
 | a patch | the trust sessions of `core` and the fix's own scenario, [as below](#a-patch-for-a-trust-data-loss-or-recovery-fault) (0118 §1, 0180 §5) |
 
 **1. Freeze.** Every task of the release is merged: each row with `**Release:** <version>` in build/TASKS.md is `done` (#N), but the rows that come after the release (step 6). From here until step 5, merge nothing else: the version is released from the candidate's commit.
@@ -279,7 +293,7 @@ Both are the author's task of the release, a U row in build/TASKS.md, in steps s
 
 <a id="the-history"></a>
 
-**The history.** The task that closes the release (the one that moves its section to build/HISTORY.md) writes and commits one small file, `eval/e2e/history/<version>.json`, from the results of every run the release used, oldest first:
+**The history.** The task that closes the release (the one that moves its section verbatim to build/HISTORY.md; the scripts read both files) writes and commits one small file, `eval/e2e/history/<version>.json`, from the results of every run the release used, oldest first:
 
 ```sh
 node eval/e2e/history.mjs ~/ub-e2e-runs/0.23.0-rc.1/results-<hash>.json ~/ub-e2e-runs/0.23.0-rc.2/results-<hash>.json
@@ -411,7 +425,7 @@ Run `brain upgrade` only after `brain --version` prints the new version: the old
 3. `brain lint` exits 0 (info issues such as `skills-update-available` don't count).
 
 Before step 1, remove with the newer CLI the settings `<previous_cli>` can't read, then commit (spec/skills-delivery.md §8.1; the user's steps are docs/setup.md, [Settings to remove before going back](setup.md#settings-to-remove-before-going-back)); each command does nothing when the setting is absent:
-- Older than 0.24.0: `brain config unset settings.language` and `brain config unset notion.language`, then `brain upgrade` with the newer CLI on each computer, which puts the English commit hook back; commit and push after it. If that upgrade was skipped, delete `.git/hooks/pre-commit` and run the older version's `brain upgrade`. A connected Spanish space doesn't go back: the second command refuses it (spec/skills-delivery.md §8.3).
+- Older than 0.24.0: `brain config unset notion.shared`, `brain config unset settings.language` and `brain config unset notion.language`, then `brain upgrade` with the newer CLI on each computer, which puts the English commit hook back; commit and push after it. If that upgrade was skipped, delete `.git/hooks/pre-commit` and run the older version's `brain upgrade`. A connected Spanish space doesn't go back: `config unset notion.language` refuses it (spec/skills-delivery.md §8.3).
 - Older than 0.23.0, also: `brain config unset notion.tasks.properties.agent`, `brain config unset settings.schedule.catch_up.model`, `brain config unset settings.schedule.weekly_review.model` and `brain config unset settings.unattended.max_usd`.
 - Older than 0.22.0, also: `brain notion token remove` on each computer that saved a token, and `brain config unset notion.properties` once.
 
