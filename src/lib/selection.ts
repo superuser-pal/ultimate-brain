@@ -91,7 +91,7 @@ export function selectionOf(raw: string): Selection | null {
 }
 
 const TOKENS = [SELECTION.meeting_only.en, SELECTION.use_in_brain.en].map((token) => token.toLowerCase());
-const NOTICE_TEXT = /all\s+subjects\s+included\s+unless\s+marked\s+[«"“]?meeting\s+only\.?[»"”]?\.?\s*(?:mark|set)\s+[«"“]?(?:reviewed|ready)[»"”]?(?:\s*\(\s*inbox:\s*ready\s*\))?\s+to\s+confirm\.?/gi;
+const NOTICE_TEXT = /all\s+subjects\s+included\s+unless\s+marked\s+[«"“]?meeting\s+only\.?[»"”]?\.?(?:\s*(?:mark|set)\s+[«"“]?(?:reviewed|ready)[»"”]?(?:\s*\(\s*inbox:\s*ready\s*\))?\s+to\s+confirm\.?|\s*(?=\n|<|$))/gi;
 const SPANISH_NOTICE = new RegExp(NOTICE_AS_EDITED, "gi");
 const LEAD = /^[\s[({"'“”‘’«»„‹›*_>•–—-]+/;
 const PHRASE_START = /^(?:meeting[\s-]*only|use[\s-]+in[\s-]+(?:the[\s-]+)?brain)/i;
@@ -100,6 +100,11 @@ const PHRASE_BRACKETED = /[[({][^\])}]*(?:meeting[\s-]*only|use[\s-]+in[\s-]+(?:
 const folded = (text: string): string => text.normalize("NFKD").replace(/[\p{M}*`~]/gu, "").replace(/[\s_-]+/g, " ").replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "").toLowerCase();
 const near = (text: string, words: readonly string[], most: number): boolean => words.some((word) => Math.abs(word.length - text.length) <= most && distance(text, word) <= most);
 const SPANISH_TOKENS = [SELECTION.meeting_only.es, SELECTION.use_in_brain.es].map(folded);
+const joined = (text: string): string => folded(text).replace(/[^\p{L}]/gu, "");
+const [MEETING_WORD, ...REST_OF_MEETING_ONLY] = folded(SELECTION.meeting_only.es).split(" ");
+const PHRASES = [...[SELECTION.meeting_only, SELECTION.use_in_brain].flatMap(({ en, es }) => [en, es]), `${MEETING_WORD} ${REST_OF_MEETING_ONLY.at(-1)}`].map(joined);
+const ORDINARY = new Set(["meetingsonly", "meltingonly"]);
+const LONGEST_PHRASE = 5;
 const SELECTION_LABELS = [SELECTION.selection.en, SELECTION.selection.es].map(folded);
 const SPANISH_PHRASE = new RegExp(`(?<!\\p{L})${NEAR_SELECTION.phrase}(?!\\p{L})`, "u");
 const SPANISH_PHRASE_START = new RegExp(`^${NEAR_SELECTION.phrase}(?!\\p{L})`, "u");
@@ -108,11 +113,29 @@ const SPANISH_LABEL = new RegExp(`(?<!\\p{L})(?:${NEAR_SELECTION.label})(?!\\p{L
 const ORDINARY_SELECTION = new RegExp(`^${NEAR_SELECTION.ordinary_after_selection}(?: |$)`);
 const NEAR_DEPENDS = new RegExp(`\\(\\s*${NEAR_SELECTION.depends}(?!\\p{L})[^)]*(?<!\\p{L})s\\d`, "iu");
 const BETWEEN_PARTS = /[:;=|()[\]{}—–.!?]|\s-\s/;
-const QUOTE_MARKS = /[“”„‟"«»‹›「」『』〝〞‘’‚‛'`´]+|<<|>>/;
-const UNREAD_MARK = /[“”„‟"«»‹›「」『』〝〞]|<<|>>|′′|''/;
+const PART_ENDS = /[:;=|()[\]{}—–.!?,/]|\s-\s/;
+const ANY_QUOTE = "(?:(?!['‘’‚‛])[\\p{Quotation_Mark}\\p{Pi}\\p{Pf}❛-❠❮❯〈〉《》⟨⟩⟪⟫״〃ʺˮ]|(?<=^|\\s)\u030b|<<|>>|′′|'')";
+const QUOTE_MARKS = new RegExp(`(?:${ANY_QUOTE}|['‘’‚‛\`´]|(?<=^|\\s)\u0301)+`, "u");
+const UNREAD_MARK = new RegExp(ANY_QUOTE, "u");
 const NESTED_STRAIGHT = /“[^“”]*"[^“”]*”/;
-const SINGLE_BESIDE_A_QUOTE = /\|[\s,;.]*(?:(?:y|e|and|&)\s+)?['‘’‚‛`´]\S|(?:^|[\s(,;])['‘‚‛`][^|]*['’`´][\s,;.]*\|/;
+const SINGLE_BESIDE_A_QUOTE = /\|[\s,;.]*(?:(?:y|e|and|&)\s+)?['‘’‚‛`´\u0301]\S|(?:^|[\s(,;])['‘‚‛`\u0301][^|]*['’`´\u0301][\s,;.]*\|/;
+const CLOSING_BRACKETS = /(?:\s*[[({][^\])}]*[\])}][\s.,;:!?]*)+$/;
 const IN_BRACKETS = /[[({]([^\])}]*)[\])}]/g;
+
+function oneSlipFromAControl(words: readonly string[]): boolean {
+  const written = joined(words.join(" "));
+  return near(written, PHRASES, 1) && !ORDINARY.has(written);
+}
+
+const wordCounts = Array.from({ length: LONGEST_PHRASE }, (_, index) => index + 1);
+function startsWithControl(text: string): boolean {
+  const words = folded(text).split(" ");
+  return wordCounts.some((count) => oneSlipFromAControl(words.slice(0, count)));
+}
+function endsWithControl(text: string): boolean {
+  const words = folded(text).split(" ");
+  return wordCounts.some((count) => oneSlipFromAControl(words.slice(-count)));
+}
 
 function startsNearSpanishToken(text: string): boolean {
   const words = text.split(" ");
@@ -122,14 +145,14 @@ function startsNearSpanishToken(text: string): boolean {
 export function nearSelectionLine(text: string): boolean {
   const [label = "", ...rest] = folded(text.replace(/[:=—–]/g, " ")).split(" ");
   const value = folded(rest.join(" "));
-  return near(label, SELECTION_LABELS, 2) && (startsNearSpanishToken(value) || near(value, TOKENS, 3) || TOKENS.some((token) => value.startsWith(token)));
+  return near(label, SELECTION_LABELS, 2) && (startsWithControl(value) || startsNearSpanishToken(value) || near(value, TOKENS, 3) || TOKENS.some((token) => value.startsWith(token)));
 }
 
-const AFTER_THE_LAST_QUOTE = /(?:“[^“”"]+[”"]|"[^“”"]+"|«[^«»]+»)[^“”„‟"«»‹›「」『』〝〞‘’‚‛'`´<>]*$/;
+const AFTER_THE_LAST_QUOTE = /(?:“[^“”"]+[”"]|"[^“”"]+"|«[^«»]+»)[^\p{Quotation_Mark}\p{Pi}\p{Pf}❛-❠❮❯〈〉《》⟨⟩⟪⟫״〃ʺˮ`´<>]*$/u;
 
 function isControl(part: string): boolean {
   const label = folded(part.split(/[:—–]|\s-\s/)[0] ?? "");
-  return near(label, TOKENS, 2) || near(label, SPANISH_TOKENS, 2) || SPANISH_WHOLE_PART.test(label) || nearSelectionLine(part);
+  return oneSlipFromAControl([label]) || near(label, TOKENS, 2) || near(label, SPANISH_TOKENS, 2) || SPANISH_WHOLE_PART.test(label) || nearSelectionLine(part);
 }
 
 export function quotesControl(text: string): boolean {
@@ -143,16 +166,12 @@ export function controlInMarks(text: string): boolean {
   return parts.some(isControl);
 }
 
-const ORDINARY_NEAR_MEETING_ONLY = /^(?:meetings|melting) only$/;
-const SPANISH_ONLY = folded(SELECTION.meeting_only.es);
-const letters = (words: string): string => [...words].sort().join("");
-const swapsLetters = (words: string): boolean => letters(words) === letters(TOKENS[0]!) && distance(words, TOKENS[0]!) <= 2;
-const nearMeetingOnly = (words: string): boolean => (near(words, [TOKENS[0]!], 1) || swapsLetters(words)) && !ORDINARY_NEAR_MEETING_ONLY.test(words);
-
-export function endsInControl(title: string): boolean {
-  const words = folded(title).split(" ");
-  return nearMeetingOnly(words.slice(-2).join(" ")) || near(words.slice(-3).join(" "), [SPANISH_ONLY], 1);
+export function endsInControl(text: string): boolean {
+  return withoutQuotes(text).split(PART_ENDS).some((part) => endsWithControl(part) || endsLoosely(part));
 }
+
+const LOOSE_ENDING = new RegExp(`(?<!\\p{L})${NEAR_SELECTION.phrase}$`, "u");
+const endsLoosely = (text: string): boolean => LOOSE_ENDING.test(folded(text));
 
 const SPANISH_LAST_WORDS = SPANISH_TOKENS.map((token) => token.split(" ").at(-1)!);
 const languageOf = (text: string): Language => (folded(text).split(/[^\p{L}]+/u).some((word) => near(word, SPANISH_LAST_WORDS, 2)) ? "es" : "en");
@@ -174,7 +193,7 @@ const separateParts = (text: string): string[] => text.replace(INSTRUCTION, "$1"
 
 export function holdsControl(text: string): boolean {
   const body = folded(text);
-  if (quotesControl(text) || nearMeetingOnly(body.split(" ").slice(0, 2).join(" ").replace(/[^\p{L}]+$/u, ""))) return true;
+  if (quotesControl(text) || (!ID_IN_LINE.test(text) && (startsWithControl(text) || endsWithControl(text.replace(CLOSING_BRACKETS, "")) || endsLoosely(text.replace(CLOSING_BRACKETS, ""))))) return true;
   if (startsNearSpanishToken(body) || nearSelectionLine(text) || PHRASE_START.test(text.replace(/^[^\p{L}\p{N}]+/u, ""))) return true;
   if (!ID_IN_LINE.test(text) && separateParts(text).includes(TOKENS[0]!)) return true;
   if (body.startsWith(NOTICE_OPENING) && SPANISH_PHRASE.test(body)) return true;
@@ -211,9 +230,17 @@ const TOKEN_WORDS = /\b(meeting|brain|only|private|confidential|exclude|excluded
 
 function distance(left: string, right: string): number {
   const row = Array.from({ length: right.length + 1 }, (_, index) => index);
+  let twoBack: number[] = [];
   for (let i = 1; i <= left.length; i += 1) {
+    const before = [...row];
     let diagonal = row[0]!; row[0] = i;
-    for (let j = 1; j <= right.length; j += 1) { const above = row[j]!; row[j] = Math.min(row[j]! + 1, row[j - 1]! + 1, diagonal + (left[i - 1] === right[j - 1] ? 0 : 1)); diagonal = above; }
+    for (let j = 1; j <= right.length; j += 1) {
+      const above = row[j]!;
+      const swapped = i > 1 && j > 1 && left[i - 1] === right[j - 2] && left[i - 2] === right[j - 1] ? twoBack[j - 2]! + 1 : Infinity;
+      row[j] = Math.min(above + 1, row[j - 1]! + 1, diagonal + (left[i - 1] === right[j - 1] ? 0 : 1), swapped);
+      diagonal = above;
+    }
+    twoBack = before;
   }
   return row[right.length]!;
 }
@@ -404,7 +431,7 @@ export function parseSummary(markdown: string): Summary {
       if (group === "quick") quickItems.push(entry);
       else { items.push(entry); lastItem = item[1] ?? null; }
       if (controlInMarks(rest)) problems.push({ code: "SELECTION_UNREADABLE", id: item[1] ?? null, reason: markedOnItem(line, item[1] ?? "", false) });
-      else if ((token === null && looksLikeToken(rest)) || controlLike(text) || mixedScript(rest) || quotesControl(rest) || holdsControl(withoutQuotes(rest)) || nearDependsOn(rest)) problems.push({ code: "SELECTION_UNREADABLE", id: item[1] ?? null, reason: staysEnglish(`unreadable item token: ${rest.slice(0, 40)}`) });
+      else if ((token === null && looksLikeToken(rest)) || controlLike(text) || mixedScript(rest) || quotesControl(rest) || endsInControl(rest) || holdsControl(withoutQuotes(rest)) || nearDependsOn(rest)) problems.push({ code: "SELECTION_UNREADABLE", id: item[1] ?? null, reason: staysEnglish(`unreadable item token: ${rest.slice(0, 40)}`) });
     } else if (subject !== null) {
       lines.push(line);
       current = { id: subject[1] ?? "", title: normalize(subject[2] ?? ""), selection: "use", raw: null };
