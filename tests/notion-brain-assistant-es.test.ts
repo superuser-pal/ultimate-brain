@@ -55,6 +55,12 @@ test("both Instructions ask for an answer in the language of the question", () =
   assert.match(pairs[0]!.es, /\nReglas:\n- Responde en el idioma en que te escribo\./);
 });
 
+test("where the Spanish says the next catch-up applies the ticks, it says a changed fact may wait; the English gets it with CC-622", () => {
+  const applied = lines.filter(({ en }) => /the next catch-up applies/.test(en));
+  assert.deepEqual(applied.map(({ name }) => name), ["Instructions", "Weekly review"]);
+  for (const { at, es } of applied) assert.match(es, /el próximo Ponte al día (?:lo aplica|aplica lo que marcaste); un dato que cambia puede esperar a (?:mi|tu) próxima sesión en Claude Code o Codex\./, at);
+});
+
 type Entry = Parameters<typeof label>[0];
 function labels(): { en: string; es: string }[] {
   const found: { en: string; es: string }[] = [];
