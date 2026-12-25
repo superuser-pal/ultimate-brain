@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { resolveBrainDirectory, type ResolveBrainDirectoryOptions } from "./brain-path.ts";
 import { BrainError } from "./errors.ts";
+import { openTexts } from "../text/upgrade.ts";
 
 export interface Brain {
   root: string;
@@ -17,7 +18,7 @@ export async function openBrain(options: ResolveBrainDirectoryOptions = {}, allo
   try {
     raw = await readFile(configPath, "utf8");
   } catch {
-    throw new BrainError("BRAIN_NOT_FOUND", `Not a brain: ${root} has no brain.json`);
+    throw new BrainError("BRAIN_NOT_FOUND", openTexts().not_a_brain(root));
   }
 
   let config: unknown;
@@ -36,7 +37,7 @@ export async function openBrain(options: ResolveBrainDirectoryOptions = {}, allo
   if (version !== 1) {
     throw new BrainError(
       "SCHEMA_VERSION_UNSUPPORTED",
-      `brain.json schema_version is ${JSON.stringify(version)}; this CLI supports 1`,
+      openTexts().schema_version(JSON.stringify(version)),
     );
   }
 

@@ -4,8 +4,8 @@ import { pathToFileURL } from "node:url";
 
 import { ROOT, fail } from "./common.mjs";
 import {
-  ADDRESSES, CLEANUP_VERBS, CLEANUP_VERBS_DONE, DEFAULT_TITLES, GLOSSARY, MINUTES, MINUTES_PREFIXES, NOTION_TEXT, ORG_REPORT, PHRASES,
-  REPORT, SCOPE, SELECTION, WEEKLY, WEEKLY_LABELS,
+  ADDRESSES, CLEANUP_VERBS, CLEANUP_VERBS_DONE, DEFAULT_TITLES, GLOSSARY, MINUTES, MINUTES_PREFIXES, NOTE_HEADINGS, NOTION_TEXT, ORG_REPORT, PHRASES,
+  REPORT, SCOPE, SELECTION, TEST_QUESTIONS, WEEKLY, WEEKLY_LABELS, WHAT_CHANGED,
 } from "../src/text/words.ts";
 
 export const WORDS_LIST = "brain/brain-query/references/words-es.md";
@@ -17,7 +17,8 @@ export const READ_BACK = [
   ["Keeping text out", SELECTION], ["Minutes", { ...MINUTES, ...MINUTES_PREFIXES }], ["A task's Scope", SCOPE],
   ["Weekly row", WEEKLY], ["Its highlights", WEEKLY_LABELS], ["Reports", { ...REPORT, ...Object.fromEntries(Object.entries(ORG_REPORT).map(([key, word]) => [`someone_${key}`, word])) }],
   ["Clean-up items", Object.fromEntries(Object.entries({ to_do: CLEANUP_VERBS, done: CLEANUP_VERBS_DONE }).flatMap(([state, verbs]) => Object.entries(verbs).map(([key, word]) => [`${key}_${state}`, word])))],
-  ["In Notion", { ...NOTION_TEXT, ...DEFAULT_TITLES }],
+  ["In Notion", { ...NOTION_TEXT, ...DEFAULT_TITLES }], ["A checked row's What changed", WHAT_CHANGED],
+  ["Headings added to a note", NOTE_HEADINGS], ["test-questions.md", TEST_QUESTIONS],
 ];
 
 export const SAID_ANYWAY = new Set([

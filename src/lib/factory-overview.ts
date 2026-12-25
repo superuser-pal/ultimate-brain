@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { join, posix, sep } from "node:path";
 
+import { overviewTexts } from "../text/written.ts";
 import type { Brain } from "./brain.ts";
 import type { Warning } from "./command.ts";
 import { BrainError } from "./errors.ts";
@@ -143,7 +144,7 @@ export async function readFactory(brain: Brain, entry: Factory, issues: unknown,
   const folder = await openFolder(brain, entry, home);
   if (folder === null) {
     const path = factoryPath(brain.config, entry);
-    return { found: false, plan: null, taken, folder: null, tasks, changed: false, warnings: [{ code: "PATH_MISSING", message: path === undefined ? `${entry.name} is unlinked: the brain has no folder for it` : `${path} isn't on this machine`, ...(path === undefined ? {} : { path }) }] };
+    return { found: false, plan: null, taken, folder: null, tasks, changed: false, warnings: [{ code: "PATH_MISSING", message: path === undefined ? overviewTexts().unlinked(entry.name) : overviewTexts().notHere(path), ...(path === undefined ? {} : { path }) }] };
   }
   const source = issueSource(folder.kit);
   if (source !== null && issues === undefined) throw new BrainError("USAGE", `${entry.name}'s tasks are ${source.kind} issues: pass --issues with the ones the skill fetched`);
@@ -153,7 +154,7 @@ export async function readFactory(brain: Brain, entry: Factory, issues: unknown,
   const files = new Map<string, FoundFile | null>();
   for (const path of folder.named) {
     files.set(path, await folder.read(path));
-    if (folder.repo && await fileDirty(folder.top, path)) warnings.push({ code: "REPO_DIRTY", message: `${path} has uncommitted changes; the overview reads it at HEAD`, path });
+    if (folder.repo && await fileDirty(folder.top, path)) warnings.push({ code: "REPO_DIRTY", message: overviewTexts().dirty(path), path });
   }
 
   const items: PlanItem[] = [];
@@ -244,13 +245,14 @@ const plain = (title: string): string => title.replace(/\s*[\r\n]+\s*/g, " ").re
 const short = (title: string): string => { const text = characters(title); return text.length > 80 ? `${text.slice(0, 79).join("")}…` : title; };
 
 export function overviewText(reading: FactoryReading, input: OverviewInput, now: Date): { markdown: string; sha256: string } {
+  const say = overviewTexts();
   const plan = reading.plan!;
   const listed = new Set<string>();
   const once = <T extends { title: string }>(entries: T[]): T[] => entries.map((entry) => ({ ...entry, title: plain(entry.title) })).filter(({ title }) => {
     const key = title.toLowerCase();
     return title !== "" && !listed.has(key) && listed.add(key) !== undefined;
   });
-  const five = (entries: Array<{ title: string }>): string => `${entries.slice(0, 5).map(({ title }) => short(title)).join("; ")}${entries.length > 5 ? `; and ${entries.length - 5} more` : ""}`;
+  const five = (entries: Array<{ title: string }>): string => `${entries.slice(0, 5).map(({ title }) => short(title)).join("; ")}${entries.length > 5 ? say.more(entries.length - 5) : ""}`;
   const all: Array<{ title: string; meaning: Meaning | null; done_at: string | null }> = [...reading.taken, ...plan.items];
   const of = (...meanings: Meaning[]) => all.filter((item) => item.meaning !== null && meanings.includes(item.meaning));
 
@@ -262,14 +264,14 @@ export function overviewText(reading: FactoryReading, input: OverviewInput, now:
     .filter((item): item is { title: string; date: string } => item.date !== null && item.date >= from && item.date <= to)
     .map((item, order) => ({ ...item, order })).sort((a, b) => compare(b.date, a.date) || a.order - b.order)).slice(0, 5);
 
-  const head = `As of ${formatAsOf(now)} · `;
-  const lines = [`from ${input.by === "session" ? "the last session" : "the catch-up"}`];
+  const head = say.asOf(formatAsOf(now));
+  const lines = [say.from(input.by)];
   lines.push(plan.where.length > 0
-    ? `Plan: ${input.plan!.trim()} Kept in ${plan.where.join(", ")}.`
-    : `Plan: not found${plan.not_found.length > 0 ? ` (looked for ${plan.not_found.join(", ")})` : ""}. Say where it is in a session here.`);
-  if (building.length > 0) lines.push(`Building now: ${five(building)}`);
-  if (next.length > 0) lines.push(`Next: ${five(next)}`);
-  if (finished.length > 0) lines.push(`Done lately: ${finished.map(({ title, date }) => `${short(title)} (${formatDay(new Date(`${date}T00:00:00Z`))})`).join("; ")}`);
+    ? say.plan(input.plan!.trim(), plan.where.join(", "))
+    : say.planNotFound(plan.not_found.join(", ")));
+  if (building.length > 0) lines.push(say.buildingNow(five(building)));
+  if (next.length > 0) lines.push(say.next(five(next)));
+  if (finished.length > 0) lines.push(say.doneLately(finished.map(({ title, date }) => `${short(title)} (${formatDay(new Date(`${date}T00:00:00Z`))})`).join("; ")));
   const counted = countsLine(plan.items.length > 0 ? plan.counts : countItems(reading.taken as unknown as TaskItem[]));
   if (counted !== "") lines.push(counted);
   const body = `${lines.join("\n")}\n`;

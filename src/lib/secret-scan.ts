@@ -4,6 +4,8 @@ import { chmod, lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { promisify } from "node:util";
 
+import { secretScanTexts } from "../text/access.ts";
+import { language, LANGUAGES, staysEnglish, type Language } from "../text/language.ts";
 import type { Warning } from "./command.ts";
 import { BrainError } from "./errors.ts";
 import { isRecord } from "./input.ts";
@@ -13,43 +15,48 @@ const exec = promisify(execFile);
 const HASH = /^sha256:[0-9a-f]{64}$/;
 const HOOK_MARKER = "ultimate_brain_hook=secret-scan";
 
-export const SECRET_SCAN_HOOK = [
-  "#!/bin/sh",
-  HOOK_MARKER,
-  "pass=$(git config --local --get brain.secretScan)",
-  "if [ -n \"$pass\" ] && ! git config --local --unset-all brain.secretScan; then pass=; fi",
-  "if command -v brain >/dev/null 2>&1; then",
-  "  brain secrets scan --brain .",
-  "  code=$?",
-  "  if [ \"$code\" -eq 0 ]; then",
-  "    edited=$(brain skills check --brain . 2>&1 >/dev/null)",
-  "    if [ \"$?\" -eq 5 ]; then",
-  "      printf '%s\\n' \"$edited\" >&2",
-  "      exit 1",
-  "    fi",
-  "    exit 0",
-  "  fi",
-  "  if [ \"$code\" -eq 5 ]; then exit 1; fi",
-  "  cause=\"brain secrets scan failed with exit $code\"",
-  "  fix=\"run npm install -g ultimate-brain, then brain upgrade\"",
-  "else",
-  "  cause=\"the brain command isn't on PATH here\"",
-  "  fix=\"commit from a terminal where brain --version works, or add the folder brain is in to this app's PATH\"",
-  "fi",
-  "log=\"$(git rev-parse --git-common-dir)/ultimate-brain-scan-passes.log\"",
-  "if [ \"$pass\" = pass-once ]; then",
-  "  after=$(git rev-parse --verify --quiet --short HEAD || echo none)",
-  "  if echo \"$(date -u +%Y-%m-%dT%H:%M:%SZ) after=$after cause=\\\"$cause\\\"\" >>\"$log\"; then",
-  "    echo \"The brain's secret scan couldn't run: $cause. You passed this one commit, so it wasn't checked; recorded in $log.\" >&2",
-  "    exit 0",
-  "  fi",
-  "fi",
-  "echo \"The brain's secret scan couldn't run, so it stopped this commit: $cause.\" >&2",
-  "echo \"Fix it: $fix. Then commit again.\" >&2",
-  "echo \"Or pass this one commit unchecked: run git config brain.secretScan pass-once in the brain's folder, then commit again. The pass is recorded in $log.\" >&2",
-  "exit 1",
-  "",
-].join("\n");
+function secretScanHook(chosen: Language): string {
+  const said = secretScanTexts.all[chosen].hook;
+  return staysEnglish([
+    "#!/bin/sh",
+    HOOK_MARKER,
+    "pass=$(git config --local --get brain.secretScan)",
+    "if [ -n \"$pass\" ] && ! git config --local --unset-all brain.secretScan; then pass=; fi",
+    "if command -v brain >/dev/null 2>&1; then",
+    "  brain secrets scan --brain .",
+    "  code=$?",
+    "  if [ \"$code\" -eq 0 ]; then",
+    "    edited=$(brain skills check --brain . 2>&1 >/dev/null)",
+    "    if [ \"$?\" -eq 5 ]; then",
+    "      printf '%s\\n' \"$edited\" >&2",
+    "      exit 1",
+    "    fi",
+    "    exit 0",
+    "  fi",
+    "  if [ \"$code\" -eq 5 ]; then exit 1; fi",
+    said.scanFailed,
+    said.upgradeIt,
+    "else",
+    said.notOnPath,
+    said.putOnPath,
+    "fi",
+    "log=\"$(git rev-parse --git-common-dir)/ultimate-brain-scan-passes.log\"",
+    "if [ \"$pass\" = pass-once ]; then",
+    "  after=$(git rev-parse --verify --quiet --short HEAD || echo none)",
+    "  if echo \"$(date -u +%Y-%m-%dT%H:%M:%SZ) after=$after cause=\\\"$cause\\\"\" >>\"$log\"; then",
+    said.passed,
+    "    exit 0",
+    "  fi",
+    "fi",
+    said.stopped,
+    said.fixIt,
+    said.passIt,
+    "exit 1",
+    "",
+  ].join("\n"));
+}
+
+export const SECRET_SCAN_HOOK = secretScanHook("en");
 
 const EARLIER_HOOKS = new Set([
   "sha256:5d31ce765969e4ed671a1ae9a7c95bdd9297aacc6daffff086845abe27adf941",
@@ -97,7 +104,7 @@ export function parseAddedLines(diff: string): AddedLine[] {
   let header = false;
   let line = 0;
   for (const raw of diff.split("\n")) {
-    if (raw.startsWith("diff --git ")) {
+    if (raw.startsWith(staysEnglish("diff --git "))) {
       path = null;
       header = true;
       continue;
@@ -173,22 +180,20 @@ export function scanAddedLines(lines: readonly AddedLine[], allowed: ReadonlySet
 }
 
 export function secretFoundError(findings: readonly SecretFinding[]): BrainError {
-  const count = findings.length === 1 ? "1 key or token" : `${findings.length} keys or tokens`;
-  const head = `The brain's secret scan stopped this commit: ${count} in what you're committing.`;
+  const told = secretScanTexts();
+  const head = told.found(told.keys(findings.length));
   const human = [
     head,
     ...findings.map((finding) => `  ${finding.path}:${finding.line}  ${finding.rule}  ${finding.fingerprint}`),
-    "Take the key out of the file, then commit again. A source the brain wrote can't be edited: delete it and capture the message again without the key. If a brain command was making this commit, it has put its files back as they were, so nothing is left to delete: run it again once the key is out of what it read.",
-    "If it isn't a key, allow it: brain secrets allow <fingerprint> --reason \"<why>\"",
+    told.takeItOut,
+    told.allowIt,
   ].join("\n");
   return new BrainError("SECRET_FOUND", head, findings, human);
 }
 
-const SCAN_STOPPED = "The brain's secret scan couldn't run, so it stopped this commit:";
-
 export function scanStoppedMessage(stderr: string): string | null {
-  const start = stderr.indexOf(SCAN_STOPPED);
-  return start === -1 ? null : stderr.slice(start).trim().split(/\r?\n/).join(" ");
+  const start = LANGUAGES.map((each) => stderr.indexOf(secretScanTexts.all[each].scanStopped)).find((found) => found !== -1);
+  return start === undefined ? null : stderr.slice(start).trim().split(/\r?\n/).join(" ");
 }
 
 export type HookState = "installed" | "updated" | "unchanged" | "not_installed" | "not_git";
@@ -219,8 +224,8 @@ async function readHook(path: string): Promise<{ file: HookFile; digest: string 
     if (!(await lstat(path)).isFile()) return { file: "other", digest: "" };
     const text = await readFile(path, "utf8");
     const digest = digestOf(text);
-    if (text === SECRET_SCAN_HOOK) return { file: "current", digest };
-    if (EARLIER_HOOKS.has(digest)) return { file: "earlier", digest };
+    if (text === secretScanHook(language())) return { file: "current", digest };
+    if (EARLIER_HOOKS.has(digest) || LANGUAGES.some((each) => text === secretScanHook(each))) return { file: "earlier", digest };
     return { file: text.split(/\r?\n/).includes(HOOK_MARKER) ? "changed" : "other", digest };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
@@ -246,7 +251,7 @@ export async function installSecretScanHook(root: string, dryRun: boolean): Prom
   if (file === "current") return { result: { state: "unchanged", reason: null }, path, folder };
   if (!dryRun) {
     await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, SECRET_SCAN_HOOK, { mode: 0o755 });
+    await writeFile(target, secretScanHook(language()), { mode: 0o755 });
     await chmod(target, 0o755);
   }
   return { result: { state: file === "earlier" ? "updated" : "installed", reason: null }, path, folder };
@@ -274,15 +279,16 @@ async function hooksPathSet(root: string): Promise<boolean> {
 export function hookWarnings({ result, path, folder }: HookInstall): Warning[] {
   if (result.state !== "not_installed") return [];
   const code = "SECRET_SCAN_NOT_INSTALLED";
-  if (result.reason === "hook_changed") return [{ code, message: `The brain's secret scan hook was changed in this clone, so it was left as it is: ${path}. To get this version's hook, delete that file and run brain upgrade.` }];
-  const why = result.reason === "hooks_path" ? "Git reads hooks from core.hooksPath"
-    : result.reason === "outer_repo" ? "the brain is a folder inside another Git repository"
-    : "a pre-commit hook of your own is there";
-  return [{ code, message: `The brain's secret scan isn't on in this clone: ${why}. Add this line to that repository's pre-commit hook: brain secrets scan --brain "${folder}" || exit 1` }];
+  const told = secretScanTexts();
+  if (result.reason === "hook_changed") return [{ code, message: told.hookChanged(path) }];
+  const why = result.reason === "hooks_path" ? told.hooksPath
+    : result.reason === "outer_repo" ? told.outerRepo
+    : told.yourHook;
+  return [{ code, message: told.notOn(why, folder) }];
 }
 
 export function hookLine({ state }: HookResult): string | null {
-  if (state === "unchanged") return "Secret scan: on in this clone.";
-  if (state === "installed" || state === "updated") return "Secret scan: on in this clone. From now on a commit also stops when the scan can't run; the message says how to fix it or pass that one commit.";
+  if (state === "unchanged") return secretScanTexts().on;
+  if (state === "installed" || state === "updated") return secretScanTexts().onFromNow;
   return null;
 }

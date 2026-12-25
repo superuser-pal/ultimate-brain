@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 import { runCli } from "../src/cli.ts";
+import { readControls } from "../src/lib/intake-controls.ts";
 import { checkNotionSpace } from "../src/lib/notion-check.ts";
 import { notionWrite } from "../src/lib/notion-change.ts";
 import { normalName, notionManifest } from "../src/lib/notion-manifest.ts";
@@ -136,7 +137,7 @@ function handle(space: Space, method: string, url: string, body: any, made: { co
   return { status: 200, body: page };
 }
 
-async function serve(context: TestContext, space: Space): Promise<string> {
+async function serve(context: TestContext, space: Space, answers = { lost: false }): Promise<string> {
   const made = { count: 0 };
   const server = createServer((request: IncomingMessage, response) => {
     const chunks: Buffer[] = [];
@@ -144,6 +145,7 @@ async function serve(context: TestContext, space: Space): Promise<string> {
     request.on("end", () => {
       const raw = Buffer.concat(chunks).toString("utf8");
       const answer = handle(space, request.method!, request.url!.replace(/^\/v1/, ""), raw === "" ? undefined : JSON.parse(raw), made);
+      if (answers.lost && request.method === "PATCH") { request.socket.destroy(); return; }
       response.writeHead(answer.status, { "content-type": "application/json" });
       response.end(JSON.stringify(answer.body));
     });
@@ -228,6 +230,29 @@ async function throughARun(context: TestContext, mix: Mix) {
   const { digest: _digest, brain: _brain, ...sameEverywhere } = snapshot;
   return { dir, run, env, config, space, snapshot: sameEverywhere, plan: planned.json.data, applied: applied.json.data, render: rendered.json.data, published: published.json, notes: await notesOf(dir) };
 }
+
+test("an edit found after a write whose reply was lost is named by the space's own field, in either reply language", async (context) => {
+  for (const [spaceIn, reply, said] of [["es", "es", /Resumen es tuyo/], ["es", "en", /Resumen is yours/], ["en", "es", /Summary es tuyo/], ["en", "en", /Summary is yours/]] as const) {
+    const space = spaceIn === "es" ? spanishSpace() : englishSpace();
+    const { dir, run } = await brainFor(context, { space: spaceIn, reply });
+    const answers = { lost: true };
+    const env = { UB_TEST_NOTION_API: await serve(context, space, answers) };
+    const pulled = await cli(dir, run, ["sync", "pull", "--output", join(run, "pull", "snapshot.json")], env);
+    assert.equal(pulled.code, 0, pulled.text);
+    const digest = JSON.parse(await readFile(join(dir, "_runs", "sync.json"), "utf8")).snapshot.digest;
+    const summary = propertyName(spaceIn, "people", "Summary");
+    const item = { id: "per-3h8w2n6c", type: "person", database: "people", database_id: DB.people, page_id: MARIA, action: "update", properties: { [summary]: { type: "rich_text", value: "Product manager at Acme." } }, body: null, sections: null, pending_relations: [], published: { Summary: "Product manager at Acme." } };
+    const file = join(run, "lost.json");
+    await writeFile(file, JSON.stringify({ rendered_at: NOW, snapshot: digest, preview: false, items: [item], errors: [], skipped: [] }));
+    const lost = await cli(dir, run, ["sync", "publish", "--render", file], env);
+    assert.equal(lost.json.data.items[0].result, "unknown", lost.text);
+    answers.lost = false;
+    space.people!.pages[0]!.properties[summary].rich_text = rt("Leads product at Acme.");
+    const again = await cli(dir, run, ["sync", "publish", "--render", file], env, false);
+    assert.match(again.text, said);
+    assert.equal(/Resumen|Summary/.exec(again.text)![0], summary);
+  }
+});
 
 const steadyIds = (value: unknown) => JSON.parse(steady(JSON.stringify(value)).replace(/"write":"w-[0-9a-f]+"/g, '"write":"w"'));
 
@@ -512,4 +537,101 @@ test("every name has a Spanish label, and no two in one place can be taken for e
   }
   for (const page of manifest.pages) for (const entry of [page, ...page.views, ...page.sections]) if (typeof entry.labels.es !== "string") problems.push(`${page.key}.${entry.key}`);
   assert.deepEqual(problems, []);
+});
+
+const HELD_PAGE = PAGE(3);
+const relation = (...ids: string[]) => ({ type: "relation", relation: ids.map((id) => ({ id })), has_more: false });
+const ticked = (checkbox: boolean) => ({ type: "checkbox", checkbox });
+
+function readReady(language: string, database: "inbox" | "meetings", properties: Json) {
+  const replies = ["inbox", "meetings"].map((key) => ({ path: `${key}.ready.1.json`, modified: NOW, value: { object: "list", has_more: false, results: key === database ? [row(key, HELD_PAGE, properties)] : [] } }));
+  return buildSnapshot(replies, { databases: DB, taskProperties: {}, factories: false, brain: "test", language, expected: [] }, NOW);
+}
+
+const TWO_SPACES = [
+  { language: "en", other: "es", status: "Brain Status", ready: "Ready" },
+  { language: "es", other: "en", status: "Estado del cerebro", ready: "Listo" },
+] as const;
+const OWN = {
+  en: { only: "Only keep", asked: "Document asked", kind: "Kind", from: "Changed from", what: "What changed", ask: "Ask", weekly: "Weekly", note: "Note", status: "Brain Status", skipped: "Skipped" },
+  es: { only: "Guardar solo", asked: "Documento pedido", kind: "Tipo", from: "Original", what: "Qué cambió", ask: "Consulta", weekly: "Semanal", note: "Nota", status: "Estado del cerebro", skipped: "Omitido" },
+} as const;
+
+for (const { language, other, status, ready } of TWO_SPACES) {
+  const own = OWN[language];
+  const foreign = OWN[other];
+  const inbox = (properties: Json) => readReady(language, "inbox", { [status]: select(ready), ...properties });
+
+  test(`a control that keeps text out counts under its ${other} name in an ${language} space`, () => {
+    const only = inbox({ [foreign.only]: text("the prices"), [foreign.asked]: ticked(true) });
+    assert.deepEqual([only.snapshot.inputs.rows[0]!.only_keep, only.snapshot.inputs.rows[0]!.document_asked], [true, true]);
+    assert.deepEqual(only.warnings, []);
+    assert.equal(inbox({ [own.only]: text(""), [foreign.only]: text("the prices") }).snapshot.inputs.rows[0]!.only_keep, true);
+    assert.equal(inbox({ [own.only.toUpperCase()]: text("the prices") }).snapshot.inputs.rows[0]!.only_keep, true);
+    assert.equal(inbox({ [own.only]: text("the prices"), [foreign.only]: text("the prices ") }).snapshot.inputs.rows[0]!.only_keep, true);
+    for (const name of [own.kind, foreign.kind]) for (const option of [own.ask, foreign.ask, own.weekly, foreign.weekly]) assert.deepEqual(inbox({ [name]: select(option) }).snapshot.inputs.rows, [], `${name}: ${option}`);
+    const checked = inbox({ [foreign.from]: relation(PAGE(4)), [foreign.what]: text("File: a.pdf") }).snapshot.inputs.rows[0]!;
+    assert.deepEqual([checked.changed_from, checked.file], [[PAGE(4)], "a.pdf"]);
+    assert.deepEqual(readReady(language, "meetings", { [status]: select(foreign.skipped), Date: { type: "date", date: null } }).snapshot.inputs.rows, []);
+  });
+
+  test(`two columns of one control that disagree hold the row with a reason in an ${language} space`, () => {
+    const cases: Array<[string, string, Json]> = [
+      [own.only, foreign.only, { [own.only]: text("the prices"), [foreign.only]: text("the budget") }],
+      [own.kind, foreign.kind, { [own.kind]: select(own.note), [foreign.kind]: select(foreign.ask) }],
+      [own.from, foreign.from, { [own.from]: relation(PAGE(4)), [foreign.from]: relation(PAGE(5)) }],
+    ];
+    for (const [first, second, properties] of cases) {
+      const built = inbox(properties);
+      assert.deepEqual(built.snapshot.inputs.rows, [], first);
+      assert.deepEqual(built.warnings, [{ code: "CONTROL_HELD", message: `Page ${HELD_PAGE} was left out: "${first}" and "${second}" say different things about what may go into the brain. Make them say the same, or empty one, and run it again.` }]);
+    }
+    const meeting = readReady(language, "meetings", { [status]: select(ready), [foreign.status]: select(foreign.skipped) });
+    assert.deepEqual([meeting.snapshot.inputs.rows, meeting.warnings.map((warning) => warning.code)], [[], ["CONTROL_HELD"]]);
+  });
+
+  test(`a column of yours that limits nothing changes no row in an ${language} space`, () => {
+    const plain = inbox({ [own.kind]: select(own.note) });
+    const yours = inbox({ [own.kind]: select(own.note), [foreign.kind]: select("Idea"), [foreign.only]: text(" "), [foreign.what]: text("a word") });
+    assert.deepEqual([yours.snapshot.inputs, yours.warnings], [plain.snapshot.inputs, []]);
+    assert.equal(plain.snapshot.inputs.rows.length, 1);
+    assert.deepEqual(inbox({ [own.kind]: select(own.ask), [foreign.kind]: select("Idea") }).warnings, [], "a row that is no capture needs no reason");
+    const meeting = readReady(language, "meetings", { [status]: select(ready), [foreign.status]: select("Old") });
+    assert.deepEqual([meeting.snapshot.inputs.rows.length, meeting.warnings], [1, []]);
+  });
+
+  test(`a Document asked of a row already in keeps only the part named under the ${other} name, read by the program in an ${language} space`, async (context) => {
+    const space = language === "es" ? spanishSpace() : englishSpace();
+    const inboxTable = space.inbox!;
+    const id = language === "es" ? "ID del cerebro" : "Brain ID";
+    inboxTable.schema[foreign.only] = { ...inboxTable.schema[own.only], id: "other" };
+    delete inboxTable.schema[own.only];
+    for (const page of inboxTable.pages) { delete page.properties[own.only]; page.properties[foreign.only] = { ...text("the budget"), id: "other" }; }
+    inboxTable.pages[0]!.properties[id] = { ...text("src-0000zzzz"), id: inboxTable.schema[id].id };
+    const { dir, run } = await brainFor(context, { space: language, reply: "en" });
+    const env = { UB_TEST_NOTION_API: await serve(context, space) };
+    const output = join(run, "pull", "snapshot.json");
+    const pulled = await cli(dir, run, ["sync", "pull", "--output", output], env);
+    assert.equal(pulled.code, 0, pulled.text);
+    const read = async () => JSON.parse(await readFile(output, "utf8")).rows.find((each: Json) => each.page_id === PAGE(3)).properties;
+    assert.deepEqual(await read(), { "Brain ID": "src-0000zzzz", "Document asked": true, "Only keep": "the budget" });
+
+    inboxTable.schema[own.only] = { ...inboxTable.schema[foreign.only], id: "own" };
+    inboxTable.pages[0]!.properties[own.only] = { ...text("the plan"), id: "own" };
+    const second = join(run, "second", "snapshot.json");
+    const held = await cli(dir, run, ["sync", "pull", "--output", second], env);
+    assert.deepEqual(held.json.warnings.map((warning: Json) => warning.code), ["CONTROL_HELD"]);
+    const kept = JSON.parse(await readFile(second, "utf8")).rows.find((each: Json) => each.page_id === PAGE(3)).properties;
+    assert.equal(Object.hasOwn(kept, "Document asked"), false);
+
+    const listed = await cli(dir, run, ["sync", "properties"]);
+    assert.deepEqual(listed.json.data.also, { inbox: [foreign.only, foreign.asked] });
+  });
+}
+
+test("a rows file's controls count under either name, and two that disagree are refused", () => {
+  assert.deepEqual(readControls("inbox", { "Guardar solo": "the prices" }, { "Guardar solo": "the prices" }).properties["Only keep"], "the prices");
+  const rows = (properties: Json) => buildSnapshot([{ path: "rows.json", modified: NOW, value: { rows: [{ database: "inbox", page_id: HELD_PAGE, last_edited: NOW, properties }] } }], { databases: DB, taskProperties: {}, factories: false, brain: "test", language: "en", expected: [] }, NOW);
+  assert.equal(rows({ "Document asked": true, "Guardar solo": "the prices" }).snapshot.rows[0]!.properties["Only keep"], "the prices");
+  assert.throws(() => rows({ "Only keep": "the budget", "Guardar solo": "the prices" }), (error: Json) => error.code === "INPUT_INVALID" && /same property/.test(JSON.stringify(error.details)));
 });

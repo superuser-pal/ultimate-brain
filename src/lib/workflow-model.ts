@@ -6,8 +6,11 @@ import { MEANINGS, type Meaning } from "./link-kit.ts";
 import { modulesOf } from "./modules.ts";
 import type { Note } from "./notes.ts";
 import { countParts, formatAsOf, formatDay, percentOf } from "./repo-tasks.ts";
+import { spaceLanguage, taskOption } from "./space-names.ts";
 import { formatTimestamp } from "./time.ts";
 import { compare, type Json, type Records, type TaskHolder } from "./workflow-store.ts";
+import { findingsTexts } from "../text/findings.ts";
+import { staysEnglish } from "../text/language.ts";
 
 export const OP_ORDER = ["create_task", "update_task", "publish_artifact", "mark_original"] as const;
 const OPEN_STATES = new Set(["pending", "in_flight", "failed", "uncertain"]);
@@ -35,14 +38,14 @@ export function decidePublication(records: Records, artifact: Json, config: Reco
   let reason: string | null = null;
   if (override !== undefined) {
     decision = override; by = "artifact";
-    if (override === "exclude") reason = "excluded by override";
+    if (override === "exclude") reason = staysEnglish("excluded by override");
   } else {
     if (item !== undefined && item.logging !== null && item.logging !== undefined) { by = "task"; level = item.logging; } else by = "level";
     decision = levelIncludes(level, artifact.category, settings.custom ?? []) ? "include" : "exclude";
-    if (decision === "exclude") reason = artifact.category === "temporary" ? "temporary" : "excluded by level";
+    if (decision === "exclude") reason = artifact.category === "temporary" ? "temporary" : staysEnglish("excluded by level");
   }
   const modules = modulesOf(config);
-  if (decision === "include" && artifact.category !== "decision" && !modules.documents) { decision = "exclude"; reason = "module off"; }
+  if (decision === "include" && artifact.category !== "decision" && !modules.documents) { decision = "exclude"; reason = staysEnglish("module off"); }
   artifact.publish = { decision, by, level, decided_at: ts(now) };
   artifact.local_reason = reason;
   if (decision === "exclude") artifact.publication = { state: "local", at: ts(now), error: null };
@@ -54,7 +57,7 @@ export function assertDoneAllowed(records: Records, item: Json): void {
   const software = records.workflow.settings.work_type === "software";
   const met = (item.acceptance as Json[]).every((criterion) => criterion.met_at !== null);
   if (item.accepted !== null || (software && item.links?.pr !== undefined && met)) return;
-  const message = software ? "done needs the user's acceptance, or a PR with every criterion met" : "done needs the user's acceptance";
+  const message = staysEnglish(software ? "done needs the user's acceptance, or a PR with every criterion met" : "done needs the user's acceptance");
   throw new BrainError("INPUT_INVALID", `1 problem in input: /status ${message}`, [{ pointer: "/status", message }]);
 }
 
@@ -129,13 +132,13 @@ export function moveOp(records: Records, op: Json, state: string, now: Date, pag
     return;
   }
   const progressTarget = item ?? (artifact?.item ? records.items.get(artifact.item) : undefined);
-  if (progressTarget !== undefined) progress(progressTarget, now, `Dropped: ${op.kind}`);
+  if (progressTarget !== undefined) progress(progressTarget, now, findingsTexts().record.dropped(op.kind));
   if (op.kind === "create_task" && item !== undefined) item.publication = { state: "local", at: ts(now), error: null };
   if (op.kind === "update_task" && item !== undefined) item.declined = { kind: "update_task", payload: op.payload };
   if (op.kind === "publish_artifact" && artifact !== undefined) {
     if (artifact.published_sha256 === null) {
       artifact.publish = { decision: "exclude", by: "artifact", level: records.workflow.settings.logging, decided_at: ts(now) };
-      artifact.local_reason = "dropped by user";
+      artifact.local_reason = staysEnglish("dropped by user");
       artifact.publication = { state: "local", at: ts(now), error: null };
     } else artifact.declined = { kind: "publish_artifact", payload: op.payload };
   }
@@ -173,20 +176,19 @@ export function itemCounts(records: Records): Record<Meaning, number> {
   return counts;
 }
 
-const listFive = (entries: string[]): string => `${entries.slice(0, 5).join("; ")}${entries.length > 5 ? `; and ${entries.length - 5} more` : ""}`;
-
 export function summaryOf(records: Records, now: Date): { markdown: string; sha256: string } {
   const workflow = records.workflow;
+  const said = findingsTexts().summary;
   const counts = itemCounts(records);
   const total = records.items.size;
   const open = counts.todo + counts.in_progress + counts.waiting + counts.review;
-  const reviewWord = workflow.settings.work_type === "software" ? "ready for review" : "ready for approval";
-  const head = `Updated ${formatAsOf(now)} UTC · `;
-  const lines = [`${workflow.folder.name} · ${workflow.state === "paused" ? "Paused" : "Connected"}`];
+  const reviewWord = workflow.settings.work_type === "software" ? said.for_review : said.for_approval;
+  const head = said.updated(formatAsOf(now));
+  const lines = [`${workflow.folder.name} · ${workflow.state === "paused" ? said.paused : said.connected}`];
   if (total > 0) {
-    const detail = countParts([[counts.in_progress, "in progress"], [counts.review, reviewWord], [counts.waiting, "waiting"], [counts.todo, "to do"]], ", ");
+    const detail = countParts([[counts.in_progress, said.in_progress(counts.in_progress)], [counts.review, reviewWord(counts.review)], [counts.waiting, said.waiting(counts.waiting)], [counts.todo, said.todo(counts.todo)]], ", ");
     const percent = percentOf(counts.done, total, counts.dropped);
-    lines.push([countParts([[counts.done, "completed"], [counts.dropped, "dropped"]], " · "), open > 0 ? `${open} open${detail === "" ? "" : ` (${detail})`}` : "", percent === null ? "" : `${percent}%`].filter((part) => part !== "").join(" · "));
+    lines.push([countParts([[counts.done, said.completed(counts.done)], [counts.dropped, said.dropped(counts.dropped)]], " · "), open > 0 ? said.open(open, detail) : "", percent === null ? "" : `${percent}%`].filter((part) => part !== "").join(" · "));
   }
   const ops = sortOps([...records.ops.values()].filter((op) => OPEN_STATES.has(op.state)));
   const targets = new Map<string, Json>();
@@ -194,13 +196,13 @@ export function summaryOf(records: Records, now: Date): { markdown: string; sha2
   const waitingFor = new Set((workflow.needs_you as Json[]).map((entry) => entry.target));
   const pending = [...targets.values()].map((op) => {
     const record = records.items.get(op.target) ?? records.artifacts.get(op.target);
-    const reason = op.state === "failed" ? `failed: ${op.last_error?.message ?? "unknown error"}` : op.last_error?.code === "network" ? "Notion unreachable" : waitingFor.has(op.target) ? "waiting for an answer" : "waiting for the next run";
+    const reason = op.state === "failed" ? said.failed(op.last_error?.message) : op.last_error?.code === "network" ? said.unreachable : waitingFor.has(op.target) ? said.waits_answer : said.waits_run;
     return `${record?.title ?? op.target} (${reason})`;
   });
-  if (pending.length > 0) lines.push(`Not yet in Notion: ${pending.length}: ${listFive(pending)}`);
+  if (pending.length > 0) lines.push(said.not_in_notion(pending.length, said.first_five(pending)));
   const questions = (workflow.needs_you as Json[]).map((entry) => entry.question as string);
-  if (questions.length > 0) lines.push(`Needs you: ${questions.length}: ${listFive(questions)}`);
-  if (total > 0 && open === 0 && targets.size > 0) lines.push(`Work complete, ${targets.size} not yet in Notion.`);
+  if (questions.length > 0) lines.push(said.needs_you(questions.length, said.first_five(questions)));
+  if (total > 0 && open === 0 && targets.size > 0) lines.push(said.complete(targets.size));
   const body = `${lines.join("\n")}\n`;
   return { markdown: `${head}${body}`, sha256: hashText(body) };
 }
@@ -210,18 +212,19 @@ const linked = (title: string, page: unknown): string => (typeof page === "strin
 
 export function workRecord(records: Records, item: Json, notes: ReadonlyMap<string, Note>): string {
   const lines: string[] = [];
-  if (item.scope !== "") lines.push(`Scope: ${item.scope}`);
+  const said = findingsTexts().record;
+  if (item.scope !== "") lines.push(said.scope(item.scope));
   if (item.acceptance.length > 0) {
-    lines.push("Acceptance:");
+    lines.push(said.acceptance);
     for (const criterion of item.acceptance as Json[]) lines.push(criterion.met_at === null ? `- [ ] ${criterion.text}` : `- [x] ${criterion.text}${criterion.evidence ? ` (${criterion.evidence})` : ""}`);
   }
   const deps = (item.depends_on as string[]).map((id) => records.items.get(id)).filter((dep): dep is Json => dep !== undefined);
-  if (deps.length > 0) lines.push(`Depends on: ${deps.map((dep) => linked(dep.title, dep.notion?.page)).join(", ")}`);
+  if (deps.length > 0) lines.push(said.depends_on(deps.map((dep) => linked(dep.title, dep.notion?.page)).join(", ")));
   const documents = [...records.artifacts.values()].filter((artifact) => artifact.item === item.id && artifact.note !== null && artifact.publish?.decision === "include");
-  if (documents.length > 0) lines.push(`Documents: ${documents.map((artifact) => linked(artifact.title, notes.get(artifact.note)?.attributes.notion)).join(", ")}`);
+  if (documents.length > 0) lines.push(said.documents(documents.map((artifact) => linked(artifact.title, notes.get(artifact.note)?.attributes.notion)).join(", ")));
   const entries = (item.progress as Json[]).slice(-5);
   if (entries.length > 0) {
-    lines.push("Progress:");
+    lines.push(said.progress);
     for (const entry of entries) lines.push(`- ${formatDay(new Date(entry.at))}: ${entry.text}`);
   }
   return lines.length === 0 ? "" : `${lines.join("\n")}\n`;
@@ -263,8 +266,9 @@ export function openTasks(workflow: Json, snapshot: Json, holderOf: (page: strin
   return [...open.filter((task) => task.meaning === "in_progress"), ...open.filter((task) => task.meaning === "todo")];
 }
 
-export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<string, Note>, now: Date, start: boolean, factory?: { archived: boolean }): { routine: Routine[]; busy: string[]; ops: string[] } {
+export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<string, Note>, now: Date, start: boolean, config: Record<string, unknown>, factory?: { archived: boolean }): { routine: Routine[]; busy: string[]; ops: string[] } {
   const workflow = records.workflow;
+  const asked = findingsTexts().question;
   const routine: Routine[] = [];
   const busy = new Set<string>();
   const readAt = new Date(snapshot.read_at);
@@ -336,11 +340,11 @@ export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<s
       continue;
     }
     if (task === undefined) {
-      if (openOps(records, item.id, "create_task").length === 0 && item.status !== "dropped") raise(needsYou("TASK_DELETED", item.id, `"${item.title}" was deleted in Notion: drop it, or create it again?`, CHOICES.TASK_DELETED!));
+      if (openOps(records, item.id, "create_task").length === 0 && item.status !== "dropped") raise(needsYou("TASK_DELETED", item.id, asked.deleted(item.title), CHOICES.TASK_DELETED!));
       continue;
     }
     if (task.archived || task.in_trash) {
-      if (item.status !== "dropped") raise(needsYou("TASK_ARCHIVED", item.id, `"${item.title}" is ${task.in_trash ? "in the trash" : "archived"} in Notion: drop it, or restore it?`, CHOICES.TASK_ARCHIVED!));
+      if (item.status !== "dropped") raise(needsYou("TASK_ARCHIVED", item.id, asked.archived(item.title, task.in_trash), CHOICES.TASK_ARCHIVED!));
       continue;
     }
     const base = item.notion as Json;
@@ -350,12 +354,12 @@ export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<s
     let wantUpdate = false;
     if (notionChanged) {
       const meaning = readOption(workflow, task.status, item.status);
-      if (meaning === null) raise(needsYou("STATUS_UNMAPPED", item.id, `"${item.title}" has the Notion status "${String(task.status)}", which maps to no meaning: which is it?`, CHOICES.STATUS_UNMAPPED!, String(task.status)));
+      if (meaning === null) raise(needsYou("STATUS_UNMAPPED", item.id, asked.status(item.title, String(task.status)), CHOICES.STATUS_UNMAPPED!, String(task.status)));
       else {
         if (meaning !== item.status) {
           routine.push({ kind: "status_adopted", target: item.id, from: item.status, to: meaning });
           setStatus(item, meaning);
-          if (meaning === "done" && item.accepted === null) item.accepted = { at: task.edited, statement: "Set to Done in Notion" };
+          if (meaning === "done" && item.accepted === null) item.accepted = { at: task.edited, statement: findingsTexts().record.done_in_notion(taskOption(spaceLanguage(config), "Status", "Done")) };
         }
         base.status = task.status; base.read_at = snapshot.read_at;
       }
@@ -365,7 +369,7 @@ export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<s
     if (titleNotion && !titleLocal) { routine.push({ kind: "title_adopted", target: item.id, from: item.title, to: task.title }); item.title = task.title; base.title = task.title; base.read_at = snapshot.read_at; }
     else if (titleNotion && titleLocal) {
       if (task.title === item.title) { base.title = task.title; base.read_at = snapshot.read_at; }
-      else raise(needsYou("BOTH_CHANGED", item.id, `"${item.title}" was renamed in Notion to "${task.title}": keep which?`, CHOICES.BOTH_CHANGED!, task.title));
+      else raise(needsYou("BOTH_CHANGED", item.id, asked.renamed(item.title, task.title), CHOICES.BOTH_CHANGED!, task.title));
     } else if (titleLocal) wantUpdate = true;
     const emptyBrainId = task.brain_id === null || task.brain_id === "";
     if ((wantUpdate || emptyBrainId) && connected && !held(item.id)) {
@@ -384,8 +388,8 @@ export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<s
     const page = task.page.replaceAll("-", "");
     if (factory !== undefined || task.factory === true) continue;
     if (task.archived || task.in_trash || pages.has(page) || outside.has(page) || adopted.has(page) || (task.brain_id !== null && wiIds.has(task.brain_id))) continue;
-    const hint = typeof task.brain_id === "string" && /^(mtg|src)-/.test(task.brain_id) ? " It looks like an action item from a meeting or source: keep it outside?" : "";
-    raise(needsYou("UNKNOWN_TASK", task.page, `"${task.title}" is under the destination but not in the workflow: adopt it, or keep it outside?${hint}`, CHOICES.UNKNOWN_TASK!));
+    const hint = typeof task.brain_id === "string" && /^(mtg|src)-/.test(task.brain_id) ? asked.action_item : "";
+    raise(needsYou("UNKNOWN_TASK", task.page, asked.unknown_task(task.title, hint), CHOICES.UNKNOWN_TASK!));
   }
 
   const files = new Map(((snapshot.artifacts as Json[] | undefined) ?? []).map((entry) => [entry.id, entry.sha256]));
@@ -396,7 +400,7 @@ export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<s
       const synced = artifact.note === null ? undefined : notes.get(artifact.note)?.attributes.last_synced;
       const edited = document !== undefined && typeof synced === "string" && minute(document.edited) > minute(synced);
       const kind = edited ? "DOCUMENT_BOTH_CHANGED" : "ARTIFACT_CHANGED";
-      raise(needsYou(kind, artifact.id, edited ? `"${artifact.title}" changed here and its Document was edited in Notion: keep Notion's, or publish yours?` : `"${artifact.title}" changed since you approved it: approve the new version, or ignore it?`, CHOICES[kind]!, file));
+      raise(needsYou(kind, artifact.id, edited ? asked.both_changed(artifact.title) : asked.changed(artifact.title), CHOICES[kind]!, file));
     }
     if (artifact.approved_at === null || artifact.publish?.decision !== "include" || artifact.publication.state === "local" || artifact.published_sha256 === artifact.sha256 || held(artifact.id) || !connected) continue;
     if (artifact.declined?.kind === "publish_artifact" && artifact.declined.payload.sha256 !== undefined) {
@@ -464,7 +468,7 @@ export function resolve(records: Records, answers: Json[], config: Record<string
         if (entry.kind === "STATUS_UNMAPPED") {
           workflow.status_read = { ...workflow.status_read, [entry.value]: answer.choice };
           if (item!.status !== answer.choice) setStatus(item!, answer.choice as Meaning);
-          if (answer.choice === "done" && item!.accepted === null) item!.accepted = { at: ts(now), statement: "Set to Done in Notion" };
+          if (answer.choice === "done" && item!.accepted === null) item!.accepted = { at: ts(now), statement: findingsTexts().record.done_in_notion(taskOption(spaceLanguage(config), "Status", "Done")) };
           item!.notion.status = entry.value;
         }
     }

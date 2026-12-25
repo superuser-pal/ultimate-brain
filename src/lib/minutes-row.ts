@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import { inSpaceLanguage, rowForSpace } from "./space-names.ts";
 import { staysEnglish } from "../text/language.ts";
 import { minutesTexts } from "../text/minutes.ts";
 import { MINUTES, said } from "../text/words.ts";
@@ -12,7 +13,7 @@ export interface MeetingRow {
   database: "meetings";
   action: "create";
   hash: string;
-  properties: { Name: string; Date: string; "Brain Status": "New" };
+  properties: Record<string, unknown>;
   body: string;
 }
 
@@ -87,10 +88,10 @@ export function transcriptText(fileName: string, text: string): string {
   return plain.replace(/^(?:[ \t]*\n)+/, "").trimEnd();
 }
 
-export function meetingRow(hash: string, name: string, date: string, transcript: string): MeetingRow {
+export function meetingRow(hash: string, name: string, date: string, transcript: string, config: Readonly<Record<string, unknown>>): MeetingRow {
   return {
     database: "meetings", action: "create", hash,
-    properties: { Name: name, Date: date, "Brain Status": "New" },
-    body: staysEnglish(`<details><summary>${said(MINUTES.transcript)}</summary>\n\n${transcript}\n\n</details>`),
+    properties: rowForSpace(config, "meetings", { Name: name, Date: date, "Brain Status": "New" }),
+    body: staysEnglish(`<details><summary>${inSpaceLanguage(config, () => said(MINUTES.transcript))}</summary>\n\n${transcript}\n\n</details>`),
   };
 }

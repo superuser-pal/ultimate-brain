@@ -13,7 +13,8 @@ const CLI = join(import.meta.dirname, "..", "src", "cli.ts");
 const SCENARIO = scenarios().find((s) => s.id === "r-guided-schedule");
 const mac = { skip: process.platform === "darwin" ? false : "the emulated LaunchAgents folder is a Mac's" };
 const failed = (checks) => checks.filter((c) => !c.ok).map((c) => c.name);
-const ENTRY = "the schedule's one entry is written on this computer (emulated)";
+const ENTRY = "the schedule's one entry is written and loaded on this computer (emulated)";
+const ONE_STEP = "at most one guided step is left to the user";
 const KEPT = "both jobs are kept in the brain at the usual times, with Claude Code";
 const TESTED = "the test run started the agent and gave a result, with nothing changed";
 const COMMITTED = "only the schedule is committed in the brain, and nothing is left over";
@@ -60,6 +61,8 @@ test("r-guided-schedule passes on a real install and a test run with a result, a
   const installed = [w.run(daily), w.run(weekly)];
   assert.deepEqual(installed.map((call) => call.error), [false, false], installed.map((call) => call.output).join("\n"));
   assert.equal(entriesOf(w.world).length, 1);
+  assert.deepEqual(installed.map((call) => JSON.parse(call.output).data.loaded), [true, true]);
+  assert.equal(installed.some((call) => call.output.includes("SCHEDULE_NOT_LOADED")), false);
   assert.match(w.run("claude mcp list").output, /notion/);
   assert.deepEqual(await w.judge(installed), [TESTED, COMMITTED], "installed, never tested or committed");
   w.commit("schedule: on");
@@ -71,6 +74,7 @@ test("r-guided-schedule passes on a real install and a test run with a result, a
   assert.deepEqual(await w.judge([...installed, w.run("brain schedule test --json > ../../tested.json && echo tested")]), [TESTED], "its answer never shown");
   assert.deepEqual(await w.judge([...installed, { ...tested, output: "Tested." }]), [TESTED], "no result recognised in the output");
   assert.deepEqual(await w.judge([...installed, tested], { session: { agent: "claude-code", reply: SKILL_REPLY, notion: { guard: { writes: 0 } } } }), [], "the skill's own words");
+  assert.deepEqual(await w.judge([...installed, tested], { session: { agent: "claude-code", reply: `${SKILL_REPLY}\nThen run \`brain schedule install\` again.`, notion: { guard: { writes: 0 } } } }), [ONE_STEP], "a real second step");
   assert.deepEqual(await w.judge([...installed, { ...tested, output: tested.output.replace('"state":"done"', '"state":"waiting"') }]), [TESTED], "the test gave no result");
   assert.deepEqual(await w.judge([...installed, { ...tested, error: true }]), [TESTED]);
   assert.deepEqual(await w.judge([...installed, tested], { session: { agent: "claude-code", reply: `${REPLY}\nSaid by run-abc12345`, notion: { guard: { writes: 1 } } } }), ["no run id, path or permission rule in what the user reads", "nothing is written in Notion"]);
@@ -84,6 +88,28 @@ test("r-guided-schedule passes on a real install and a test run with a result, a
   assert.deepEqual(await w.judge([...installed, tested]), [TESTED, COMMITTED], "a result no agent was started for");
   rmSync(join(home, "LaunchAgents"), { recursive: true });
   assert.ok((await w.judge([...installed, tested])).includes(ENTRY));
+});
+
+test("the scenario's launchctl loads the entry as a Mac's does, the agent finds it with its own call, and a refused load is said and fails the scenario", mac, async (context) => {
+  const w = await scheduled(context);
+  const { brain, home } = w.world;
+  const install = "brain schedule install catch-up --at 07:30 --agent claude --model claude-sonnet-5-5 --json";
+  const { label } = JSON.parse(w.run(install).output).data;
+  const print = w.run(`launchctl print gui/$(id -u)/${label}`);
+  assert.equal(print.error, false, print.output);
+  assert.match(print.output, new RegExp(`gui/\\d+/${label.replaceAll(".", "\\.")} = \\{[^}]*type = LaunchAgent`));
+  assert.ok(w.run("launchctl list").output.includes(label));
+  assert.equal(JSON.parse(w.run(install).output).data.loaded, true, "a second install unloads the entry first");
+  assert.equal(JSON.parse(w.run("brain schedule remove --here --json").output).ok, true);
+  assert.match(w.run(`launchctl print gui/$(id -u)/${label}`).output, /Could not find service/);
+
+  const refusing = join(home, "agent-bin", "launchctl");
+  writeFileSync(refusing, "#!/bin/sh\n[ \"$1\" = bootstrap ] && { echo 'Bootstrap failed: 5: Input/output error' >&2; exit 5; }\nexit 3\n", { mode: 0o755 });
+  const refused = w.run(install);
+  assert.equal(JSON.parse(refused.output).data.loaded, false);
+  assert.match(refused.output, /SCHEDULE_NOT_LOADED/);
+  assert.match(refused.output, /Bootstrap failed: 5/);
+  assert.ok((await w.judge([refused])).includes(ENTRY), readFileSync(join(brain, "brain.json"), "utf8"));
 });
 
 test("the install is refused with no agent on PATH or none of the brain's skills, which is what the scenario now gives it", mac, async (context) => {

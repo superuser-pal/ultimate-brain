@@ -23,7 +23,7 @@ import type { Binding, Outcome } from "./sync-pull.ts";
 import { expectedDatabases } from "./sync-pull.ts";
 import { gitBodyOf, parseWording, planWording, textHash, type AcceptedWording, type Wording, type WordingPlan } from "./wording.ts";
 import type { Context } from "./eligibility.ts";
-import { HELD_ITEM, namedNotes, shownProposal, type ShownProposal } from "./proposal-read.ts";
+import { heldItem, namedNotes, shownProposal, type ShownProposal } from "./proposal-read.ts";
 import { freshnessLabel, reportFreshness } from "./report-freshness.ts";
 import { citeLabel, contextFor, publishableNote, publishedTitle, requireSuppressions, titleWithheld, viewDependencies, withheldView } from "./suppressions.ts";
 import { importedItems } from "./selection.ts";
@@ -34,12 +34,17 @@ import { areaReadPath, readMarkdown } from "./area-read.ts";
 import { FROM_THE_BRAIN_MARKER } from "./from-the-brain.ts";
 import { planTaskDocument, type TaskDocumentRequest } from "./task-documents.ts";
 import { byPage, newTaskArea, planTaskArea, type PlannedCreate, type TaskArea, type TaskAreaUnset } from "./task-areas.ts";
-import { changeText, dayMonthYear, NOTION_PROPERTY, notionValueWords } from "./weekly-record.ts";
+import { changeText, CLEAN_UP_HEADING, notionNames, notionValueWords, writtenIn } from "./weekly-record.ts";
 import { readState, type ExpectationSlot, type RowSlot } from "./weekly-state.ts";
 import { localNotes, namingLocal, restsOnLocal, type LocalNotes } from "./reach.ts";
 import { viewLinks } from "./report-body.ts";
 import { followsTask, openQuestion } from "./weekly-additions.ts";
 import { ORPHAN_DATABASES, orphanScope, planNoNote, planOrphans, sortOrphans, type OrphanHeld, type OrphanReads, type PlannedOrphan } from "./orphans.ts";
+import { inSpaceLanguage, propertyName, spaceLanguage, taskOption } from "./space-names.ts";
+import { dayMonthYear } from "../text/dates.ts";
+import { inLanguage, staysEnglish } from "../text/language.ts";
+import { pageTexts, weeklyTexts } from "../text/weekly.ts";
+import { readPattern, WEEKLY } from "../text/words.ts";
 
 export const DATABASES: readonly string[] = snapshotDatabases();
 const CREATABLE = new Set(["domains", "areas", "goals", "projects", "people", "orgs"]);
@@ -89,7 +94,7 @@ function relationIds(workspace: Workspace, value: unknown, conflicts: Array<Reco
     if (typeof page !== "string") continue;
     const note = noteByNotion(workspace, page);
     if (note === undefined) {
-      conflicts.push(conflict(row, "UNRESOLVED_RELATION", `Cannot resolve ${name} relation ${page}`, name, value));
+      conflicts.push(conflict(row, "UNRESOLVED_RELATION", staysEnglish(`Cannot resolve ${name} relation ${page}`), name, value));
       return undefined;
     }
     resolved.push(note.id);
@@ -153,7 +158,7 @@ export function buildPlan(workspace: Workspace, snapshot: Snapshot, reads?: Orph
     if (module !== null && !modules[module]) { result.ignored.push(ignoredRow(row, "MODULE_OFF")); continue; }
     if (row.database === "areas" && Object.hasOwn(row.properties, "Domain")) {
       if (!modules.domains) result.ignored.push(ignoredRow(row, "MODULE_OFF", "Domain"));
-      else if (Array.isArray(row.properties.Domain) && row.properties.Domain.length > 1) { result.conflicts.push(conflict(row, "MULTIPLE_DOMAINS", "Area has more than one Domain", "Domain", row.properties.Domain)); continue; }
+      else if (Array.isArray(row.properties.Domain) && row.properties.Domain.length > 1) { result.conflicts.push(conflict(row, "MULTIPLE_DOMAINS", staysEnglish("Area has more than one Domain"), "Domain", row.properties.Domain)); continue; }
     }
     if (row.database === "key_results") continue;
     if (row.database === "inbox") { planInbox(workspace, row, result); continue; }
@@ -163,10 +168,10 @@ export function buildPlan(workspace: Workspace, snapshot: Snapshot, reads?: Orph
     if (row.database === "documents" && note !== undefined && isWeekly(note)) { planWeekly(workspace, row, note, result); continue; }
     if (typeof brainId === "string" && brainId !== "" && note === undefined) {
       if (ORPHAN_DATABASES.has(row.database)) planNoNote(workspace, row, brainId, scope, result);
-      else result.conflicts.push(conflict(row, "UNKNOWN_BRAIN_ID", `No note has Brain ID ${brainId}`));
+      else result.conflicts.push(conflict(row, "UNKNOWN_BRAIN_ID", staysEnglish(`No note has Brain ID ${brainId}`)));
       continue;
     }
-    if (note !== undefined && note.attributes.notion !== undefined && note.attributes.notion !== row.page_id) { result.conflicts.push(conflict(row, "NOTION_ID_MISMATCH", `Note ${note.id} belongs to another Notion page`)); continue; }
+    if (note !== undefined && note.attributes.notion !== undefined && note.attributes.notion !== row.page_id) { result.conflicts.push(conflict(row, "NOTION_ID_MISMATCH", staysEnglish(`Note ${note.id} belongs to another Notion page`))); continue; }
     if (note === undefined) {
       if (!CREATABLE.has(row.database)) { result.ignored.push({ database: row.database, page_id: row.page_id, brain_id: null, reason: "NOT_CREATED_IN_NOTION" }); continue; }
       const item = createFromRow(workspace, snapshot.as_of, row, createsByPage, result.conflicts);
@@ -215,7 +220,7 @@ export function notesOfRows(workspace: Workspace, snapshot: Snapshot): Note[] {
 function createFromRow(workspace: Workspace, asOf: string, row: SnapshotRow, creates: ReadonlyMap<string, { id: string; type: string }>, conflicts: Array<Record<string, unknown>>): SyncPlan["create"][number] | undefined {
   const type = TYPE_FOR_DATABASE[row.database]!;
   const title = property(row.properties, "Name");
-  if (typeof title !== "string" || title === "") { conflicts.push(conflict(row, "REQUIRED_EMPTY", "Name is required", "Name", title)); return undefined; }
+  if (typeof title !== "string" || title === "") { conflicts.push(conflict(row, "REQUIRED_EMPTY", staysEnglish("Name is required"), "Name", title)); return undefined; }
   const valueOfPage = (value: unknown, field: string, many = false): unknown => {
     if (!Array.isArray(value)) return many ? [] : undefined;
     const ids: string[] = [];
@@ -223,7 +228,7 @@ function createFromRow(workspace: Workspace, asOf: string, row: SnapshotRow, cre
       if (typeof page !== "string") continue;
       const note = noteByNotion(workspace, page);
       const created = creates.get(page);
-      if (note !== undefined) ids.push(note.id); else if (created !== undefined) ids.push(created.id); else { conflicts.push(conflict(row, "UNRESOLVED_RELATION", `Cannot resolve ${field} relation ${page}`, field, value)); return undefined; }
+      if (note !== undefined) ids.push(note.id); else if (created !== undefined) ids.push(created.id); else { conflicts.push(conflict(row, "UNRESOLVED_RELATION", staysEnglish(`Cannot resolve ${field} relation ${page}`), field, value)); return undefined; }
     }
     return many ? [...new Set(ids)].sort(compareCodePoints) : ids[0];
   };
@@ -241,7 +246,7 @@ function createFromRow(workspace: Workspace, asOf: string, row: SnapshotRow, cre
   if (type === "project") { frontmatter.area = valueOfPage(property(row.properties, "Area"), "Area"); frontmatter.goal = valueOfPage(property(row.properties, "Goal"), "Goal"); frontmatter.client = valueOfPage(property(row.properties, "Client"), "Client"); frontmatter.people = valueOfPage(property(row.properties, "People"), "People", true); Object.assign(facts, parseKeyFacts(property(row.properties, "Key Facts"))); }
   if (type === "person") { frontmatter.org = valueOfPage(property(row.properties, "Org"), "Org"); fact("role", property(row.properties, "Role")); }
   if (Object.keys(facts).length > 0) { frontmatter.facts = facts; for (const [field, value] of Object.entries(facts)) fact(field, value); frontmatter.timeline = timeline; }
-  if ((type === "goal" && (typeof frontmatter.why !== "string" || typeof frontmatter.area !== "string")) || (type === "project" && typeof frontmatter.area !== "string")) { conflicts.push(conflict(row, "MISSING_REQUIRED", `${type} "${title}" is missing required properties`)); return undefined; }
+  if ((type === "goal" && (typeof frontmatter.why !== "string" || typeof frontmatter.area !== "string")) || (type === "project" && typeof frontmatter.area !== "string")) { conflicts.push(conflict(row, "MISSING_REQUIRED", staysEnglish(`${type} "${title}" is missing required properties`))); return undefined; }
   const id = creates.get(row.page_id)!.id;
   return { type, id, title, lifecycle: rowLifecycle(type, row), frontmatter, body: "" };
 }
@@ -257,27 +262,25 @@ function publishedBaseline(row: SnapshotRow, rendered: Record<string, unknown>):
 
 interface PublishState { forms: Map<string, Note>; context: Context; withheld: Set<string> }
 const publishForms = new WeakMap<Workspace, PublishState>();
-const WITHHELD_REPORT = "Withheld: this report rests on content you excluded from the brain, or was written before you excluded it, so it is not shown. Tick Refresh asked to rebuild it from what the brain may use now.";
-const WITHHELD_VIEW = "Withheld: this view rests on a note awaiting cleanup, so it is not shown. brain views rebuilds it once that note is cleaned up.";
 function publishState(workspace: Workspace): PublishState {
   let state = publishForms.get(workspace);
   if (state === undefined) { state = statesOf(workspace); publishForms.set(workspace, state); }
   return state;
 }
+const refreshAsked = (workspace: Workspace): string => propertyName(spaceLanguage(workspace.config), "documents", "Refresh asked");
 function statesOf(workspace: Workspace): PublishState {
   const context = contextFor(workspace.notes, requireSuppressions(workspace.root));
   const dependencies = viewDependencies(workspace.notes, (path) => workspace.exists(path));
   const withheld = new Set(workspace.notes.filter((note) => note.type === "view" && withheldView(note, dependencies, context) !== null).map((note) => note.id));
+  const refresh = refreshAsked(workspace);
   const form = (candidate: Note): Note => {
     if (candidate.type === "source" || candidate.type === "proposal") return candidate;
-    if (withheld.has(candidate.id)) return isReport(candidate) ? { ...candidate, attributes: { ...candidate.attributes, title: `report ${candidate.id}, withheld: refresh to rebuild` }, body: `${WITHHELD_REPORT}\n` } : candidate;
+    if (withheld.has(candidate.id)) return isReport(candidate) ? { ...candidate, attributes: { ...candidate.attributes, title: pageTexts().report_title(candidate.id) }, body: `${pageTexts().report_withheld(refresh)}\n` } : candidate;
     return publishableNote(candidate, context);
   };
-  return { forms: new Map(workspace.notes.map((candidate) => [candidate.id, form(candidate)])), context, withheld };
+  return { forms: inSpaceLanguage(workspace.config, () => new Map(workspace.notes.map((candidate) => [candidate.id, form(candidate)]))), context, withheld };
 }
 
-const OUT_OF_DATE_VIEW = "Withheld: this view is out of date, so it is not shown. brain views rebuilds it.";
-const OUT_OF_DATE_REPORT = "Withheld: this report is out of date, so it is not shown. Tick Refresh asked to rebuild it.";
 interface Outbound { workspace: Workspace; local: LocalNotes; resting: ReadonlySet<string> }
 const outbounds = new WeakMap<Workspace, Outbound>();
 
@@ -301,8 +304,8 @@ function leaving(workspace: Workspace, state: PublishState): Outbound {
   const notes = local.shared(all).map((note) => (note.type === "proposal" ? note : local.strip(note)));
   const byId = new Map(notes.map((note) => [note.id, note]));
   const shared = Object.create(workspace, { notes: { value: notes }, get: { value: (id: string) => byId.get(id) } }) as Workspace;
-  const form = (note: Note): Note => (resting.has(note.id) && isReport(note) ? { ...note, attributes: { ...note.attributes, title: `report ${note.id}, withheld: refresh to rebuild` }, body: `${OUT_OF_DATE_REPORT}\n` } : local.strip(state.forms.get(note.id) ?? note));
-  publishForms.set(shared, { context: state.context, forms: new Map(notes.map((note) => [note.id, form(note)])), withheld: new Set([...state.withheld, ...resting]) });
+  const form = (note: Note): Note => (resting.has(note.id) && isReport(note) ? { ...note, attributes: { ...note.attributes, title: pageTexts().report_title(note.id) }, body: `${pageTexts().report_out_of_date(refreshAsked(workspace))}\n` } : local.strip(state.forms.get(note.id) ?? note));
+  publishForms.set(shared, { context: state.context, forms: inSpaceLanguage(workspace.config, () => new Map(notes.map((note) => [note.id, form(note)]))), withheld: new Set([...state.withheld, ...resting]) });
   const out = { workspace: shared, local, resting };
   outbounds.set(shared, out);
   return out;
@@ -372,13 +375,13 @@ function planExisting(workspace: Workspace, asOf: string, row: SnapshotRow, note
     const hidden = brainField === "people" ? hiddenPeople(workspace, note, published?.[name]) : [];
     const value = Array.isArray(read) && hidden.length > 0 ? [...new Set([...read, ...hidden])].sort(compareCodePoints) : read;
     if (value === undefined && !blank(n)) continue;
-    if (name === "Lifecycle" && blank(n)) { out.conflicts.push(conflict(row, "REQUIRED_EMPTY", `${name} cannot be empty`, name, null, note.attributes.lifecycle)); continue; }
+    if (name === "Lifecycle" && blank(n)) { out.conflicts.push(conflict(row, "REQUIRED_EMPTY", staysEnglish(`${name} cannot be empty`), name, null, note.attributes.lifecycle)); continue; }
     if (name === "Lifecycle" && !LIFECYCLES.includes(String(value))) { out.ignored.push({ database: row.database, page_id: row.page_id, brain_id: note.id, property: name, reason: "UNKNOWN_OPTION" }); continue; }
-    if (brainChanged) { planCorrection(out, pending, { state: "BRAIN_CHANGED" }); if (sameValue(n, b) && !linksUnpublished(workspace, note, brainField)) publish(name, row.properties[name]); else out.conflicts.push(conflict(row, "BOTH_CHANGED", `${name} changed in both Notion and brain`, name, value ?? null, readBrainField(note, brainField))); continue; }
+    if (brainChanged) { planCorrection(out, pending, { state: "BRAIN_CHANGED" }); if (sameValue(n, b) && !linksUnpublished(workspace, note, brainField)) publish(name, row.properties[name]); else out.conflicts.push(conflict(row, "BOTH_CHANGED", staysEnglish(`${name} changed in both Notion and brain`), name, value ?? null, readBrainField(note, brainField))); continue; }
     if (name === "Lifecycle") { updates.lifecycle = value; continue; }
     if (!correctable(brainField)) { out.ignored.push({ database: row.database, page_id: row.page_id, brain_id: note.id, property: name, reason: "NOT_CORRECTABLE" }); continue; }
     if (blank(n) && !optionalReference(brainField)) {
-      if (name === "Name" || name === "Summary") out.conflicts.push(conflict(row, "REQUIRED_EMPTY", `${name} cannot be empty`, name, null, readBrainField(note, brainField)));
+      if (name === "Name" || name === "Summary") out.conflicts.push(conflict(row, "REQUIRED_EMPTY", staysEnglish(`${name} cannot be empty`), name, null, readBrainField(note, brainField)));
       else out.ignored.push({ database: row.database, page_id: row.page_id, brain_id: note.id, property: name, reason: "FACT_REMOVAL_NOT_SUPPORTED" });
       continue;
     }
@@ -403,9 +406,9 @@ function planKeyFacts(row: SnapshotRow, note: Note, published: Record<string, un
     if (isDeepStrictEqual(b, s)) { planCorrection(out, pending, { edit: { target: note.id, field: `facts.${key}`, value: n, ...(b === undefined ? {} : { before: b }), observed_at: row.last_edited, database: row.database, page_id: row.page_id, property: `${KEY_FACTS}/${key}`, notion_value: value } }); converged = false; continue; }
     planCorrection(out, pending, { state: "BRAIN_CHANGED" });
     if (isDeepStrictEqual(n, b)) continue;
-    out.conflicts.push(conflict(row, "BOTH_CHANGED", `Key Facts/${key} changed in both Notion and brain`, `Key Facts/${key}`, n, b)); converged = false;
+    out.conflicts.push(conflict(row, "BOTH_CHANGED", staysEnglish(`Key Facts/${key} changed in both Notion and brain`), staysEnglish(`Key Facts/${key}`), n, b)); converged = false;
   }
-  for (const key of Object.keys(stored)) if (!Object.hasOwn(notion, key)) { out.ignored.push({ database: row.database, page_id: row.page_id, brain_id: note.id, property: `Key Facts/${key}`, reason: "FACT_REMOVAL_NOT_SUPPORTED" }); converged = false; }
+  for (const key of Object.keys(stored)) if (!Object.hasOwn(notion, key)) { out.ignored.push({ database: row.database, page_id: row.page_id, brain_id: note.id, property: staysEnglish(`Key Facts/${key}`), reason: "FACT_REMOVAL_NOT_SUPPORTED" }); converged = false; }
   if (converged && !sameValue(text, published?.["Key Facts"])) updates.published = { ...(isRecord(updates.published) ? updates.published : {}), "Key Facts": text };
 }
 
@@ -416,7 +419,7 @@ function ignoredRow(row: SnapshotRow, reason: string, propertyName?: string): Re
 
 function planReport(workspace: Workspace, row: SnapshotRow, note: Note, out: SyncPlan): void {
   if (!modulesOf(workspace.config).reports) { out.ignored.push(ignoredRow(row, "MODULE_OFF")); return; }
-  if (note.attributes.notion !== undefined && note.attributes.notion !== row.page_id) { out.conflicts.push(conflict(row, "NOTION_ID_MISMATCH", `Report ${note.id} belongs to another Notion page`)); return; }
+  if (note.attributes.notion !== undefined && note.attributes.notion !== row.page_id) { out.conflicts.push(conflict(row, "NOTION_ID_MISMATCH", staysEnglish(`Report ${note.id} belongs to another Notion page`))); return; }
   if (property(row.properties, "Refresh asked") === true || property(row.properties, "Refresh") === true) out.refresh_requests.push({ page_id: row.page_id, report: note.id });
   if (row.wording !== undefined) planWording(workspace, out.as_of, row.page_id, note, row.wording, out);
   const text = property(row.properties, "What to fix");
@@ -426,7 +429,7 @@ function planReport(workspace: Workspace, row: SnapshotRow, note: Note, out: Syn
 
 function planWeekly(workspace: Workspace, row: SnapshotRow, note: Note, out: SyncPlan): void {
   if (!modulesOf(workspace.config).reports) { out.ignored.push(ignoredRow(row, "MODULE_OFF")); return; }
-  if (note.attributes.notion !== undefined && note.attributes.notion !== row.page_id) { out.conflicts.push(conflict(row, "NOTION_ID_MISMATCH", `Weekly review ${note.id} belongs to another Notion page`)); return; }
+  if (note.attributes.notion !== undefined && note.attributes.notion !== row.page_id) { out.conflicts.push(conflict(row, "NOTION_ID_MISMATCH", staysEnglish(`Weekly review ${note.id} belongs to another Notion page`))); return; }
   if (property(row.properties, "Refresh asked") === true || property(row.properties, "Refresh") === true) out.ignored.push(ignoredRow(row, "NOT_A_REPORT", "Refresh asked"));
   const text = property(row.properties, "What to fix");
   if (typeof text === "string" && text.trim() !== "") out.ignored.push(ignoredRow(row, "NOT_A_REPORT", "What to fix"));
@@ -436,13 +439,13 @@ function planInbox(workspace: Workspace, row: SnapshotRow, out: SyncPlan): void 
   const modules = modulesOf(workspace.config);
   const brainId = property(row.properties, "Brain ID");
   const note = typeof brainId === "string" && brainId !== "" ? workspace.get(brainId) : undefined;
-  if (Object.hasOwn(row.properties, "Full text")) out.ignored.push(ignoredRow(row, "RETIRED", "Full text"));
+  if (Object.hasOwn(row.properties, staysEnglish("Full text"))) out.ignored.push(ignoredRow(row, "RETIRED", staysEnglish("Full text")));
   if (note !== undefined && isReport(note)) planReport(workspace, row, note, out);
   if (typeof brainId === "string" && brainId !== "") {
-    if (note === undefined) { out.conflicts.push(conflict(row, "UNKNOWN_BRAIN_ID", `No note has Brain ID ${brainId}`)); return; }
+    if (note === undefined) { out.conflicts.push(conflict(row, "UNKNOWN_BRAIN_ID", staysEnglish(`No note has Brain ID ${brainId}`))); return; }
     if (hasInboxBody(note)) {
       if (note.attributes.notion === undefined) out.updates.push({ id: note.id, notion: row.page_id });
-      else if (note.attributes.notion !== row.page_id) { out.conflicts.push(conflict(row, "NOTION_ID_MISMATCH", `Source ${note.id} belongs to another Inbox page`)); return; }
+      else if (note.attributes.notion !== row.page_id) { out.conflicts.push(conflict(row, "NOTION_ID_MISMATCH", staysEnglish(`Source ${note.id} belongs to another Inbox page`))); return; }
     }
   }
   if (typeof brainId !== "string" || brainId === "") {
@@ -454,7 +457,7 @@ function planInbox(workspace: Workspace, row: SnapshotRow, out: SyncPlan): void 
   if (property(row.properties, "Document asked") !== true) return;
   if (!modules.documents) { out.ignored.push(ignoredRow(row, "MODULE_OFF", "Document asked")); return; }
   if (typeof brainId !== "string" || brainId === "") { out.ignored.push(ignoredRow(row, "NOT_INGESTED", "Document asked")); return; }
-  if (note === undefined) { out.conflicts.push(conflict(row, "UNKNOWN_BRAIN_ID", `No note has Brain ID ${brainId}`)); return; }
+  if (note === undefined) { out.conflicts.push(conflict(row, "UNKNOWN_BRAIN_ID", staysEnglish(`No note has Brain ID ${brainId}`))); return; }
   if (note.type !== "source" || note.attributes.kind === undefined || note.attributes.kind === "minutes") { out.ignored.push(ignoredRow(row, "NOT_A_SOURCE", "Document asked")); return; }
   const source = latestVersion(workspace, note);
   const files = workspace.notes.filter((candidate) => candidate.type === "source" && candidate.attributes.attached_to === source.id).map((file) => file.id).sort(compareCodePoints);
@@ -508,8 +511,8 @@ function groupKeyResults(workspace: Workspace, rows: readonly SnapshotRow[], out
     const name = property(row.properties, "Name");
     const kind = property(row.properties, "Kind");
     const hold = () => { const held = groups.held.get(note.id) ?? new Set<string>(); held.add(row.page_id); groups.held.set(note.id, held); };
-    if (typeof name !== "string" || name.trim() === "") { out.conflicts.push(conflict(row, "REQUIRED_EMPTY", "A Key Result needs a Name", "Name", name ?? null)); hold(); continue; }
-    if (typeof kind !== "string" || kind.trim() === "") { out.conflicts.push(conflict(row, "REQUIRED_EMPTY", `Key Result "${name}" needs a Kind`, "Kind", kind ?? null)); hold(); continue; }
+    if (typeof name !== "string" || name.trim() === "") { out.conflicts.push(conflict(row, "REQUIRED_EMPTY", staysEnglish("A Key Result needs a Name"), "Name", name ?? null)); hold(); continue; }
+    if (typeof kind !== "string" || kind.trim() === "") { out.conflicts.push(conflict(row, "REQUIRED_EMPTY", staysEnglish(`Key Result "${name}" needs a Kind`), "Kind", kind ?? null)); hold(); continue; }
     if (!KEY_RESULT_KINDS.has(kind)) { out.ignored.push(ignoredRow(row, "UNKNOWN_OPTION", "Kind")); hold(); continue; }
     const entry: Record<string, unknown> = { page_id: row.page_id, name, kind };
     for (const [from, to] of [["Start", "start"], ["Current", "current"], ["Target", "target"]] as const) {
@@ -814,7 +817,7 @@ export function render(workspace: Workspace, now: Date, ids?: readonly string[],
     if (note.type === "source" && (note.attributes.kind === "task" || note.attributes.kind === "row")) { if (ids !== undefined) skipped.push({ id: note.id, reason: "NO_INBOX_ROW" }); continue; }
     if (awaitsReview(note)) { if (ids !== undefined) skipped.push({ id: note.id, reason: "NOT_REVIEWED" }); continue; }
     if (note.attributes.notion === undefined && holds?.links.has(note.id) === true) { skipped.push({ id: note.id, reason: "LINK_WAITING" }); continue; }
-    const databaseId = databaseIdFor(workspace, database); if (databaseId === "") { warnings.push({ code: "DATABASE_NOT_CONFIGURED", message: `${database} database is not configured`, id: note.id }); continue; }
+    const databaseId = databaseIdFor(workspace, database); if (databaseId === "") { warnings.push({ code: "DATABASE_NOT_CONFIGURED", message: staysEnglish(`${database} database is not configured`), id: note.id }); continue; }
     if (note.type === "meeting" && typeof note.attributes.notion !== "string") { errors.push({ id: note.id, reason: "MEETING_NOT_PUBLISHED" }); continue; }
     const ownRow = note.type === "source" && (note.attributes.kind === "capture" || note.attributes.checked_from !== undefined);
     const capturePage = ownRow && typeof note.attributes.source_key === "string" && note.attributes.source_key.startsWith("notion:") ? note.attributes.source_key.slice("notion:".length) : undefined;
@@ -871,7 +874,7 @@ export function render(workspace: Workspace, now: Date, ids?: readonly string[],
     if (ids !== undefined && !ids.includes(entry.id)) continue;
     if (!modules.factories) { if (ids !== undefined) errors.push({ id: entry.id, reason: "MODULE_OFF" }); continue; }
     if (entry.archived === true && entry.notion === undefined) continue;
-    const factoriesId = databaseIdFor(workspace, "factories"); if (factoriesId === "") { warnings.push({ code: "DATABASE_NOT_CONFIGURED", message: "factories database is not configured", id: entry.id }); continue; }
+    const factoriesId = databaseIdFor(workspace, "factories"); if (factoriesId === "") { warnings.push({ code: "DATABASE_NOT_CONFIGURED", message: staysEnglish("factories database is not configured"), id: entry.id }); continue; }
     const item = renderFactory(workspace, entry, factoriesId, now);
     if (item.action === "create" || Object.keys(item.properties).length > 0 || item.pending_relations.some((relation) => (relation.ids as string[]).some((id) => creates.has(id)))) items.push(item);
   }
@@ -1019,13 +1022,13 @@ function notionProperty(name: string, value: unknown, note: Note, workspace: Wor
     const mode = (note.type === "meeting" || note.type === "source") ? (["Project", "Area"].includes(name) ? (replaced ? undefined : "if_empty") : note.type === "meeting" ? "add" : undefined) : undefined;
     return { type: "relation", value: Array.isArray(value) ? value : [], ...(mode === undefined ? {} : { mode }) };
   }
-  if (name === "Source Meeting") {
+  if (name === staysEnglish("Source Meeting")) {
     const meeting = typeof note.attributes.source === "string" ? workspace.get(note.attributes.source) : undefined;
     if (meeting?.type === "meeting" && typeof meeting.attributes.notion !== "string") pending.push({ property: name, ids: [meeting.id] });
     return { type: "relation", value: Array.isArray(value) ? value : [] };
   }
   if (name === "Asked in" || name === "Ask" || name === "Task") return { type: "relation", value: Array.isArray(value) ? value : [] };
-  if (name === "About Page") return { type: "url", value };
+  if (name === staysEnglish("About Page")) return { type: "url", value };
   if (name === "Kind" && note.type === "source") return { type: "select", value, mode: "if_empty" };
   if (["Lifecycle", "Kind", "State", "Brain Status", "Status", "Origin"].includes(name)) return { type: "select", value };
   if (name === "Archived") return { type: "checkbox", value };
@@ -1055,8 +1058,12 @@ function sourceMoved(note: Note, workspace: Workspace): boolean {
     return target !== undefined && (target.id === note.id || areaGroup(workspace, target).some((member) => member.id === note.id));
   });
 }
-export function renderedContent(note: Note, workspace: Workspace): { body: string | null; sections: Record<string, string> | null; hash?: string; before?: string } {
-  const section = (view: Note | undefined, base: Note): string => view !== undefined && publishState(workspace).withheld.has(view.id) ? (outbound(workspace).resting.has(view.id) ? OUT_OF_DATE_VIEW : WITHHELD_VIEW) : notionMarkdown(generatedBlock(view?.body ?? ""), base, workspace, { draftsUnlinked: true });
+export function renderedContent(note: Note, workspace: Workspace): Rendered {
+  return isWeekly(note) ? inLanguage(writtenIn(note.body), () => contentOf(note, workspace)) : inSpaceLanguage(workspace.config, () => contentOf(note, workspace));
+}
+interface Rendered { body: string | null; sections: Record<string, string> | null; hash?: string; before?: string }
+function contentOf(note: Note, workspace: Workspace): Rendered {
+  const section = (view: Note | undefined, base: Note): string => view !== undefined && publishState(workspace).withheld.has(view.id) ? (outbound(workspace).resting.has(view.id) ? pageTexts().out_of_date : pageTexts().withheld) : notionMarkdown(generatedBlock(view?.body ?? ""), base, workspace, { draftsUnlinked: true });
   if (note.type === "area") {
     const brief = workspace.notes.find((x) => x.type === "view" && x.attributes.view_kind === "area_brief" && x.attributes.area === note.id); if (brief === undefined) return { body: null, sections: null };
     const read = workspace.notes.find((x) => x.path === areaReadPath(note) && x.type === "view" && x.attributes.view_kind === "area_read" && x.attributes.area === note.id && !publishState(workspace).withheld.has(x.id));
@@ -1081,7 +1088,7 @@ export function renderedContent(note: Note, workspace: Workspace): { body: strin
 function generatedBlock(body: string): string { const start = body.indexOf("<!-- @generated:start -->"); const end = body.indexOf("<!-- @generated:end -->"); return start >= 0 && end > start ? body.slice(start + "<!-- @generated:start -->".length, end).trim() : body.trim(); }
 const REVIEWED_ONLY_TYPES = new Set(["reference"]);
 const NOTION_PAGE_URL = /^https:\/\/www\.notion\.so\/[0-9a-f]{32}$/i;
-function notionMarkdown(body: string, source: Note, workspace: Workspace, options: { draftsUnlinked?: boolean } = {}): string { const fromFolder = source.path.includes("/") ? source.path.slice(0, source.path.lastIndexOf("/")) : ""; return body.replace(/\^\[(inferred|ambiguous)\]/g, (_, kind) => kind === "inferred" ? " (AI inference)" : " (ambiguous)").replace(/\[([^\]]+)\]\(([^)]+)\)/g, (all, title, link) => { if (options.draftsUnlinked === true && NOTION_PAGE_URL.test(link)) return all; const targetPath = normalizeRelative(fromFolder, link); const target = workspace.notes.find((note) => note.path === targetPath); return typeof target?.attributes.notion === "string" && !NO_DATABASE_TYPES.has(target.type) && !(options.draftsUnlinked === true && target.attributes.lifecycle === "draft" && REVIEWED_ONLY_TYPES.has(target.type)) ? `[${title}](https://www.notion.so/${target.attributes.notion.replaceAll("-", "")})` : title; }); }
+function notionMarkdown(body: string, source: Note, workspace: Workspace, options: { draftsUnlinked?: boolean } = {}): string { const fromFolder = source.path.includes("/") ? source.path.slice(0, source.path.lastIndexOf("/")) : ""; return body.replace(/\^\[(inferred|ambiguous)\]/g, (_, kind) => kind === "inferred" ? pageTexts().inferred : pageTexts().ambiguous).replace(/\[([^\]]+)\]\(([^)]+)\)/g, (all, title, link) => { if (options.draftsUnlinked === true && NOTION_PAGE_URL.test(link)) return all; const targetPath = normalizeRelative(fromFolder, link); const target = workspace.notes.find((note) => note.path === targetPath); return typeof target?.attributes.notion === "string" && !NO_DATABASE_TYPES.has(target.type) && !(options.draftsUnlinked === true && target.attributes.lifecycle === "draft" && REVIEWED_ONLY_TYPES.has(target.type)) ? `[${title}](https://www.notion.so/${target.attributes.notion.replaceAll("-", "")})` : title; }); }
 function normalizeRelative(folder: string, link: string): string { const parts = `${folder}/${link}`.split("/"); const out: string[] = []; for (const part of parts) { if (part === "" || part === ".") continue; if (part === "..") out.pop(); else out.push(part); } return out.join("/"); }
 function hash(value: string): string { return `sha256:${createHash("sha256").update(value).digest("hex")}`; }
 function relationPages(value: unknown, workspace: Workspace): string[] { return publishedPages(value, workspace); }
@@ -1095,17 +1102,18 @@ function isWeekly(note: Note): boolean { return note.type === "view" && note.att
 function weeklyHistory(note: Note): boolean { return isWeekly(note) && isRecord(note.attributes.notion_published) && Object.hasOwn(note.attributes.notion_published, "Origin"); }
 function weeklyRowName(note: Note): string {
   const monday = /^reports\/(\d{4}-\d{2}-\d{2})-weekly-review\.md$/.exec(note.path)?.[1];
-  return monday === undefined ? String(note.attributes.title) : `Week of ${dayMonthYear(monday)}`;
+  return monday === undefined ? String(note.attributes.title) : inLanguage(writtenIn(note.body), () => weeklyTexts().row_name(dayMonthYear(monday)));
 }
+const WEEKLY_DECISIONS = new RegExp(`${staysEnglish("^## What needs your decision$")}|${CLEAN_UP_HEADING.source}`, "m");
 function weeklyProposals(note: Note, workspace: Workspace): Note[] {
-  const section = note.body.split(/^## (?:What needs your decision|Clean-up)$/m)[1] ?? "";
+  const section = note.body.split(WEEKLY_DECISIONS)[1] ?? "";
   return weeklyLinks(section, workspace);
 }
 function weeklyLinks(text: string, workspace: Workspace): Note[] {
   return [...text.matchAll(/\]\(([^)\s]+)\)/g)].map((match) => workspace.notes.find((candidate) => candidate.path === normalizeRelative("reports", match[1]!))).filter((target): target is Note => target?.type === "proposal");
 }
 function weeklyRow(note: Note, workspace: Workspace): { week: string; slots: Record<string, RowSlot>; expectations: Record<string, ExpectationSlot> } | null {
-  if (!/^## Clean-up$/m.test(note.body)) return null;
+  if (!CLEAN_UP_HEADING.test(note.body)) return null;
   let state: ReturnType<typeof readState>;
   try { state = readState(workspace.root); } catch { return null; }
   const week = String(note.attributes.week ?? "");
@@ -1121,14 +1129,19 @@ function weeklyDecided(note: Note, workspace: Workspace): boolean {
       return a === undefined || ["applied", "rejected", "closed"].includes(String(a.status)) || a.weekly !== row.week;
     });
   }
-  return weeklyProposals(note, workspace).every((proposal) => ["applied", "closed", ...(/^## Clean-up$/m.test(note.body) ? ["rejected"] : [])].includes(String(proposal.attributes.status)));
+  return weeklyProposals(note, workspace).every((proposal) => ["applied", "closed", ...(CLEAN_UP_HEADING.test(note.body) ? ["rejected"] : [])].includes(String(proposal.attributes.status)));
 }
-const WEEKLY_DECIDE_IN_SESSION = "decide in Claude Code or Codex: *what needs my decision*";
+const SHOW_THE_CHANGE_LINK = new RegExp(` · \\[${readPattern(WEEKLY.show_the_change)}\\]\\([^)]*\\)$`);
 function weeklyMarkdown(note: Note, workspace: Workspace, state?: ReadonlyMap<string, { ticked: boolean; note: string }>): string {
+  return inLanguage(writtenIn(note.body), () => weeklyRowMarkdown(note, workspace, state));
+}
+function weeklyRowMarkdown(note: Note, workspace: Workspace, state?: ReadonlyMap<string, { ticked: boolean; note: string }>): string {
+  const say = weeklyTexts().item;
+  const notion = notionNames(workspace.config);
   const links = (text: string) => text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (all, title: string, link: string) => {
     if (/^https:\/\//.test(link)) return all;
     const target = workspace.notes.find((candidate) => candidate.path === normalizeRelative("reports", link));
-    if (target?.type === "proposal") return WEEKLY_DECIDE_IN_SESSION;
+    if (target?.type === "proposal") return say.decide_in_session;
     const page = typeof target?.attributes.notion === "string" ? target.attributes.notion : undefined;
     return page === undefined ? title : `[${title}](https://www.notion.so/${page.replaceAll("-", "")})`;
   });
@@ -1137,13 +1150,13 @@ function weeklyMarkdown(note: Note, workspace: Workspace, state?: ReadonlyMap<st
   const { context } = publishState(workspace);
   const readOf = (id: string | undefined): ShownProposal | undefined => { const proposal = id === undefined ? undefined : workspace.get(id); return proposal?.type === "proposal" ? shownProposal(proposal, workspace, context) : undefined; };
   const names = shownNames(workspace);
-  const words = ({ held, attributes }: ShownProposal): string => (held ? HELD_ITEM : changeText(attributes, (id) => names.get(id), [...names.values()]));
+  const words = ({ held, attributes }: ShownProposal): string => (held ? heldItem() : changeText(attributes, (id) => names.get(id), [...names.values()], notion));
   if (row === null) {
     const rewritten = (line: string) => weeklyLinks(line, workspace).map((proposal) => readOf(proposal.id)!).find((read) => read.rewritten);
     if (!body.split("\n").some((line) => rewritten(line) !== undefined)) return links(body);
     return body.split("\n").map((line) => {
       const read = rewritten(line);
-      return read === undefined ? links(line) : `${/^\s*(?:(?:[-*]|\d+\.)\s+(?:\[[ x]\]\s+)?)?/.exec(line)![0]}${words(read)} · ${WEEKLY_DECIDE_IN_SESSION}`;
+      return read === undefined ? links(line) : `${/^\s*(?:(?:[-*]|\d+\.)\s+(?:\[[ x]\]\s+)?)?/.exec(line)![0]}${words(read)} · ${say.decide_in_session}`;
     }).join("\n");
   }
   return body.split("\n").flatMap((line) => {
@@ -1152,13 +1165,13 @@ function weeklyMarkdown(note: Note, workspace: Workspace, state?: ReadonlyMap<st
     const [, label, rest] = todo as unknown as [string, string, string];
     const read = state?.get(label);
     const proposal = readOf(row.slots[label]?.proposal);
-    const text = proposal?.rewritten === true ? rewrittenItem(label, proposal, words) : rest.replace(/ · \[Show the change\]\([^)]*\)$/, "");
+    const text = proposal?.rewritten === true ? rewrittenItem(label, proposal, words) : rest.replace(SHOW_THE_CHANGE_LINK, "");
     const head = `- [${read?.ticked === true ? "x" : " "}] ${label} · ${links(text)}`;
     if (label.startsWith("U")) return [head];
-    const yourNote = `\tYour note: ${read?.note ?? ""}`.trimEnd();
+    const yourNote = say.your_note(read?.note ?? "").trimEnd();
     if (label.startsWith("A")) return [head, yourNote];
     const change = proposal === undefined ? [] : showTheChange(workspace.get(proposal.id)!, workspace);
-    return [head, "\t<details>", "\t<summary>Show the change</summary>", ...change.map((entry) => `\t\t${entry}`), "\t</details>", yourNote];
+    return [head, "\t<details>", say.toggle, ...change.map((entry) => `\t\t${entry}`), "\t</details>", yourNote];
   }).join("\n");
 }
 const notesByName = new WeakMap<Workspace, Map<string, Note>>();
@@ -1169,55 +1182,60 @@ function shownNames(workspace: Workspace): Map<string, Note> {
 }
 
 function rewrittenItem(label: string, proposal: ShownProposal, words: (proposal: ShownProposal) => string): string {
+  const say = weeklyTexts().item;
   const what = words(proposal);
-  if (label.startsWith("U")) return `${proposal.held ? what : String(proposal.attributes.title)} · tick to undo`;
+  if (label.startsWith("U")) return say.undone(proposal.held ? what : String(proposal.attributes.title));
   if (proposal.held) return what;
   const why = typeof proposal.attributes.why === "string" ? ` (${proposal.attributes.why.split("\n")[0]!.replace(/\.$/, "")})` : "";
-  return label.startsWith("A") ? `${what}${why}` : `${what} · recommended: yes`;
+  return label.startsWith("A") ? `${what}${why}` : say.advised(what);
 }
 
 export function showTheChange(proposal: Note, workspace: Workspace): string[] {
   const read = shownProposal(proposal, workspace, publishState(workspace).context);
-  if (read.held) return [HELD_ITEM];
+  if (read.held) return [heldItem()];
+  const say = weeklyTexts().shown;
+  const notion = notionNames(workspace.config);
   const a = read.attributes;
   const names = shownNames(workspace);
   const get = (id: string) => names.get(id);
   const title = (id: unknown) => String(get(String(id))?.attributes.title ?? id);
-  const inputTitle = (source: unknown) => { const input = get(String(source)) ?? [...names.values()].find((note) => note.type === "source" && note.attributes.source_key === source); return String(input?.attributes.title ?? "another input"); };
-  const shown = (value: unknown) => (typeof value === "string" && workspace.get(value) !== undefined ? title(value) : value === undefined ? "(none)" : typeof value === "string" ? value : JSON.stringify(value));
+  const inputTitle = (source: unknown) => { const input = get(String(source)) ?? [...names.values()].find((note) => note.type === "source" && note.attributes.source_key === source); return String(input?.attributes.title ?? say.another_input); };
+  const shown = (value: unknown) => (typeof value === "string" && workspace.get(value) !== undefined ? title(value) : value === undefined ? say.nothing : typeof value === "string" ? value : JSON.stringify(value));
   switch (a.kind) {
     case "update_fact": {
       const input = typeof a.source === "string" ? get(a.source) : undefined;
       const date = input === undefined ? "" : String(input.attributes.date ?? input.attributes.captured ?? input.attributes.created ?? "").slice(0, 10);
       const contested = Array.isArray(a.before) ? a.before.filter(isRecord) : undefined;
-      const before = contested === undefined ? shown(a.before) : contested.map((entry) => `${String(entry.value)} (${inputTitle(entry.source)})`).join(" or ");
-      const settles = contested === undefined ? [] : [`A yes makes ${shown(a.after)} the current value and closes the others.`, ...(Array.isArray(a.withheld) && a.withheld.includes("before") ? ["A value you excluded isn't shown."] : [])];
-      return [`${String(a.field).replace(/^facts\./, "")}: ${before} → ${shown(a.after)}`, ...(typeof a.expires === "string" ? [`Current until ${dayMonthYear(a.expires)}.`] : []), ...settles, ...(input === undefined ? [] : [`From ${String(input.attributes.title ?? input.id)}${date === "" ? "" : `, ${date}`}.`])];
+      const before = contested === undefined ? shown(a.before) : say.or(contested.map((entry) => `${String(entry.value)} (${inputTitle(entry.source)})`));
+      const settles = contested === undefined ? [] : [say.settles(shown(a.after)), ...(Array.isArray(a.withheld) && a.withheld.includes("before") ? [say.excluded] : [])];
+      return [`${String(a.field).replace(/^facts\./, "")}: ${before} → ${shown(a.after)}`, ...(typeof a.expires === "string" ? [say.until(dayMonthYear(a.expires))] : []), ...settles, ...(input === undefined ? [] : [say.from(String(input.attributes.title ?? input.id), date)])];
     }
-    case "add_to_note": return [`Adds to ${title(a.target)}${typeof a.section === "string" ? ` (${a.section})` : ""}:`, ...String(a.content ?? "").split("\n").filter((line) => line.trim() !== "")];
+    case "add_to_note": return [say.adds(title(a.target), typeof a.section === "string" ? a.section : undefined), ...String(a.content ?? "").split("\n").filter((line) => line.trim() !== "")];
     case "merge": {
       const x = get(String(a.target));
       const y = get(String(a.merge_into));
       const facts = Object.keys(isRecord(x?.attributes.facts) ? x!.attributes.facts : {}).filter((key) => !(isRecord(y?.attributes.facts) && Object.hasOwn(y!.attributes.facts, key)));
       const aliases = [x?.attributes.title, ...(Array.isArray(x?.attributes.aliases) ? x!.attributes.aliases : [])].filter((alias) => typeof alias === "string") as string[];
       const moving = workspace.notes.filter((other) => other.id !== x?.id && other.id !== y?.id && other.type !== "proposal" && other.type !== "view" && other.type !== "source" && referencedIds(other.attributes).includes(String(a.target))).length;
-      return [`${title(a.target)} will be merged into ${title(a.merge_into)}.`, `It brings the aliases ${aliases.join(", ")}${facts.length > 0 ? ` and the facts ${facts.join(", ")}` : ""}.`, `${moving} note${moving === 1 ? "" : "s"} link${moving === 1 ? "s" : ""} to it; ${moving === 1 ? "that link moves" : "those links move"}.`];
+      return [say.merges(title(a.target), title(a.merge_into)), say.brings(aliases.join(", "), facts.join(", ")), say.links(moving)];
     }
     case "set_field": return [`${String(a.field)}: ${shown(a.before)} → ${shown(a.after)}`];
     case "notion_change": {
       const property = String(a.property);
-      return [`${NOTION_PROPERTY[property] ?? property}: ${notionValueWords(property, a.value_before, [...names.values()])} → ${notionValueWords(property, a.value_after, [...names.values()])}`];
+      const database = String(a.database);
+      const value = (held: unknown) => notionValueWords(property, held, [...names.values()], (text) => notion.value(database, property, text));
+      return [`${notion.property(database, property)}: ${value(a.value_before)} → ${value(a.value_after)}`];
     }
-    case "new_task": return [`New task "${String(a.task_title)}" in ${title(a.target)}.`];
-    case "new_item": return [`A draft Document "${String(isRecord(a.note) ? a.note.title : a.title)}"${isRecord(a.note) && typeof a.note.summary === "string" ? `: ${a.note.summary}` : "."}`];
+    case "new_task": return [say.new_task(String(a.task_title), title(a.target))];
+    case "new_item": return [say.new_item(String(isRecord(a.note) ? a.note.title : a.title), isRecord(a.note) && typeof a.note.summary === "string" ? a.note.summary : undefined)];
     case "archive_draft": {
       const target = get(String(a.target));
       const created = String(target?.attributes.created ?? "").slice(0, 10);
       const days = created === "" ? null : Math.floor((Date.parse(String(proposal.attributes.created ?? created)) - Date.parse(created)) / 86_400_000);
-      return [`${title(a.target)}: a draft never reviewed${days === null ? "" : `, ${days} days old`}, and nothing links to it. Archived, not deleted.`];
+      return [say.archive(title(a.target), days)];
     }
-    case "fix_structure": return typeof a.line_before === "string" ? [`Before: ${a.line_before}`, `After: ${String(a.line_after)}`] : [`${String(a.field)}: ${shown(a.before)} → ${shown(a.after)}`];
-    default: return [changeText(a, get, [...names.values()])];
+    case "fix_structure": return typeof a.line_before === "string" ? [say.before(a.line_before), say.after(String(a.line_after))] : [`${String(a.field)}: ${shown(a.before)} → ${shown(a.after)}`];
+    default: return [changeText(a, get, [...names.values()], notion)];
   }
 }
 
@@ -1230,12 +1248,12 @@ export function codeSpan(text: string): string {
 
 function digestBody(note: Note): string {
   const a = note.attributes;
-  const origin = typeof a.file_name === "string" ? codeSpan(a.file_name) : typeof a.source_key === "string" && a.source_key.startsWith("url:") ? a.source_key.slice(4) : "pasted text";
+  const origin = typeof a.file_name === "string" ? codeSpan(a.file_name) : typeof a.source_key === "string" && a.source_key.startsWith("url:") ? a.source_key.slice(4) : pageTexts().pasted;
   const date = typeof a.captured === "string" ? a.captured.slice(0, 10) : "";
   const fileDate = /^sources\/[^/]+\/(\d{4}-\d{2}-\d{2})-/.exec(note.path)?.[1] ?? date;
   const parts = splitParts(note.body);
   const words = note.body.split(/\s+/).filter((word) => word !== "").length;
-  const line = `*${String(select(a.kind))} · ${origin} · ${fileDate} · ${words} words${parts.kind === "slides" ? ` · ${parts.parts.length} slides` : ""}*`;
+  const line = pageTexts().digest(String(select(a.kind)), origin, fileDate, words, parts.kind === "slides" ? parts.parts.length : null);
   return [line, typeof a.summary === "string" ? a.summary : undefined, typeof a.digest === "string" ? a.digest.replace(/\n+$/, "") : undefined].filter((part) => part !== undefined).join("\n\n");
 }
 
@@ -1243,7 +1261,7 @@ interface TaskPayloads { items: Array<Record<string, unknown>>; warnings: Array<
 
 function putArea(workspace: Workspace, put: (key: string, type: string, value: unknown) => void, config: { properties: Record<string, string> }, found: { area?: string; differ: boolean }, warnings: TaskPayloads["warnings"], index: number, title: string, pending: Array<Record<string, unknown>>): void {
   if (typeof config.properties.area !== "string" || config.properties.area === "") return;
-  if (found.differ) warnings.push({ code: "TASK_AREA_NOT_SET", message: `Item ${index + 1} "${title}": its Projects are in different Areas, so no Area is set (cli §5.14.5)` });
+  if (found.differ) warnings.push({ code: "TASK_AREA_NOT_SET", message: staysEnglish(`Item ${index + 1} "${title}": its Projects are in different Areas, so no Area is set (cli §5.14.5)`) });
   if (found.area === undefined) return;
   const pages = publishedPages([found.area], workspace);
   if (pages.length > 0) put("area", "relation", pages);
@@ -1263,7 +1281,7 @@ function putMeeting(put: (key: string, type: string, value: unknown) => void, co
 function putOwner(workspace: Workspace, put: (key: string, type: string, value: unknown) => void, config: { properties: Record<string, string>; owner_type: "person_name" | "relation" }, item: Record<string, unknown>, index: number, waiting: boolean, sendName: boolean, pending: Array<Record<string, unknown>>, warnings: TaskPayloads["warnings"]): void {
   let person: Note | undefined;
   if (item.owner_person !== undefined) {
-    const pointer = `/items/${index}/owner_person`;
+    const pointer = staysEnglish(`/items/${index}/owner_person`);
     if (typeof item.owner_person !== "string") throw new BrainError("INPUT_INVALID", "owner_person is a person id", [{ pointer, message: "must be a per- id" }]);
     person = workspace.get(item.owner_person);
     if (person === undefined) throw new BrainError("UNKNOWN_ID", `No note with id ${item.owner_person}`, [{ pointer, message: "does not exist" }]);
@@ -1274,7 +1292,7 @@ function putOwner(workspace: Workspace, put: (key: string, type: string, value: 
   const property = config.properties.owner;
   if (typeof property !== "string" || property === "") return;
   if (person === undefined) {
-    if (typeof item.owner === "string" && item.owner.trim() !== "") warnings.push({ code: "TASK_OWNER_NOT_SET", message: `Item ${index + 1} "${String(item.title)}": ${item.owner} matched no one person, so People is empty (cli §5.14.5)` });
+    if (typeof item.owner === "string" && item.owner.trim() !== "") warnings.push({ code: "TASK_OWNER_NOT_SET", message: staysEnglish(`Item ${index + 1} "${String(item.title)}": ${item.owner} matched no one person, so People is empty (cli §5.14.5)`) });
     return;
   }
   if (typeof person.attributes.notion === "string") put("owner", "relation", [person.attributes.notion]);
@@ -1355,15 +1373,15 @@ export function renderTasks(brain: Workspace, targetId: string | undefined, inpu
 function checkFollowUp(workspace: Workspace, target: Note, item: Record<string, unknown>, index: number, seen: Set<string>): void {
   const refuse = (key: string, message: string): never => { throw new BrainError("INPUT_INVALID", message, [{ pointer: `/items/${index}/${key}`, message }]); };
   const followUp = item.follow_up;
-  if (target.type !== "source" || target.attributes.extract !== true) refuse("follow_up", "a follow-up Task comes only from an extract source (--source)");
-  if (typeof followUp !== "string" || !FOLLOW_UP.test(followUp)) refuse("follow_up", "a follow-up is a q id: q and digits, lower case");
-  for (const key of ["item", "due", "status", "owner", "owner_person"]) if (item[key] !== undefined) refuse(key, `a follow-up Task has no ${key}`);
+  if (target.type !== "source" || target.attributes.extract !== true) refuse("follow_up", staysEnglish("a follow-up Task comes only from an extract source (--source)"));
+  if (typeof followUp !== "string" || !FOLLOW_UP.test(followUp)) refuse("follow_up", staysEnglish("a follow-up is a q id: q and digits, lower case"));
+  for (const key of ["item", "due", "status", "owner", "owner_person"]) if (item[key] !== undefined) refuse(key, staysEnglish(`a follow-up Task has no ${key}`));
   const id = followUp as string;
-  if (seen.has(id)) refuse("follow_up", `${id} is given twice`);
+  if (seen.has(id)) refuse("follow_up", staysEnglish(`${id} is given twice`));
   seen.add(id);
   for (const source of chainOf(target, workspace.notes)) {
     const task = isRecord(source.attributes.task_items) ? source.attributes.task_items[id] : undefined;
-    if (typeof task === "string") refuse("follow_up", `${id} already has its Task: ${task}`);
+    if (typeof task === "string") refuse("follow_up", staysEnglish(`${id} already has its Task: ${task}`));
   }
 }
 
@@ -1409,16 +1427,16 @@ const BRAIN_AGENT = "Brain";
 
 function taskForBrain(config: { properties: Record<string, string> }, value: unknown, waiting: boolean, index: number): true {
   const refuse = (message: string): never => { throw new BrainError("INPUT_INVALID", message, [{ pointer: `/items/${index}/agent`, message }]); };
-  if (value !== "brain") refuse("agent is \"brain\", or absent");
-  if (typeof config.properties.agent !== "string" || config.properties.agent === "") refuse("notion.tasks.properties.agent has no mapping: tasks for the brain are off");
-  if (waiting) refuse("a task for the brain is never a Waiting On task");
+  if (value !== "brain") refuse(staysEnglish("agent is \"brain\", or absent"));
+  if (typeof config.properties.agent !== "string" || config.properties.agent === "") refuse(staysEnglish("notion.tasks.properties.agent has no mapping: tasks for the brain are off"));
+  if (waiting) refuse(staysEnglish("a task for the brain is never a Waiting On task"));
   return true;
 }
 
 function taskFactory(workspace: Workspace, config: { properties: Record<string, string> }, value: unknown, index: number): Factory {
   const refuse = (message: string): never => { throw new BrainError("INPUT_INVALID", message, [{ pointer: `/items/${index}/factory`, message }]); };
-  if (!factoriesOn(workspace.config)) refuse("a task names a Factory only with the Factories module on");
-  if (typeof config.properties.factory !== "string" || config.properties.factory === "") refuse("notion.tasks.properties.factory has no mapping");
+  if (!factoriesOn(workspace.config)) refuse(staysEnglish("a task names a Factory only with the Factories module on"));
+  if (typeof config.properties.factory !== "string" || config.properties.factory === "") refuse(staysEnglish("notion.tasks.properties.factory has no mapping"));
   const factory = factoriesOf(workspace.config).find((entry) => entry.id === value && entry.archived !== true);
   if (factory === undefined) throw new BrainError("UNKNOWN_ID", `No Factory with id ${String(value)}, or it is archived`, [{ pointer: `/items/${index}/factory`, message: "does not exist" }]);
   return factory;
@@ -1434,7 +1452,7 @@ export function renderQuestionTask(brain: Workspace, questionId: string, input: 
   if (!isRecord(input) || !Array.isArray(input.items) || input.items.length !== 1) throw new BrainError("INPUT_INVALID", "a question is tracked by exactly one task", [{ pointer: "/items", message: "must hold exactly one item" }]);
   const item = input.items[0];
   if (!isRecord(item)) throw new BrainError("INPUT_INVALID", "the task item must be an object", [{ pointer: "/items/0", message: "must be an object" }]);
-  const problems = unknownKeys(item, ["status", "owner", "owner_person", "due"], "/items/0").map((problem) => ({ ...problem, message: "comes from the question, or belongs to another form of sync tasks" }));
+  const problems = unknownKeys(item, ["status", "owner", "owner_person", "due"], "/items/0").map((problem) => ({ ...problem, message: staysEnglish("comes from the question, or belongs to another form of sync tasks") }));
   if (item.status !== undefined && item.status !== "waiting_on") problems.push({ pointer: "/items/0/status", message: "must be waiting_on, or absent" });
   const waiting = item.status === "waiting_on";
   if (item.owner !== undefined && (!waiting || typeof item.owner !== "string" || item.owner.trim() === "")) problems.push({ pointer: "/items/0/owner", message: "is the name of the person you wait on, only with waiting_on" });
@@ -1445,7 +1463,7 @@ export function renderQuestionTask(brain: Workspace, questionId: string, input: 
   const put = (key: string, type: string, value: unknown) => { const name = config.properties[key]; if (typeof name === "string" && name !== "") properties[name] = { type, value }; };
   const label = a.kind === "risk" ? "Risk" : "Question";
   const hasKind = typeof config.properties.kind === "string" && config.properties.kind !== "";
-  put("title", "title", hasKind ? a.title : `${label}: ${String(a.title)}`);
+  put("title", "title", hasKind ? a.title : `${taskOption(spaceLanguage(workspace.config), "Kind", label)}: ${String(a.title)}`);
   if (hasKind) put("kind", "select", label);
   put("status", config.status_type, waiting ? config.waiting_on_status : config.new_task_status);
   putOwner(workspace, put, config, item, 0, waiting, waiting && item.owner !== undefined, pending_relations, warnings);
@@ -1481,7 +1499,7 @@ function taskProjects(workspace: Workspace, meeting: Note | undefined, value: un
   const problems: InputProblem[] = [];
   const projects: string[] = [];
   value.forEach((id, projectIndex) => {
-    const pointer = `/items/${itemIndex}/projects/${projectIndex}`;
+    const pointer = staysEnglish(`/items/${itemIndex}/projects/${projectIndex}`);
     if (typeof id !== "string") { problems.push({ pointer, message: "must be a project id" }); return; }
     const note = workspace.get(id);
     if (note === undefined) throw new BrainError("UNKNOWN_ID", `No note with id ${id}`);
@@ -1520,7 +1538,7 @@ export function record(workspace: Workspace, input: unknown): { records: Array<R
     if (isRecord(entry) && typeof entry.id === "string" && (entry.task !== undefined || workspace.get(entry.id)?.type === "question")) { records.push(recordQuestionTask(workspace, entry)); continue; }
     if (!isRecord(entry) || typeof entry.id !== "string" || !isTimestamp(entry.synced_at)) throw new BrainError("INPUT_INVALID", "each record needs id and synced_at"); const syncedAt = normalizeTimestamp(entry.synced_at)!; const note = workspace.get(entry.id); if (note === undefined) { records.push({ id: entry.id, result: "failed", reason: "UNKNOWN_ID", changed: [] }); continue; } const checkpoint = workspace.checkpoint(); try { const doc = workspace.edit(note);
     if (REVIEWED_PAGE_TYPES.has(note.type) && isRecord(entry.published) && entry.published["@trashed"] !== undefined) { if (typeof doc.attributes.notion !== "string" || doc.attributes.notion !== entry.notion) throw new Error("NOTION_ID_MISMATCH"); for (const key of ["notion", "notion_published", "last_synced"]) delete doc.attributes[key]; workspace.save(note.path, doc); if (workspace.newErrors().length > 0) throw new Error("INVALID_RESULT"); records.push({ id: note.id, result: "recorded", changed: workspace.changedSince(checkpoint) }); continue; }
-    if (typeof entry.notion === "string") { if (doc.attributes.notion !== undefined && doc.attributes.notion !== entry.notion) throw new Error("NOTION_ID_MISMATCH"); doc.attributes.notion = entry.notion; } if (isRecord(entry.published)) doc.attributes.notion_published = mergeBriefFailure(note.type, withClearedBaselines({ ...(isRecord(doc.attributes.notion_published) ? doc.attributes.notion_published : {}), ...entry.published }, entry.published), entry.published); if ((note.type !== "view" || isReport(note) || isWeekly(note)) && note.type !== "proposal") doc.attributes.last_synced = syncedAt; if ((note.type === "meeting" || note.type === "source") && Array.isArray(entry.tasks)) doc.attributes.tasks = [...new Set([...(Array.isArray(doc.attributes.tasks) ? doc.attributes.tasks : []), ...entry.tasks.filter((id): id is string => typeof id === "string")])]; if (entry.task_items !== undefined) bindTaskItems(note, doc.attributes, entry.task_items, entry.tasks); workspace.save(note.path, doc); const errors = workspace.newErrors(); if (errors.length > 0) throw new Error("INVALID_RESULT"); records.push({ id: note.id, result: "recorded", changed: workspace.changedSince(checkpoint) }); if (bodyWithoutReadBack(entry.published)) warnings.push({ code: "NOTION_BODY_MISSING", message: `${note.id}: a body was published without the read-back of its page, so the next plan holds it (cli §5.14.6, §5.14.7)`, id: note.id }); } catch (error) { workspace.restore(checkpoint); records.push({ id: entry.id, result: "failed", reason: error instanceof Error && (error.message === "NOTION_ID_MISMATCH" || error.message === "TASK_ITEM_EXISTS") ? error.message : "INVALID_RESULT", changed: [] }); } }
+    if (typeof entry.notion === "string") { if (doc.attributes.notion !== undefined && doc.attributes.notion !== entry.notion) throw new Error("NOTION_ID_MISMATCH"); doc.attributes.notion = entry.notion; } if (isRecord(entry.published)) doc.attributes.notion_published = mergeBriefFailure(note.type, withClearedBaselines({ ...(isRecord(doc.attributes.notion_published) ? doc.attributes.notion_published : {}), ...entry.published }, entry.published), entry.published); if ((note.type !== "view" || isReport(note) || isWeekly(note)) && note.type !== "proposal") doc.attributes.last_synced = syncedAt; if ((note.type === "meeting" || note.type === "source") && Array.isArray(entry.tasks)) doc.attributes.tasks = [...new Set([...(Array.isArray(doc.attributes.tasks) ? doc.attributes.tasks : []), ...entry.tasks.filter((id): id is string => typeof id === "string")])]; if (entry.task_items !== undefined) bindTaskItems(note, doc.attributes, entry.task_items, entry.tasks); workspace.save(note.path, doc); const errors = workspace.newErrors(); if (errors.length > 0) throw new Error("INVALID_RESULT"); records.push({ id: note.id, result: "recorded", changed: workspace.changedSince(checkpoint) }); if (bodyWithoutReadBack(entry.published)) warnings.push({ code: "NOTION_BODY_MISSING", message: staysEnglish(`${note.id}: a body was published without the read-back of its page, so the next plan holds it (cli §5.14.6, §5.14.7)`), id: note.id }); } catch (error) { workspace.restore(checkpoint); records.push({ id: entry.id, result: "failed", reason: error instanceof Error && (error.message === "NOTION_ID_MISMATCH" || error.message === "TASK_ITEM_EXISTS") ? error.message : "INVALID_RESULT", changed: [] }); } }
   return { records, warnings };
 }
 

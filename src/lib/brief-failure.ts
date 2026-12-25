@@ -1,5 +1,7 @@
 import { isRecord } from "./input.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
+import { ENGLISH, label, notionManifest } from "./notion-manifest.ts";
+import { briefTexts } from "../text/status.ts";
 
 export const BRIEF_FAILURE_REASONS = ["SECTION_NOT_FOUND", "TEMPLATE_NOT_APPLIED", "WRITE_REFUSED"] as const;
 export type BriefFailureReason = typeof BRIEF_FAILURE_REASONS[number];
@@ -50,20 +52,29 @@ export function briefsNotWritten(notes: readonly Note[]): BriefNotWritten[] {
   return out.sort((a, b) => compareCodePoints(a.id, b.id));
 }
 
-const FIX: Record<BriefFailureReason, (codes: string) => string> = {
-  SECTION_NOT_FOUND: () => 'each page has toggle headings but none named "Area brain brief" or "Project brief"; name one so, then say "write the brief again".',
-  TEMPLATE_NOT_APPLIED: () => 'the template\'s toggles never appeared on the new page; add "Project brief" and "Decision log" toggle headings, then say "write the brief again".',
-  WRITE_REFUSED: (codes) => `Notion refused the write (${codes}); say "write the brief again", and if it fails again, say "check my Notion space".`,
-};
+function sectionName(key: string, spaceLanguage: string): string {
+  const section = notionManifest().pages.flatMap((page) => page.sections).find((entry) => entry.key === key);
+  if (section === undefined) throw new Error(`notion/manifest.json has no section ${key}`);
+  return label(section, spaceLanguage);
+}
 
-export function briefWarnings(briefs: readonly BriefNotWritten[]): Array<{ key: string; message: string; facts: string[] }> {
+function fixOf(reason: BriefFailureReason, codes: string, spaceLanguage: string): string {
+  const { fix } = briefTexts();
+  const name = (key: string) => sectionName(key, spaceLanguage);
+  if (reason === "SECTION_NOT_FOUND") return fix.SECTION_NOT_FOUND(name("area_brain_brief"), name("project_brief"));
+  if (reason === "TEMPLATE_NOT_APPLIED") return fix.TEMPLATE_NOT_APPLIED(name("project_brief"), name("decision_log"));
+  return fix.WRITE_REFUSED(codes);
+}
+
+export function briefWarnings(briefs: readonly BriefNotWritten[], spaceLanguage: string = ENGLISH): Array<{ key: string; message: string; facts: string[] }> {
+  const said = briefTexts();
   return BRIEF_FAILURE_REASONS.flatMap((reason) => {
     const pages = briefs.filter((brief) => brief.reason === reason);
     if (pages.length === 0) return [];
     const shown = pages.slice(0, 3).map((brief) => brief.title).join(", ");
-    const titles = pages.length > 3 ? `${shown} and ${pages.length - 3} more` : shown;
-    const codes = [...new Set(pages.map((brief) => brief.notion_code ?? "no code"))].join(", ");
-    const count = pages.length === 1 ? "1 Notion page" : `${pages.length} Notion pages`;
-    return [{ key: `brief-not-written:${reason.toLowerCase().replace(/_/g, "-")}`, message: `The brief on ${count} wasn't written (${titles}): ${FIX[reason](codes)}`, facts: pages.map((brief) => brief.id) }];
+    const titles = pages.length > 3 ? said.and_more(shown, pages.length - 3) : shown;
+    const codes = [...new Set(pages.map((brief) => brief.notion_code ?? said.no_code))].join(", ");
+    const count = pages.length === 1 ? said.one_page : said.pages(pages.length);
+    return [{ key: `brief-not-written:${reason.toLowerCase().replace(/_/g, "-")}`, message: said.not_written(count, titles, fixOf(reason, codes, spaceLanguage)), facts: pages.map((brief) => brief.id) }];
   });
 }

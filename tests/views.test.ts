@@ -5,6 +5,7 @@ import { test } from "node:test";
 
 import type { Note } from "../src/lib/notes.ts";
 import { deriveView } from "../src/lib/views.ts";
+import { inLanguage } from "../src/text/language.ts";
 import { put } from "./answers-world.ts";
 import { approveNote, fixtureCopy, FIXTURE_BRAIN } from "./helpers.ts";
 import { brain } from "./pull-fixture.ts";
@@ -367,4 +368,45 @@ test("after an upgrade the changed lines are written once, in the brain and in N
   assert.deepEqual((await views()).json.data.written, []);
   assert.equal(await readFile(join(dir, BRIEF), "utf8"), after);
   assert.deepEqual(await publish(), []);
+});
+
+test("briefs change to Spanish at their next rebuild, and back to the same English bytes", async (context) => {
+  const dir = await fixtureCopy(context);
+  const paths = [AREA_BRIEF, BRIEF, DECISION_LOG];
+  const blocks = () => Promise.all(paths.map(async (path) => /<!-- @generated:start -->[^]*<!-- @generated:end -->/.exec(await readFile(join(dir, path), "utf8"))![0]));
+  const speak = (value: string) => brain(["config", "set", "settings.language", JSON.stringify(value), "--brain", dir]);
+  const rebuild = async () => (await brain(["views", "--brain", dir, "--now", NOW, "--json"])).json.data.written;
+  const stale = async () => (await brain(["lint", "--brain", dir, "--json"])).json.data.issues.filter((issue: { rule: string }) => issue.rule === "view-stale").length;
+  const english = await blocks();
+  await speak("es");
+  assert.deepEqual(await blocks(), english, "the setting alone rewrites nothing");
+  assert.deepEqual(await rebuild(), paths);
+  const [area, brief, log] = await blocks();
+  assert.deepEqual([...brief!.matchAll(/^## (.+)$/gm)].map(([, heading]) => heading), ["Estado", "Objetivo", "Personas", "Decisiones recientes", "Preguntas y riesgos abiertos", "Reuniones recientes", "Documentos"]);
+  assert.match(brief!, /^- Estado: Active · Prioridad: High \(datos del \d{4}-\d{2}-\d{2}\) \(\[proyecto\]\(project\.md\)\)$/m);
+  assert.match(brief!, /^- Nada revisado todavía: 1 nota espera tu decisión$/m);
+  assert.match(area!, /^## Proyectos\n- \[Acme website\]\([^)]+\) — Active$/m);
+  assert.match(log!, /^## Vigentes\n- 2026-12-03 — \[Use Supabase for auth\]\([^)]+\) — espera tu decisión — sustituye a \[/m);
+  assert.match(log!, /^## Sustituidas\n- .+ → .+ — \[.+\]\([^)]+\) — sustituida por \[/m);
+  assert.deepEqual([await stale(), await rebuild()], [0, []]);
+  await speak("en");
+  assert.deepEqual(await rebuild(), paths);
+  assert.deepEqual(await blocks(), english);
+});
+
+test("in Spanish a document someone else wrote is named, and the kinds of a Document and of a decision are said", () => {
+  const make = (id: string, type: string, attributes: Record<string, unknown>): Note => ({ id, type, path: `knowledge/${id}.md`, attributes: { id, type, title: id, lifecycle: "reviewed", projects: ["prj-aaaaaaa1"], ...attributes }, body: "", raw: "" }) as unknown as Note;
+  const project = { ...make("prj-aaaaaaa1", "project", {}), path: "projects/a/project.md" };
+  const notes = [
+    project,
+    make("src-aaaaaaa1", "source", { kind: "document", title: "Vendor report" }),
+    make("dec-aaaaaaa1", "decision", { date: "2026-12-05", assessment: "contested", stance: "fact", sources: ["src-aaaaaaa1"] }),
+    make("dec-aaaaaaa2", "decision", { date: "2026-12-04", assessment: "accepted", stance: "fact", sources: [] }),
+    make("dec-aaaaaaa3", "decision", { date: "2026-12-03", assessment: "accepted" }),
+    make("qst-aaaaaaa1", "question", { created: "2026-12-05", kind: "risk", task: "c0000000-0000-4000-8000-000000000001" }),
+    ...Array.from({ length: 11 }, (_, n) => make(`ref-aaaaaa${n + 10}`, "reference", { origin: "promoted", updated: "2026-12-05" })),
+  ];
+  const block = inLanguage("es", () => deriveView(project, "brief", notes, { documents: true })).generatedBlock;
+  for (const end of [") (de Vendor report, en duda)", ") (de un documento de otra persona)", ") (aceptada)", ") (riesgo) · [tarea](https://www.notion.so/c0000000000040008000000000000001)", ") — decisión", "\n- 1 más"]) assert.ok(block.includes(`${end}\n`), `${end}\n${block}`);
+  assert.match(block, /^## Documentos$/m);
 });

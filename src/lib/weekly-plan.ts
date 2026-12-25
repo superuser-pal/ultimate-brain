@@ -17,6 +17,8 @@ import { computeClaims, type Claim, type Cursor, type TitleChange } from "./week
 import { cleanupSource, type TidyItem, type TidyPlan } from "./tidy.ts";
 import { computeAdditions, hasAdditions, type Additions } from "./weekly-additions.ts";
 import { addDays, hashOf, isoWeek, localDate, weeklySettings, ZERO, type Counts, type OldCounts, type WeeklyState } from "./weekly-state.ts";
+import { staysEnglish } from "../text/language.ts";
+import { weeklyTexts } from "../text/weekly.ts";
 
 const DAY_MS = 86_400_000;
 const BULLETS = 6;
@@ -278,7 +280,7 @@ export function computePlan(input: PlanInput): PlanData {
   const ofSignals = (...signals: string[]) => result.findings.filter((finding) => signals.includes(finding.signal)).slice(0, 3).map(subjectOf);
   const blocked = openTasks.filter((task) => stateOf(task.status) === "waiting")
     .sort((a, b) => compareCodePoints(a.last_edited, b.last_edited) || compareCodePoints(a.page_id, b.page_id)).slice(0, 3)
-    .map((task) => ({ key: `blocked:notion:${task.page_id}`, title: task.title, url: taskUrl(task.page_id), evidence: `waiting since ${task.last_edited.slice(0, 10)}` }));
+    .map((task) => ({ key: `blocked:notion:${task.page_id}`, title: task.title, url: taskUrl(task.page_id), evidence: weeklyTexts().ask.waiting_since(task.last_edited.slice(0, 10)) }));
   const task_analysis = {
     overdue: ofSignals("task_overdue"),
     stalled: ofSignals("project_stalled", "task_stalled"),
@@ -344,7 +346,7 @@ export function computePlan(input: PlanInput): PlanData {
       carry.push({
         week: earlier, label, part: label[0] as "A" | "C", proposal: proposal.id, key, category: carriedCategory(a!, label[0] as "A" | "C"),
         stream: typeof a!.tidy === "string" ? "cleanup" : typeof a!.finding === "string" ? "work" : "knowledge", kind: label.startsWith("A") ? "Action" : "Clean-up",
-        subject: String(a!.title ?? proposal.id), decide: `${String(a!.title ?? proposal.id)}?`, targets: target === null ? [] : [target],
+        subject: String(a!.title ?? proposal.id), decide: weeklyTexts().ask.question(String(a!.title ?? proposal.id)), targets: target === null ? [] : [target],
       });
     }
   }
@@ -383,7 +385,7 @@ export function computePlan(input: PlanInput): PlanData {
 
 function carriedCategory(a: Record<string, unknown>, part: "A" | "C"): string {
   if (typeof a.tidy === "string") return "cleanup";
-  const byKind: Record<string, string> = { merge: "duplicate", update_fact: "stale", add_to_note: "promotion", new_item: "theme", new_task: "no next step" };
+  const byKind: Record<string, string> = { merge: "duplicate", update_fact: "stale", add_to_note: "promotion", new_item: "theme", new_task: staysEnglish("no next step") };
   return byKind[String(a.kind)] ?? (part === "A" ? "stalled" : "structure");
 }
 

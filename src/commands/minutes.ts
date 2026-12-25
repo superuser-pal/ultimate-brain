@@ -72,7 +72,7 @@ export const minutesRowCommand: Command = {
       throw new BrainError("FILE_ALREADY_A_ROW", `${name} was made a row before${page === null ? "" : ` (${page})`}: move it to processed/ without a second row`, { page });
     }
     const { name: title, date } = nameAndDate(name, modified);
-    const data = meetingRow(hash, title, date, transcript);
+    const data = meetingRow(hash, title, date, transcript, brain!.config);
     return { data, human: `meeting row: ${title} (${date})\n` };
   },
 };

@@ -1,9 +1,10 @@
-import { computeFindings, count, dayMonth, dayMonthYear } from "./assistant-findings.ts";
+import { computeFindings, dayMonth, dayMonthYear } from "./assistant-findings.ts";
 import { isRecord } from "./input.ts";
 import type { KeyArea, KeyItems, KeyNote, KeyProject } from "./key-layer.ts";
 import { compareCodePoints, type Note } from "./notes.ts";
 import type { PackMemory } from "./recall.ts";
 import { belongsToProject } from "./views.ts";
+import { findingsTexts } from "../text/findings.ts";
 
 const DAY_MS = 86_400_000;
 const SUMMARY_BEHIND_DAYS = 60;
@@ -19,25 +20,26 @@ export function checkLayer(layer: CheckedItems, notes: readonly Note[], config: 
   const idleDays = idleProjects(notes, config, today);
   const changed = new Map(notes.map((note) => [note.id, dateOf(note.attributes.updated) ?? dateOf(note.attributes.created)]));
   const created = new Map(notes.map((note) => [note.id, dateOf(note.attributes.created)]));
+  const said = findingsTexts().layer;
   const titled = [...layer.areas, ...layer.projects].sort(byTitle);
 
   return [
-    ...[...ended].sort(byTitle).map((project) => found("project-ended", project, `${project.title} ended on ${dayMonth(project.ends!)} and is still active.`)),
+    ...[...ended].sort(byTitle).map((project) => found("project-ended", project, said.project_ended(project.title, dayMonth(project.ends!)))),
     ...[...layer.projects].sort(byTitle).filter((project) => idleDays.has(project.id) && !ended.includes(project))
-      .map((project) => found("project-idle", project, `Nothing done or mentioned in ${project.title} for ${count(idleDays.get(project.id)!, "day")}.`)),
+      .map((project) => found("project-idle", project, said.project_idle(project.title, idleDays.get(project.id)!))),
     ...titled.filter((item) => {
       const newest = newestDate(notes.filter((note) => isReviewedDecisionOrMeeting(note) && belongsTo(note, item)).map((note) => dateOf(note.attributes.date)));
       const own = changed.get(item.id) ?? null;
       return newest !== null && own !== null && daysBetween(own, newest) >= SUMMARY_BEHIND_DAYS;
-    }).map((item) => found("brief-old", item, `${item.title} has newer decisions than its summary.`)),
+    }).map((item) => found("brief-old", item, said.brief_old(item.title))),
     ...[...layer.people].sort(byTitle).flatMap((person) => {
       const last = newestDate(notes.map((note) => namedOn(note, person.id))) ?? created.get(person.id) ?? null;
       const quiet = last === null ? 0 : daysBetween(last, today);
-      return quiet >= PERSON_QUIET_DAYS ? [found("person-quiet", person, `No meeting or note with ${person.title} for ${count(quiet, "day")}.`)] : [];
+      return quiet >= PERSON_QUIET_DAYS ? [found("person-quiet", person, said.person_quiet(person.title, quiet))] : [];
     }),
     ...layer.memories.filter((memory) => isDate(memory.updated) && daysBetween(memory.updated, today) >= MEMORY_OLD_DAYS)
       .sort((left, right) => compareCodePoints(left.text, right.text) || compareCodePoints(left.id, right.id))
-      .map((memory) => found("memory-old", memory, `You approved "${memory.text}" on ${dayMonthYear(memory.updated)}: still true?`)),
+      .map((memory) => found("memory-old", memory, said.memory_old(memory.text, dayMonthYear(memory.updated)))),
   ];
 }
 
@@ -64,27 +66,22 @@ function namedOn(note: Note, person: string): string | null {
   return [attendees, people, deciders].some((names) => list(names).includes(person)) ? dateOf(note.type === "source" ? captured : date) : null;
 }
 
-const LAYER_PARTS: Readonly<Record<LayerCheckName, readonly [one: string, several: string]>> = {
-  "project-ended": ["ended project still in it", "ended projects still in it"],
-  "project-idle": ["idle project", "idle projects"],
-  "brief-old": ["old summary", "old summaries"],
-  "person-quiet": ["person not seen lately", "people not seen lately"],
-  "memory-old": ["memory to confirm", "memories to confirm"],
-};
+const LAYER_CHECKS = ["project-ended", "project-idle", "brief-old", "person-quiet", "memory-old"] as const satisfies readonly LayerCheckName[];
 
 export interface LayerCounts { areas: number; projects: number; people: number; rules: number; memories: number }
 
 export function countsLine({ areas, projects, people, rules, memories }: LayerCounts): string {
-  return [count(areas, "Area"), count(projects, "project"), `${people} ${people === 1 ? "person" : "people"}`, count(rules, "rule"), `${memories} ${memories === 1 ? "memory" : "memories"}`].join(", ");
+  return findingsTexts().layer.counts(areas, projects, people, rules, memories);
 }
 
 export function keyLayerLine(layer: (LayerCounts & { checks: readonly Pick<LayerCheck, "check">[] }) | null): string {
-  if (layer === null) return "Key layer: couldn't be read.";
-  const parts = Object.entries(LAYER_PARTS).flatMap(([name, [one, several]]) => {
+  const said = findingsTexts();
+  if (layer === null) return said.layer.unreadable;
+  const parts = LAYER_CHECKS.flatMap((name) => {
     const fired = layer.checks.filter(({ check }) => check === name).length;
-    return fired === 0 ? [] : [`${fired} ${fired === 1 ? one : several}`];
+    return fired === 0 ? [] : [said.layer_checks[name](fired)];
   });
-  return `Key layer: ${countsLine(layer)}${parts.length === 0 ? "" : `; ${parts.join(", ")}: say "show my key layer"`}.`;
+  return said.layer.line(countsLine(layer), parts.join(", "));
 }
 
 const isDate = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value);

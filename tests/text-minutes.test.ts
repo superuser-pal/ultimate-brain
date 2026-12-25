@@ -10,7 +10,7 @@ import { readSummary } from "../src/lib/lean-minutes.ts";
 import { checkMinutes } from "../src/lib/minutes-check.ts";
 import { meetingRow, nameAndDate } from "../src/lib/minutes-row.ts";
 import { ReadyRows } from "../src/lib/ready-inputs.ts";
-import { extractBody, planExtract, selectionOf } from "../src/lib/selection.ts";
+import { controlLike, DEPENDS, endsInControl, extractBody, holdsControl, planExtract, SELECTION_LINE, selectionOf, TOKEN, TRACK } from "../src/lib/selection.ts";
 import { inLanguage, LANGUAGES } from "../src/text/language.ts";
 import { MINUTES, MINUTES_PREFIXES, SCOPE, SELECTION } from "../src/text/words.ts";
 import { brain, fixtureCopy } from "./helpers.ts";
@@ -52,6 +52,12 @@ test("the files of this area take their words from src/text and hold no text of 
   assert.match(execFileSync(process.execPath, ["--experimental-strip-types", "scripts/language-check.mjs", "hardcoded"], { cwd: ROOT, encoding: "utf8" }), /^language OK/);
 });
 
+const CONTROLS = [
+  { label: "Selección", out: "Solo la reunión", back: "Usar en el cerebro", toggle: "Para el cerebro", depends: "depende de" },
+  { label: "Selection", out: "Meeting only", back: "Use in brain", toggle: "For the brain", depends: "depends on" },
+];
+const inToggle = (minutes: string, toggle: string): string => minutes.replace("Para el cerebro", toggle);
+
 const WRITTEN_RIGHT = ["Solo la reunión", "solo la reunion", "SOLO LA REUNIÓN", "Sólo la reunión", "Solo la reunio\u0301n", "Solo la\u00a0reunión", "Meeting only", "MEETING ONLY"];
 
 test("a passage marked with either form stays out, wherever the form may be written and whatever the setting", () => {
@@ -64,6 +70,36 @@ test("a passage marked with either form stays out, wherever the form may be writ
     isReadAsExcluded(lean({ toggle: `${form}: [s2.i1] “cifra secreta”` }), `before the id: ${form}`);
     isReadAsExcluded(lean({ toggle: `[s2.i1] → ${form}: “cifra secreta”` }), `after the id: ${form}`);
   }
+});
+
+test("a control is read the same with its accents composed or decomposed, whether the whole page is read or one reader alone, with either line ending", () => {
+  const forms = (text: string) => ["NFC", "NFD"].map((form) => text.normalize(form));
+  for (const { label, out, back, toggle, depends } of CONTROLS) {
+    for (const written of forms(out)) assert.equal(selectionOf(written), "meeting only", JSON.stringify(written));
+    for (const written of forms(back)) assert.equal(selectionOf(written), "use", JSON.stringify(written));
+    for (const written of forms(`${label}: ${out}`)) assert.equal(selectionOf(SELECTION_LINE.exec(written)?.[1] ?? ""), "meeting only", JSON.stringify(written));
+    for (const written of forms(out)) {
+      assert.match(`${written}: x`, TOKEN);
+      assert.ok(controlLike(written) && holdsControl(written) && endsInControl(`Dinero ${written}`), JSON.stringify(written));
+    }
+    for (const written of forms(`(${depends} [s2])`)) assert.match(written, DEPENDS);
+    const minutes = [
+      inline(`${label}: ${out}\n- [s2.i1] La cifra “cifra secreta”`), inline(`- [s2.i1] ${out}: La cifra “cifra secreta”`),
+      inToggle(lean({ toggle: `[s2] ${label}: ${out}\n[s2.i1] “cifra secreta”` }), toggle), inToggle(lean({ toggle: `${out}: [s2.i1] “cifra secreta”` }), toggle), inToggle(lean({ toggle: `[s2.i1] ${out}: “cifra secreta”` }), toggle),
+    ];
+    for (const page of minutes) for (const ending of ["\n", "\r\n"]) for (const written of forms(page)) isReadAsExcluded(written.replaceAll("\n", ending), `${out}, ${JSON.stringify(ending)}`);
+    for (const page of [inline("- [s2.i1] La cifra “cifra secreta”", `Dinero ${out}`), inline(`- [s2.i1] «${out}»: La cifra “cifra secreta”`)]) for (const ending of ["\n", "\r\n"]) for (const written of forms(page)) {
+      assert.equal(planOf(written.replaceAll("\n", ending)).ok, false, written);
+    }
+  }
+  for (const word of [MINUTES_PREFIXES.track.es, MINUTES_PREFIXES.track.en]) for (const written of forms(`${word} — x`)) assert.match(written, TRACK);
+});
+
+test("a transcript with decomposed accents stops minutes that leave a passage out, never lets it in", () => {
+  const minutes = lean({ toggle: "[s2] Selección: Solo la reunión\n[s2.i1] “cifra única”" });
+  const transcript = "El plan es público.\n\nLa cifra única es zebra95.";
+  assert.equal(planExtract(readSummary(minutes), transcript).ok, true);
+  assert.equal(planExtract(readSummary(minutes), transcript.normalize("NFD")).ok, false);
 });
 
 test("an exception inside an excluded subject works in either form, and brings in only its own passage", () => {
@@ -137,11 +173,6 @@ test("ordinary Spanish that holds the words of a control is not stopped", () => 
 
 const READ_MARKS: readonly (readonly [string, string])[] = [["“", "”"], ["\"", "\""], ["«", "»"], ["« ", " »"], ["„", "“"], ["„", "”"], ["‹", "›"]];
 const UNREAD_MARKS: readonly (readonly [string, string])[] = [["‘", "’"], ["'", "'"], ["<<", ">>"], ["«", "”"], ["”", "”"], ["»", "«"], ["«", ""], ["", "»"], ["「", "」"], ["“un \"", "\" dos”"], ["\"un \"", "\" dos\""]];
-const CONTROLS = [
-  { label: "Selección", out: "Solo la reunión", back: "Usar en el cerebro", toggle: "Para el cerebro", depends: "depende de" },
-  { label: "Selection", out: "Meeting only", back: "Use in brain", toggle: "For the brain", depends: "depends on" },
-];
-const inToggle = (minutes: string, toggle: string): string => minutes.replace("Para el cerebro", toggle);
 
 test("a quote is read the same in every kind of quotation mark, in both languages", () => {
   for (const { label, out, toggle } of CONTROLS) for (const [open, close] of READ_MARKS) {
@@ -394,7 +425,7 @@ test("a transcript file with no name is a meeting in the language of the setting
   const modified = new Date(2026, 11, 3, 9);
   assert.deepEqual(LANGUAGES.map((language) => inLanguage(language, () => nameAndDate("2026-12-02.vtt", modified).name)), ["Meeting 2026-12-02", "Reunión 2026-12-02"]);
   assert.equal([...inLanguage("es", () => nameAndDate(`${"reunión ".repeat(40)}.txt`, modified).name)].length <= 120, true);
-  assert.deepEqual(LANGUAGES.map((language) => inLanguage(language, () => meetingRow("sha256:x", "A", "2026-12-02", "Hola.").body)), ["Transcript", "Transcripción"].map((title) => `<details><summary>${title}</summary>\n\nHola.\n\n</details>`));
+  assert.deepEqual(LANGUAGES.map((language) => meetingRow("sha256:x", "A", "2026-12-02", "Hola.", { notion: { language } }).body), ["Transcript", "Transcripción"].map((title) => `<details><summary>${title}</summary>\n\nHola.\n\n</details>`));
 });
 
 const promptOf = (path: string): string => /```text\n([\s\S]*?)\n```/.exec(read(path))![1]!;
