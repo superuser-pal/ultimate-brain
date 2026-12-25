@@ -169,6 +169,11 @@
           "type": "array",
           "items": { "type": "string", "minLength": 1 }
         },
+        "language": {
+          "description": "The language the user is spoken to in (decision 0181 §8, spec/language.md §1). Absent: English.",
+          "enum": ["en", "es"],
+          "default": "en"
+        },
         "style": {
           "description": "How the agent talks to the user, in its own words (decision 0081, spec/schema.md §12, cli.md §5.3.1). A set dial overrides the preset's value. Absent or {}: Standard.",
           "type": "object",
@@ -447,6 +452,11 @@
       "additionalProperties": false,
       "properties": {
         "token": { "description": "The name of the token the brain's program uses for its own Notion reads and property writes, in each computer's secure store (decision 0169, cli.md §5.57); never the token itself.", "const": "notion-token" },
+        "language": {
+          "description": "The language the Notion space was made in (decision 0181 §8, spec/language.md §1). Never changed while databases holds an id. Absent: English.",
+          "enum": ["en", "es"],
+          "default": "en"
+        },
         "template_version": {
           "description": "The number of the last Notion migration the user's space includes (decision 0078, spec/setup.md §9). Absent: unknown.",
           "type": "string",

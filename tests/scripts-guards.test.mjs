@@ -48,10 +48,12 @@ test("every check runs to its end, and a failure gives its repair, its output an
 test("a check whose tests were all skipped is not called ok", async () => {
   const { passed, output } = await guard([
     { name: "skipped", run: script("console.log('# tests 2\\n# skipped 2')"), repair: "none" },
+    { name: "coloured", run: script("console.log('\\u001b[34m# tests 2\\u001b[39m\\n\\u001b[34m# skipped 2\\u001b[39m')"), repair: "none" },
     { name: "partly", run: script("console.log('# tests 2\\n# skipped 1')"), repair: "none" },
   ]);
   assert.equal(passed, true);
   assert.match(output, /^not run on this system {2}skipped /m);
+  assert.match(output, /^not run on this system {2}coloured /m);
   assert.match(output, /^ok {2}partly /m);
   assert.match(output, /^Guards passed in /m);
 });

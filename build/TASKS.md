@@ -311,7 +311,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] CC-186 can cite this row for AR-04: the reason, what stays in its place and what would reopen it.
 - [ ] `npm test`, `npm run test:scripts`, the leak and PR format checks pass.
 
-### CC-688 · The language contract: two settings, one catalog and the words read in both languages · `todo`
+### CC-688 · The language contract: two settings, one catalog and the words read in both languages · `done` (#858)
 **Release:** 0.24.0
 **Changelog:** development only: the contract of the second language, with the two settings and the words the brain reads in both.
 **Output:** contract first, per [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §6 to §8.
@@ -611,7 +611,7 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 **Release:** 0.24.0
 **Changelog:** Development only: one command, `npm run guards`, runs in seconds the checks of the whole repository that a change can break without its own tests showing it.
 **Why:** on 2026-12-24 and 25, builders of 0.24.0 failed the full suite again and again on a new test file missing from the macOS list and on a skill over its word budget. Neither shows in the tests of the change. The owner accepted this task on 2026-12-25.
-**Output:** `scripts/guards.mjs`, which runs the existing checks at the same time: types, comments, private text, the skills copy and style, task rows, the macOS list, the word budget, where test files are, the command index, the public names and the guides. A check is one line of its list, so CC-688's `npm run language` joins with one. The package test stays CI's: it takes two minutes. `.claude/agents/builder.md` tells builders when to run it. The hooks are unchanged.
+**Output:** `scripts/guards.mjs`, which runs the existing checks at the same time: types, comments, private text, the skills copy and style, task rows, the macOS list, the word budget, the language check, where test files are, Git in tests, the command index, the public names and the guides. A check is one line of its list. The package test stays CI's: it takes two minutes. `.claude/agents/builder.md` tells builders when to run it. The hooks are unchanged.
 **Acceptance:**
 - [ ] `npm run guards` prints one line per check, with the repair on a failed one, and exits non-zero on any failure.
 - [ ] A test file missing from the macOS list and a skill over its word budget each fail it.

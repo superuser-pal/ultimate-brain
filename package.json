@@ -48,11 +48,13 @@
     "skills": "node --experimental-strip-types scripts/skills-snapshot.mjs build",
     "test:package": "node scripts/test-package.mjs && node scripts/test-extension.mjs",
     "test:scripts": "node --test tests/scripts-*.test.mjs",
-    "pretest": "node --experimental-strip-types scripts/skills-snapshot.mjs check && node scripts/skills-style.mjs",
+    "pretest": "node --experimental-strip-types scripts/skills-snapshot.mjs check && node scripts/skills-style.mjs && node --experimental-strip-types scripts/words-list.mjs check && node --experimental-strip-types scripts/language-check.mjs hardcoded",
     "test": "node --experimental-strip-types --test tests/*.test.ts tests/*.test.mjs",
     "typecheck": "tsc --noEmit",
     "lint:comments": "node scripts/comments.mjs check",
     "guards": "node scripts/guards.mjs",
+    "words": "node --experimental-strip-types scripts/words-list.mjs build",
+    "language": "node --experimental-strip-types scripts/words-list.mjs check && node --experimental-strip-types scripts/language-check.mjs hardcoded && node --experimental-strip-types scripts/language-check.mjs moved",
     "manifest": "node --experimental-strip-types scripts/notion-manifest.ts"
   },
   "engines": {
