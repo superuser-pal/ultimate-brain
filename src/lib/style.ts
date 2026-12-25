@@ -1,3 +1,5 @@
+import { languageOf } from "../text/language.ts";
+
 export interface Style { preset: "standard" | "simple"; explain: string; length: string; directness: string }
 
 const DIALS = {
@@ -26,6 +28,9 @@ const LINES: Record<Dial, Record<string, string>> = {
   },
 };
 
+const SPANISH = "Answer in Spanish, with «tú». When a skill gives a sentence, a question or a screen in English for the user, say it in Spanish: same content, order, numbers, names, `code` and Markdown. The product's words are in `.agents/skills/brain-query/references/words-es.md`: use those, and never translate a command, a key, a file name or what you write to a file for `brain`.";
+const settingsOf = (lines: readonly string[]): string => (lines.includes(SPANISH) ? "`settings.style` and `settings.language`" : "`settings.style`");
+
 export const STYLE_START = "<!-- ultimate-brain:style:start -->";
 export const STYLE_END = "<!-- ultimate-brain:style:end -->";
 const RULES_START = /^<!-- ultimate-brain:rules:start\b[^\n]*-->$/gm;
@@ -44,7 +49,8 @@ export function effectiveStyle(config: Record<string, unknown>): Style {
 
 export function styleLines(config: Record<string, unknown>): string[] {
   const style = effectiveStyle(config);
-  return (Object.keys(DIALS) as Dial[]).flatMap((dial) => LINES[dial][style[dial]] ?? []);
+  const spoken = languageOf(config) === "es" ? [SPANISH] : [];
+  return [...spoken, ...(Object.keys(DIALS) as Dial[]).flatMap((dial) => LINES[dial][style[dial]] ?? [])];
 }
 
 export function styleBlock(lines: readonly string[]): string {
@@ -52,7 +58,7 @@ export function styleBlock(lines: readonly string[]): string {
     STYLE_START,
     "## How to answer me",
     "",
-    "Written by `brain` from `settings.style` in `brain.json`; edits inside this block are overwritten. To change it, ask in this brain (\"talk to me more simply\", \"shorter answers\", \"go back to normal\"). It shapes your own words only: show text a command returns, such as a report, exactly as it is.",
+    `Written by \`brain\` from ${settingsOf(lines)} in \`brain.json\`; edits inside this block are overwritten. To change it, ask in this brain ("talk to me more simply", "shorter answers", "go back to normal"). It shapes your own words only: show text a command returns, such as a report, exactly as it is.`,
     "",
     ...lines.map((line) => `- ${line}`),
     STYLE_END,
@@ -61,7 +67,7 @@ export function styleBlock(lines: readonly string[]): string {
 
 export function styleParagraph(lines: readonly string[]): string {
   return [
-    "The user's response style, from the brain's `settings.style`. It shapes your own words only; show text a command returns exactly as it is.",
+    `The user's response style, from the brain's ${settingsOf(lines)}. It shapes your own words only; show text a command returns exactly as it is.`,
     ...lines.map((line) => `- ${line}`),
   ].join("\n");
 }

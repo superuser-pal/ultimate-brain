@@ -3,12 +3,17 @@ import { join } from "node:path";
 
 import { BrainError } from "./errors.ts";
 import { isRecord } from "./input.ts";
+import { pulledControlNames } from "./intake-controls.ts";
 import { databaseId, modulesOf } from "./modules.ts";
+import { databaseName, isProductOption, propertyName, propertyValue, spaceLanguage, taskOption } from "./space-names.ts";
+import { staysEnglish } from "../text/language.ts";
+import { spaceTexts } from "../text/space.ts";
 
 export interface NotionAnswer {
   status: number;
   headers: unknown;
   body: unknown;
+  raw?: unknown;
 }
 
 export type NotionSend = (method: "GET" | "POST" | "PATCH", path: string, body?: unknown) => Promise<NotionAnswer>;
@@ -47,11 +52,14 @@ export interface QueryCount { database: string; query: string | null; pages: num
 export interface ReadSummary { calls: number; retries: number; waited_ms: number; ms: number; queries: QueryCount[] }
 
 type Schema = Record<string, { id?: string; type?: string; [key: string]: unknown }>;
+interface Source { source: string; schema: Schema; controls: unknown[] }
 type Filter = Record<string, unknown>;
-type FilterOf = (schema: Schema) => { filter?: Filter; missing?: string } | null;
+interface Missing { property: string; options?: readonly string[] }
+type FilterOf = (schema: Schema) => { filter?: Filter; missing?: Missing } | null;
 
 interface Query { database: string; query: string | null; filter: FilterOf; asked: string[] | null }
 
+const DATA_SOURCE = staysEnglish("data source");
 const GROUP: Record<string, string> = { "to-do": "todo", "to do": "todo", todo: "todo", "in progress": "in_progress", complete: "complete", done: "complete" };
 const RETRIED = new Set([500, 502, 503, 504]);
 
@@ -61,7 +69,7 @@ const none: FilterOf = () => ({});
 function nonEmpty(name: string): FilterOf {
   return (schema) => {
     const type = schema[name]?.type;
-    return type === undefined ? { missing: name } : { filter: { property: name, [type]: { is_not_empty: true } } };
+    return type === undefined ? { missing: { property: name } } : { filter: { property: name, [type]: { is_not_empty: true } } };
   };
 }
 
@@ -76,13 +84,13 @@ function equalsAny(name: string, wanted: readonly string[]): FilterOf {
   return (schema) => {
     const property = schema[name];
     const present = wanted.filter((option) => optionNames(property).includes(option));
-    if (property?.type === undefined || present.length === 0) return { missing: `${name}: ${wanted.join(" or ")}` };
+    if (property?.type === undefined || present.length === 0) return { missing: { property: name, options: wanted } };
     const one = (option: string): Filter => ({ property: name, [property.type!]: { equals: option } });
     return { filter: present.length === 1 ? one(present[0]!) : { or: present.map(one) } };
   };
 }
 
-function finishedOptions(property: Schema[string] | undefined, wontDo: string): string[] {
+function finishedOptions(property: Schema[string] | undefined, wontDo: string, done: readonly string[]): string[] {
   if (property === undefined) return [];
   const options = optionNames(property);
   const complete = new Set<string>();
@@ -93,7 +101,7 @@ function finishedOptions(property: Schema[string] | undefined, wontDo: string): 
       if (GROUP[text(group.name).toLowerCase()] !== "complete" || !Array.isArray(group.option_ids)) continue;
       for (const id of group.option_ids) { const name = nameOf.get(text(id)); if (name !== undefined) complete.add(name); }
     }
-  } else if (options.includes("Done")) complete.add("Done");
+  } else for (const name of done) if (options.includes(name)) complete.add(name);
   if (options.includes(wontDo)) complete.add(wontDo);
   return [...complete];
 }
@@ -108,17 +116,18 @@ function taskQueries(config: Record<string, unknown>, catchUp: boolean): Query[]
   const out: Query[] = [];
   if (modules.documents && name("document_asked") !== "") {
     const asked = name("document_asked");
-    out.push({ database: "tasks", query: "asked", asked: [], filter: (schema) => schema[asked]?.type === "checkbox" ? { filter: { property: asked, checkbox: { equals: true } } } : { missing: asked } });
+    out.push({ database: "tasks", query: "asked", asked: [], filter: (schema) => schema[asked]?.type === "checkbox" ? { filter: { property: asked, checkbox: { equals: true } } } : { missing: { property: asked } } });
   }
   const linked = [name("project"), modules.factories ? name("factory") : ""].filter((role) => role !== "");
   if (catchUp && name("area") !== "" && linked.length > 0) {
-    const wontDo = text(tasks.wont_do_status).trim() === "" ? "Won't Do" : text(tasks.wont_do_status);
+    const wontDo = text(tasks.wont_do_status).trim() === "" ? taskOption(spaceLanguage(config), "Status", "Won't Do") : text(tasks.wont_do_status);
+    const done = ["Done", taskOption(spaceLanguage(config), "Status", "Done")];
     out.push({
       database: "tasks", query: "no-area", asked: [], filter: (schema) => {
         const missing = [name("area"), ...linked].find((property) => schema[property]?.type !== "relation");
-        if (missing !== undefined) return { missing };
+        if (missing !== undefined) return { missing: { property: missing } };
         const status = name("status") === "" ? undefined : schema[name("status")];
-        const open = finishedOptions(status, wontDo).map((option) => ({ property: name("status"), [status!.type!]: { does_not_equal: option } }));
+        const open = finishedOptions(status, wontDo, done).map((option) => ({ property: name("status"), [status!.type!]: { does_not_equal: option } }));
         const anyLinked = linked.map((property) => ({ property, relation: { is_not_empty: true } }));
         return { filter: { and: [{ property: name("area"), relation: { is_empty: true } }, anyLinked.length === 1 ? anyLinked[0] : { or: anyLinked }, ...open] } };
       },
@@ -155,10 +164,7 @@ export function readQueries(request: Pick<ReadRequest, "config" | "properties" |
     if (database === "tasks") continue;
     const cut = since[database];
     if (database !== "inbox") out.push({ database, query: null, filter: editedSince(cut, none), asked: properties[database]! });
-    else {
-      out.push({ database, query: "ids", filter: editedSince(cut, nonEmpty("Brain ID")), asked: properties.inbox! });
-      if (properties.inbox!.includes("Submission ID")) out.push({ database, query: "receipts", asked: null, filter: (schema) => schema["Submission ID"] === undefined ? null : nonEmpty("Submission ID")(schema) });
-    }
+    else out.push({ database, query: "ids", filter: editedSince(cut, nonEmpty("Brain ID")), asked: properties.inbox! });
     if (typeof cut === "string" && (database === "inbox" || database === "documents")) out.push({ database, query: "asked", filter: askedRequests, asked: properties[database]! });
   }
   for (const query of taskQueries(config, request.catchUp)) out.push({ ...query, asked: properties.tasks ?? [] });
@@ -169,13 +175,22 @@ export function readQueries(request: Pick<ReadRequest, "config" | "properties" |
   return out;
 }
 
-function incomplete(database: string, query: string | null, pages: number, status: number | null, missing?: string): BrainError {
-  const why = missing !== undefined ? `its data source has no ${missing}` : status === null ? "Notion didn't answer" : `Notion answered ${status}`;
-  return new BrainError("NOTION_READ_INCOMPLETE", `The read of the ${database} database stopped before its last page (${query === null ? "" : `the ${query} query, `}${pages} pages saved): ${why}. Nothing was planned from it; read Notion again, or through your agent.`, { database, query, pages, status, ...(missing === undefined ? {} : { missing }) });
+function missingName(language: string, database: string, { property, options }: Missing): string {
+  const name = propertyName(language, database, property);
+  if (options === undefined) return name;
+  const wanted = language === "en" ? options : options.filter((option) => isProductOption(language, database, property, option));
+  return `${name}: ${spaceTexts().either(wanted.map((option) => String(propertyValue(language, database, property, option))))}`;
 }
 
-function stuckAtLimit(database: string, query: string | null, pages: number, status: number): BrainError {
-  return new BrainError("NOTION_READ_INCOMPLETE", `The read of the ${database} database stopped before its last row (${query === null ? "" : `the ${query} query, `}${pages} pages saved): Notion gives at most 10,000 rows to one query, and more than that were created in the same minute, so the read can't go on by creation time. Nothing was planned from it; the database is incomplete.`, { database, query, pages, status, reason: "limit" });
+function incomplete(language: string, database: string, query: string | null, pages: number, status: number | null, lacks?: string): BrainError {
+  const say = spaceTexts();
+  const missing = lacks === DATA_SOURCE ? say.data_source : lacks;
+  const why = missing !== undefined ? say.has_no(missing) : status === null ? say.no_answer : say.answered(status);
+  return new BrainError("NOTION_READ_INCOMPLETE", say.incomplete(database, databaseName(language, database), query, pages, why), { database, query, pages, status, ...(missing === undefined ? {} : { missing: lacks }) });
+}
+
+function stuckAtLimit(language: string, database: string, query: string | null, pages: number, status: number): BrainError {
+  return new BrainError("NOTION_READ_INCOMPLETE", spaceTexts().at_limit(database, databaseName(language, database), query, pages), { database, query, pages, status, reason: "limit" });
 }
 
 const BY_CREATION = [{ timestamp: "created_time", direction: "ascending" }];
@@ -274,9 +289,9 @@ export class Reader {
 export const ok = (answer: NotionAnswer | null): answer is NotionAnswer => answer !== null && answer.status >= 200 && answer.status < 300 && isRecord(answer.body);
 const statusOf = (answer: NotionAnswer | null): number | null => answer?.status ?? null;
 
-function filterQuery(schema: Schema, asked: string[] | null): string {
+function filterQuery(schema: Schema, asked: string[] | null, controls: readonly unknown[]): string {
   if (asked === null) return "";
-  const ids = asked.map((name) => schema[name]?.id).filter((id): id is string => typeof id === "string" && id !== "");
+  const ids = [...new Set([...asked.map((name) => schema[name]?.id), ...controls])].filter((id): id is string => typeof id === "string" && id !== "");
   return ids.length === 0 ? "" : `?${ids.map((id) => `filter_properties=${encodeURIComponent(id)}`).join("&")}`;
 }
 
@@ -301,32 +316,35 @@ function statusGroups(property: Schema[string] | undefined): Map<string, string 
 export async function readNotion(send: NotionSend, request: ReadRequest, timing: ReadTiming = NOTION_PACE, shared?: Reader): Promise<ReadSummary> {
   const reader = shared ?? new Reader(send, timing);
   const queries = readQueries(request);
+  const language = spaceLanguage(request.config);
   const counts: QueryCount[] = [];
-  const schemas = new Map<string, { source: string; schema: Schema }>();
+  const schemas = new Map<string, Source>();
 
-  async function sourceOf(database: string, query: string | null): Promise<{ source: string; schema: Schema }> {
+  async function sourceOf(database: string, query: string | null): Promise<Source> {
     const known = schemas.get(database);
     if (known !== undefined) return known;
     const id = database === "tasks" ? text((request.config.notion as { tasks?: { database?: string } }).tasks?.database) : databaseId(request.config, database);
     const db = await reader.request("GET", `/databases/${id}`);
-    if (!ok(db)) throw incomplete(database, query, 0, statusOf(db));
+    if (!ok(db)) throw incomplete(language, database, query, 0, statusOf(db));
     const sources = (db.body as { data_sources?: unknown }).data_sources;
     const source = Array.isArray(sources) && isRecord(sources[0]) ? text(sources[0].id) : "";
-    if (source === "") throw incomplete(database, query, 0, db.status, "data source");
+    if (source === "") throw incomplete(language, database, query, 0, db.status, DATA_SOURCE);
     const read = await reader.request("GET", `/data_sources/${source}`);
-    if (!ok(read)) throw incomplete(database, query, 0, statusOf(read));
+    if (!ok(read)) throw incomplete(language, database, query, 0, statusOf(read));
     const properties = (read.body as { properties?: unknown }).properties;
-    const found = { source, schema: (isRecord(properties) ? properties : {}) as Schema };
+    const whole = isRecord(read.raw) ? read.raw.properties : properties;
+    const columns = (isRecord(whole) ? whole : {}) as Schema;
+    const found = { source, schema: (isRecord(properties) ? properties : {}) as Schema, controls: pulledControlNames(database, Object.keys(columns)).map((name) => columns[name]?.id) };
     schemas.set(database, found);
     return found;
   }
 
   for (const query of queries) {
-    const { source, schema } = await sourceOf(query.database, query.query);
+    const { source, schema, controls } = await sourceOf(query.database, query.query);
     const shaped = query.filter(schema);
     if (shaped === null) continue;
-    if (shaped.missing !== undefined) throw incomplete(query.database, query.query, 0, null, shaped.missing);
-    const path = `/data_sources/${source}/query${filterQuery(schema, query.asked)}`;
+    if (shaped.missing !== undefined) throw incomplete(language, query.database, query.query, 0, null, missingName(language, query.database, shaped.missing));
+    const path = staysEnglish(`/data_sources/${source}/query${filterQuery(schema, query.asked, controls)}`);
     const count: QueryCount = { database: query.database, query: query.query, pages: 0, results: 0, windows: 0 };
     for (let from: string | null = null; ;) {
       count.windows += 1;
@@ -336,20 +354,20 @@ export async function readNotion(send: NotionSend, request: ReadRequest, timing:
       let status = 0;
       for (let cursor: string | null = null; ;) {
         const answer = await reader.request("POST", path, { page_size: 100, sorts: BY_CREATION, ...(filter === undefined ? {} : { filter }), ...(cursor === null ? {} : { start_cursor: cursor }) });
-        if (!ok(answer) || answer.body === null || !Array.isArray((answer.body as { results?: unknown }).results)) throw incomplete(query.database, query.query, count.pages, statusOf(answer));
+        if (!ok(answer) || answer.body === null || !Array.isArray((answer.body as { results?: unknown }).results)) throw incomplete(language, query.database, query.query, count.pages, statusOf(answer));
         const reply = answer.body as { results: unknown[]; has_more?: unknown; next_cursor?: unknown };
         count.pages += 1;
         count.results += reply.results.length;
         capped ||= cappedReply(reply);
         if (reply.results.length > 0) last = lastCreated(reply.results);
         status = answer.status;
-        await writeFile(join(request.folder, `${query.database}${query.query === null ? "" : `.${query.query}`}.${count.pages}.json`), JSON.stringify(reply));
+        await writeFile(join(request.folder, `${query.database}${query.query === null ? "" : `.${query.query}`}.${count.pages}.json`), JSON.stringify(answer.raw ?? reply));
         if (reply.has_more !== true) break;
         cursor = text(reply.next_cursor);
-        if (cursor === "") throw incomplete(query.database, query.query, count.pages, answer.status);
+        if (cursor === "") throw incomplete(language, query.database, query.query, count.pages, answer.status);
       }
       if (!capped) break;
-      if (last === null || last === from) throw stuckAtLimit(query.database, query.query, count.pages, status);
+      if (last === null || last === from) throw stuckAtLimit(language, query.database, query.query, count.pages, status);
       from = last;
     }
     counts.push(count);

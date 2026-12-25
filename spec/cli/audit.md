@@ -40,6 +40,8 @@ For: <job>. Written on <YYYY-MM-DD> by "Audit my knowledge"; the next audit asks
 - Note: <note id>
 ```
 
+**In a Spanish brain** (0.24.0, [language.md](../language.md) §4) the fixed parts are written in Spanish, from `TEST_QUESTIONS`: `# Preguntas de prueba`, `Para: <job>. Escritas el <YYYY-MM-DD> con «Audita mi conocimiento»; la próxima auditoría las vuelve a hacer.`, `- Respuesta: ` and `- Nota: `. `audit questions read` reads both forms, whatever the setting.
+
 `--dry-run` checks the input and writes nothing. `data` = `{ "path": "test-questions.md", "questions": <count>, "written": "<YYYY-MM-DD>" }`. Errors: `INPUT_UNREADABLE`, `INPUT_INVALID`, `UNKNOWN_ID`, `SECRET_FOUND`, `SUPPRESSIONS_UNREADABLE`.
 
 #### 5.60.3 `audit questions read`

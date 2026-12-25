@@ -12,26 +12,18 @@ import { slugify } from "./paths.ts";
 import { scheduledBrains } from "./schedule.ts";
 import { expandPath, workTreeTop } from "./repos.ts";
 import { logLinesOf } from "./runs.ts";
+import { ADDRESSES } from "../text/words.ts";
+import { setupTexts } from "../text/setup.ts";
 
 const exec = promisify(execFile);
 
 const RULES_END = "<!-- ultimate-brain:rules:end -->";
 const CORE_DATABASES = ["areas", "projects", "meetings", "people", "inbox"];
 const RECORDED = ["notion-mcp", "minutes-prompt", "brain-assistant", "seeding", "first-value", "schedule", "notion-token"] as const;
-const ORDER: ReadonlyArray<readonly [item: string, what: string]> = [
-  ["git_identity", "set your Git identity"],
-  ["remote", "add a private remote"],
-  ["drop_folder", "create the drop folder"],
-  ["language", "say the language of your notes"],
-  ["notion-mcp", "connect your agent to Notion"],
-  ["databases", "connect Notion"],
-  ["minutes-prompt", "paste the minutes prompt"],
-  ["brain-assistant", "set up Notion Brain Assistant"],
-  ["owner_person", "set your identities"],
-  ["seeding", "seed your work"],
-  ["first-value", "check first value"],
-  ["schedule", "choose the schedule"],
-];
+const ORDER = [
+  "git_identity", "remote", "drop_folder", "language", "notion-mcp", "databases",
+  "minutes-prompt", "brain-assistant", "owner_person", "seeding", "first-value", "schedule",
+] as const satisfies ReadonlyArray<keyof typeof setupTexts.all.en.next>;
 const FIRST_VALUE_CHECKS = ["tasks", "report", "organised", "answer"] as const;
 
 export interface SetupChecks {
@@ -84,7 +76,7 @@ export async function setupStatus(root: string, config: Record<string, unknown>,
     remote: await ownRemote(root),
     databases: databasesConnected(config),
     drop_folder: await dropFolderExists(rules, root, home),
-    language: rules.some((line) => line.startsWith("Language:")),
+    language: rules.some((line) => line.startsWith(ADDRESSES.language)),
     owner_person: ownerPerson(config, notes),
   };
 
@@ -104,7 +96,7 @@ export async function setupStatus(root: string, config: Record<string, unknown>,
   const taken = stepsTaken(latest.get("prerequisites")?.pairs);
 
   const doneOf = (item: string): boolean => item in checks ? checks[item as keyof SetupChecks] : recorded[item as keyof SetupStatus["recorded"]] !== null;
-  const items = ORDER.map(([item]) => item).filter((item) => taken[item as keyof typeof taken] !== false);
+  const items = ORDER.filter((item) => taken[item as keyof typeof taken] !== false);
   const required = [...Object.keys(checks), "notion-mcp", ...(["minutes-prompt", "brain-assistant"] as const).filter((step) => taken[step])];
 
   const notion = isRecord(config.notion) ? config.notion : {};
@@ -144,8 +136,9 @@ export function stepsTaken(pairs: Readonly<Record<string, string>> | undefined):
 
 export function setupLine(setup: SetupStatus): string | null {
   if (setup.finished) return null;
-  const what = ORDER.find(([item]) => item === setup.next)?.[1];
-  return `Setup: ${setup.required.done} of ${setup.required.total} done · ${what === undefined ? "" : `next: ${what} · `}say "set up my brain"`;
+  const said = setupTexts();
+  const next = ORDER.find((item) => item === setup.next);
+  return said.line(setup.required.done, setup.required.total, next === undefined ? undefined : said.next[next]);
 }
 
 function firstValueOf(at: string, pairs: Readonly<Record<string, string>>): FirstValue {
@@ -203,9 +196,9 @@ async function myRules(root: string): Promise<string[]> {
 }
 
 function dropFolderOf(rules: readonly string[], root: string, home?: string): string | null {
-  const line = rules.find((candidate) => candidate.startsWith("Drop folder:"));
+  const line = rules.find((candidate) => candidate.startsWith(ADDRESSES.drop_folder));
   if (line === undefined) return null;
-  const path = line.slice("Drop folder:".length).replaceAll("`", "").trim();
+  const path = line.slice(ADDRESSES.drop_folder.length).replaceAll("`", "").trim();
   return path === "" ? null : resolve(root, expandPath(path, home));
 }
 

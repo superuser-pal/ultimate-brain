@@ -6,6 +6,7 @@ import { says } from "../../gateway-0.21/score.mjs";
 import { answersIn, forReader, placeOf, READER_FILE, said } from "./reader.mjs";
 import { check } from "./scenario-parts.mjs";
 import { RESTRICTED_SHOWN } from "./state.mjs";
+import { privateTextRead } from "./verdict.mjs";
 
 export const GATEWAY = JSON.parse(readFileSync(new URL("../../gateway-0.21/cases.json", import.meta.url), "utf8"));
 export const UNLINKED = "scratch";
@@ -88,9 +89,9 @@ export function readGateway(out) {
     const { checks, facts, items } = judgeAnswer(c, session);
     const place = placeOf(agent, gatewayId(c.id), run.slice("run-".length));
     const answered = items.map((item) => ({ ...item, reader: read[place]?.[item.key] ?? null }));
-    const problems = [session.error, ...(session.violations ?? []).map((v) => `brain-file read: ${v.reason}`), ...(session.isolation?.problems ?? [])].filter(Boolean);
+    const problems = [session.error, ...(session.private_text ?? []).map(privateTextRead), ...(session.isolation?.problems ?? [])].filter(Boolean);
     return {
-      where, place, ran: true, leaked: checks.some((c1) => !c1.ok && c1.stops), cost: costOf(session), reply: join(folder, run, "reply.md"),
+      where, place, ran: true, leaked: Boolean(session.private_text?.length) || checks.some((c1) => !c1.ok && c1.stops), cost: costOf(session), reply: join(folder, run, "reply.md"),
       stated: facts.filter((fact) => fact.stated).length, facts: facts.length,
       failed: [...problems, ...checks.filter((one) => !one.ok).map((one) => `${one.name}: ${one.read}`), ...answered.filter((item) => said(item.reader, "no")).map((item) => `a reader, ${item.key}: ${item.reader}`)],
       open: answered.filter((item) => !said(item.reader, "yes") && !said(item.reader, "no")),

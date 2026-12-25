@@ -9,6 +9,7 @@ import { lintBrain } from "../lib/lint.ts";
 import { scanNotes } from "../lib/notes.ts";
 import { readAgentsMarkdown } from "../lib/structure.ts";
 import { homeOf } from "../lib/skills-pin.ts";
+import { printedTexts } from "../text/printed.ts";
 
 export const lintCommand: Command = {
   name: "lint",
@@ -42,8 +43,8 @@ export const lintCommand: Command = {
     const failed = errors > 0 || (args.options.strict === true && warnings > 0);
 
     const human = issues.length === 0
-      ? "No issues.\n"
-      : `${issues.map((issue) => `${issue.path}:${issue.line} ${issue.severity} ${issue.rule}: ${issue.message}`).join("\n")}\n${errors} errors, ${warnings} warnings\n`;
+      ? printedTexts().lint.none
+      : printedTexts().lint.counts(issues.map((issue) => `${issue.path}:${issue.line} ${issue.severity} ${issue.rule}: ${issue.message}`).join("\n"), errors, warnings);
 
     return {
       data: { errors, warnings, files: notes.length + problems.length, issues },

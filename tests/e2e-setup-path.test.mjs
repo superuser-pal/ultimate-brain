@@ -98,7 +98,7 @@ test("a capture sent again on resume is refused by its id, so no second note is 
 
 test("a scenario that returns no checks still fails, and setup's two scenarios share one judge with no model", () => {
   assert.equal(runOk({ checks: [] }), false);
-  assert.equal(runOk({ checks: [], session: { violations: [], isolation: { problems: [] } } }), false);
+  assert.equal(runOk({ checks: [], session: { private_text: [], isolation: { problems: [] } } }), false);
   const list = scenarios();
   const setup = list.find((s) => s.id === "setup");
   const copy = list.find((s) => s.id === "setup-copy");

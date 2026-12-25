@@ -110,12 +110,12 @@ test("the command prints both medians and the decision, and counts neither a fai
   assert.equal(decideFallback(readTiming(folder(t))), "undecided", "no run decides nothing");
 });
 
-test("the two timing scenarios run five times in every plan but the short one, taking turns, with no rerun", () => {
+test("the two timing scenarios run five times in every plan but the short and the core one, taking turns, with no rerun", () => {
   const pair = scenarios().filter((s) => Object.values(TIMING).includes(s.id));
   assert.equal(pair.length, 2);
   for (const s of pair) {
     assert.equal(s.timed, true);
-    for (const plan of Object.keys(PLANS)) for (const agent of ["claude", "codex"]) assert.equal(runsFor(s, agent, plan), plan === "short" ? 1 : SAMPLES, `${s.id} ${plan}`);
+    for (const plan of Object.keys(PLANS)) for (const agent of ["claude", "codex"]) assert.equal(runsFor(s, agent, plan), ["short", "core"].includes(plan) ? 1 : SAMPLES, `${s.id} ${plan}`);
     assert.equal(rerunsAfter(s, "once-rerun", [{ ok: false }]), 0);
   }
   const jobs = (s, agent, count) => Array.from({ length: count }, (_, i) => ({ s, agent, n: i + 1 }));

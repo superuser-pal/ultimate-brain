@@ -3,6 +3,8 @@ import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { setupTexts } from "../src/text/setup.ts";
+
 const root = join(import.meta.dirname, "..");
 const read = (path: string) => readFile(join(root, path), "utf8");
 const MIGRATION = "notion/migrations/0030-your-fields-after-your-yes-the-path-without-notion-ai-and-the-weekly-row.md";
@@ -15,7 +17,7 @@ const SHIPPED_FILES = [
 const OLDER_MIGRATION = /^notion\/migrations\/(00[0-2]\d)-/;
 
 const OLD_NAME_ALLOWED = new RegExp([
-  "Brain Assistant Skills", "before 0\\.17\\.0", "Until you do B1", "still (named|says) Brain Assistant", "is renamed Notion Brain Assistant",
+  "Brain Assistant Skills", "before 0\\.17\\.0", "antes de la (versión )?0\\.17\\.0", "Until you do B1", "still (named|says) Brain Assistant", "todavía con el nombre Brain Assistant", "is renamed Notion Brain Assistant",
   "Brain Assistant became Notion Brain Assistant", "History \\(retired in 0\\.16\\.0", "^\\| \\[00[0-2]\\d\\]", "\"For Brain Assistant\"",
 ].join("|"));
 const RECORDS = /\*\*Migration 0023, text only\.\*\*|Review queue and Grill review|M10 · a format-2 Review page|T1 · Recording|9\.5 Round trip of a format-2 page|\*\*The grill\.\*\* The user ran the draft Grill review/;
@@ -79,7 +81,7 @@ test("the button messages name no agent: Send message to selects it", async () =
 
 test("setup's status line says set up Notion Brain Assistant, in the spec and the CLI", async () => {
   assert.match(await read("spec/cli/status.md"), /`set up Notion Brain Assistant`/);
-  assert.match(await read("src/lib/setup.ts"), /\["brain-assistant", "set up Notion Brain Assistant"\]/);
+  assert.equal(setupTexts.all.en.next["brain-assistant"], "set up Notion Brain Assistant");
 });
 
 test("migration 0030's part B renames the agent by hand and replaces its name, each step checked first and read back", async () => {

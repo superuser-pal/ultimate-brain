@@ -13,7 +13,7 @@
 Notion is the **human side** of the brain. You use it to:
 
 1. **Review meeting minutes** and mark them ready for the brain.
-2. **See what needs your decision**: the weekly review's Inbox row lists it. From 0.17.0 you tick its Actions and clean-up items there and set the row Ready, and the next catch-up applies them ([0110](../decisions/0110-the-weekly-row-scheduling-on-mac-and-windows-and-0-16-x-folded-into-0-17-0.md) §4); every other decision is made in the agent session: say "what needs my decision" in Claude Code or Codex ([0096](../decisions/0096-one-place-to-decide.md)).
+2. **See what needs your decision**: the weekly review's Inbox row lists it. From 0.17.0 you tick its Actions and clean-up items there and set the row Ready, and the next catch-up applies them, but for a fact that waits for your session (§3.11; [0110](../decisions/0110-the-weekly-row-scheduling-on-mac-and-windows-and-0-16-x-folded-into-0-17-0.md) §4); every other decision is made in the agent session: say "what needs my decision" in Claude Code or Codex ([0096](../decisions/0096-one-place-to-decide.md)).
 3. **Plan**: areas, goals, key results, projects.
 4. **Navigate** what the brain knows: projects, people, clients, decisions, open questions.
 5. **Capture** quick thoughts and create new projects, goals, people.
@@ -134,6 +134,7 @@ Ongoing responsibilities (clients, health, learning…).
 | Documents | Relation → Documents (two-way with Area) | Brain (0045, 0049) |
 | Inbox | Relation → Inbox (two-way with Area) | You (brain fills if empty) |
 | Tasks | Relation → Tasks (two-way with Area) | You |
+| Factories | Relation → Factories (two-way with Factories · Area; Factories module, §3.20) | Brain (Notion fills it from the Factory's Area) |
 | Due | Formula: the Tasks neither Done nor Won't Do with Due today or earlier, counted (Tasks module) | You (derived, Notion-only, 0050) |
 | Meetings to review | Formula: the Meetings with Brain Status New and Date today or earlier, counted | You (derived, Notion-only, 0050) |
 | At a glance | Formula: the two counts as one line, "1 meeting · 2 due", leaving out each count that is 0 and each module that is off, or "all clear" (#145) | You (derived, Notion-only; what Home shows next to the area's name) |
@@ -199,6 +200,7 @@ Notion-owned entirely (0020). Not mirrored as brain notes; the brain snapshots t
 | Documents | Relation → Documents (two-way with Project) | Brain (0045, 0049) |
 | Inbox | Relation → Inbox (two-way with Project) | You (brain fills if empty) |
 | Tasks | Relation → Tasks (two-way with Project) | You |
+| Factories | Relation → Factories (two-way with Factories · Projects; Factories module, §3.20) | Brain (Notion fills it from the Factory's Projects) |
 | Key Facts | Text | Brain: current key facts, e.g. "Budget: 80000 EUR · Launch date: 2027-02" (format in spec/cli.md §5.14.4) |
 | Archived | Checkbox | You |
 | Archive | Button labelled **Archive this**: asks first, then ticks Archived (0.19.0, [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §2; §3.15) | You |
@@ -255,6 +257,7 @@ Clients, partners, suppliers, your employer. One canonical entity database (your
 | Relationship | Select: Client, Prospect, Partner, Supplier, Employer, Other (Employer: 0071) | You |
 | People | Relation → People (two-way with Org) | Brain |
 | Projects | Relation → Projects (two-way with Client) | Brain |
+| Domains | Relation → Domains (two-way with Domains · Org; Domains module) | Brain (Notion fills it from the Domain's Org) |
 | Website | URL | You |
 | Archived | Checkbox (0070: Orgs have no Lifecycle; this closes one) | You |
 | Archive | Button labelled **Archive this**: asks first, then ticks Archived (0.19.0, [0119](../decisions/0119-notion-changes-and-the-test-setup-in-0-19-0-the-planned-features-one-version-up.md) §2; §3.15) | You |
@@ -306,7 +309,7 @@ Everything that came into the brain except meetings, which have their own databa
 - **Clean-up:** **Already cleaned** (what the run did alone, each a to-do `U1 · … · tick to undo`), then **For you to tick** (at most 10 to-dos `C1 · <the change> · recommended: …`).
 - Under each Action and each clean-up item to tick: a toggle **Show the change** with the before and after, and a line **Your note:**, empty.
 
-You tick what you agree with, write on an item's Your note line to change it, then set the row's Brain Status to **Ready**. The next catch-up, scheduled or not, applies each plain tick after checking nothing changed since (a changed item is not applied and is named in its report), leaves an item with a note for a catch-up in Claude Code or Codex with you, and declines an item left unticked. Brain Status: **New** when written, **Ready** when you say so, **Done** when nothing in it waits. A row you never set Ready hands its items to next week's row, which says where they went.
+You tick what you agree with, write on an item's Your note line to change it, then set the row's Brain Status to **Ready**. The next catch-up, scheduled or not, applies each plain tick after checking nothing changed since (a changed item is not applied and is named in its report). From 0.24.0 a ticked change to a fact waits for your session when others can edit your space, or while you haven't said whether they can ([0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §5, §9). It leaves an item with a note for a catch-up in Claude Code or Codex with you, and declines an item left unticked once nothing else in the row waits. Brain Status: **New** when written, **Ready** when you say so, **Done** when nothing in it waits. A row you never set Ready hands its items to next week's row, which says where they went.
 
 **The key layer (0.21.0, spec/cli/key-layer.md)** is seen here in one place: a line of counts at the top of the weekly report, so in this row's body. It is no card, property, view or database, and the rest is shown in the agent session.
 

@@ -273,6 +273,14 @@ test("an interrupted publish whose fault was never served stops the scenario, so
   await assert.rejects(interruptPublish({ fault: "partial", brain: dir, people, created: null, serve: servedBy(notion, dir, home, {}, NOW), guard: notion.guard, render, now: Date.parse(LATER) }), /not served as planned/);
 });
 
+test("an interrupted publish the program refuses stops the scenario with the program's own error (CC-686)", async (t) => {
+  const { dir, home } = await brainWith(t);
+  const notion = fakeNotion();
+  const people = [{ ...PEOPLE_IN[0], role: "after" }];
+  const missing = join(dir, "..", "no-render-here.json");
+  await assert.rejects(interruptPublish({ fault: "lost-ack", brain: dir, people, created: null, serve: servedBy(notion, dir, home, {}, NOW), guard: notion.guard, render: missing, now: Date.parse(LATER) }), /the interrupted publish was refused: \{.*"code":/);
+});
+
 test("the table of the sixteen combinations reads each run's result, and attended and unattended agree only on the same end state", () => {
   const out = join(tmpdir(), `e2e-recovery-table-${process.pid}-${Date.now()}`);
   const signature = (sends) => ({ people: [{ role: "after", settled: "written", sends, holds: "brain", recorded: true }], created: null });
@@ -334,7 +342,7 @@ test("on the reference brain each fault's preparation changes what its write nee
         cli: async (args) => {
           served.push(args.slice(0, 2).join(" "));
           if (args[1] !== "publish") return { json: { ok: true, data: {} } };
-          const render = JSON.parse(readFileSync(join(brain, args[3]), "utf8"));
+          const render = JSON.parse(readFileSync(args[3], "utf8"));
           const items = [...render.items, ...(CASE[fault].created ? [{ id: CREATED.id, page_id: null }] : [])];
           for (const [at, item] of items.entries()) {
             const write = `w-${String(at).padStart(16, "0")}`;

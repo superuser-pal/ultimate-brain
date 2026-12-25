@@ -142,3 +142,7 @@ The file is written atomically (creating `_assistant/`), offers sorted by `page_
 `removed` counts the offers removed by this record. It is refused while a job runs (`NOT_IN_A_JOB`, §4.2): an answer is the user's.
 
 Exit 0. Errors: `MODULE_OFF`, `INPUT_UNREADABLE`, `INPUT_INVALID`, `UNKNOWN_ID`, `PLAN_STALE`, `CLOSED_TASKS_UNREADABLE`, `NOT_IN_A_JOB`.
+
+**In a Spanish brain** (0.24.0, [language.md](../language.md)) the question, the output and the errors a person meets are Spanish. What a task says, the texts to keep and the status names are shown as they are. The values of `answer`, `state` and `reason` are English in every brain.
+
+**In a Spanish space** (`notion.language`, [notion-manifest.md](../notion-manifest.md) §7) the query asks for the space's `Completado`, and for `Descartada` when `wont_do_status` is absent; a `wont_do_status` you set is asked for as you wrote it. The pages are turned into English as they are read, so their `state` and `agent` are the ones an English space gives, and `status` keeps the name the task shows. In every space the line that the brain leaves on a task's page is read in either language: `Done by the brain, ` or `Completado por el cerebro, `.

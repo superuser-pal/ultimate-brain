@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { parseFrontmatter } from "./frontmatter.ts";
 import { byteOrder, TREES } from "./skills-snapshot.ts";
 import { folderNames } from "./tree-files.ts";
+import { competingTexts } from "../text/status.ts";
 
 export interface Competing { kind: "duplicate" | "global" | "plugin"; name: string; path: string }
 
@@ -77,7 +78,8 @@ function pluginEnabled(text: string | null): boolean {
 }
 
 export function competingMessage(copy: Competing): string {
-  if (copy.kind === "plugin") return `the retired ultimate-brain plugin is enabled in ${copy.path}; disable it`;
-  if (copy.kind === "global") return `${copy.path} competes with the pinned skill ${copy.name}; remove it`;
-  return `${copy.path} and ${copy.path.slice(0, copy.path.lastIndexOf("/"))}/${copy.name} both define the skill ${copy.name}, and neither is your version of the other: rename one, or remove it`;
+  const said = competingTexts();
+  if (copy.kind === "plugin") return said.plugin(copy.path);
+  if (copy.kind === "global") return said.global(copy.path, copy.name);
+  return said.duplicate(copy.path, copy.path.slice(0, copy.path.lastIndexOf("/")), copy.name);
 }

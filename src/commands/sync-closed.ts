@@ -1,7 +1,7 @@
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { CLOSED_TASKS_PATH, closedConfig, closedQuery, minuteOf, parsePlan, planClosed, questionOf, readStore, recordAnswers, recordTaken, serializeStore, type ClosedInput } from "../lib/closed-tasks.ts";
+import { ANSWERS, CLOSED_TASKS_PATH, closedConfig, closedQuery, minuteOf, parsePlan, planClosed, questionOf, readStore, recordAnswers, recordTaken, serializeStore, type ClosedInput } from "../lib/closed-tasks.ts";
 import type { Command } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { atomicWriteFile, ensureDirectory } from "../lib/fs-safe.ts";
@@ -11,9 +11,10 @@ import { modulesOf } from "../lib/modules.ts";
 import { formatTimestamp } from "../lib/time.ts";
 import { Workspace } from "../lib/workspace.ts";
 import type { Brain } from "../lib/brain.ts";
+import { findingsTexts } from "../text/findings.ts";
 
 function requireTasks(brain: Brain): void {
-  if (!modulesOf(brain.config).tasks) throw new BrainError("MODULE_OFF", "The Tasks module is off: brain modules on tasks");
+  if (!modulesOf(brain.config).tasks) throw new BrainError("MODULE_OFF", findingsTexts().closed.tasks_off);
 }
 
 async function inputFiles(paths: readonly string[], command: string): Promise<ClosedInput[]> {
@@ -49,20 +50,20 @@ export const syncClosedCommand: Command = {
     const asOf = formatTimestamp(now);
     const paths = args.options.input as string[] | undefined;
     if (config.status === "" || config.database === "") {
-      return { data: { as_of: asOf, start: false, bookmark: store.bookmark, query: null, reason: "NOT_MAPPED", by_id: [], bookmark_after: null }, human: "No status mapped on the tasks database: nothing to read.\n" };
+      return { data: { as_of: asOf, start: false, bookmark: store.bookmark, query: null, reason: "NOT_MAPPED", by_id: [], bookmark_after: null }, human: findingsTexts().closed.no_status };
     }
     if (store.bookmark === null) {
       if (paths !== undefined) throw new BrainError("USAGE", "The first look reads nothing: record its bookmark with brain sync closed-record first");
       const after = { at: minuteOf(asOf), passed: [] };
-      return { data: { as_of: asOf, start: true, bookmark: null, query: null, by_id: [], read: [], left: 0, left_out: { factory: 0, tracked_question: 0, document_asked: 0, offered: 0 }, reopened: [], gone: [], bookmark_after: after }, human: `First look: the start is ${after.at}. Record it with brain sync closed-record.\n` };
+      return { data: { as_of: asOf, start: true, bookmark: null, query: null, by_id: [], read: [], left: 0, left_out: { factory: 0, tracked_question: 0, document_asked: 0, offered: 0 }, reopened: [], gone: [], bookmark_after: after }, human: findingsTexts().closed.first_look(after.at) };
     }
     if (paths === undefined) {
       const byId = store.offers.filter((offer) => offer.answer === "waiting" || offer.answer === "accepted").map((offer) => offer.page_id);
-      return { data: { as_of: asOf, start: false, bookmark: store.bookmark, query: closedQuery(config, store.bookmark.at), by_id: byId, bookmark_after: null }, human: `Query the tasks closed since ${store.bookmark.at}; read ${byId.length} offers by id.\n` };
+      return { data: { as_of: asOf, start: false, bookmark: store.bookmark, query: closedQuery(config, store.bookmark.at), by_id: byId, bookmark_after: null }, human: findingsTexts().closed.query(store.bookmark.at, byId.length) };
     }
     const { notes } = await Workspace.open(brain!);
     const plan = planClosed(await inputFiles(paths, "sync closed"), { config, notes, store, now });
-    return { data: plan, human: `${plan.read.length} pages to read, ${plan.left} left for the next run.\n` };
+    return { data: plan, human: findingsTexts().closed.to_read(plan.read.length, plan.left) };
   },
 };
 
@@ -81,7 +82,7 @@ export const syncClosedQuestionCommand: Command = {
     const judged = await readJsonInput(args.options.input as string | undefined, "sync closed-question");
     const { notes } = await Workspace.open(brain!);
     const data = questionOf(plan, judged, notes, positive(args.options.from, "from"));
-    return { data, human: data.text === "" ? "Nothing to offer.\n" : data.text };
+    return { data, human: data.text === "" ? findingsTexts().closed.nothing : data.text };
   },
 };
 
@@ -115,9 +116,10 @@ export const syncClosedRecordCommand: Command = {
     await appendLog(brain!.root, now, [{ op: "closed-tasks", id: "-", title: "", pairs: [["answers", String(answers)], ["taken", String(taken)], ["bookmark", written.bookmark.at]] as const }]);
     const offers = { waiting: 0, accepted: 0, taken: 0, declined: 0, skipped: 0 };
     for (const offer of written.offers) offers[offer.answer] += 1;
+    const said = findingsTexts();
     return {
       data: { path: CLOSED_TASKS_PATH, bookmark: written.bookmark, offers, removed },
-      human: `Bookmark ${written.bookmark.at}; offers: ${Object.entries(offers).map(([key, count]) => `${count} ${key}`).join(", ")}.\n`,
+      human: said.closed.recorded(written.bookmark.at, ANSWERS.map((answer) => said.offers[answer](offers[answer])).join(", ")),
     };
   },
 };

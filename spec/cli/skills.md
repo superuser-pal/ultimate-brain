@@ -10,6 +10,8 @@ brain skills product <name>
 brain skills check
 ```
 
+**Language** ([language.md](../language.md)): what each command says to you, and the message that stops a commit, are in the brain's language. The commands it names stay as they are typed.
+
 Your own version of a product skill: what it is, its `metadata`, the record of its baseline and its states are [skills-delivery.md](../skills-delivery.md) §13. CC-456 built this section. `<name>` is a product skill: one the lock names, or the package snapshot, or one your version stands in for. Any other is `SKILL_NOT_FOUND`. The commands write files and the skill commits them, as everywhere (§1). Each runs whatever the pin's state, since an upgrade that stopped is answered with them; `own`, `looked` and `product` need a lock: the brain's, or, when it is invalid or gone, the newest valid one in Git's history, the one the upgrade compared with (§5.15.1). With neither it is `SKILLS_PIN_INVALID`, whose message says to run `brain upgrade` first.
 
 **`own`** makes the skill yours, keeping whatever edit is there:

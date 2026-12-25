@@ -23,8 +23,8 @@ The page "Ana Ruiz" in People names a note (per-7q2m4k9x) that is gone from the 
 
 ## The trash write
 
-For an entry `{ proposal, database, page_id, action: "trash", expect: { "Brain ID" } }`, never a blind send:
-1. **Read the page** through the MCP. Already in the trash, or not found: settle `applied`. A Brain ID other than `expect`'s: settle `stale` (the page is no longer the one asked about).
+For an entry `{ proposal, database, page_id, action: "trash", expect: { "Brain ID": <id> } }`, never a blind send:
+1. **Read the page** through the MCP. Already in the trash, or not found: settle `applied`. `expect` names the property as the user's space has it (`ID del cerebro` in a Spanish one). A page that has no property of that name, or whose value there is empty or another id: settle `stale`, and never trash it (it is not the page asked about).
 2. **Otherwise** move it to Notion's trash (`in_trash: true`), read it back, and settle `applied` once it reads in the trash.
 3. **An end you can't tell** (no answer, a read-back that fails): settle nothing. The proposal stays `edited`, and the next apply hands the same entry back, to be read first again.
 

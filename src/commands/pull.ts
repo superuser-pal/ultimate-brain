@@ -18,6 +18,8 @@ import { formatTimestamp } from "../lib/time.ts";
 import { Workspace } from "../lib/workspace.ts";
 import { forgottenInputs } from "../lib/eligibility.ts";
 import { requireSuppressions } from "../lib/suppressions.ts";
+import { pullTexts } from "../text/access.ts";
+import { staysEnglish } from "../text/language.ts";
 
 const DEFAULT_BUDGET = 20;
 const EMPTY: PassList = { files: [], skipped: [] };
@@ -52,7 +54,7 @@ function checkedRule(app: PullApp, input: unknown, before: SourceRule | undefine
 }
 
 function assertAreas(workspace: Workspace, rule: SourceRule): void {
-  const named: Array<[string, string]> = [["/area", rule.area], ...(rule.areas ?? []).map((entry, index): [string, string] => [`/areas/${index}/area`, entry.area])];
+  const named: Array<[string, string]> = [["/area", rule.area], ...(rule.areas ?? []).map((entry, index): [string, string] => [staysEnglish(`/areas/${index}/area`), entry.area])];
   const problems = named.filter(([, id]) => workspace.get(id)?.type !== "area").map(([pointer, id]) => ({ pointer, message: `${id} is not an existing area` }));
   if (problems.length > 0) throw new BrainError("UNKNOWN_ID", `${problems[0]!.pointer} ${problems[0]!.message}`, problems);
 }
@@ -96,7 +98,7 @@ const pullRuleCommand: Command = {
     if (args.options.remove === true) {
       if (input !== undefined || dryRun) throw new BrainError("USAGE", "--remove goes alone");
       await removeRule(brain!, app, now);
-      return { data: { app, path, action: "removed", check: null, dry_run: false }, human: `${app}: removed\n` };
+      return { data: { app, path, action: "removed", check: null, dry_run: false }, human: pullTexts().rule(app, pullTexts().actions.removed) };
     }
     const given = await readJsonInput(input, "pull rule");
     const before = requireConnected(brain!.root).rules.get(app);
@@ -109,7 +111,7 @@ const pullRuleCommand: Command = {
       workspace.writeText(path, serializeRule(rule));
       await workspace.commit([ruleLog(app, action)], now);
     }
-    return { data: { app, path, action, check: rule.check, dry_run: dryRun }, human: `${app}: ${action}\n` };
+    return { data: { app, path, action, check: rule.check, dry_run: dryRun }, human: pullTexts().rule(app, pullTexts().actions[action]) };
   },
 };
 
@@ -133,7 +135,7 @@ function openRule(brain: Brain, name: string): { rule: PullRule; check: TagCheck
     if (rule === undefined) throw noRule(name);
     return { rule: { name, kind: name, rule }, check: rule.check, connected };
   }
-  assertConfig(brain.config, "brain.json fails its schema");
+  assertConfig(brain.config, staysEnglish("brain.json fails its schema"));
   const database = name.slice("database:".length);
   const entry = databasesOf(brain.config).find((candidate) => candidate.name === database);
   if (entry?.state !== "source") throw new BrainError("DATABASE_NOT_FOUND", `No database named ${database} is connected in source mode (brain.json databases)`, { name: database, state: entry?.state ?? null });
@@ -164,7 +166,7 @@ const pullPlanCommand: Command = {
     const items = checkListing(rule, await readJsonInput(args.options.input as string | undefined, "pull plan", false));
     const { notes } = await Workspace.open(brain!);
     const plan = planPull(rule, items, notes, connected.passed ?? EMPTY, budgetOf(brain!.config), forgottenInputs(requireSuppressions(brain!.root).suppressions));
-    return { data: plan, human: plan.refused ? `${name}: refused, ${plan.untagged} without the tag\n` : `${name}: ${plan.taken} to read, ${plan.left} left\n` };
+    return { data: plan, human: plan.refused ? pullTexts().refused(name, plan.untagged) : pullTexts().planned(name, plan.taken, plan.left) };
   },
 };
 
@@ -193,7 +195,7 @@ const pullRecordCommand: Command = {
     if ("rule" in rule) workspace.writeText(rulePath(rule.name), serializeRule({ ...rule.rule, check }));
     else {
       const config = { ...brain!.config, databases: databasesOf(brain!.config).map((entry) => (entry.name === rule.entry.name ? orderedDatabase({ ...entry, check }) : entry)) };
-      assertConfig(config, "brain.json would be invalid");
+      assertConfig(config, staysEnglish("brain.json would be invalid"));
       workspace.writeText("brain.json", `${JSON.stringify(config, null, 2)}\n`);
     }
     const { list, skippedAdded } = updatedPassList(connected.passed ?? EMPTY, result, at, liveRules(brain!, connected));
@@ -201,8 +203,8 @@ const pullRecordCommand: Command = {
     if (!validate(list)) assertNoProblems([{ pointer: "/plan/batches", message: "is not what pull plan returned" }]);
     if (connected.passed !== undefined || list.files.length > 0 || list.skipped.length > 0) workspace.writeText(PASSED_PATH, serializePassList(list));
     await workspace.commit([pullLogEntry(result)], now);
-    const data = { rule: name, check, passed_added: result.passed.length, skipped_added: skippedAdded, log: `log/${at.slice(0, 7)}.md` };
-    return { data, human: `${name}: ${check.state}\n` };
+    const data = { rule: name, check, passed_added: result.passed.length, skipped_added: skippedAdded, log: staysEnglish(`log/${at.slice(0, 7)}.md`) };
+    return { data, human: pullTexts().rule(name, pullTexts().checks[check.state]) };
   },
 };
 

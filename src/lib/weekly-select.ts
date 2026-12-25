@@ -5,6 +5,8 @@ import { claimParts, type Claim, type Target } from "./weekly-corrections.ts";
 import { expectationQuestion } from "./weekly-additions.ts";
 import { criticalPending, itemShape, repetitionOf, type PlanData, type Repetition } from "./weekly-plan.ts";
 import { hashOf, isoWeek, LIMIT, type Counts, type OldCounts, type WeeklyState } from "./weekly-state.ts";
+import { staysEnglish } from "../text/language.ts";
+import { weeklyTexts } from "../text/weekly.ts";
 
 export interface JudgedFinding { cluster: string; kind: "contradiction" | "stale" | "promotion" | "duplicate" | "theme"; fingerprint: string; targets: string[]; evidence: string[]; subject: string; decide: string }
 export interface NextStep { key: string; task_title: string; why: string }
@@ -27,10 +29,10 @@ export interface Selection {
 
 export const CAPS = { A: 5, C: 10, T: LIMIT } as const;
 const WORK_LABEL: Record<string, string> = {
-  project_stalled: "Stalled", project_no_next_step: "No next step", project_done_but_open: "Done but open",
-  project_misplaced: "Misplaced", project_duplicate: "Duplicate project", task_no_project: "No project", area_no_domain: "No Domain", area_empty: "Empty Area", no_area: "No Area",
+  project_stalled: "Stalled", project_no_next_step: staysEnglish("No next step"), project_done_but_open: staysEnglish("Done but open"),
+  project_misplaced: "Misplaced", project_duplicate: staysEnglish("Duplicate project"), task_no_project: staysEnglish("No project"), area_no_domain: staysEnglish("No Domain"), area_empty: staysEnglish("Empty Area"), no_area: staysEnglish("No Area"),
 };
-const KNOWLEDGE_LABEL: Record<JudgedFinding["kind"], string> = { contradiction: "Contradiction", stale: "Stale fact", promotion: "Promotion", duplicate: "Duplicate", theme: "Theme" };
+const KNOWLEDGE_LABEL: Record<JudgedFinding["kind"], string> = { contradiction: "Contradiction", stale: staysEnglish("Stale fact"), promotion: "Promotion", duplicate: "Duplicate", theme: "Theme" };
 const ACTION_SIGNALS = new Set(["project_stalled", "project_no_next_step", "project_done_but_open"]);
 const DOUBTFUL_SIGNALS = new Set(["project_misplaced", "project_duplicate", "task_no_project", "area_no_domain", "area_empty", "no_area"]);
 
@@ -125,15 +127,15 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
     if (!finding.repetition.show || carriedKeys.has(finding.key) || otherRow(finding.repetition.pending)) continue;
     const signal = finding.signal;
     const subject = finding.subject as Record<string, unknown>;
-    const title = String(subject.title ?? (Array.isArray(subject.titles) ? (subject.titles as string[]).join(" and ") : finding.key));
+    const title = String(subject.title ?? (Array.isArray(subject.titles) ? weeklyTexts().ask.and(subject.titles as string[]) : finding.key));
     const base = { key: finding.key, stream: "work" as const, kind: WORK_LABEL[signal] ?? "Structure", category: finding.category, subject: title, finding: null, ...dayCounters(finding.evidence as Record<string, unknown>) };
     if (signal === "project_no_next_step") {
       const step = steps.get(finding.key);
       const project = typeof subject.id === "string" ? subject.id : null;
       if (step === undefined || project === null) continue;
-      const proposal = { kind: "new_task", title: cut(`Add the next step "${step.task_title}" to ${title}`), target: project, task_title: step.task_title, why: step.why, source: plan.source, finding: finding.key, ...(typeof finding.area === "string" ? { area: finding.area } : {}) };
+      const proposal = { kind: "new_task", title: cut(weeklyTexts().ask.next_step_title(step.task_title, title)), target: project, task_title: step.task_title, why: step.why, source: plan.source, finding: finding.key, ...(typeof finding.area === "string" ? { area: finding.area } : {}) };
       candidates.push({ key: finding.key, part: "A", order: [1, Number(finding.rank), 0], category: finding.category, repetition: finding.repetition, input: [proposal],
-        item: { ...base, part: "A", decide: `add the next step "${step.task_title}"`, targets: [project], recommendation: null } });
+        item: { ...base, part: "A", decide: weeklyTexts().ask.next_step(step.task_title), targets: [project], recommendation: null } });
       continue;
     }
     if (!ACTION_SIGNALS.has(signal) && !DOUBTFUL_SIGNALS.has(signal)) continue;
@@ -143,7 +145,7 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
     if (retired(shape.targets)) continue;
     const part: Part = ACTION_SIGNALS.has(signal) ? "A" : "C";
     candidates.push({ key: finding.key, part, order: [part === "A" ? 1 : 2, Number(finding.rank), 0], category: finding.category, repetition: finding.repetition,
-      item: { ...base, part, decide: `${shape.recommendation.label}?`, targets: shape.targets, recommendation: shape.recommendation } });
+      item: { ...base, part, decide: weeklyTexts().ask.question(shape.recommendation.label), targets: shape.targets, recommendation: shape.recommendation } });
   }
 
   const rankOf = new Map(plan.clusters.map((cluster) => [cluster.key, Number(cluster.rank)]));
@@ -166,7 +168,7 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
     const repetition = repetitionOf({ key, category: "contradiction", evidenceHash: shown?.evidence_hash ?? hashOf([]), critical: true, state, week: plan.week, pending: proposal.id });
     const field = String(proposal.attributes.field ?? "");
     candidates.push({ key, part: "T", order: [2, Number.MAX_SAFE_INTEGER, 0], category: "contradiction", repetition,
-      item: { part: "T", key, stream: "knowledge", kind: KNOWLEDGE_LABEL.contradiction, category: "contradiction", subject: String(proposal.attributes.title ?? key).slice(0, 120), decide: `${field.replace(/^facts\./, "")} now ${JSON.stringify(proposal.attributes.after ?? null)}?`.slice(0, 120), targets: [target], recommendation: null, finding: null } });
+      item: { part: "T", key, stream: "knowledge", kind: KNOWLEDGE_LABEL.contradiction, category: "contradiction", subject: String(proposal.attributes.title ?? key).slice(0, 120), decide: weeklyTexts().ask.now(field.replace(/^facts\./, ""), JSON.stringify(proposal.attributes.after ?? null)).slice(0, 120), targets: [target], recommendation: null, finding: null } });
   }
 
   if (!plan.cleanup_auto) {
@@ -175,7 +177,7 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
       const linked = pending.get(tidy.fingerprint) ?? null;
       const repetition: Repetition = { show: true, because: thisWeek.has(tidy.fingerprint) ? "this_week" : "new", shown: null, pending: linked, evidence_hash: hashOf(tidy.proposal_input) };
       candidates.push({ key: tidy.fingerprint, part: "C", order: [3, index, 0], category: "cleanup", repetition, input: [tidy.proposal_input],
-        item: { part: "C", key: tidy.fingerprint, stream: "cleanup", kind: "Clean-up", category: "cleanup", subject: tidy.title, decide: `${tidy.title}?`, targets: [...tidy.targets], recommendation: null, finding: null } });
+        item: { part: "C", key: tidy.fingerprint, stream: "cleanup", kind: "Clean-up", category: "cleanup", subject: tidy.title, decide: weeklyTexts().ask.question(tidy.title), targets: [...tidy.targets], recommendation: null, finding: null } });
     });
   }
 
@@ -191,7 +193,7 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
     outcomes.set(claim.claim, { open: unjudged.map((target) => target.note), clarify: uncertain.length });
     const key = `correction:${claim.claim}`;
     const parts = claimParts(claim.claim);
-    const field = parts.kind === "fact" ? parts.field!.replaceAll("_", " ") : parts.kind === "supersede" ? "decision" : parts.kind;
+    const field = parts.kind === "fact" ? parts.field!.replaceAll("_", " ") : weeklyTexts().ask.part[parts.kind];
     const old = claim.old.length === 0 ? "" : String(claim.old[0]);
     const size = drafted.length + uncertain.length;
     const subject = `${claim.title} ${field}${old === "" ? "" : ` ${old}`} → ${String(claim.new)}`.slice(0, 120);
@@ -203,7 +205,7 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
       outcomes.get(claim.claim)!.open.push(...drafted.map((target) => target.note));
       candidates.push({
         key, part: "T", order: [1, index, 0], category: "correction", repetition, group_: { claim, drafted, uncertain },
-        item: { ...base, key, decide: `${size} note${size === 1 ? " restates" : "s restate"} ${old === "" ? "it" : old}`.slice(0, 120), targets: drafted.map((target) => target.note) },
+        item: { ...base, key, decide: weeklyTexts().ask.restate(size, old).slice(0, 120), targets: drafted.map((target) => target.note) },
       });
       return;
     }
@@ -212,7 +214,7 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
       const repetition = repetitionOf({ key, category: "correction", evidenceHash: hashOf([]), state, week: plan.week, pending: waiting[0]!.pending });
       candidates.push({
         key, part: "T", order: [1, index, 0], category: "correction", repetition, link: waiting[0]!.pending!,
-        item: { ...base, key, decide: `${waiting.length} note${waiting.length === 1 ? " restates" : "s restate"} ${old === "" ? "it" : old}`.slice(0, 120), targets: [...new Set(waiting.map((target) => target.note))] },
+        item: { ...base, key, decide: weeklyTexts().ask.restate(waiting.length, old).slice(0, 120), targets: [...new Set(waiting.map((target) => target.note))] },
       });
     }
   });
@@ -282,13 +284,13 @@ const cut = (text: string): string => (text.length > 120 ? `${text.slice(0, 119)
 
 export function groupInput(claim: Claim, admitted: readonly Target[], uncertain: readonly Target[], size: number): Array<Record<string, unknown>> {
   const parts = claimParts(claim.claim);
-  const field = parts.kind === "fact" ? parts.field! : parts.kind === "supersede" ? "decision" : parts.kind;
+  const field = parts.kind === "fact" ? parts.field! : weeklyTexts().ask.part[parts.kind];
   const old = claim.old.length === 0 ? "" : String(claim.old[0]);
   const cut = (text: string) => (text.length > 120 ? `${text.slice(0, 119)}…` : text);
   const shared = { why: claim.why, source: claim.source, passages: claim.passages, correction: claim.claim };
   return [
     {
-      kind: "review_notes", title: cut(`Correction: ${claim.title} ${field}: ${old === "" ? "" : `${old} → `}${String(claim.new)} (${size} note${size === 1 ? "" : "s"})`.replace(": → ", ": ")), notes: [],
+      kind: "review_notes", title: cut(weeklyTexts().ask.correction(claim.title, field, old, String(claim.new), size).replace(": → ", ": ")), notes: [],
       why: claim.why, source: claim.source, correction: claim.claim,
       ...(uncertain.length > 0 ? { needs_clarification: uncertain.map((target) => ({ note: target.note, line: target.line })) } : {}),
     },

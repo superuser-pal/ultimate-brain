@@ -28,6 +28,8 @@ The list is closed: a new app's switch comes with the release that brings the ap
 - **`check <name>`** reads only: `data` = `{ "name", "label", "state": "on" }` while it is on; while it is off, `SWITCH_OFF` (exit 4), the message `<Label> is switched off, so nothing is read from it or sent to it. To switch it on, say "switch on <Label>" in your agent session, or run: brain switch on <name>`, and `details` `{ "switch": <name>, "label", "turn_on": "brain switch on <name>" }`. A skill runs it before anything that reaches outside through that switch and, on the refusal, says the message and does nothing more for that source. In 0.20.0 a pull from an app happens only in a session (0125 Q1), and the scheduled catch-up reads only the marked rows of connected Notion databases (0134 §6), where §6.1 says what it does on the refusal; the scheduled pull from an app, which is in `1.next` (0150 §1, 0170), says it for the apps.
 - **The same check in code** (`requireSwitch`, `src/lib/switches.ts`): every command a later task adds that takes or reads anything through a switch calls it first, and fails with the same `SWITCH_OFF`.
 
+**Language** (0.24.0, [language.md](../language.md)): the human lines, the message of `SWITCH_OFF` and the `label` of a connected database are in the brain's language, and the words to say are the fixed phrase of that language. An app's label is its name in both. `name`, `state` and `turn_on` never change.
+
 An unknown name → `USAGE`, listing the names. macOS and Windows: no difference; the switches are a file of the brain.
 
 Errors: `USAGE`, `SWITCH_OFF` (`check`), `BRAIN_CONFIG_INVALID` (`on`, `off`: `brain.json` would fail its schema).

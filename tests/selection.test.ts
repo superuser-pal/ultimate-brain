@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { extractBody, passageHash, paragraphs, parseSummary, planExtract } from "../src/lib/selection.ts";
+import { readSummary } from "../src/lib/lean-minutes.ts";
+import { extractBody, passageHash, paragraphs, planExtract } from "../src/lib/selection.ts";
+import { parseSummaryAndItsSpanishTwin as parseSummary } from "./spanish-minutes.ts";
 
 const TRANSCRIPT = [
   "We start with the launch plan and agree the launch moves to February.",
@@ -343,4 +345,76 @@ test("the confirmation notice, with a callout icon or wrapped, is not a control,
   }
   const prose = planExtract(parseSummary("## [s1] A\n- [s1.i1] Share notes from the meeting only with Bob “Launch para”\n"), "Launch para.");
   assert.equal(prose.ok, true, "a phrase in the middle of a sentence is prose");
+});
+
+const SECRET = "The launch is in May.\n\nThe budget is final. The secret figure is zebra95.\n\nBob may leave.";
+const inline = ({ title = "Money", above = "Selection: Meeting only\n", item = "The figure “secret figure”", shares = "" }): string =>
+  `## [s1] Launch\n- [s1.i1] Launch in May “launch is in May”\n${shares}\n## [s2] ${title}\n${above}- [s2.i1] ${item}\n`;
+const lean = ({ title = "Money", selection = "Meeting only", entry = "[s2.i1] “secret figure”", shares = false, readable = "The figure" }): string => [
+  "## Launch [s1]", "- Launch in May [s1.i1]", ...(shares ? ["- The budget is final [s1.i2]"] : []), "", `## ${title} [s2]`, `- ${readable} [s2.i1]`, "",
+  "<details>", "<summary>For the brain</summary>", "[s1] Selection: Use in brain", "[s1.i1] “launch is in May”", ...(shares ? ["[s1.i2] “budget is final”"] : []), `[s2] Selection: ${selection}`, entry, "</details>", "",
+].join("\n");
+const planOf = (minutes: string) => planExtract(readSummary(minutes), SECRET);
+const copiedOf = (minutes: string): number[] => {
+  const plan = planOf(minutes);
+  assert.equal(plan.ok, true, `${minutes}\n${JSON.stringify(plan.problems)}`);
+  return plan.copied.map((entry) => entry.n);
+};
+function stopsWith(minutes: string, ...says: string[]): void {
+  const plan = planOf(minutes);
+  assert.equal(plan.ok, false, minutes);
+  assert.ok(plan.problems.some((problem) => says.every((words) => problem.reason.includes(words))), `${says.join(" and ")} in ${JSON.stringify(plan.problems)}`);
+}
+
+test("an excluded item with a quotation mark that can't be read stops the input, even when an included item cites its paragraph", () => {
+  for (const lost of ["‘secret figure’", "'secret figure'", "and 'secret figure'", "“secret figure", "secret figure”", "<<secret figure>>", "“the \"secret\" figure”", "\"the \"secret\" figure\""]) {
+    for (const read of ["“Bob may leave”", "\"Bob may leave\""]) for (const quotes of [`${read} ${lost}`, ...(lost.startsWith("and") ? [] : [`${lost} ${read}`])]) {
+      stopsWith(inline({ item: `The figure ${quotes}`, shares: "- [s1.i2] The budget is final “budget is final”\n" }));
+      stopsWith(lean({ entry: `[s2.i1] ${quotes}`, shares: true }));
+      stopsWith(lean({ selection: "Use in brain", entry: `Meeting only: [s2.i1] ${quotes}`, shares: true }));
+    }
+  }
+  stopsWith(lean({ entry: "[s2.i1] “Bob may leave” ‘secret figure’" }), "[s2.i1] “Bob may leave” ‘secret figure’", "write each of its quotes as \"…\"");
+});
+
+test("ordinary quotes, and any mark on an item that isn't excluded, are read as before", () => {
+  for (const quote of ["“secret figure”", "\"secret figure\"", "“secret figure\"", "“secret figure” “figure is zebra95”"]) {
+    assert.deepEqual(copiedOf(inline({ item: `The figure ${quote}` })), [1], quote);
+    assert.deepEqual(copiedOf(lean({ entry: `[s2.i1] ${quote}` })), [1], quote);
+  }
+  assert.deepEqual(copiedOf(inline({ item: "Ana's 'big' figure “secret figure”" })), [1], "an apostrophe and a word in single quotation marks are text");
+  for (const item of ["The 5\" pipe “secret figure”", "The 'big' figure “secret figure”"]) assert.deepEqual(copiedOf(inline({ above: "", item })), [1, 2], item);
+});
+
+test("a control in quotation marks stops the input on an item and on a title, and says what to write", () => {
+  for (const [open, close] of [["\"", "\""], ["“", "”"], ["«", "»"], ["'", "'"], ["‘", "’"], ["`", "`"]] as const) for (const words of ["Meeting only", "meeting only", "Meeting-only", "Meetng only", "Meeting only:", "Use in brain"]) {
+    const quoted = `${open}${words}${close}`;
+    for (const item of [`${quoted}: The figure “secret figure”`, `${quoted} The figure “secret figure”`, `The figure “secret figure” ${quoted}`]) stopsWith(inline({ above: "", item }), "[s2.i1]", "write [s2.i1] Meeting only: …");
+    for (const entry of [`${quoted}: [s2.i1] “secret figure”`, `[s2.i1] ${quoted}: “secret figure”`, `[s2.i1] “secret figure” ${quoted}`]) stopsWith(lean({ selection: "Use in brain", entry }), "[s2.i1]", "write Meeting only: [s2.i1] \"…\"");
+    stopsWith(lean({ selection: "Use in brain", readable: `The figure ${quoted}` }), "For the brain toggle");
+    for (const title of [`Money ${quoted}`, `${quoted} Money`, quoted]) {
+      stopsWith(inline({ above: "", title }), title, "write Selection: Meeting only on the line under it");
+      stopsWith(lean({ selection: "Use in brain", title }), title, "write [s2] Selection: Meeting only in the For the brain toggle");
+    }
+  }
+});
+
+test("a control in quotation marks is seen after another mark on the line", () => {
+  stopsWith(inline({ above: "", item: "The 5\" pipe \"Meeting only\" “secret figure”" }), "write [s2.i1] Meeting only: …");
+  stopsWith(inline({ above: "", item: "The figure “secret figure” «Meeting only" }), "write [s2.i1] Meeting only: …");
+});
+
+test("a control in quotation marks is read on a Selection line, and its words inside a longer quote or sentence are text", () => {
+  for (const value of ["\"Meeting only\"", "“Meeting only”", "«Meeting only»"]) {
+    assert.deepEqual(copiedOf(inline({ above: `Selection: ${value}\n` })), [1], value);
+    assert.deepEqual(copiedOf(lean({ selection: value })), [1], value);
+  }
+  assert.deepEqual(copiedOf(inline({ above: "Selection: \"Use in brain\"\n" })), [1, 2]);
+  for (const text of ["The meeting only lasted an hour", "Ana said \"the meeting only lasted an hour\" and left", "The team's meeting only covered prices"]) {
+    assert.deepEqual(copiedOf(inline({ above: "", item: `${text} “secret figure”` })), [1, 2], text);
+    assert.deepEqual(copiedOf(inline({ above: "", title: text })), [1, 2], text);
+    assert.deepEqual(copiedOf(lean({ selection: "Use in brain", title: text, readable: text })), [1, 2], text);
+  }
+  const notice = "All subjects included unless marked \"Meeting only\". Set Ready to confirm.";
+  assert.deepEqual(copiedOf(`${notice}\n\n${inline({ above: "" })}`), [1, 2], "the notice is no control, its words in quotation marks included");
 });

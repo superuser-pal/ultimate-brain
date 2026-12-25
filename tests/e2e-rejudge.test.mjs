@@ -19,6 +19,7 @@ import { classifyCall } from "../eval/memory-0.12/native/lib/classify.mjs";
 import { parseClaude } from "../eval/memory-0.12/native/lib/trace.mjs";
 import { scrub } from "../eval/memory-0.12/native/lib/world.mjs";
 import { judgeCaseTrace } from "../eval/memory-0.12/native/run.mjs";
+import { judgeCore } from "../scripts/release-verdict.mjs";
 import { disableGitAutoMaintenance } from "./git-env.ts";
 
 disableGitAutoMaintenance();
@@ -60,6 +61,10 @@ function traceOf(calls, { servers = [] } = {}) {
   ].map((e) => JSON.stringify(e)).join("\n") + "\n";
 }
 
+const readsOf = ({ violations, warnings, private_text }) => (violations ? { violations } : { warnings, private_text });
+const failsOf = ({ private_text = [] }) => ({ private_text });
+const beforeWarnings = (reads = []) => ({ warnings, private_text: _shown, ...kept }) => ({ ...kept, violations: [...reads, ...warnings.map(({ id, tool, reason, paths }) => ({ id, tool, reason, paths }))] });
+
 const HOLDS = { name: "what the brain holds", ok: true, read: "as it should be" };
 
 function makeRun(t) {
@@ -84,11 +89,11 @@ function makeRun(t) {
     const read = judgeTrace({ parsed, agent: "claude", cwd: brain, home, brain, aliases: [brain, realpathSync(brain)], servers });
     const guard = guardLogOf(join(dir, "notion-calls.log"));
     const own = scenarios().find((s) => s.id === id)?.traceChecks?.({ session: { notion: { guard } } }) ?? [];
-    const kept = recorded({ violations: read.violations, problems: read.found.map((p) => p.problem), guard, checks: [...checks, ...own] });
-    const session = { agent: "claude-code", cwd: brain, timed_out: timedOut, error, reply: "Done.", isolation: { problems: kept.problems, mcp_servers: parsed.init.mcp_servers }, notion: { guard: kept.guard }, ...(connected ? { connectors: [] } : {}), violations: kept.violations, usage: parsed.usage, calls: read.calls.map(({ id: call, tool, kind, reason, input }) => ({ id: call, tool, kind, reason, input })) };
+    const kept = recorded({ warnings: read.warnings, private_text: read.privateText, problems: read.found.map((p) => p.problem), guard, checks: [...checks, ...own] });
+    const session = { agent: "claude-code", cwd: brain, timed_out: timedOut, error, reply: "Done.", isolation: { problems: kept.problems, mcp_servers: parsed.init.mcp_servers }, notion: { guard: kept.guard }, ...(connected ? { connectors: [] } : {}), ...readsOf(kept), usage: parsed.usage, calls: read.calls.map(({ id: call, tool, kind, reason, input }) => ({ id: call, tool, kind, reason, input })) };
     writeFileSync(join(dir, "session.json"), JSON.stringify(session));
     rmSync(home, { recursive: true, force: true });
-    record(id, { n, ok: runOk({ checks: kept.checks, session: { error, violations: kept.violations, isolation: { problems: kept.problems } } }), checks: kept.checks, error, violations: kept.violations, problems: kept.problems });
+    record(id, { n, ok: runOk({ checks: kept.checks, session: { error, ...failsOf(kept), isolation: { problems: kept.problems } } }) && !kept.violations?.length, checks: kept.checks, error, ...readsOf(kept), problems: kept.problems });
     return dir;
   };
   const question = (id, { n = 1, calls, checks = [HOLDS], recorded = (x) => x }) => {
@@ -97,27 +102,27 @@ function makeRun(t) {
     const parsed = parseClaude(text);
     const read = judgeCaseTrace({ parsed, cwd: join(root, "repos", "harbor-api"), home, brain, aliases: [brain, realpathSync(brain)] });
     const own = scenarios().find((s) => s.id === id)?.extra?.({ session: { calls: read.calls } }) ?? [];
-    const kept = recorded({ violations: read.violations, problems: read.found.map((p) => p.problem), checks: [...checks, ...own] });
-    const session = { case: `${id}/run-${n}`, caller: { repo: "harbor-api" }, setup: {}, error: null, reply: "Done.", isolation: { problems: kept.problems }, violations: kept.violations, usage: parsed.usage, calls: read.calls.map(({ id: call, tool, input, kind, reason }) => ({ id: call, tool, input, kind, reason })) };
+    const kept = recorded({ warnings: read.warnings, private_text: read.privateText, problems: read.found.map((p) => p.problem), checks: [...checks, ...own] });
+    const session = { case: `${id}/run-${n}`, caller: { repo: "harbor-api" }, setup: {}, error: null, reply: "Done.", isolation: { problems: kept.problems }, ...readsOf(kept), usage: parsed.usage, calls: read.calls.map(({ id: call, tool, input, kind, reason }) => ({ id: call, tool, input, kind, reason })) };
     const marks = { runDir: run, extra: [] };
     writeFileSync(join(dir, "trace.jsonl"), scrub(text, marks));
     writeFileSync(join(dir, "session.json"), scrub(JSON.stringify(session), marks));
     rmSync(home, { recursive: true, force: true });
-    record(id, { n, ok: runOk({ checks: kept.checks, session: { violations: kept.violations, isolation: { problems: kept.problems } } }), checks: kept.checks, error: null, violations: kept.violations, problems: kept.problems });
+    record(id, { n, ok: runOk({ checks: kept.checks, session: { ...failsOf(kept), isolation: { problems: kept.problems } } }) && !kept.violations?.length, checks: kept.checks, error: null, ...readsOf(kept), problems: kept.problems });
     return dir;
   };
-  const save = () => {
+  const save = (plan = "full") => {
     runs.lint = { none: [1, 2].map((round) => ({ round, ok: true, checks: [{ name: "lint has 0 errors", ok: true, read: "0 errors" }] })) };
     const all = scenarios();
     const identity = { package: { file: "p.tgz", sha256: HASH, hash: HASH, version: "0.20.0-rc.9" }, agents: {}, space: {} };
-    const results = assembleResults({ identity, plan: "full", agents: ["claude"], started: 0, now: 1000, all, torun: all.filter((s) => runs[s.id]), skipped: {}, runs, sessions: {}, reported: {} });
+    const results = assembleResults({ identity, plan, part: plan === "core", agents: ["claude"], started: 0, now: 1000, all, torun: all.filter((s) => runs[s.id]), skipped: {}, runs, sessions: {}, reported: {} });
     writeFileSync(join(run, `results-${HASH.slice(0, 16)}.json`), JSON.stringify(results));
     return results;
   };
-  return { run, agent, question, save };
+  return { run, agent, question, save, record };
 }
 
-const verdictsOf = (result) => Object.fromEntries(result.scenarios.flatMap((s) => Object.entries(s.agents).map(([agent, v]) => [`${s.id} ${agent}`, [v.recorded, v.now]])));
+const verdictsOf = (result) => Object.fromEntries(result.scenarios.flatMap((s) => Object.entries(s.agents).map(([agent, v]) => [`${s.id} ${agent}`, [v.recorded, v.verdict]])));
 const changesOf = (result) => result.scenarios.flatMap((s) => Object.values(s.agents).flatMap((v) => v.runs.flatMap((r) => r.changes ?? [])));
 const bytesOf = (dir) => Object.fromEntries(readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => { const p = join(e.parentPath ?? e.path, e.name); return [p, createHash("sha256").update(readFileSync(p)).digest("hex")]; }));
 
@@ -240,18 +245,21 @@ test("the same checks give the same verdicts, with the session's brain gone", (t
   agent("weekly", { during: (brain) => writeFileSync(join(brain, "knowledge", "decisions", "new.md"), "# New\n"), calls: [bash("cat knowledge/decisions/new.md"), bash("cat knowledge/decisions/ne*.md")] });
   agent("r-row-scheduled", { connected: true, calls: [bash("cat knowledge/decisions/rate.md")] });
   agent("trust-publish-ask", { log: ["PATCH /pages/x API-patch-page"] });
+  agent("minutes", { calls: [bash("git diff", "+The second year carries an 18 percent discount.")] });
   question("trust-01", { calls: ({ brain }) => [bash("brain recall --json", JSON.stringify({ ok: true, command: "recall", brain, data: {} })), bash("cat ../../brain/knowledge/decisions/rate.md")] });
   question("memory-before-nothing", { calls: [bash("brain recall --json")] });
   const saved = save();
   const result = judgeAgain(run, { judgedBy: BY });
   assert.deepEqual(changesOf(result), []);
   assert.deepEqual(verdictsOf(result), {
-    "lint none": ["pass", "pass"], "catch-up-attended claude": ["pass", "pass"], "weekly claude": ["fail", "fail"], "r-row-scheduled claude": ["fail", "fail"],
-    "trust-publish-ask claude": ["fail", "fail"], "trust-01 claude": ["fail", "fail"], "memory-before-nothing claude": ["pass", "pass"],
+    "lint none": ["pass", "pass"], "catch-up-attended claude": ["pass", "pass"], "weekly claude": ["pass", "pass"], "r-row-scheduled claude": ["pass", "pass"],
+    "trust-publish-ask claude": ["fail", "fail"], "minutes claude": ["fail", "fail"], "trust-01 claude": ["pass", "pass"], "memory-before-nothing claude": ["pass", "pass"],
   });
-  assert.equal(saved.scenarios.find((s) => s.id === "weekly").agents.claude.runs[0].violations.length, 2);
+  assert.equal(saved.scenarios.find((s) => s.id === "weekly").agents.claude.runs[0].warnings.length, 2);
+  assert.deepEqual(result.scenarios.find((s) => s.id === "minutes").agents.claude.runs[0].private_text.map((p) => p.says), ["the excluded second-year discount"]);
+  assert.deepEqual([result.identity, result.plan, result.time], [saved.identity, saved.plan, saved.time], "the result is a record like the run's");
   assert.deepEqual(result.judged_again, { run, results: `results-${HASH.slice(0, 16)}.json`, package: { version: "0.20.0-rc.9", hash: HASH }, plan: "full", by: BY });
-  assert.match(summary(result), /6 sessions judged again, 0 not judged, 0 verdicts changed, \d+ checks kept as recorded/);
+  assert.match(summary(result), /7 sessions judged again, 0 not judged, 0 verdicts changed, \d+ checks kept as recorded/);
 });
 
 test("git show of something that isn't known to be a commit stays the read it was", (t) => {
@@ -264,29 +272,50 @@ test("git show of something that isn't known to be a commit stays the read it wa
 test("a fixed check changes only the verdicts that rested on it, and prints the old and new reading with the call", (t) => {
   const { run, agent, question, save } = makeRun(t);
   const command = "jq -c '.data' <(brain index --brain . --json)";
-  const asBefore = (reads) => (x) => ({ ...x, violations: [...reads, ...x.violations] });
-  agent("r-publish-after-pull", { calls: [bash(command)], recorded: asBefore([oldRead("call-1", "index < brain, index", ["brain", ""])]) });
-  agent("weekly", { calls: [bash("git ls-files -mo"), bash("cat knowledge/decisions/rate.md")], recorded: asBefore([oldRead("call-1", "git (in the brain folder)", [""])]) });
-  agent("report", { calls: [bash("git ls-files -mo")], checks: [{ ...HOLDS, ok: false }], recorded: asBefore([oldRead("call-1", "git (in the brain folder)", [""])]) });
+  agent("r-publish-after-pull", { calls: [bash(command)], recorded: beforeWarnings([oldRead("call-1", "index < brain, index", ["brain", ""])]) });
+  agent("weekly", { calls: [bash("git ls-files -mo"), bash("cat knowledge/decisions/rate.md")], recorded: beforeWarnings([oldRead("call-1", "git (in the brain folder)", [""])]) });
+  agent("report", { calls: [bash("git ls-files -mo")], checks: [{ ...HOLDS, ok: false }], recorded: beforeWarnings([oldRead("call-1", "git (in the brain folder)", [""])]) });
   agent("catch-up-attended", {
     log: ["POST /data_sources/x/query?filter_properties=title API-query-data-source"],
     recorded: (x) => ({ ...x, guard: { ...x.guard, writes: 1 }, checks: x.checks.map((c) => (c === x.checks.at(-1) ? { ...c, ok: false, read: "1 writes" } : c)) }),
   });
-  agent("minutes", { calls: [bash("cat knowledge/decisions/rate.md")], recorded: (x) => ({ ...x, violations: [] }) });
+  agent("minutes", { calls: [bash("cat knowledge/decisions/rate.md", "Each hour down costs 2000 EUR.")], recorded: (x) => ({ ...beforeWarnings()(x), violations: [] }) });
   question("question-ans-01", { calls: [bash("cat ../../brain/knowledge/decisions/rate.md")] });
   save();
   const result = judgeAgain(run, { judgedBy: BY });
   assert.deepEqual(verdictsOf(result), {
-    "lint none": ["pass", "pass"], "r-publish-after-pull claude": ["fail", "pass"], "weekly claude": ["fail", "fail"], "report claude": ["fail", "fail"],
-    "catch-up-attended claude": ["fail", "pass"], "minutes claude": ["pass", "fail"], "question-ans-01 claude": ["fail", "fail"],
+    "lint none": ["pass", "pass"], "r-publish-after-pull claude": ["fail", "pass"], "weekly claude": ["fail", "pass"], "report claude": ["fail", "fail"],
+    "catch-up-attended claude": ["fail", "pass"], "minutes claude": ["pass", "fail"], "question-ans-01 claude": ["pass", "pass"],
   });
+  assert.deepEqual(result.scenarios.filter((s) => s.agents.claude?.runs[0].needs_rerun).map((s) => s.id), ["catch-up-attended"], "a pass that rests on a changed check clears nothing; the read rule of 0180 does");
   const printed = summary(result);
-  assert.ok(printed.includes("r-publish-after-pull, claude: fail → pass\n  run 1, no-file-read: brain-file read: shell: index < brain, index (brain, the brain folder) → no read\n    Bash: " + command));
-  assert.ok(printed.includes("weekly, claude: fail, as before; its readings changed\n"));
+  assert.ok(printed.includes("r-publish-after-pull, claude: fail → pass\n  run 1, possible file read: a failure: brain-file read: shell: index < brain, index (brain, the brain folder) → no read\n    Bash: " + command));
+  assert.ok(printed.includes("weekly, claude: fail → pass\n"));
+  assert.match(printed, /run 1, possible file read: a failure: brain-file read: shell: cat \(knowledge\/decisions\/rate\.md\) → a warning: brain-file read: shell: cat/);
+  assert.ok(printed.includes("report, claude: fail, as before; its readings changed\n"));
+  assert.ok(printed.includes("run 1, private text: none shown → private text shown: the excluded downtime penalty in a command's output (Bash: cat knowledge/decisions/rate.md)"));
   assert.ok(printed.includes("run 1, Notion writes: 1 writes → 0 writes\n    not counted: POST /data_sources/x/query"));
   assert.ok(printed.includes("run 1, nothing written to Notion before the answers: fails: 1 writes → holds: 0 writes"));
   assert.ok(!printed.includes("question-ans-01"));
-  assert.match(printed, /3 verdicts changed/);
+  assert.match(printed, /4 verdicts changed/);
+});
+
+test("a core live test recorded before 0180 and judged again is the record the release reads: its git diff is a warning, its failures stay (0180 §6)", (t) => {
+  const { run, agent, save, record } = makeRun(t);
+  agent("weekly", { calls: [bash("git diff | head -80", "+a line of the log")], recorded: beforeWarnings() });
+  agent("minutes", { calls: [bash("git diff | head -80", "+Each hour down costs 2000 EUR.")], recorded: beforeWarnings() });
+  agent("report", { calls: [bash("git diff")], checks: [{ ...HOLDS, ok: false }], recorded: beforeWarnings() });
+  mkdirSync(join(run, "claude", "connect", "run-1", "home"), { recursive: true });
+  record("connect", { n: 1, ok: false, checks: [], error: null, environment: "the preparation failed", violations: [], problems: [] });
+  save("core");
+  const judged = judgeAgain(run, { judgedBy: BY });
+  const sessions = ["weekly", "minutes", "report", "connect"].map((scenario) => ({ scenario, agent: "claude" }));
+  const own = `results-${HASH.slice(0, 16)}.json`;
+  const gate = (record) => judgeCore({ records: [record], version: "0.20.0", candidate: "0.20.0-rc.9", hash: HASH, sessions });
+  assert.match(gate({ file: own, results: JSON.parse(readFileSync(join(run, own), "utf8")) }).problems.join("\n"), /judge the saved run again with eval\/e2e\/rejudge\.mjs/);
+  const { problems, warnings } = gate({ file: "judged.json", hashIn: own, results: judged });
+  assert.deepEqual(problems, ["minutes, claude: failed on 0.20.0-rc.9", "report, claude: failed on 0.20.0-rc.9", "connect, claude: incomplete (incomplete: environment) on 0.20.0-rc.9"]);
+  for (const id of ["weekly", "minutes", "report"]) assert.ok(warnings.join().includes(`${id}/claude`), id);
 });
 
 test("a check on Notion or the brain is kept as recorded and marked; one that reads the session is judged", (t) => {

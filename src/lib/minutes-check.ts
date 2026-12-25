@@ -1,5 +1,7 @@
 import { isLean, parseLean } from "./lean-minutes.ts";
 import { ID_IN_LINE, paragraphs, planExtract, summaryLines } from "./selection.ts";
+import { staysEnglish } from "../text/language.ts";
+import { minutesTexts } from "../text/minutes.ts";
 
 export type MinutesShape = "lean" | "inline-quote" | "legacy";
 export type FailureReason = "no-quote-entry" | "not-found" | "not-unique" | "orphan";
@@ -35,10 +37,10 @@ export function samePage(left: string, right: string): boolean {
 export function checkMinutes(minutes: string, transcript: string, alreadyWritten: boolean): MinutesCheck {
   const stopped = (shape: MinutesShape | null, problem: MinutesProblem): MinutesCheck =>
     ({ ok: false, shape, items: 0, passing: 0, needed: 0, failures: [], follow_ups: 0, problems: [problem] });
-  if (alreadyWritten) return stopped(null, { code: "ALREADY_WRITTEN", reason: "the brain wrote minutes on this page before: only the user's ask writes them again (--again)" });
+  if (alreadyWritten) return stopped(null, { code: "ALREADY_WRITTEN", reason: staysEnglish("the brain wrote minutes on this page before: only the user's ask writes them again (--again)") });
 
   const shape = shapeOf(minutes);
-  if (shape !== "lean") return stopped(shape, { code: "NOT_LEAN", reason: `the minutes are in the ${shape} shape, not the lean shape with a For the brain toggle` });
+  if (shape !== "lean") return stopped(shape, { code: "NOT_LEAN", reason: staysEnglish(`the minutes are in the ${shape} shape, not the lean shape with a For the brain toggle`) });
 
   const summary = parseLean(minutes);
   const problems: MinutesProblem[] = [];
@@ -64,20 +66,20 @@ export function checkMinutes(minutes: string, transcript: string, alreadyWritten
   }
   for (const orphan of summary.orphans ?? []) failures.push({ id: orphan.id, reason: "orphan" });
 
-  for (const text of summary.untagged_todos ?? []) problems.push({ code: "FOLLOW_UP_WITHOUT_ID", text, reason: "a to-do of Quick follow-ups with no q id" });
+  for (const text of summary.untagged_todos ?? []) problems.push({ code: "FOLLOW_UP_WITHOUT_ID", text, reason: staysEnglish("a to-do of Quick follow-ups with no q id") });
   for (const problem of summary.problems) {
     if (problem.code === "DUPLICATE_FOLLOW_UP") problems.push({ code: problem.code, ...(problem.id === null ? {} : { id: problem.id }), reason: problem.reason });
   }
   const followUps = summary.quick.filter((entry) => entry.follow_up != null).length;
 
   const items = readable.length;
-  if (items === 0) problems.push({ code: "NO_ITEMS", reason: "no item: a meeting with no subject gets no minutes from the agent" });
+  if (items === 0) problems.push({ code: "NO_ITEMS", reason: staysEnglish("no item: a meeting with no subject gets no minutes from the agent") });
   const needed = neededFor(items);
   return { ok: problems.length === 0 && items > 0 && 10 * passing >= 9 * items, shape, items, passing, needed, failures, follow_ups: followUps, problems };
 }
 
 export function minutesCheckText(check: MinutesCheck): string {
-  const lines = [`Minutes check: ${check.passing} of ${check.items} items pass (${check.needed} needed) · ${check.follow_ups} follow-ups`, check.ok ? "ok" : "not ok"];
+  const lines = [minutesTexts().check(check.passing, check.items, check.needed, check.follow_ups), check.ok ? minutesTexts().ok : minutesTexts().not_ok];
   for (const failure of check.failures) lines.push(`[${failure.id}] ${failure.reason}${failure.quote === undefined ? "" : `: “${failure.quote}”`}`);
   for (const problem of check.problems) lines.push(`${problem.code}${problem.id === undefined ? "" : ` [${problem.id}]`}${problem.text === undefined ? "" : ` “${problem.text}”`}: ${problem.reason}`);
   return `${lines.join("\n")}\n`;

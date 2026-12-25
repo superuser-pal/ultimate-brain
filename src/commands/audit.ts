@@ -10,6 +10,7 @@ import { allowedFingerprints, scanAddedLines, secretFoundError } from "../lib/se
 import { contextFor, requireSuppressions } from "../lib/suppressions.ts";
 import { formatDate } from "../lib/time.ts";
 import { isMissing } from "../lib/unreadable.ts";
+import { printedTexts } from "../text/printed.ts";
 
 async function eligibility(root: string) {
   const notes = (await scanNotes(root)).notes;
@@ -27,7 +28,7 @@ export const auditReposCommand: Command = {
     const data = await unmappedRepos(brain!.config, brain!.root, environment.homeDirectory);
     return {
       data,
-      human: data.unmapped.length === 0 ? `No unmapped repo beside your ${data.searched.length === 0 ? "linked repos (none is linked)" : "linked repos"}.\n` : `${data.unmapped.length} repo${data.unmapped.length === 1 ? "" : "s"} on disk the brain doesn't map:\n${data.unmapped.map((entry) => `  ${entry.path}`).join("\n")}\n`,
+      human: data.unmapped.length === 0 ? printedTexts().audit.no_repos(data.searched.length === 0) : printedTexts().audit.repos(data.unmapped.length, data.unmapped.map((entry) => `  ${entry.path}`).join("\n")),
     };
   },
 };
@@ -50,7 +51,7 @@ export const auditQuestionsWriteCommand: Command = {
     if (args.options["dry-run"] !== true) await atomicWriteFile(brain!.root, QUESTIONS_PATH, text);
     return {
       data: { path: QUESTIONS_PATH, questions: input.questions.length, written },
-      human: `${args.options["dry-run"] === true ? "Would write" : "Wrote"} ${input.questions.length} test question${input.questions.length === 1 ? "" : "s"} to ${QUESTIONS_PATH}.\n`,
+      human: printedTexts().audit.wrote(input.questions.length, QUESTIONS_PATH, args.options["dry-run"] === true),
     };
   },
 };
@@ -67,7 +68,7 @@ export const auditQuestionsReadCommand: Command = {
     try {
       text = await readFile(join(brain!.root, QUESTIONS_PATH), "utf8");
     } catch (error) {
-      if (isMissing(error)) return { data: { file: false, questions: [] }, human: "No test questions yet.\n" };
+      if (isMissing(error)) return { data: { file: false, questions: [] }, human: printedTexts().audit.no_questions };
       throw error;
     }
     const parsed = parseQuestions(text);
@@ -79,7 +80,7 @@ export const auditQuestionsReadCommand: Command = {
     const changed = questions.filter((entry) => entry.note_state !== "ok").length;
     return {
       data: { file: true, job: parsed.job, written: parsed.written, questions },
-      human: `${questions.length} test question${questions.length === 1 ? "" : "s"} from ${parsed.written}${changed === 0 ? "" : `; ${changed} no longer ha${changed === 1 ? "s its" : "ve their"} note`}.\n`,
+      human: printedTexts().audit.questions(questions.length, parsed.written, changed),
     };
   },
 };

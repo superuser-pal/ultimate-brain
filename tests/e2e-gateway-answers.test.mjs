@@ -14,7 +14,7 @@ import { chosenScenarios, parseArgs, runOutcome } from "../eval/e2e/run.mjs";
 import { indexBrain, WORLD_DIR } from "../eval/memory-0.12/native/lib/world.mjs";
 import { promptOf, runCase } from "../eval/memory-0.12/native/run.mjs";
 import { makeBrain } from "../eval/reference-brain/make-brain.mjs";
-import { judgeWhole } from "../scripts/release-verdict.mjs";
+import { judgeCore } from "../scripts/release-verdict.mjs";
 
 const caseOf = (id) => GATEWAY.cases.find((c) => c.id === id);
 const failed = (checks) => checks.filter((c) => !c.ok).map((c) => c.name);
@@ -48,13 +48,11 @@ test("the twelve questions are apart: with --gateway only, one run each in both 
   assert.deepEqual(chosen(["--gateway", "--scenarios", "r-gateway-rule-02"]).run, ["r-gateway-rule-02"]);
 });
 
-test("a failed or a skipped gateway question stops no release, in this run or carried", () => {
-  const all = [{ id: "r-gateway-a", run: "case", since: "0.23.0", gateway: true, blocking: false }];
+test("a failed gateway question stops no release: it is on no list, and a carried one counts for nothing", () => {
   const hash = "a".repeat(64);
-  const record = (scenario) => ({ file: `results-${hash.slice(0, 16)}.json`, results: { identity: { package: { version: "0.23.0-rc.1", hash } }, plan: { name: "once-rerun" }, whole: true, scenarios: [scenario] } });
-  const judged = (scenario) => judgeWhole({ record: record(scenario), version: "0.23.0", candidate: "0.23.0-rc.1", hash, all }).problems;
+  const record = (scenario) => ({ file: `results-${hash.slice(0, 16)}.json`, results: { identity: { package: { version: "0.23.0-rc.1", hash } }, plan: { name: "core" }, whole: false, scenarios: [scenario] } });
+  const judged = (scenario) => judgeCore({ records: [record(scenario)], version: "0.23.0", candidate: "0.23.0-rc.1", hash, sessions: [] }).problems;
   const bad = { verdict: "fail", passed: 0, of: 1, runs: [{ ok: false, checks: [{ name: "x", ok: false, read: "y" }] }] };
-  assert.deepEqual(judged({ id: "r-gateway-a", skipped: "--gateway", agents: {} }), []);
   assert.deepEqual(judged({ id: "r-gateway-a", agents: { claude: bad, codex: bad } }), []);
   const was = { id: "r-gateway-a", run: "case", blocking: false, agents: { claude: bad } };
   assert.equal(runOutcome({ scenarios: [was] }).failed, false);
