@@ -208,7 +208,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] Each item of issue #851 is in the acceptance of CC-716, CC-717 or CC-718.
 - [ ] `node scripts/task.mjs check`, the test of `eval/e2e/history.mjs` (`tests/e2e-short-check.test.mjs`), and the leak and PR format checks pass.
 
-### CC-716 · The scheduled weekly review finishes in a large Notion space, at a low cost · `in progress`
+### CC-716 · The scheduled weekly review finishes in a large Notion space, at a low cost · `done` (#880)
 **Release:** 0.24.0
 **Changelog:** A scheduled weekly review of a large Notion space goes on to the end and costs less: you set its spending limit when you schedule it, and it publishes its row to Notion within it.
 **Live-only:** on 0.24.0's first candidate, in Claude Code, on the reference brain with no saved Notion token: `r-scheduled-weekly` passes.
@@ -616,7 +616,7 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] CC-711's repaired check passes on these files, and fails on a planted text in a file that imports no catalog.
 - [ ] `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-719 · A refused sign-in is named, and a scheduled run makes each command a call of its own · `in progress`
+### CC-719 · A refused sign-in is named, and a scheduled run makes each command a call of its own · `done` (#881)
 **Release:** 0.24.0
 **Changelog:** When Claude or Codex no longer accepts your saved sign-in, your brain says so and names the command that renews it, and a scheduled run no longer loses a step because its agent put several commands in one call.
 **Closes #860, #861.** Built on CC-716, which changes the same files.
@@ -676,7 +676,7 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] The schedule's test fails and says so when the folder doesn't answer, isn't allowed or isn't there, and says nothing of a folder that isn't set.
 - [ ] `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-723 · The Spanish words the author chose after reading the list · `in progress`
+### CC-723 · The Spanish words the author chose after reading the list · `done` (#883)
 **Release:** 0.24.0
 **Changelog:** development only: the Spanish texts say what the author chose when they read them, before their first release.
 **Why:** the release waits for the author's read of the Spanish (0106 §5.4). They answered on 2026-12-26, and the answer changes words that several parts repeat. This row takes the read and its words over from CC-714, where [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) still places them.
