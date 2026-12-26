@@ -412,6 +412,12 @@ test("an option the brain doesn't know is said once for each, and changes nothin
   ]);
   assert.equal((await c.show()).workflow.settings.work_type, "software");
   assert.deepEqual(await warned({ logging_level: "Custom", log_artifacts: ["Drafts"] }), [`Log artifacts: "Drafts" isn't an option the brain knows, so nothing is published for it.`]);
+  for (const [level, logging] of [["Tasks only", "tasks_only"], ["Tasks + final outputs", "tasks_and_finals"], ["Full durable record", "full"], [null, "tasks_and_finals"]] as const) {
+    const custom = (await c.show()).workflow.settings.custom;
+    assert.deepEqual(await warned({ logging_level: level, log_artifacts: ["Plans", "Drafts"] }), [`Log artifacts: "Drafts" isn't an option the brain knows, so nothing is published for it.`], String(level));
+    const { settings } = (await c.show()).workflow;
+    assert.deepEqual([settings.logging, settings.custom], [logging, custom], String(level));
+  }
 });
 
 const LASTING = JSON.stringify({ code: "network", message: "x", lasting: false });
