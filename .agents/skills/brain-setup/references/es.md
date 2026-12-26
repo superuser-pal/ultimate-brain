@@ -187,7 +187,7 @@ Lo que queda después de esta pantalla:
 
 - "Your drop folder is in Documents" → La carpeta para tus archivos está en Documentos, y macOS deja esperando ahí una ejecución programada hasta que alguien da un permiso. ¿La pasamos a ~/brain-dropbox/? Yo creo la carpeta y tú arrastras tus archivos.
 - "In Finder, open" → En el Finder, abre ~/Documents/brain-dropbox/, selecciona todo lo que tiene (también las carpetas) y arrástralo a ~/brain-dropbox/. Si el Finder pregunta por un archivo con el mismo nombre, elige «Conservar ambos». Después di «hecho».
-- "New files go in" → A partir de ahora, deja los archivos nuevos en ~/brain-dropbox/. Lo que tu cerebro ya procesó no se procesa otra vez: reconoce cada archivo por su contenido.
+- "New files go in" → Los archivos nuevos van en ~/brain-dropbox/ a partir de ahora. Lo que tu cerebro ya procesó no se procesa otra vez: reconoce cada archivo por su contenido.
 
 ### Item 5: the language
 

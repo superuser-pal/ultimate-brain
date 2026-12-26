@@ -154,7 +154,7 @@ test("from 0.24.0 the catch-up runs with Spanish replies and its schedule's test
   const { result, refused } = session.schedule_test;
   assert.equal(refused, null);
   assert.equal(result.context, "direct");
-  assert.deepEqual(Object.fromEntries(Object.entries(result.checks).map(([name, one]) => [name, one.result])), { "sign-in": "passed", tools: "passed", notion: "failed", backup: "unknown" });
+  assert.deepEqual(Object.fromEntries(Object.entries(result.checks).map(([name, one]) => [name, one.result])), { "sign-in": "passed", tools: "passed", notion: "failed", backup: "unknown", folder: "passed" });
   assert.deepEqual(failed.filter((line) => line.startsWith("the schedule's test")), []);
   assert.equal(checks.filter((c) => c.name.startsWith("the schedule's test")).length, 3);
   assert.ok(failed.some((line) => line.startsWith("the last line is read")), "the stand-in ends without its last line");

@@ -115,7 +115,7 @@ const NAMED_WITH_NO_RULE: Record<string, [why: string, ...names: string[]]> = {
   "brain-repos/SKILL.md": ["it gives the toggle's name in both languages", "Project"],
   "brain-setup/references/first-value.md": ["the user sets it", "Ready"],
   "brain-setup/references/report.md": ["the user sets it", "Ready"],
-  "brain-setup/references/settings.md": ["it explains the settings and calls nothing", "Brain", "Documents", "Ready"],
+  "brain-setup/references/settings.md": ["it explains the settings and calls nothing", "Brain", "Ready"],
   "brain-sync/SKILL.md": ["the write is made from accepted-wording.md, which has the rule", "Accepted"],
   "brain-sync/references/formats.md": ["a file's rows are read in either language, and a task's properties are the mapped ones", "Documents", "Tasks"],
   "brain-weekly-review/SKILL.md": ["the user sets them, and the row is read by additions.md, which has the rule", "Brain Status", "Done", "Ready"],
