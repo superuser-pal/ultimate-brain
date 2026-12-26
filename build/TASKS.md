@@ -179,6 +179,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 | CC-716 | The scheduled weekly review finishes in a large Notion space, at a low cost | `spec/weekly-review.md`, `spec/cli/schedule.md`, `src/`, `brain/brain-weekly-review/`, `brain/brain-catch-up/references/schedule.md` | after CC-702, whose files it shares; before 0.24.0's first candidate |
 | CC-717 | "Take that email out" also asks whether to switch the app off | `brain/brain-apply/references/forget.md`, `spec/cli/source-forget.md`; a test | at any time before CC-714, whose read may change `brain/` |
 | CC-718 | Two checks of the live test read what happened | `eval/e2e/lib/{guided-schedule,lifecycle}.mjs`, `eval/e2e/lib/scenarios/0170-r-guided-schedule.mjs`, `eval/e2e/rejudge.mjs`, `eval/e2e/README.md`, `eval/memory-0.12/native/lib/answer.mjs`; tests | before CC-702 |
+| CC-720 | One command runs the checks that otherwise fail only in the full suite | `scripts/guards.mjs`, `package.json`, `.claude/agents/builder.md` | now, for the builders of 0.24.0 |
 
 **From the architecture review (CC-579, 2026-12-16):** AR-04 is CC-598; the Spanish part of AR-05 and AR-10 is CC-694 (labels) and CC-695 (default titles).
 
@@ -607,6 +608,18 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] Each change the author asked for is in the product, or the quote says there was none. English texts are unchanged.
 - [ ] The link opens the published Spanish template for someone who isn't signed in to its workspace, and setup's test finds the row by its name.
 - [ ] The leak check passes with that one new entry.
+
+### CC-720 · One command runs the checks that otherwise fail only in the full suite · `done` (#865)
+**Release:** 0.24.0
+**Changelog:** Development only: one command, `npm run guards`, runs in seconds the checks of the whole repository that a change can break without its own tests showing it.
+**Why:** on 2026-12-24 and 25, builders of 0.24.0 failed the full suite again and again on a new test file missing from the macOS list and on a skill over its word budget. Neither shows in the tests of the change. The owner accepted this task on 2026-12-25.
+**Output:** `scripts/guards.mjs`, which runs the existing checks at the same time: types, comments, private text, the skills copy and style, task rows, the macOS list, the word budget, the language check, where test files are, Git in tests, the command index, the public names and the guides. A check is one line of its list. The package test stays CI's: it takes two minutes. `.claude/agents/builder.md` tells builders when to run it. The hooks are unchanged.
+**Acceptance:**
+- [ ] `npm run guards` prints one line per check, with the repair on a failed one, and exits non-zero on any failure.
+- [ ] A test file missing from the macOS list and a skill over its word budget each fail it.
+- [ ] It takes at most about 20 seconds on the author's Mac, and needs no new dependency.
+- [ ] Its own test runs on Windows, and a check whose tests are all skipped there says that it was not run.
+- [ ] `builder.md` says to run it before every push and before saying "ready".
 
 ## 0.25.0 — From GitHub to your first answer, and the beta opens on it (decision 0163)
 
