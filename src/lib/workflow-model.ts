@@ -265,8 +265,8 @@ function settingRead(property: keyof typeof SETTING_OPTIONS, value: string | nul
 function destinationSettings(destination: Json, settings: Json, unknown: UnknownOption[]): Json {
   const level = settingRead("logging_level", destination.logging_level, unknown);
   const logging = level ?? (unknown.some(({ property }) => property === "logging_level") ? LEAST_PUBLISHED : LEVEL_WHEN_EMPTY);
-  const artifacts = (): string[] => [...new Set((destination.log_artifacts as string[]).map((value) => settingRead("log_artifacts", value, unknown)).filter((value): value is string => value !== null))];
-  return { work_type: settingRead("work_type", destination.work_type, unknown) ?? settings.work_type, logging, custom: logging === "custom" ? artifacts() : settings.custom };
+  const artifacts = [...new Set((destination.log_artifacts as string[]).map((value) => settingRead("log_artifacts", value, unknown)).filter((value): value is string => value !== null))];
+  return { work_type: settingRead("work_type", destination.work_type, unknown) ?? settings.work_type, logging, custom: logging === "custom" ? artifacts : settings.custom };
 }
 
 export function openTasks(workflow: Json, snapshot: Json, holderOf: (page: string, brainId: string | null) => TaskHolder | null): Json[] {

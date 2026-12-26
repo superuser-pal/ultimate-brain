@@ -301,6 +301,11 @@ test("the files that write the weekly review take their texts from the catalog a
   assert.equal(ENGLISH_GONE.length, 4);
 });
 
+test("the run says how to decide a row that holds only Actions, or only clean-up items (CC-702)", () => {
+  const skill = readFileSync(join(ROOT, "brain/brain-weekly-review/SKILL.md"), "utf8");
+  assert.match(skill, /when the row has an Action or clean-up item: `To decide: tick what you agree with in the row,/);
+});
+
 test("no skill names the note line in one language only, and the note is what follows its first colon", () => {
   const skills = join(ROOT, "brain");
   const files = readdirSync(skills, { recursive: true, encoding: "utf8" }).map((file) => file.replaceAll("\\", "/")).filter((file) => file.endsWith(".md") && !/^brain-howto\/references\//.test(file));
