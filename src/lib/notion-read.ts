@@ -60,7 +60,6 @@ type FilterOf = (schema: Schema) => { filter?: Filter; missing?: Missing } | nul
 interface Query { database: string; query: string | null; filter: FilterOf; asked: string[] | null }
 
 const DATA_SOURCE = staysEnglish("data source");
-const SUBMISSION_ID = staysEnglish("Submission ID");
 const GROUP: Record<string, string> = { "to-do": "todo", "to do": "todo", todo: "todo", "in progress": "in_progress", complete: "complete", done: "complete" };
 const RETRIED = new Set([500, 502, 503, 504]);
 
@@ -165,10 +164,7 @@ export function readQueries(request: Pick<ReadRequest, "config" | "properties" |
     if (database === "tasks") continue;
     const cut = since[database];
     if (database !== "inbox") out.push({ database, query: null, filter: editedSince(cut, none), asked: properties[database]! });
-    else {
-      out.push({ database, query: "ids", filter: editedSince(cut, nonEmpty("Brain ID")), asked: properties.inbox! });
-      if (properties.inbox!.includes(SUBMISSION_ID)) out.push({ database, query: "receipts", asked: null, filter: (schema) => schema[SUBMISSION_ID] === undefined ? null : nonEmpty(SUBMISSION_ID)(schema) });
-    }
+    else out.push({ database, query: "ids", filter: editedSince(cut, nonEmpty("Brain ID")), asked: properties.inbox! });
     if (typeof cut === "string" && (database === "inbox" || database === "documents")) out.push({ database, query: "asked", filter: askedRequests, asked: properties[database]! });
   }
   for (const query of taskQueries(config, request.catchUp)) out.push({ ...query, asked: properties.tasks ?? [] });
