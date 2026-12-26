@@ -33,7 +33,7 @@ export const SELECTION = {
   use_in_brain: word("Use in brain", USE_IN_BRAIN),
   selection: word("Selection", "Selección"),
   depends_on: word("depends on", "depende de"),
-  notice: word("All subjects included unless marked Meeting only. Set Ready to confirm.", `Se incluyen todos los temas salvo los marcados como ${MEETING_ONLY}. Márcala como ${READY} para confirmar.`),
+  notice: word("All subjects included unless marked Meeting only. Set Ready to confirm.", `Se incluyen todos los temas salvo los marcados como ${MEETING_ONLY}. Para confirmar, cambia su estado a ${READY}.`),
 } as const satisfies Words;
 
 export const MINUTES = {
@@ -150,6 +150,11 @@ export const NOTION_TEXT = {
   repo_tasks: word("Repo tasks", "Tareas del repo"),
 } as const satisfies Words;
 
+export const RUN_FAILURES = {
+  login: word("Notion login", "inicio de sesión en Notion"),
+  unreachable: word("Notion unreachable", "no se pudo conectar con Notion"),
+} as const satisfies Words;
+
 export const WHAT_CHANGED = {
   file: word("File", "Archivo"),
   dropped: word("Dropped", "Descartado"),
@@ -253,6 +258,14 @@ export const GLOSSARY: readonly Term[] = [
   term("proposal", "propuesta", "sugerencia"),
   term("decision, decision log", "decisión, registro de decisiones", "log"),
   term("draft / reviewed / disputed", "borrador / revisado / en duda", "disputado"),
+  term("*(not reviewed)*", "*(sin revisar)*"),
+  term("(AI inference)", "(deducido por la IA)", "inferencia de IA"),
+  term("withheld", "oculto, oculta", "retenido"),
+  term("restricted text", "el texto que excluiste", "texto restringido"),
+  term("facts", "datos", "hechos"),
+  term("replace, superseded", "reemplazar, reemplazado", "sustituir"),
+  term("the GitHub CLI", "la CLI de GitHub", "el CLI de GitHub"),
+  term("secret scan", "revisión de secretos", "análisis de secretos"),
   term("meeting minutes", "notas de la reunión", "minuta, acta"),
   term("transcript", "transcripción"),
   term("weekly review", WEEKLY_REVIEW, "review"),

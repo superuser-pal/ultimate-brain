@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import { inLanguage } from "../src/text/language.ts";
@@ -8,10 +9,15 @@ import { sendsTexts, spaceTexts } from "../src/text/space.ts";
 const { hardcoded, usesCatalog } = await import(new URL("../scripts/language-check.mjs", import.meta.url).href);
 
 const CONVERTED = ["src/commands/sync-sends.ts", "src/commands/sync.ts", "src/lib/notion-change.ts", "src/lib/notion-corrections.ts", "src/lib/notion-read.ts"];
+const ROOT = join(import.meta.dirname, "..");
+const PRODUCT = ["src", "brain", ".agents/skills", "spec", "notion", "templates", "docs"];
 const ENGLISH_GONE = ["Submission ID"];
+const spelledAnyWay = (name: string): RegExp => new RegExp(name.replaceAll(" ", "[ _-]?"), "i");
 
-test("the property of the approval that can't be proven is in no file of the Notion space (0181 §4)", () => {
-  for (const path of CONVERTED) for (const text of ENGLISH_GONE) assert.ok(!readFileSync(new URL(`../${path}`, import.meta.url), "utf8").includes(text), path);
+test("the property of the approval that can't be proven is in no file of the program, the skills, the specs, the Notion design, the templates or the docs (0181 §4)", () => {
+  const files = PRODUCT.flatMap((folder) => readdirSync(join(ROOT, folder), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name)));
+  for (const read of ["src/lib/sync-snapshot.ts", "brain/brain-sync/SKILL.md", "spec/cli/sync-pull.md", "notion/manifest.json"]) assert.ok(files.includes(join(ROOT, read)), read);
+  assert.deepEqual(files.filter((path) => ENGLISH_GONE.some((name) => spelledAnyWay(name).test(readFileSync(path, "utf8")))), []);
 });
 
 test("the files of the Notion space take their texts from its catalog, and hold none of their own", async () => {

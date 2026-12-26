@@ -2,6 +2,8 @@
 
 With a saved token the program reads Notion and writes its properties, and nothing else (decision 0169); everything else you read and write through the Notion MCP (decision 0015), and the CLI builds and records the payloads. Database ids are in `brain.json` under `notion.databases` (see `brain config get notion`).
 
+**In a Spanish space** (`notion.language` is `es`), the names here are the English ones: every query and write takes the space's own, from `names` in `brain sync properties` (for Tasks, the mapped ones).
+
 ## Fetch (SKILL.md step 2)
 
 1. Query the `meetings` database for pages where **Brain Status = Ready**, sorted by Date ascending. In a space not yet migrated to 0.16.2 (migration 0029) the option is still named **Reviewed**: take those too (decision 0109). `brain.json` holds database ids; Notion queries take the **data source id**: retrieve the database first and query its `data_sources[0].id`.

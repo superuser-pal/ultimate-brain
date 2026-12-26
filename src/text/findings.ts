@@ -1,5 +1,5 @@
 import { texts } from "./language.ts";
-import { CLEANUP_VERBS, PHRASES, SCOPE } from "./words.ts";
+import { CLEANUP_VERBS, PHRASES, RUN_FAILURES, SCOPE } from "./words.ts";
 
 const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 const quoted = (text: string): string => `"${text}"`;
@@ -63,14 +63,66 @@ export const proposalPrintedTexts = texts({
     NO_CHANGE: "no cambia nada",
     SOURCE_EXCLUDED: "se basa en contenido que excluiste del cerebro",
   },
-  held_title: "retenida: se basa en contenido que excluiste del cerebro",
+  held_title: "oculta: se basa en contenido que excluiste del cerebro",
   none_waiting: "No hay nada que espere tu decisión.\n",
-  held: (n) => `${n === 1 ? "1 retenida: se basa" : `${n} retenidas: se basan`} en contenido que excluiste del cerebro\n`,
+  held: (n) => `${n === 1 ? "1 oculta: se basa" : `${n} ocultas: se basan`} en contenido que excluiste del cerebro\n`,
   none: "No hay propuestas.\n",
   nothing_to_settle: "No hay nada que registrar.\n",
 });
 
+const named = (group: Readonly<Record<string, string>>, code: string): string => group[code] ?? code;
+
+export const decisionPrintedTexts = texts({
+  results: { applied: "applied", closed: "closed", recorded: "recorded", awaiting_notion: "awaiting_notion", skipped: "skipped", failed: "failed" },
+  actions: { approve: "approve", reject: "reject", fix: "fix", edit: "edit" },
+  reasons: {
+    ALREADY_TERMINAL: "ALREADY_TERMINAL",
+    STALE_PROPOSAL: "STALE_PROPOSAL",
+    SOURCE_EXCLUDED: "SOURCE_EXCLUDED",
+    NOT_AWAITING: "NOT_AWAITING",
+    NOT_MAPPED: "NOT_MAPPED",
+    UNKNOWN_ID: "UNKNOWN_ID",
+    EDIT_NOT_ALLOWED: "EDIT_NOT_ALLOWED",
+    EXCLUDE_UNKNOWN: "EXCLUDE_UNKNOWN",
+    FIX_UNKNOWN: "FIX_UNKNOWN",
+    FIELD_NOT_CORRECTABLE: "FIELD_NOT_CORRECTABLE",
+    INPUT_INVALID: "INPUT_INVALID",
+    INVALID_RESULT: "INVALID_RESULT",
+    READ_NOT_APPLIED: "READ_NOT_APPLIED",
+    STILL_RESTRICTED: "STILL_RESTRICTED",
+    UNREADABLE_PROPOSED: "UNREADABLE_PROPOSED",
+  },
+  line: (result: string, proposal: string, action: string | undefined, reason: string | undefined) => `${result} ${proposal}${action === undefined ? "" : ` ${action}`}${reason === undefined ? "" : ` (${reason})`}\n`,
+}, {
+  results: { applied: "aplicada", closed: "cerrada", recorded: "anotada", awaiting_notion: "falta escribirla en Notion", skipped: "omitida", failed: "con error" },
+  actions: { approve: "aprobada", reject: "rechazada", fix: "corregida", edit: "editada" },
+  reasons: {
+    ALREADY_TERMINAL: "ya estaba decidida",
+    STALE_PROPOSAL: "algo cambió desde que se propuso",
+    SOURCE_EXCLUDED: "se basa en contenido que excluiste",
+    NOT_AWAITING: "no esperaba ningún cambio en Notion",
+    NOT_MAPPED: "tu base de datos de tareas ya no tiene esa propiedad",
+    UNKNOWN_ID: "no existe esa propuesta, o la nota que cambia",
+    EDIT_NOT_ALLOWED: "esta propuesta no se puede editar",
+    EXCLUDE_UNKNOWN: "lo que pides dejar fuera no está en la propuesta",
+    FIX_UNKNOWN: "la corrección no es de esta propuesta",
+    FIELD_NOT_CORRECTABLE: "ese campo no se puede corregir",
+    INPUT_INVALID: "esa respuesta no sirve para esta propuesta",
+    INVALID_RESULT: "la nota no quedaría bien escrita",
+    READ_NOT_APPLIED: "falta aplicar la última lectura de Notion",
+    STILL_RESTRICTED: "el texto aún se basa en contenido que excluiste",
+    UNREADABLE_PROPOSED: "no se puede leer el texto propuesto",
+  },
+  line: (result, proposal, action, reason) => `${result}: ${proposal}${action === undefined ? "" : `, ${action}`}${reason === undefined ? "" : ` (${reason})`}\n`,
+});
+
+export function decisionLine(item: { result: string; proposal: string; action?: string; reason?: string }): string {
+  const { results, actions, reasons, line } = decisionPrintedTexts();
+  return line(named(results, item.result), item.proposal, item.action === undefined ? undefined : named(actions, item.action), item.reason === undefined ? undefined : named(reasons, item.reason));
+}
+
 export const inputsPrintedTexts = texts({
+  outcomes: { taken: "taken", proposed: "proposed", duplicate: "duplicate", dropped: "dropped", empty: "empty", blocked: "blocked", deferred: "deferred", gone: "gone" },
   list: (run: string, n: number, inputs: string, places: string) => `${run}: ${count(n, "input")} to take in\n${inputs}${places}`,
   not_listed: (place: string) => `not listed: ${place}\n`,
   closed: (inputs: string, open: number) => `${inputs}${open} open\n`,
@@ -80,6 +132,7 @@ export const inputsPrintedTexts = texts({
   moved: (file: string, to: string) => `${file} moved to ${to}\n`,
   nothing_to_move: (to: string) => `Nothing to move: ${to} is already there\n`,
 }, {
+  outcomes: { taken: "procesada", proposed: "propuesta", duplicate: "duplicada", dropped: "descartada", empty: "vacía", blocked: "bloqueada", deferred: "aplazada", gone: "ya no está" },
   list: (run, n, inputs, places) => `${run}: ${count(n, "entrada")} por procesar\n${inputs}${places}`,
   not_listed: (place) => `no se pudo leer la lista de: ${place}\n`,
   closed: (inputs, open) => `${inputs}${open} sin cerrar\n`,
@@ -268,7 +321,7 @@ export const findingsTexts = texts({
     open: (n: number, detail: string) => `${n} open${detail === "" ? "" : ` (${detail})`}`,
     first_five: (entries: readonly string[]) => `${entries.slice(0, 5).join("; ")}${entries.length > 5 ? `; and ${entries.length - 5} more` : ""}`,
     failed: (message: string | undefined) => `failed: ${message ?? "unknown error"}`,
-    unreachable: "Notion unreachable",
+    unreachable: RUN_FAILURES.unreachable.en,
     waits_answer: "waiting for an answer",
     waits_run: "waiting for the next run",
     not_in_notion: (n: number, list: string) => `Not yet in Notion: ${n}: ${list}`,
@@ -303,6 +356,11 @@ export const findingsTexts = texts({
     resolved: (answers: number, operations: number) => `${answers} answer(s) applied; ${operations} operation(s) opened\n`,
     claim: (item: string, holder: string | undefined) => `${item}: ${holder === undefined ? "released" : `claimed by ${holder}`}\n`,
     reconciled: (changes: number, questions: number, operations: number) => `${changes} routine change(s), ${questions} question(s), ${operations} operation(s) to run\n`,
+    unknown_option: {
+      logging_level: (property: string, value: string) => `${property}: "${value}" isn't an option the brain knows, so it publishes only the tasks until you choose one it knows.`,
+      log_artifacts: (property: string, value: string) => `${property}: "${value}" isn't an option the brain knows, so nothing is published for it.`,
+      work_type: (property: string, value: string) => `${property}: "${value}" isn't an option the brain knows, so the work type stays as it was.`,
+    },
     summary_recorded: (id: string) => `recorded the summary of ${id}\n`,
     preview: (create: number, update: number, missing: number) => `${create} to create, ${update} to update, ${missing} missing\n`,
     adopted: (created: number, updated: number) => `${created} item(s) created, ${updated} updated\n`,
@@ -410,7 +468,7 @@ export const findingsTexts = texts({
   proposal: {
     excluded_value: "un valor que excluiste",
     excluded_line: "una línea que excluiste",
-    held: "retenido: se basa en contenido que excluiste del cerebro",
+    held: "oculto: se basa en contenido que excluiste del cerebro",
     the_page: "la página",
     from: (lead, name, subject, counts) => `${lead === "From" ? "De" : lead} ${name}${subject}: ${counts}`,
     counts: (changes, notes, links) => joined(counted([[changes, "cambio", "cambios"], [notes, "nota nueva", "notas nuevas"], [links, "enlace", "enlaces"]]), " y "),
@@ -470,7 +528,7 @@ export const findingsTexts = texts({
     open: (n, detail) => `${count(n, "abierta")}${detail === "" ? "" : ` (${detail})`}`,
     first_five: (entries) => `${entries.slice(0, 5).join("; ")}${entries.length > 5 ? `; y ${entries.length - 5} más` : ""}`,
     failed: (message) => `falló: ${message ?? "error desconocido"}`,
-    unreachable: "no se pudo conectar con Notion",
+    unreachable: RUN_FAILURES.unreachable.es,
     waits_answer: "espera una respuesta",
     waits_run: "espera la próxima ejecución",
     not_in_notion: (n, list) => `Aún sin pasar a Notion: ${n}: ${list}`,
@@ -505,6 +563,11 @@ export const findingsTexts = texts({
     resolved: (answers, operations) => `${count(answers, "respuesta aplicada", "respuestas aplicadas")}; ${count(operations, "operación abierta", "operaciones abiertas")}\n`,
     claim: (item, holder) => `${item}: ${holder === undefined ? "libre" : `lo tiene ${holder}`}\n`,
     reconciled: (changes, questions, operations) => `${count(changes, "cambio de rutina", "cambios de rutina")}, ${count(questions, "pregunta")}, ${count(operations, "operación", "operaciones")} por ejecutar\n`,
+    unknown_option: {
+      logging_level: (property, value) => `${property}: el cerebro no conoce la opción «${value}», así que solo publica las tareas hasta que elijas una que conozca.`,
+      log_artifacts: (property, value) => `${property}: el cerebro no conoce la opción «${value}», así que no publica nada por ella.`,
+      work_type: (property, value) => `${property}: el cerebro no conoce la opción «${value}», así que el tipo de trabajo se queda como estaba.`,
+    },
     summary_recorded: (id) => `resumen de ${id} registrado\n`,
     preview: (create, update, missing) => `${create} por crear, ${update} por actualizar, ${missing} sin encontrar\n`,
     adopted: (created, updated) => `${count(created, "elemento creado", "elementos creados")}, ${count(updated, "actualizado")}\n`,

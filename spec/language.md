@@ -86,6 +86,7 @@ Every word that the program or a skill reads back is in `src/text/words.ts` and 
 | `REPORT`, `PERSON_REPORT`, `ORG_REPORT` | the headings of a report, in their order |
 | `CLEANUP_VERBS`, `CLEANUP_VERBS_DONE` | the first word of a clean-up title, and what it becomes when the item is done |
 | `NOTION_TEXT` | "Proposed revision", "Proposed refresh · based on Notion", "From the brain", the mark of an example row, "Done by the brain" before a comma and a date in a task's page, and "Repo tasks" before ` · ` and a repo's name |
+| `RUN_FAILURES` | the two failures of a scheduled run's log line that decide its retry: "Notion login" and "Notion unreachable". The log is English, so the skills' word list leaves them out; the Spanish is read when an agent wrote it all the same |
 | `WHAT_CHANGED` | the first word of each line of a checked row's What changed, before `: ` |
 | `NOTE_HEADINGS` | the two `## ` headings the brain adds to a note: "Split into", the whole heading, and "Merged from", before the other note's title |
 | `TEST_QUESTIONS` | the fixed parts of `test-questions.md`: its title, its line of what it is for and when it was written, and `Answer` and `Note` |
@@ -99,7 +100,7 @@ Every word that the program or a skill reads back is in `src/text/words.ts` and 
 - **A mistake in `SELECTION` shares private text.** Its reader stops on a line that is near one of the words in either language, as it does for English.
 - **Within a group, no spelling belongs to two words.**
 - **A short word is read only in its place.** `File`, `Dropped`, `Altered`, `For`, `Answer`, `Note` and their Spanish are ordinary words. The reader takes one only at the start of its line (after `- ` in `test-questions.md`), with the mark that follows it (`: `), in the field or file that the brain writes. `Done by the brain` needs its comma, `Repo tasks` its ` · `, and `Split into` is the whole heading.
-- **`Listo` is a status only in the row's own property.** The minutes' notice says it in a sentence («Márcala como Listo para confirmar»), so no word here is `Listo` alone, and no reader takes a status from a page's text.
+- **`Listo` is a status only in the row's own property.** The minutes' notice says it in a sentence («Para confirmar, cambia su estado a Listo»), so no word here is `Listo` alone, and no reader takes a status from a page's text.
 
 ## 5. Dates
 
@@ -120,7 +121,7 @@ Every word that the program or a skill reads back is in `src/text/words.ts` and 
 
 The skills hold one text, in English (0181 §6). In a Spanish brain `styleLines()` puts this line first, so it reaches the agent wherever the style lines do (cli.md §5.3.1): the brain's `AGENTS.md`, the block of each linked repository, and the answers command.
 
-> Answer in Spanish, with «tú». When a skill gives a sentence, a question or a screen in English for the user, say it in Spanish: same content, order, numbers, names, `code` and Markdown. The product's words are in `.agents/skills/brain-query/references/words-es.md`: use those, and never translate a command, a key, a file name or what you write to a file for `brain`.
+> Answer in Spanish, with «tú». When a skill gives a sentence, a question or a screen in English for the user, say it in Spanish: same content, order, numbers, names, `code` and Markdown. Sentences you write for a person are in Spanish too, also inside a file for `brain`: a review, a report, a proposal's title and reason. A note is in the language of the brain's `Language:` line, and a quote in its own. The product's words are in `.agents/skills/brain-query/references/words-es.md`: use those, and never translate a command, a key, an option, a mark like `Source:`, a path or a file name.
 
 - An English brain gets no line, so a brain at Standard has no style block, as before.
 - The block and the paragraph that hold the line name `settings.language` beside `settings.style`.
@@ -133,8 +134,9 @@ The skills hold one text, in English (0181 §6). In a Spanish brain `styleLines(
 | Stays English | Why |
 |---|---|
 | `--help`, `usage` and `summary` | read by the agent |
-| Errors for the agent: every code that isn't in the list below, and every `{ pointer, message }` problem | the agent says what happened in its own words |
+| Errors for the agent: every code that isn't in the list below, and every `{ pointer, message }` problem. One `INPUT_INVALID` is in your language: the one of `brain schedule token set` for a pasted value that is no token, which you read in your own terminal | the agent says what happened in its own words |
 | A reason that comes with a code: why a decision was closed, why an item was skipped, the notes of an adoption's preview | the same |
+| The status and the kind in each line of `brain proposal list`, and the kind in those of `brain inputs list` and `finish` | they name the item as `--json` and `--status` do. The words for what happened, in `apply`, `proposal settle` and `inputs close`, are in your language without `--json`, and codes with it |
 | The findings of `brain lint`, whatever they are about | the same; the same trouble in `brain status` or in a refusal is in your language |
 | `index.md`, the blocks of `AGENTS.md` other than the style line, `USAGE`, `Source:` in a note | read by the agent |
 | The files that `scripts/language-english.json` names with `why` | each has its reason there (§8) |
@@ -143,7 +145,22 @@ The skills hold one text, in English (0181 §6). In a Spanish brain `styleLines(
 | Lines that are addresses (`ADDRESSES`): `Language:`, `Drop folder:`, `## My rules`, `Template version:`, and the headings of a note (`## Decision`, `## Context` …), except the two of `NOTE_HEADINGS` | the program looks for them |
 | `Status: Active` and every other name or value of Notion inside the brain | names are translated where the brain meets Notion |
 
-**Who a text follows.** What shows in Notion is in the language of the space (`notion.language`): the toggle `Repo tasks · <name>`, and a Document's lines about its PDF and its uncertain links. What you are told, and what is written into a note or a proposal, is in yours (`settings.language`): the headings of `NOTE_HEADINGS`, a proposal's title and reason, `test-questions.md`.
+**Who a text of the program follows.** What the program itself writes on a page of Notion is in the language of the space (`notion.language`), whatever language you are spoken to in: the toggle `Repo tasks · <name>`, a Document's lines about its PDF and its uncertain links, the notice in place of a withheld report or view and that report's title, the mark `(AI inference)`, and the line above an Inbox digest. The weekly row is the exception: it keeps the language its report was written in. What you are told, and what the program writes into a note or a proposal, is in yours (`settings.language`): the headings of `NOTE_HEADINGS`, a proposal's title and reason, `test-questions.md`.
+
+**Who a text of the agent follows.** The sentences the agent composes, also when it hands them to `brain` in a file:
+
+| What the agent writes | Its language |
+|---|---|
+| The weekly review: In short, the Highlights, Focus first; a next step's task title and reason | yours (`settings.language`) |
+| A proposal's title and reason, a finding, a question | yours |
+| A report's title and body, an Area's read, the Plan sentences of a Factory's overview | yours |
+| Minutes, by the prompt of your language (`notion/es/minutes-format.md`) | yours; each quote in the transcript's |
+| A task's title and Scope, a workflow item's scope, criteria and progress | yours; the Scope's marks and the names of properties and options are the space's |
+| A note: its title, summary and body (a decision, a question, a meeting, a person, a memory), and the text a proposal puts into one | the `Language:` line of the brain's `AGENTS.md`; with no such line, yours |
+| A quote, a source's text and title, and words you wrote or accepted | their own |
+| Keys, kinds, ids, paths, options, `Source:`, log lines and commit messages | as they are, never translated |
+
+With `Español` chosen at setup, the first six rows are all Spanish. The line of §6 says this to the agent in short, and brain-query's `references/writing.md` says it to every skill that writes for people.
 
 **The errors a person meets,** so their text is in a catalog: `ALREADY_A_BRAIN`, `ALREADY_UNDONE`, `AGENT_NOT_FOUND`, `BRAIN_BUSY`, `BRAIN_CHANGED`, `BRAIN_CLI_NOT_FOUND`, `BRAIN_DIRTY`, `BRAIN_IS_PRODUCT_REPO`, `BRAIN_NOT_CONFIGURED`, `BRAIN_NOT_FOUND`, `BRAIN_NOT_GIT`, `CLEANUP_OFF`, `DIRTY_TREE`, `DROP_FOLDER_NOT_SET`, `GIT_IDENTITY_MISSING`, `GIT_OPERATION_IN_PROGRESS`, `MEMORY_CHANGED`, `MIGRATION_0027_FIRST`, `MODULE_OFF`, `NOT_A_TERMINAL`, `NOT_ACKNOWLEDGEABLE`, `NOTION_READ_INCOMPLETE`, `NOTION_TOKEN_NOT_IN_USE`, `NOTION_TOKEN_REFUSED`, `NOTION_UNREACHABLE`, `PACK_EDITED`, `PACK_NOT_COMMITTED`, `PACK_NOT_SAFE`, `RECOVERY_NEEDED`, `REPORT_NOT_SAFE`, `SCHEDULE_NOT_INSTALLED`, `SCHEDULE_NOT_SET`, `SCHEMA_VERSION_UNSUPPORTED`, `SECRET_FOUND`, `SECRET_STORE_UNAVAILABLE`, `SIGN_IN_NOT_FINISHED`, `SKILL_EDITED`, `SKILL_NOT_COMMITTED`, `SKILL_NOT_FOUND`, `SKILL_TREES_DIFFER`, `SKILL_VERSION_MOVED`, `SKILLS_DOWNGRADE`, `SKILLS_INCOMPATIBLE`, `SKILLS_PIN_INVALID`, `SKILLS_SNAPSHOT_MISSING`, `SWITCH_OFF`, `TARGET_NOT_EMPTY`, `UNDO_STALE`, `UNRELEASED_BUILD`, `UPGRADE_NEEDS_YOU`, `UPGRADE_NOT_COMMITTED`, `WRITE_CONFLICT`, `WRONG_BRAIN`. `scripts/language-check.mjs` reads the list from this paragraph.
 
@@ -155,12 +172,14 @@ The skills hold one text, in English (0181 §6). In a Spanish brain `styleLines(
 | English unchanged | `node scripts/language-check.mjs moved [<commit>]` | each English text that left a converted file since the commit (absent: where the branch left `main`) is in a catalog, in `words.ts` or elsewhere in `src/`, byte for byte |
 | Nothing hardcoded | `node scripts/language-check.mjs hardcoded` | no file of `src/` outside `src/text` holds a text of two words or more, but for those `scripts/language-english.json` names |
 | The word list | `node scripts/words-list.mjs check` | `words-es.md` is what `words.ts` gives |
+| The made-up language | `tests/made-up-language.test.ts` | what the main commands print, and the brief and the weekly row they write, come from the catalogs |
 
-`npm run language` runs the last three. CI runs all four in the jobs that `merge-ready` reads (`test`, and `test-macos` when it runs), `moved` against the PR's base; on a push to `main` it has nothing to compare.
+`npm run language` runs `moved`, `hardcoded` and the word list. CI runs all five in the jobs that `merge-ready` reads (`test`, and `test-macos` when it runs), `moved` against the PR's base; on a push to `main` it has nothing to compare.
 
 - **A converted file** is one in `src/` that imports a catalog. `language.ts`, `words.ts` and `dates.ts` are not catalogs, so importing them converts nothing.
 - **`hardcoded` reads every file,** also one that imports no catalog, so a file nobody has converted can't pass unseen. `scripts/language-english.json` lists the files that still hold English, each with one reason: `why`, for English that stays, or `waits_for`, the task that will convert it. An entry with no reason, with both, with a file that is gone or named twice fails the check. A listed file that imports a catalog is read all the same, so its entry goes when its first text moves.
 - **`hardcoded` lets through** what §7 keeps in English and can be told from the code: `usage` and `summary`, an error for the agent (any `new …("CODE", …)` whose code isn't in §7's list), a `{ pointer, message }` problem, also one made by a helper of the same file that takes the `message`, a plain `Error`, a command's name, a name of the Notion space from the manifest, and what `staysEnglish()` holds. Everything else moves to the catalog.
+- **The made-up language** (0.24.0, CC-702) marks each Spanish text of every catalog with `⟦⟧`, runs the main commands on a made-up brain, and fails on any words outside the marks that aren't the brain's own content, a word of `words.ts` or what §7 keeps in English. It reads what is printed, not the code, so it finds a file that no area's test knows. Each command is run there or has its reason why not, so a new command can't pass unseen.
 - **`moved` compares shapes:** the fixed parts of a text and the choices inside it, not the names of its variables. A text the PR removes for good, or has to cut differently, is listed in the area's test, `tests/text-<area>.test.ts`, as `const ENGLISH_GONE = ["…"]`, where the reviewer sees it.
 
 ## 9. Going back

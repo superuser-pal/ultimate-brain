@@ -55,6 +55,20 @@ test("both Instructions ask for an answer in the language of the question", () =
   assert.match(pairs[0]!.es, /\nReglas:\n- Responde en el idioma en que te escribo\./);
 });
 
+test("where the Spanish says the next catch-up applies the ticks, it says a changed fact may wait; the English gets it with CC-622", () => {
+  const applied = lines.filter(({ en }) => /the next catch-up applies/.test(en));
+  assert.deepEqual(applied.map(({ name }) => name), ["Instructions", "Weekly review"]);
+  for (const { at, es } of applied) assert.match(es, /el próximo Ponte al día (?:lo aplica|aplica lo que marcaste); un dato que cambia puede esperar a (?:mi|tu) próxima sesión en Claude Code o Codex\./, at);
+});
+
+test("this week's review is found by its name in either language, by the rule and by the step of both texts", () => {
+  const names = [`${WEEKLY.week_of.en} `, `${WEEKLY.week_of.es} `];
+  const rules = lines.filter(({ en }) => en.startsWith("- Answer in the language I write in."));
+  const steps = lines.filter(({ name, en }) => name === "Weekly review" && en.startsWith("1. Find the review:"));
+  assert.deepEqual([rules.length, steps.length], [1, 1]);
+  for (const { at, en, es } of [...rules, ...steps]) for (const name of names) for (const text of [en, es]) assert.ok(text.includes(name), `${at}: ${name}`);
+});
+
 type Entry = Parameters<typeof label>[0];
 function labels(): { en: string; es: string }[] {
   const found: { en: string; es: string }[] = [];
@@ -196,7 +210,7 @@ function voicePage(skill: Skill, selection: (text: string) => string = (text) =>
   const all = skill.text.split("\n");
   const start = all.findIndex((line) => line.startsWith("## [s1]"));
   const [subject, chosen, highlights, commitments, ideas] = all.slice(start, start + 5) as [string, string, string, string, string];
-  const notice = /[«"]([^«"]*(?:para confirmar|to confirm)\.)[»"]/.exec(skill.text)![1]!;
+  const notice = /[«"]([^«"]*(?:a Listo|to confirm)\.)[»"]/.exec(skill.text)![1]!;
   return [
     notice, subject, selection(chosen), highlights, "[s1.i1] Local nuevo \"hablé con Marta del local nuevo\"",
     commitments, "[s1.i2] Enviar el contrato \"enviar el contrato firmado a Marta el lunes\"", ideas, "[s1.i3] Un local mayor \"buscar un local más grande para el año\"",
@@ -248,4 +262,15 @@ test("a skill's line fits one Notion text item, and the prompt that builds the s
   assert.ok(prompt.includes(Object.values(NAMES).join(", ")));
   assert.match(prompt, /\]\(\.\.\/es\/brain-assistant\.md\)/);
   assert.match(read("brain-assistant.md"), /\]\(es\/brain-assistant\.md\)/);
+});
+
+test("each Spanish skill name finds its skill from the session, as its English name does (spec/assistant.md §13)", () => {
+  const session = readFileSync(join(NOTION, "..", "brain", "ultimate-assistant", "references", "brain-assistant-skills.md"), "utf8");
+  const pairsRead = [...session.matchAll(/^\| (?!English)([^|]+) \| ([^|-][^|]*) \|$/gm)].map(([, en, es]) => [en, es]);
+  assert.deepEqual(pairsRead, ENGLISH.map((skill, index) => [skill.name, SPANISH[index]!.name]));
+  assert.match(session, /`<product\.path>\/notion\/es\/brain-assistant\.md`, section \*\*Habilidades\*\*, with `\*\*Descripción:\*\*`/);
+  assert.match(session, /whose title matches, in either language and whatever the space's/);
+  const file = read("es/brain-assistant.md");
+  assert.match(file, /^## Habilidades$/m);
+  for (const { name } of SPANISH) assert.match(file, new RegExp(`^### ${name}\\n\\*\\*Descripción:\\*\\* `, "m"), name);
 });

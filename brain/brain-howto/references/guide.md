@@ -583,7 +583,7 @@ The brain speaks English or Spanish: what your agent says to you, the program's 
 **An English Notion space with Spanish replies needs one line more,** if you use Notion Brain Assistant and set it up before 0.24.0. In Notion, open Agents → Notion Brain Assistant, and in its Instructions paste this as the first line under "Rules:", unless it is already there:
 
 ```text
-- Answer in the language I write in. The brain may write a row in English or in Spanish: read its headings in either. On a page, use the exact words, names and fixed headings your skill gives.
+- Answer in the language I write in. The brain may write a row in English or in Spanish: read its headings in either, and its name too ("Semana del 9 nov 2026" is "Week of 9 Nov 2026"). On a page, use the exact words, names and fixed headings your skill gives.
 ```
 
 Without it, the weekly review comes in Spanish, and Notion Brain Assistant may not find it when you ask for it.
@@ -607,7 +607,7 @@ Without it, the weekly review comes in Spanish, and Notion Brain Assistant may n
 
 **Going back to a version before 0.24.0.** Installing the older version isn't enough: it refuses your brain while your settings hold one it doesn't know. Before you install anything, follow [Going back to an earlier version](https://github.com/superuser-pal/ultimate-brain/blob/main/docs/setup.md#going-back-to-an-earlier-version) in the setup guide (in English until 0.25.0), or ask your agent to take you through it. In short:
 1. With the version you have now, take out the settings the older one can't read. The page lists them for each version, however old.
-2. If your brain spoke Spanish, run `brain upgrade` on each computer, still with the version you have now. Then say "save my changes".
+2. Say "save my changes", whatever your brain spoke. If it spoke Spanish, run `brain upgrade` just before that, still with the version you have now, and again on each other computer once the change has reached it.
 3. Undo the upgrade's commit and install the older version. From then on, every ticked fact is applied without asking, even if others can edit your space.
 
 **A space made in Spanish can't go back before 0.24.0:** an older version looks for the English names and wouldn't find them. Stay on 0.24.0 or later. If you must go back, your brain can work without Notion: ask your agent to disconnect it first, as the same page says.

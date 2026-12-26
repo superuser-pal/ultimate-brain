@@ -2,6 +2,8 @@
 
 The whole mechanism of accepted wording, steps 1 to 9. SKILL.md's Pull, Apply and Push steps and other skills name these steps as brain-sync "Accepted wording" step N.
 
+**In a Spanish space** (`notion.language` is `es`), the names here are the English ones: every query and write takes the space's own, from `names` in `brain sync properties` (for Tasks, the mapped ones).
+
 Notion Brain Assistant writes a promoted Document's body or a report's proposed refresh inside Notion. Only text the user **accepted** (the **Accept** button on Documents ticks **Accepted** and sets **Accepted at**; Accept write-up and Accept refresh before 0.9.1) comes back to Git, exactly. This section is the whole mechanism; brain-catch-up orders it.
 
 1. **Which pages.** With Documents on, the promoted Documents; with Reports on, the Report rows (Documents, Origin Report, a `vw-` Brain ID; on the Inbox with Kind Report in a space not yet on migration 0019). **Get them from the CLI: `brain sync wording --json`** (spec/cli.md §5.14.11). It lists every `candidate` by `id`, `kind` (`document` for a promoted or workflow Document, `report`), `page_id` and `notion_body` (the hash recorded at the last publish, or `null`), even one an answer withholds, and gives `since`: `null` when there is none, with `no_since` naming why (`no_last_synced`, `no_baseline`). With no candidate, read no page for wording.

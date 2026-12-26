@@ -22,7 +22,8 @@ const MEETING = "reunion(?:es)?";
 const GAP = "(?:\\s|>|&gt;|[*_])+";
 const spaced = (words: string): string => words.replaceAll(" ", GAP);
 const MARKED = "[«\"“*_]*solo la reuni[oó]n[»\"”*_]*";
-const CONFIRM = "(?:m[aá]rca|pon|cambia)(?:l[ao])? (?:como|en|a) [«\"“*_]*(?:list[oa](?: para leer)?|ready)[»\"”*_]* para confirmar\\.?";
+const READY = "[«\"“*_]*(?:list[oa](?: para leer)?|ready)[»\"”*_]*";
+const CONFIRM = `(?:para confirmar,? (?:cambia|pon|pasa) (?:su|el) estado (?:a|en|como) ${READY}|(?:m[aá]rca|pon|cambia)(?:l[ao])? (?:como|en|a) ${READY} para confirmar)\\.?`;
 
 export const NOTICE_AS_EDITED = `${spaced(`se incluyen todos los (?:temas|asuntos),? (?:salvo|excepto|menos) los (?:que est[eé]n )?marcados como:? ${MARKED}`)}(?:[\\s.;]*${spaced(CONFIRM)}|\\s*\\.|(?=\\s*(?:\\n|<|$)))`;
 export const NOTICE_OPENING = "se incluyen todos";

@@ -102,6 +102,15 @@ Decision [0118](../decisions/0118-one-release-per-planned-set-the-reference-brai
 - Its tests on synthetic fixtures, CI and the reviewer's pass, as for every PR.
 - **No live Notion check of its own, and no smoke run.** What the task would have checked live is a scenario of the end-to-end run, written in the task's PR: a file of its own in [`eval/e2e/lib/scenarios/`](../eval/e2e/lib/scenarios) with `since` set to the task's release ([how to add one](../eval/e2e/README.md#add-a-scenario)). The PR template's scenario line names it, or says why the task needs none. It joins the release's live test only if [its list](../eval/e2e/README.md#the-list-of-a-live-test) has room for it or it replaces another one (0180 §2); otherwise it is run by hand when its area changes.
 - **What only the candidate's run can prove** is a `**Live-only:**` line in the task's own row, below its `**Changelog:**` line. `node scripts/task.mjs live-only <x.y.z>` lists a release's lines for its handoff. Until the run proves one, the PR calls it delivered, not verified.
+- **Both languages, from 0.24.0 on** ([0106](../decisions/0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) §5.4, as [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) changes it). A PR that changes one of these changes its Spanish in the same PR, and the reviewer reads the two side by side: a missing or a different meaning in the Spanish is a serious finding.
+
+  | English | Spanish |
+  |---|---|
+  | a migration in `notion/migrations/` | its new texts in `notion/es/template.md`, and an `es` label in `notion/manifest.json` for each new name ([the Spanish template](../notion/TEMPLATE.md#the-spanish-template)) |
+  | the guides, `brain/brain-howto/references/{guide,everyday-guide}.md` | `brain/brain-howto/references/es/`, under the same file names |
+  | `notion/brain-assistant.md`, `notion/minutes-format.md` | `notion/es/`, under the same file names |
+  | a screen, question or sentence of brain-setup | `brain/brain-setup/references/es.md` |
+  | a text of the program that a person reads | the same key in `src/text/` ([spec/language.md](../spec/language.md)) |
 - **No task asks** for a copy of the template, a new connection or a new token, or for a yes to write in the test space. A task that must learn how Notion behaves (a fact about the API) writes under [the test space's Scratch page](#the-test-space) without asking, names what it wrote in its PR, and trashes it.
 
 ## Each release
@@ -118,7 +127,7 @@ The order of decision [0118](../decisions/0118-one-release-per-planned-set-the-r
 |---|---|
 | 0.20.0, 0.21.0, 0.22.0 | the short check, in Claude Code (§3) |
 | 0.23.0 | the live test, `core`, in Claude Code. No session runs in Codex, and the release notes say so (0180 §4). Before its first candidate, [the list](#the-list) is triaged, and Claude Code reviews the PRs Codex built (#799 to #802) and runs their tests, its findings in one issue and each one a 0.23.0 task or closed with its reason ([0171](../decisions/0171-codex-builds-0-23-0-and-claude-code-reviews-and-tests-it-at-the-end.md) §4, [0173](../decisions/0173-claude-code-builds-the-rest-of-0-23-0-alone-with-a-review-of-each-pr.md) §4) |
-| 0.24.0 | the live test, `core`, in Claude Code, its list with the sessions CC-702 adds; the Spanish retrieval test (§3) fits in the same two hours (0180 §4) |
+| 0.24.0 | the live test, `core`, in Claude Code, its list with CC-702's three Spanish sessions and the schedule's test in `r-scheduled-catch-up`; and the Spanish retrieval test, `eval/retrieval-0.24-es`, which needs no agent and is counted in the list as 2 minutes. 119 minutes in all, in the same two hours (0180 §4) |
 | 0.25.0 | the live test, `core`, in Claude Code, with the setup scenario on a fresh copy (`--setup-copy`), in at most two hours (0180 §1), and the whole journey run by agents on a clean Mac and a clean Windows PC, in both apps and both languages (CC-617; [0163](../decisions/0163-from-github-to-your-first-answer-in-0-25-0-and-the-beta-opens-on-it.md) §13). On its candidate: the author's attended setup (U-31), then the readiness recheck (U-32). Once it is released, the beta's invitations (U-28) |
 | 1.0.0 | after 0.25.x's fixes, the complete native run in both agents (CC-186 with CC-206), which 1.0.0's scope review plans so that it fits in two hours (0180 §5), with no trust, data-loss or recovery issue open and the evidence for the architecture review's twenty findings reviewed (CC-186) (0163 §13; [0145](../decisions/0145-the-roadmap-in-one-document-1-0-0-is-the-beta-and-the-first-month-after-it.md) §2). The bar of 3 testers for 2 weeks is full production's |
 | a patch | the trust sessions of `core` and the fix's own scenario, [as below](#a-patch-for-a-trust-data-loss-or-recovery-fault) (0118 §1, 0180 §5) |
@@ -135,7 +144,7 @@ node scripts/release.mjs 0.19.0-rc.1
 
 It publishes the candidate on npm's `next` tag, never `latest`, so no brain on `latest` gets it. `release.mjs` refuses a candidate on the same checks as a release ([step 5](#step-5)), but for rules 4 and 6, which count only the rows of the exact version: a candidate doesn't need every row `done`.
 
-**3. The run**, on that candidate (decision 0118 §4, §5; [the runner](../eval/e2e/README.md)). Five parts, in this order:
+**3. The run**, on that candidate (decision 0118 §4, §5; [the runner](../eval/e2e/README.md)). Six parts, in this order:
 
 *a. The release's migration on the test space, through the guard.* The releasing agent applies the release's Notion migration, the newest file in the candidate's `notion/migrations/`, to the one test space, as the migration says for a space with no brain: each agent step with its read-back, and its last step's Template version line. It asks no yes for these writes (0118 §6 step 3, §9). Every call goes through [the guard](../eval/guard/README.md), never through the agent's own Notion MCP:
 
@@ -202,6 +211,17 @@ node scripts/test-package.mjs 0.21.0-rc.1
 ```
 
 It is `npm run test:package`, which CI runs on every PR, on the candidate npm serves in place of a new pack. Among its checks, `brain upgrade` refuses and changes no byte when Git can't be read (its repository, its index, its `HEAD`, its settings, or Git isn't installed), and works in a linked worktree and in a folder without Git. It prints a line per case; a case the computer can't have is a `Not checked here` line with its reason. Exit 0 is a pass; a failure stops the release. Its last line names the package, the platform and the package's hash: put that line, from each platform, in the PR that closes the release ([below](#the-history)).
+
+*f. The speed of a search,* from 0.24.0 on: one search of 10,000 made-up notes answers within 3 seconds ([spec/retrieval.md](../spec/retrieval.md) §7.1). On the candidate's tag, on a quiet computer:
+
+```sh
+npm ci && npm run build
+node eval/speed/make-brain.mjs <new folder> 10000
+node eval/speed/search.mjs <new folder> --runs 10
+gh workflow run speed.yml --ref v0.24.0-rc.1
+```
+
+The last line measures GitHub's macOS and Windows runners. A person reads the 95th percentiles; no check does. A miss goes to the owner before the release. The numbers go in [RESULTS.md](../eval/speed/RESULTS.md), with the machine, the load and the Node version, in the PR that closes the release ([below](#the-history)).
 
 <a id="step-4"></a>
 

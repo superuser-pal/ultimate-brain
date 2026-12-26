@@ -29,6 +29,8 @@ spec/connected-workflows.md §16 (decision 0133 §9, the author's answers of 202
 
 Through the MCP, a row in the Inbox database, whose id is `brain config get notion.databases.inbox --json`: Name, a short title; Kind **Capture**; Brain Status **Ready**, or **New** for "later" and for "read this later"; Project and Area when the user named one whose entry in `brain index --json` has a `notion` page; the body is the user's words for that item, as they said them. Nothing is written in the brain's Git.
 
+**In a Spanish space** (`notion.language` is `es`), the names here are the English ones: every query and write takes the space's own, from `names` in `brain sync properties` (for Tasks, the mapped ones).
+
 ## When
 
 - **A clear request is the yes.** Write it at once and confirm it in one line naming where: `Added to Tasks: Add a health check · Factory harbor-api · Harbor booking platform`, `Added to the Inbox: A blog post on booking latency`. Several in one message: one numbered list, each with where it goes, and one yes ("yes to all", "yes 1, 3", "2: due Friday").

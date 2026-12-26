@@ -11,7 +11,7 @@ export const desktopTexts = texts({
     capture: "Save something for later",
   },
 }, {
-  extension: "Claude Desktop lee tu cerebro en este equipo y guarda una idea para tu próxima sesión.",
+  extension: "Claude Desktop lee tu cerebro en tu equipo y guarda una idea para tu próxima sesión.",
   titles: {
     search_brain: "Buscar en tu cerebro",
     read_note: "Leer una nota",

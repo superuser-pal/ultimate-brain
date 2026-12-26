@@ -1,7 +1,6 @@
 import { openWriteRecord } from "./notion-write.ts";
 import type { Run, RunLog } from "./run-log.ts";
-import { inputsTexts } from "../text/status.ts";
-import { wordRead } from "../text/words.ts";
+import { RUN_FAILURES, wordRead } from "../text/words.ts";
 
 const AN_HOUR_MS = 60 * 60_000;
 const CUT_SHORT: ReadonlySet<string> = new Set(["timeout", "died", "exit"]);
@@ -14,9 +13,8 @@ function failuresOf(lines: readonly SlotLine[], slot: string): string[] {
   return (line?.pairs.failures ?? "").split(";").map((part) => part.trim()).filter((part) => part !== "");
 }
 
-function named(failures: readonly string[], place: "login" | "unreachable"): boolean {
-  const { en, es } = inputsTexts.all;
-  return failures.some((failure) => wordRead({ place: { en: en.places[place], es: es.places[place] } }, failure) !== undefined);
+function named(failures: readonly string[], kind: keyof typeof RUN_FAILURES): boolean {
+  return failures.some((failure) => wordRead(RUN_FAILURES, failure) === kind);
 }
 
 async function leftWritesUnsettled(root: string, run: Run): Promise<boolean> {

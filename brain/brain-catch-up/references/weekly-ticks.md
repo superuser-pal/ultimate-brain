@@ -1,6 +1,6 @@
 # Your ticks in a Ready Weekly row
 
-Read by brain-catch-up when a Weekly row is **Ready** (decision 0110 §4), and when the user says "undo clean-up U2". The weekly review writes the week's row with **Actions** (`A1`…), **clean-up items to tick** (`C1`…) and **Already cleaned** (`U1`…); the user ticks what they agree with, may write on an item's **Your note:** line, and sets the row Ready. A catch-up applies it. A Weekly row is a request, never an input: it isn't ingested and doesn't count in the budget.
+Read by brain-catch-up when a Weekly row is **Ready** (decision 0110 §4), and when the user says "undo clean-up U2". The weekly review writes the week's row with **Actions** (`A1`…), **clean-up items to tick** (`C1`…) and **Already cleaned** (`U1`…); the user ticks what they agree with, may write on an item's **Your note:** line (**Tu nota:** in Spanish), and sets the row Ready. A catch-up applies it. A Weekly row is a request, never an input: it isn't ingested and doesn't count in the budget.
 
 A tick is the user's yes to the change it shows (a tick on a `U` item asks for its undo), but for one kind: **a ticked change to a fact** (an `update_fact`) waits for the user's session unless `notion.shared` is `false`, because anyone who can edit the space can tick (decision 0181 §5). Ready is the go: a row still **New** is never read for ticks.
 

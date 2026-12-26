@@ -2,6 +2,8 @@
 
 Detail for the catch-up's step 4: the publish sub-agent's brief (CC-267), the pages and Tasks it writes, the push's backup line, the report and the first meeting's line. Read each section when the run reaches its step.
 
+**In a Spanish space** (`notion.language` is `es`), the names here are the English ones: every query and write takes the space's own, from `names` in `brain sync properties` (for Tasks, the mapped ones).
+
 ## Step 4.1.0a: exclusion cleanup, before the pages
 
 0a. *(Selected inputs)* **Exclusion cleanup, before the pages:** after a new extract version that suppressed or re-included paragraphs, `brain source cleanup-propose --page <id>` (once per input; `PENDING_EXISTS` means it is already waiting; `NOTHING_TO_CLEAN` and `TURNED_DOWN` need nothing) and commit it (`cleanup: exclusion cleanup waiting`): it is a decision, asked with the others (step 4.7). Unattended this is an addition; nothing is removed.

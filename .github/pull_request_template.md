@@ -16,6 +16,7 @@
 - [ ] The tests this change touches pass locally (CI runs the full suite, and `merge-ready` waits for its required jobs, decision 0179)
 - [ ] End-to-end scenario: the one this task adds is named here and has its file in `eval/e2e/lib/scenarios/` with `since` set to its release, or the PR says why it needs none; no live Notion check of its own, copy of the template or new connection (decision 0118 §2)
 - [ ] A PR that adds or touches a database, the product's or the handling of one you keep, names its line in the routing table or the registry and its end-to-end scenario, or says why none applies (decision 0134 §7)
+- [ ] A migration, a guide or another text with a Spanish copy is changed in both languages, or none is touched (docs/releasing.md, "What a task's PR needs")
 - [ ] The task row has a non-empty `**Changelog:**` line
 - [ ] Leak check passes: no real names, client text, Notion ids or emails (fixtures are synthetic)
 - [ ] Spec questions, if any, are written under the task in build/TASKS.md

@@ -498,7 +498,7 @@ export async function agentRun({ s, agent, n, w, dir, prepared: { cli, connected
   const programGuard = s.programGuard ? newGuard(join(dir, "program-calls.log")) : null;
   const program = programGuard ? await serveGuard({ guard: s.programFault ? s.programFault({ guard: programGuard, dir }) : programGuard }) : null;
   try {
-    ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt, timeoutMs: given, notion, connected, reader: Boolean(s.reader), scheduled: s.scheduled ?? null, writesSkills: Boolean(s.writesSkills), programApi: program?.base ?? null, extraEnv: s.env?.(w, { path: sandboxEnv(out, w.home).PATH }) ?? null, timed: Boolean(s.timed) }));
+    ({ session } = await runAgentSession({ runDir: out, agent, login, bins, dir, world: w, cwd, prompt, timeoutMs: given, notion, connected, reader: Boolean(s.reader), scheduled: s.scheduled ?? null, scheduleTest: Boolean(s.scheduleTest?.(ctx)), writesSkills: Boolean(s.writesSkills), programApi: program?.base ?? null, extraEnv: s.env?.(w, { path: sandboxEnv(out, w.home).PATH }) ?? null, timed: Boolean(s.timed) }));
     await program?.close();
     const rows = (await readRows(guard, ctx.state)).rows;
     const after = notesOf(w.brain);

@@ -186,6 +186,21 @@ test("the setup guide has the section on going back that both guides send you to
   for (const step of ["git revert", "brain config unset settings.language", "brain config unset notion.language", "brain config unset notion.shared", "brain notion token remove", "brain upgrade", "disconnect Notion first"]) assert.ok(part.includes(step), step);
 });
 
+test("the short way back tells everyone to save, and a brain that spoke Spanish to upgrade before it and again on each other computer", async () => {
+  for (const [file, save, condition, others] of [
+    ["guide.md", 'Say "save my changes", whatever your brain spoke.', "If it spoke Spanish", "on each other computer once the change has reached it"],
+    ["es/guide.md", "Di «guarda mis cambios», hablara lo que hablara tu cerebro.", "Si hablaba español", "en cada uno de tus otros equipos cuando el cambio haya llegado a él"],
+  ] as const) {
+    const text = (await read(`${GUIDES}/${file}`)).split("\n");
+    const at = text.findIndex((line) => line.includes(GOING_BACK));
+    const [remove, step, undo] = text.slice(at + 1, at + 4) as [string, string, string];
+    assert.ok(step.startsWith(`2. ${save} ${condition}, `), step);
+    assert.ok(step.includes("`brain upgrade`") && step.includes(others), step);
+    assert.match(remove, /^1\. /);
+    assert.match(undo, /^3\. (?:Undo|Deshaz) /);
+  }
+});
+
 test("each brain config command of the guides works as written, in any shell, and the one for the language returns a Spanish brain to English", async (context) => {
   for (const file of ["guide.md", "es/guide.md"]) {
     const commands = (await read(`${GUIDES}/${file}`)).split("\n").flatMap(code).filter((text) => text.startsWith("brain config "));

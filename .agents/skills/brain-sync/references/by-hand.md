@@ -2,6 +2,8 @@
 
 Read when `brain status`'s `notion_token.path` is `agent`, or when `sync pull` or `sync publish` answered `NOTION_TOKEN_NOT_IN_USE`: the brain has no Notion token of its own here (spec/cli.md §5.57.4), so you read Notion and write its properties through the Notion MCP. With a token, "Push" also writes the items `sync publish` left `waiting` with `body`, `page` or `trash` (the skill's step 10). Database ids come from `brain config get notion.databases`. Query each through its data source (retrieve the database, then use its `data_sources[0].id`).
 
+**In a Spanish space** (`notion.language` is `es`), the names here are the English ones: every query and write takes the space's own, from `names` in `brain sync properties` (for Tasks, the mapped ones).
+
 ## Pull
 
 SKILL.md's Pull steps 2 and 3, by your connection. `<tmp>` is `brain status`'s `run_folder`, else one from `mktemp -d`.

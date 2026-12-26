@@ -55,6 +55,10 @@ export function standInAgent(home) {
 
 export function readyToSchedule({ brain, cli, git }) {
   pinSkills(cli);
+  offerSchedule({ brain, git });
+}
+
+export function offerSchedule({ brain, git }) {
   const file = join(brain, ".claude", "settings.json");
   const settings = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
   settings.permissions = { ...settings.permissions, allow: [...new Set([...(settings.permissions?.allow ?? []), ...OFFERED, "mcp__notion"])] };

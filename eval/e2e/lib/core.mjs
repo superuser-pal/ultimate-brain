@@ -16,6 +16,11 @@ export function expectedTime(sessions) {
   return { minutes, unmeasured: sessions.filter((s) => measured(s) === undefined).map(nameOf) };
 }
 
+export function wholeTime() {
+  const beside = CORE.beside.reduce((sum, { minutes }) => sum + minutes, 0);
+  return { minutes: expectedTime(CORE.sessions).minutes + beside, beside, what: CORE.beside.map(({ what }) => what).join(", ") };
+}
+
 export const expectedText = ({ minutes, unmeasured }) => `about ${minutes} minutes${unmeasured.length ? `, counting ${CORE.unmeasured_minutes} for each session never measured (${unmeasured.join(", ")})` : ""}`;
 
 export function sessionsIn(text, all = scenarios()) {

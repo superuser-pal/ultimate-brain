@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
 
+import { OUTCOMES } from "../src/lib/inputs-ledger.ts";
 import { minutesCheckText } from "../src/lib/minutes-check.ts";
-import { inputsPrintedTexts, proposalPrintedTexts, sourcePrintedTexts, writePrintedTexts } from "../src/text/findings.ts";
+import { decisionLine, decisionPrintedTexts, inputsPrintedTexts, proposalPrintedTexts, sourcePrintedTexts, writePrintedTexts } from "../src/text/findings.ts";
 import { inLanguage, LANGUAGES, type Language } from "../src/text/language.ts";
 import { minutesTexts } from "../src/text/minutes.ts";
 import { printedTexts } from "../src/text/printed.ts";
@@ -93,6 +94,8 @@ async function play(context: TestContext, language: Language, json: boolean): Pr
   await run("note new", "note", "new", "--dry-run", "--input", await file("note.json", { notes: [{ type: "person", title: "Marta Gil", frontmatter: { summary: "A supplier." }, body: "" }] }));
   await run("mine", "mine", "dec-7k2m9q4x");
   await run("apply", "apply");
+  await run("apply, unknown", "apply", "--input", await file("decisions.json", { decisions: [{ proposal: "prp-7k2m9q4x", action: "approve", decided_at: NOW, decided_by: "chat" }] }));
+  await run("proposal settle, unknown", "proposal", "settle", "--input", await file("settle-one.json", { settled: [{ proposal: "prp-7k2m9q4x", result: "applied" }] }));
   await run("source cleanup-plan", "source", "cleanup-plan", "--page", PAGE);
   await run("source forget", "source", "forget", "--from", "slack", "--dry-run");
   const transcript = await file("Launch plan.txt", TRANSCRIPT);
@@ -131,7 +134,7 @@ const PRINTED: Readonly<Record<string, readonly [en: string, es: string]>> = {
   "audit questions write": ["Wrote 1 test question to test-questions.md.\n", "1 pregunta de prueba escrita en test-questions.md.\n"],
   "audit questions read": ["1 test question from 2026-12-14.\n", "1 pregunta de prueba del 2026-12-14.\n"],
   "query --candidates": ["10 candidates.\n", "10 notas candidatas.\n"],
-  "query --read": ["1 read, 0 withheld.\n", "1 nota leída, 0 retenidas.\n"],
+  "query --read": ["1 read, 0 withheld.\n", "1 nota leída, 0 ocultas.\n"],
   "recall --list": ["0 memories, 1 rule in My rules.\n", "0 memorias, 1 regla en «My rules».\n"],
   "recall --search": ["0 results.\n", "0 resultados.\n"],
   "reflect": ["2 clusters.\n", "2 grupos de notas.\n"],
@@ -142,6 +145,8 @@ const PRINTED: Readonly<Record<string, readonly [en: string, es: string]>> = {
   "note new": ["would create knowledge/people/marta-gil.md\n", "se crearía knowledge/people/marta-gil.md\n"],
   "mine": ["Nothing to mark.\n", "No hay nada que marcar.\n"],
   "apply": ["Nothing to apply.\n", "No hay nada que aplicar.\n"],
+  "apply, unknown": ["failed prp-7k2m9q4x approve (UNKNOWN_ID)\n", "con error: prp-7k2m9q4x, aprobada (no existe esa propuesta, o la nota que cambia)\n"],
+  "proposal settle, unknown": ["failed prp-7k2m9q4x (UNKNOWN_ID)\n", "con error: prp-7k2m9q4x (no existe esa propuesta, o la nota que cambia)\n"],
   "source cleanup-plan": ["0 note(s), 0 Task(s), 0 Document(s) affected\n", "afecta a 0 notas, 0 tareas y 0 Documentos\n"],
   "source forget": ["dry run: 0 items forgotten\n", "simulación: 0 elementos olvidados\n"],
   "source extract-plan": ["1 paragraph(s) would enter the extract; write required\n", "1 párrafo entraría en el extracto; hay que escribirlo\n"],
@@ -149,7 +154,7 @@ const PRINTED: Readonly<Record<string, readonly [en: string, es: string]>> = {
   "minutes row": ["meeting row: Launch (2026-12-10)\n", "fila de la reunión: Launch (2026-12-10)\n"],
   "inputs list": ["led-ID: 1 input to take in\ninp-8dbd9363e99d file file:sha256:8e943e78a395c66090565efdc1e12f8800b07863c4caf043616945251bdd99b8\n", "led-ID: 1 entrada por procesar\ninp-8dbd9363e99d file file:sha256:8e943e78a395c66090565efdc1e12f8800b07863c4caf043616945251bdd99b8\n"],
   "inputs finish, open": ["Incomplete.\nopen: inp-8dbd9363e99d file file:sha256:8e943e78a395c66090565efdc1e12f8800b07863c4caf043616945251bdd99b8\n", "Incompleto.\nsin cerrar: inp-8dbd9363e99d file file:sha256:8e943e78a395c66090565efdc1e12f8800b07863c4caf043616945251bdd99b8\n"],
-  "inputs close": ["inp-8dbd9363e99d deferred\n0 open\n", "inp-8dbd9363e99d deferred\n0 sin cerrar\n"],
+  "inputs close": ["inp-8dbd9363e99d deferred\n0 open\n", "inp-8dbd9363e99d aplazada\n0 sin cerrar\n"],
   "inputs finish": ["Complete: 0 in, 0 left, 1 skipped, 0 failed\n", "Completo: 0 procesadas, 0 por procesar, 1 omitida, 0 con fallos\n"],
   "inputs move": ["old.txt moved to skipped/old.txt\n", "old.txt se movió a skipped/old.txt\n"],
   "inputs move, again": ["Nothing to move: skipped/old.txt is already there\n", "No hay nada que mover: skipped/old.txt ya está ahí\n"],
@@ -179,6 +184,18 @@ test("each command prints its line in the language set, and with --json gives th
   }
 });
 
+test("every result, answer, reason and outcome that these lines print has its Spanish words, and its code in English", async () => {
+  const source = (await Promise.all(["apply", "cleanup-row", "notion-change"].map((name) => readFile(join(ROOT, `src/lib/${name}.ts`), "utf8")))).join("\n");
+  const thrown = [...source.matchAll(/(?:ItemFailure\(|CleanupSkip\(|reason: )"([A-Z_]+)"/g)].map(([, code]) => code!);
+  const { en, es } = decisionPrintedTexts.all;
+  assert.deepEqual(Object.keys(es.reasons).sort(), [...new Set(thrown)].sort());
+  assert.deepEqual(Object.keys(inputsPrintedTexts.all.es.outcomes), [...OUTCOMES]);
+  for (const group of ["results", "actions", "reasons"] as const) for (const [code, said] of Object.entries(en[group])) assert.equal(said, code);
+  for (const [code, said] of Object.entries(inputsPrintedTexts.all.en.outcomes)) assert.equal(said, code);
+  for (const words of [es.results, es.actions, es.reasons, inputsPrintedTexts.all.es.outcomes]) for (const [code, said] of Object.entries(words)) assert.ok(said !== code && !/[A-Z_]{3}/.test(said), code);
+  assert.deepEqual(both(() => decisionLine({ result: "closed", proposal: "prp-1", action: "approve", reason: "STALE_PROPOSAL" })), ["closed prp-1 approve (STALE_PROPOSAL)\n", "cerrada: prp-1, aprobada (algo cambió desde que se propuso)\n"]);
+});
+
 const both = (make: () => string): string[] => LANGUAGES.map((each) => inLanguage(each, make));
 
 test("a count is said in the singular and in the plural, in both languages", () => {
@@ -190,7 +207,7 @@ test("a count is said in the singular and in the plural, in both languages", () 
     [() => printedTexts().audit.wrote(2, "q.md", false), "Wrote 2 test questions to q.md.\n", "2 preguntas de prueba escritas en q.md.\n"],
     [() => printedTexts().audit.questions(2, "D", 1), "2 test questions from D; 1 no longer has its note.\n", "2 preguntas de prueba del D; 1 ya no tiene su nota.\n"],
     [() => printedTexts().audit.questions(3, "D", 2), "3 test questions from D; 2 no longer have their note.\n", "3 preguntas de prueba del D; 2 ya no tienen su nota.\n"],
-    [() => printedTexts().query.read(2, 1), "2 read, 1 withheld.\n", "2 notas leídas, 1 retenida.\n"],
+    [() => printedTexts().query.read(2, 1), "2 read, 1 withheld.\n", "2 notas leídas, 1 oculta.\n"],
     [() => printedTexts().query.candidates(1), "1 candidate.\n", "1 nota candidata.\n"],
     [() => printedTexts().recall.list(1, 2), "1 memory, 2 rules in My rules.\n", "1 memoria, 2 reglas en «My rules».\n"],
     [() => printedTexts().recall.nothing, "Nothing to recall.\n", "No hay nada que recordar.\n"],
@@ -203,8 +220,8 @@ test("a count is said in the singular and in the plural, in both languages", () 
     [() => writePrintedTexts().skipped("notes", 0, writePrintedTexts().same_content("ref-1")), "skipped notes[0]: same content as ref-1\n", "omitido notes[0]: tiene el mismo contenido que ref-1\n"],
     [() => writePrintedTexts().withheld_match("person", "per-1"), "matches person per-1, whose name the brain withholds; not created again", "coincide con la persona per-1, cuyo nombre retiene el cerebro; no se crea otra vez"],
     [() => writePrintedTexts().withheld_match("org", "org-1"), "matches org org-1, whose name the brain withholds; not created again", "coincide con la organización org-1, cuyo nombre retiene el cerebro; no se crea otra vez"],
-    [() => proposalPrintedTexts().held(1), "1 held: it rests on content you excluded from the brain\n", "1 retenida: se basa en contenido que excluiste del cerebro\n"],
-    [() => proposalPrintedTexts().held(2), "2 held: they rest on content you excluded from the brain\n", "2 retenidas: se basan en contenido que excluiste del cerebro\n"],
+    [() => proposalPrintedTexts().held(1), "1 held: it rests on content you excluded from the brain\n", "1 oculta: se basa en contenido que excluiste del cerebro\n"],
+    [() => proposalPrintedTexts().held(2), "2 held: they rest on content you excluded from the brain\n", "2 ocultas: se basan en contenido que excluiste del cerebro\n"],
     [() => inputsPrintedTexts().list("led-1", 2, "", inputsPrintedTexts().not_listed("inbox")), "led-1: 2 inputs to take in\nnot listed: inbox\n", "led-1: 2 entradas por procesar\nno se pudo leer la lista de: inbox\n"],
     [() => inputsPrintedTexts().complete(1, 2, 3, 1), "Complete: 1 in, 2 left, 3 skipped, 1 failed\n", "Completo: 1 procesada, 2 por procesar, 3 omitidas, 1 con fallos\n"],
     [() => sourcePrintedTexts().extract(2, false), "2 paragraph(s) would enter the extract; write not required\n", "2 párrafos entrarían en el extracto; no hace falta escribirlo\n"],

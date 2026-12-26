@@ -291,9 +291,9 @@ The headings that sit above a view (Objetivos, Personas, Organizaciones, Fábric
 | Minutes follow the format | Las notas siguen el formato | Reunión |
 | Minutes checked and corrected | Notas revisadas y corregidas | Reunión |
 | Check the minutes, fix them, then set Brain Status to Ready. Fixed them after the brain took them in? Set Ready again: it reads only what changed. | Revisa las notas, corrígelas y pon el Estado del cerebro en Listo. ¿Las corregiste después de que el cerebro las procesara? Ponlo en Listo otra vez: lee solo lo que cambió. | Reunión |
-| All subjects included unless marked Meeting only. Set Ready to confirm. | Se incluyen todos los temas salvo los marcados como Solo la reunión. Márcala como Listo para confirmar. | Reunión |
+| All subjects included unless marked Meeting only. Set Ready to confirm. | Se incluyen todos los temas salvo los marcados como Solo la reunión. Para confirmar, cambia su estado a Listo. | Reunión |
 | Tick the quick follow-ups you've done: the ones left unticked become Tasks when you set Ready. To leave a subject out, open For the brain and change its line to Selection: Meeting only. To leave one item out, write Meeting only: at the start of its quote line there. Nothing is added to the brain until you set Ready. | Marca las acciones rápidas que ya hiciste: las que dejes sin marcar se convierten en Tareas cuando la pongas en Listo. Para dejar fuera un tema, abre Para el cerebro y cambia su línea a Selección: Solo la reunión. Para dejar fuera un solo elemento, escribe Solo la reunión: al principio de su línea de citas. Nada entra en el cerebro hasta que la pongas en Listo. | Reunión |
-| All subjects included unless marked Meeting only. Mark Ready to confirm. Creating the summary never creates a task. | Se incluyen todos los temas salvo los marcados como Solo la reunión. Márcala como Listo para confirmar. Crear el resumen nunca crea una tarea. | Nota de voz |
+| All subjects included unless marked Meeting only. Mark Ready to confirm. Creating the summary never creates a task. | Se incluyen todos los temas salvo los marcados como Solo la reunión. Para confirmar, cambia su estado a Listo. Crear el resumen nunca crea una tarea. | Nota de voz |
 | Record with your phone or Notion, paste the transcript into the Transcript toggle, then ask Notion Brain Assistant: Voice summary. | Graba con tu teléfono o con Notion, pega la transcripción en el desplegable Transcripción y pídele a Notion Brain Assistant: Resumen de voz. | Nota de voz |
 | [s1] Voice note | [s1] Nota de voz | Nota de voz |
 | Selection: Use in brain | Selección: Usar en el cerebro | Nota de voz |
@@ -348,7 +348,7 @@ The opening paragraph and the eight to-dos of [docs/notion-space-design.md](../.
 > - [ ] **Dale acceso.** En la configuración del agente, en Herramientas y acceso, añade solo la página **Datos del cerebro** (está en tu página principal), la página **Cómo funciona** y la base de datos **Habilidades** (las dos enlazadas desde Sistema, en tu página principal). En el selector, cada resultado muestra la página en la que está: elige solo los que están dentro de tu página principal y, si alguno no lo muestra, pega el enlace de la página (ábrela desde tu página principal, ••• → Copiar enlace). Deja desactivado el acceso a las páginas compartidas con todos. El permiso de edición hace falta solo en Reuniones, Bandeja de entrada y Documentos, y en Tareas, Proyectos, Objetivos y Resultados clave para las propiedades que cambia después de tu sí (todas en Datos del cerebro; las que tenga tu espacio); en lo demás basta con ver. Una mención en las instrucciones no da acceso: solo lo da Herramientas y acceso. El agente usa las habilidades de la base de datos Habilidades que tenga en Herramientas y acceso, así que deja ahí solo una: la que está dentro de tu página principal.
 > - [ ] **Pega sus instrucciones y cambia las menciones.** Copia las Instrucciones de la página de configuración de Notion Brain Assistant y pégalas en las instrucciones del agente. Cambia cada [@Datos del cerebro] y cada [@Cómo funciona] por una mención con @ de esa página, la que está dentro de tu página principal.
 > - [ ] **Comprueba las menciones de sus habilidades.** Abre cada página de **Habilidades** (enlazada desde Sistema, en tu página principal). Cada mención de Datos del cerebro o de Cómo funciona tiene que abrir la página que está dentro de tu página principal. Cambia la que abra la página de otro espacio, o una que no puedas abrir.
-> - [ ] **Elige tu agente en los tres botones.** **Refinar captura** está en Bandeja de entrada; **Redactar** y **Actualizar reporte** están en Documentos (las dos bases de datos están en Datos del cerebro, en tu página principal). Para cada uno, abre la base de datos como página completa → ••• → Propiedades → el botón, y en **Enviar mensaje a** elige tu propio Notion Brain Assistant. Deja el mensaje como está: el nombre de la habilidad, su «Lo confirmo» y su @Esta página. El agente que eliges es quien recibe el mensaje; @Esta página dice de qué página trata. Uno nunca sustituye al otro.
+> - [ ] **Elige tu agente en los tres botones.** **Refinar captura** está en Bandeja de entrada; **Redactar** y **Actualizar reporte** están en Documentos (las dos bases de datos están en Datos del cerebro, en tu página principal). Para cada uno, abre la base de datos como página completa → ••• → Propiedades → el botón, y en **Enviar mensaje a** elige tu propio Notion Brain Assistant. Deja el mensaje como está: el nombre de la habilidad, su «Lo confirmo» y su @Esta página. El agente que eliges es quien recibe el mensaje; @Esta página dice de qué página trata. Uno nunca reemplaza al otro.
 > - [ ] **Configura tu cerebro.** Abre Claude Code o Codex en la carpeta de tu cerebro y di «configura mi cerebro» para conectarlo y llenarlo. ¿Todavía no tienes esa carpeta? Instala antes Ultimate Brain: la guía de instalación muestra todos los pasos (en inglés).
 > - [ ] **Ejecuta Hoy y comprueba los botones.** En el chat de Notion Brain Assistant, escribe **Ejecuta Hoy** (por su nombre, no /Hoy). Después, cuando la configuración te lo pida, haz clic en cada botón en la página de prueba que crea para él. Notion Brain Assistant está preparado cuando la configuración registra estas comprobaciones: marcar esta casilla no es la comprobación.
 
@@ -449,7 +449,7 @@ Then the **Keep** button (B1), and this one:
 Its message, whole. Then delete `@Esta página` and type `@` in its place, and pick the current page:
 
 ```text
-Ejecuta tu habilidad Refinar captura en esta página de la Bandeja de entrada: @Esta página. Lo confirmo: sustituye el texto que hay debajo del título por el nuevo, como dice la habilidad. No cambies el título, el Estado del cerebro ni ninguna propiedad.
+Ejecuta tu habilidad Refinar captura en esta página de la Bandeja de entrada: @Esta página. Lo confirmo: reemplaza el texto que hay debajo del título por el nuevo, como dice la habilidad. No cambies el título, el Estado del cerebro ni ninguna propiedad.
 ```
 
 ### B3 · Documentos
@@ -479,7 +479,7 @@ Ejecuta tu habilidad Redactar en esta página de Documentos: @Esta página. Lo c
 Actualizar reporte:
 
 ```text
-Ejecuta tu habilidad Actualizar reporte en este reporte: @Esta página. Lo confirmo: añade o sustituye el desplegable Actualización propuesta como dice la habilidad. No cambies el texto del reporte que está fuera de él, ni ninguna propiedad.
+Ejecuta tu habilidad Actualizar reporte en este reporte: @Esta página. Lo confirmo: añade o reemplaza el desplegable Actualización propuesta como dice la habilidad. No cambies el texto del reporte que está fuera de él, ni ninguna propiedad.
 ```
 
 ### B4 · Tareas
@@ -592,10 +592,22 @@ Reading only, but for the five pages of C3.
 | C1 | every property's options | they are the manifest's `es` labels, in the order they had, and no English one is left. Those of part B have the ids they had |
 | C2 | every view's filter, and Tareas · Estado's `default_option` | each filter names the same options as before, in Spanish. The default is Por hacer. A filter that lost an option is written again from [views-guide.md](../views-guide.md), and read back |
 | C3 | the five pages your clicks made | Captura rápida: Tipo Captura, Estado del cerebro Listo. Consultar al cerebro: Consulta, Nuevo. Nueva reunión: today, Nuevo. Nuevo proyecto: Planificado. Nueva tarea: Tarea, Por hacer. Then the five pages go to the trash, and every database is empty again |
-| C4 | a snapshot of the copy, with `"language": "es"`, through `brain notion check --input` ([spec](../../spec/cli/notion-check.md)) in a throwaway brain that is connected to nothing | nothing missing, nothing ambiguous |
+| C4 | a snapshot of the copy, with `"language": "es"`, through `brain notion check --input` ([spec](../../spec/cli/notion-check.md)) in a throwaway brain set up as [below](#the-throwaway-brain-of-c4) | `checked.databases` holds the thirteen databases, `drift` is empty and `not_checked` names no database |
 | C5 | every text of the copy | no English but the names in A1 and A4 that stay, `Template version: 0034`, and what [Not known yet](#not-known-yet) found and the author kept |
 
 What the API can't read is the author's to look at: the buttons' labels, texts and messages, and the layouts.
+
+### The throwaway brain of C4
+
+The check leaves out, without a word, a database whose module is off, and Tareas while the brain has no id for it. A new brain has Domains, Planning and Factories off and no id, so Dominios, Objetivos, Resultados clave, Fábricas and Tareas would pass unread. Before the check, in this order, each command after the first with `--brain <the new folder>`:
+
+1. `brain init <a new folder outside every brain> --owner Test --no-git`, never with `--set-default`.
+2. `brain config set notion.language '"es"'`, before any id.
+3. `brain modules on domains`, `brain modules on planning` and `brain modules on factories`. The other modules are on in a new brain.
+4. The copy's ids: `brain config set notion.databases.<key> '"<id>"'` for each key of the manifest but `tasks` and `skills`, and `brain config set notion.tasks.database '"<id>"'` for Tareas. Habilidades has no key in the brain: the check knows it by its title.
+5. Each `notion.tasks` name of the column "Spanish space" in [spanish-space.md](../../brain/brain-connect-notion/references/spanish-space.md), `properties.factory` included.
+
+The check calls no Notion and writes nothing there. In Tareas it reads only the properties that step 5 names, so compare these five with the manifest yourself, by name and type: Dominio, Tiempo restante, Alerta, Guardar, Última edición. Then delete the folder.
 
 ## Part D · Not in the template
 

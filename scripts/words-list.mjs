@@ -7,11 +7,14 @@ import {
   ADDRESSES, CLEANUP_VERBS, CLEANUP_VERBS_DONE, DEFAULT_TITLES, GLOSSARY, MINUTES, MINUTES_PREFIXES, NOTE_HEADINGS, NOTION_TEXT, ORG_REPORT, PHRASES,
   REPORT, SCOPE, SELECTION, TEST_QUESTIONS, WEEKLY, WEEKLY_LABELS, WHAT_CHANGED,
 } from "../src/text/words.ts";
+import { weeklyTexts } from "../src/text/weekly.ts";
 
 export const WORDS_LIST = "brain/brain-query/references/words-es.md";
 const USAGE = `Usage: node --experimental-strip-types scripts/words-list.mjs <build|check>
   build   write ${WORDS_LIST} from src/text/words.ts
   check   fail when it differs`;
+
+export const WEEKLY_LINES = ["nothing_new", "no_problem"].map((key) => ({ en: weeklyTexts.all.en[key].slice(2), es: weeklyTexts.all.es[key].slice(2) }));
 
 export const READ_BACK = [
   ["Keeping text out", SELECTION], ["Minutes", { ...MINUTES, ...MINUTES_PREFIXES }], ["A task's Scope", SCOPE],
@@ -42,6 +45,7 @@ export function wordsList() {
     "**Read back by the brain or a skill,** in either language. Write them exactly:",
     "",
     ...READ_BACK.map(([title, group]) => `- **${title}:** ${pairs(Object.values(group))}`),
+    `- **The weekly review's fixed lines:** ${pairs(WEEKLY_LINES)}`,
     "",
     `**What you tell the user to say** (either works): ${pairs(Object.values(PHRASES).map(phraseOf))}`,
     "",

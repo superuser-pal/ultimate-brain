@@ -101,7 +101,7 @@ test("counts agree in number, and a state or a kind the catalog doesn't know is 
     assert.equal(areaReadTexts().toReview(2), "2 reuniones por revisar");
     assert.equal(reportTexts().staysLocal(reportTexts().restsOnLocal(2), 2), "Este reporte no se publica en Notion: se basa en 2 notas que se quedan en tu equipo (reach: local)");
     assert.equal(reportTexts().staysLocal(reportTexts().namesLocal, 0), "Este reporte no se publica en Notion: nombra una nota que se queda en tu equipo (reach: local)");
-    assert.equal(overviewTexts().notHere("~/taller"), "~/taller no está en este equipo");
+    assert.equal(overviewTexts().notHere("~/taller"), "~/taller no está en tu equipo");
     assert.equal(factoryTexts().listed("Taller", true, "paused", null), "Taller · archivada · en pausa · sin vista general\n");
     assert.equal(factoryTexts().listed("Taller", false, "other", "2026-12-10T09:00:00Z"), "Taller · other · vista general 2026-12-10T09:00:00Z\n");
   });

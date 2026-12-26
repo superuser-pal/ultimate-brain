@@ -407,6 +407,9 @@ test("the weekly review's budgets are the same in the CLI, the schema, the spec,
     assert.match(text, new RegExp(`\\b${sonnet} USD (a run )?on Sonnet and ${opus} on Opus\\b`), guide);
     for (const amount of [sonnet, opus]) assert.ok(text.includes(`\`brain config set settings.weekly.max_usd ${amount}\``), guide);
   }
+  const spanish = await read("brain/brain-howto/references/es/guide.md");
+  assert.ok(spanish.includes(`${sonnet} USD con Sonnet y ${opus} con Opus`));
+  for (const amount of [sonnet, opus]) assert.ok(spanish.includes(`\`brain config set settings.weekly.max_usd ${amount}\``));
 });
 
 test("an amount the brain already holds stays when the schedule is installed again, and none is written for a brain without one (CC-713)", async (context) => {

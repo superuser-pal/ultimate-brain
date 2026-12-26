@@ -637,10 +637,10 @@ What the two settings mean and who reads them is [language.md](language.md) §1.
 brain-connect-notion reads it from the space, never from `settings.language`: someone who is spoken to in Spanish may have an English space, and the other way round.
 
 - **A space is Spanish** when its page is called `Datos del cerebro`, or when most of the database titles on its Brain Data page are the `es` labels of [notion/manifest.json](../notion/manifest.json).
-- **In a Spanish space** `brain config set notion.language '"es"'` comes before the first database id. In an English one nothing is written.
-- **Refused** (`INPUT_INVALID`): the brain still holds the ids of an English space. Nothing is stored, and the user says whether to connect this space instead; only then are the old ids taken out.
+- **In a Spanish space** `brain config set notion.language '"es"'` comes before the first database id. In an English one nothing is written, and a brain that still holds `es`, from a Spanish space it was connected to, loses it (`brain config unset notion.language`) before the first id: the space decides in both directions.
+- **Refused** (`INPUT_INVALID`), in both directions: the brain still holds the ids of a space in the other language. Nothing is stored, and the user says whether to connect this space instead; only then are the old ids taken out.
 - **Names are matched by the manifest:** each title, property and option is the `es` label of the same key. Ids go to the same `brain.json` keys.
-- **The Tasks mapping holds the space's own names** (notion-manifest.md §7): its properties, and `new_task_status`, `waiting_on_status` and `wont_do_status`.
+- **The Tasks mapping holds the space's own names** (notion-manifest.md §7): its properties, and `new_task_status`, `waiting_on_status` and `wont_do_status`. Going back to an English space, the default Tasks database gets the English ones again.
 - **The `Template version:` line is the same** in both languages.
 
 ### 18.4 Spanish replies, offered once to a brain that exists
@@ -659,5 +659,5 @@ A brain whose `Language:` line names Spanish, with no `settings.language` and no
 - **Each text sits under its English file and heading,** after the first words of the English text. `tests/setup-spanish.test.ts` compares them: every English text has its Spanish one and no Spanish one is left over, with the same placeholders, commands, numbers and lines, and with the phrases of `src/text/words.ts`.
 - **A PR that changes one of those English texts changes the Spanish one.**
 - **The setup report itself stays in English** (language.md §7): it is filed in the product's repository. The question about sending it is in Spanish.
-- **Names are those of a Spanish space.** In an English space the skill says the English names.
+- **Names are those of a Spanish space.** In an English space with Spanish replies, setup still speaks Spanish; the names of pages, databases, properties, options and buttons, and every text pasted or typed into Notion (the minutes prompt, the line after it, the Instructions, `Run Today`), are the English ones (0181 §7). The file's table holds each name its texts use.
 - Every other sentence, brain-connect-notion's included, follows the agent's line (language.md §6).

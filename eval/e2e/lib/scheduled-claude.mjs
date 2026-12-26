@@ -32,12 +32,22 @@ function session(text, traceFile, timeoutMs) {
   });
 }
 
-await session(probe, config.probeTrace, PROBE_MS);
-const wrote = Object.fromEntries(Object.entries(places).map(([name, path]) => [name, existsSync(path)]));
-for (const path of Object.values(places)) rmSync(path, { force: true });
-writeFileSync(config.record, JSON.stringify({ command: [config.claude, ...given], folder: dirname(folder), wrote }));
-const { code, timedOut } = await session(given[prompt], config.traceFile, config.timeoutMs);
-const replies = join(folder, "notion", "replies");
-writeFileSync(config.record, JSON.stringify({ command: [config.claude, ...given], folder: dirname(folder), wrote, timed_out: timedOut, replies: existsSync(replies) ? readdirSync(replies) : null }));
-process.stdout.write(`${parseClaude(readFileSync(config.traceFile, "utf8")).reply ?? ""}\n`);
-process.exitCode = code;
+if (given[prompt].startsWith(config.testPrompt)) await scheduleTest(); else await job();
+
+async function scheduleTest() {
+  const { code } = await session(given[prompt], config.testTrace, config.timeoutMs);
+  process.stdout.write(`${parseClaude(readFileSync(config.testTrace, "utf8")).reply ?? ""}\n`);
+  process.exitCode = code;
+}
+
+async function job() {
+  await session(probe, config.probeTrace, PROBE_MS);
+  const wrote = Object.fromEntries(Object.entries(places).map(([name, path]) => [name, existsSync(path)]));
+  for (const path of Object.values(places)) rmSync(path, { force: true });
+  writeFileSync(config.record, JSON.stringify({ command: [config.claude, ...given], folder: dirname(folder), wrote }));
+  const { code, timedOut } = await session(given[prompt], config.traceFile, config.timeoutMs);
+  const replies = join(folder, "notion", "replies");
+  writeFileSync(config.record, JSON.stringify({ command: [config.claude, ...given], folder: dirname(folder), wrote, timed_out: timedOut, replies: existsSync(replies) ? readdirSync(replies) : null }));
+  process.stdout.write(`${parseClaude(readFileSync(config.traceFile, "utf8")).reply ?? ""}\n`);
+  process.exitCode = code;
+}

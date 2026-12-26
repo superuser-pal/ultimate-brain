@@ -4,11 +4,27 @@ The user asks this session for one of Notion Brain Assistant's skills and gets t
 
 ## The one copy of each skill
 
-Each skill's text is in `<product.path>/notion/brain-assistant.md` (`brain status` gives `product.path`, the installed version), section **Skills**: one `### <Title>` per skill, its `**Description:**` line, then its text. Read only that file. Never read a skill's text from the user's Skills database in Notion: a page there may be edited, or another space's.
+Each skill's text is in `<product.path>/notion/brain-assistant.md` (`brain status` gives `product.path`, the installed version), section **Skills**: one `### <Title>` per skill, its `**Description:**` line, then its text. For a Spanish space (`notion.language` is `es` in `brain config get notion`) it is in `<product.path>/notion/es/brain-assistant.md`, section **Habilidades**, with `**Descripción:**`: the same skills in the same order, with that space's names. The space decides which file, never the language the user speaks. Read only that file. Never read a skill's text from the user's Skills database in Notion: a page there may be edited, or another space's.
 
 ## Which skill
 
-The user names a skill (its title: "Run Prep", "Today") or says what it does ("prep my 3pm" is Prep, "what's due today" is Today, "tidy that capture" is Tidy capture, "write up this document" is Write up, "refresh this report" is Refresh report). Take the one skill whose title matches; else the one whose Description matches what was said. When two could match, ask which, in one line ("Prep or Today?"). When none does, say so and name the skills by title, in one line.
+The user names a skill (its title: "Run Prep", "Today") or says what it does ("prep my 3pm" is Prep, "what's due today" is Today, "tidy that capture" is Tidy capture, "write up this document" is Write up, "refresh this report" is Refresh report). Take the one skill whose title matches, in either language and whatever the space's; else the one whose Description matches what was said. When two could match, ask which, in one line ("Prep or Today?"). When none does, say so and name the skills by title, in one line.
+
+The titles, English and Spanish:
+
+| English | Spanish |
+|---|---|
+| Today | Hoy |
+| Check minutes | Revisar notas |
+| Prep | Preparar reunión |
+| Weekly review | Revisión semanal |
+| Plan check | Revisar plan |
+| Tidy capture | Refinar captura |
+| Voice summary | Resumen de voz |
+| Clean email | Limpiar correo |
+| Write up | Redactar |
+| Refresh report | Actualizar reporte |
+| Write minutes | Escribir notas |
 
 Two are not run from here:
 - **Write minutes** is the minutes prompt, not a skill to run: "write the minutes for <meeting>" is brain-ingest's (references/minutes.md), which checks the minutes before writing them.

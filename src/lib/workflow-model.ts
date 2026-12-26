@@ -6,6 +6,7 @@ import { MEANINGS, type Meaning } from "./link-kit.ts";
 import { modulesOf } from "./modules.ts";
 import type { Note } from "./notes.ts";
 import { countParts, formatAsOf, formatDay, percentOf } from "./repo-tasks.ts";
+import { optionKeyRead } from "./notion-manifest.ts";
 import { spaceLanguage, taskOption } from "./space-names.ts";
 import { formatTimestamp } from "./time.ts";
 import { compare, type Json, type Records, type TaskHolder } from "./workflow-store.ts";
@@ -14,9 +15,13 @@ import { staysEnglish } from "../text/language.ts";
 
 export const OP_ORDER = ["create_task", "update_task", "publish_artifact", "mark_original"] as const;
 const OPEN_STATES = new Set(["pending", "in_flight", "failed", "uncertain"]);
-const LEVEL_LABELS: Record<string, string> = { "tasks only": "tasks_only", "tasks + final outputs": "tasks_and_finals", "full durable record": "full", custom: "custom" };
-const TYPE_LABELS: Record<string, string> = { software: "software", general: "general" };
-const ARTIFACT_LABELS: Record<string, string> = { briefs: "brief", plans: "plan", specifications: "specification", decisions: "decision", "final deliverables": "final" };
+const SETTING_OPTIONS = {
+  work_type: { software: "software", general: "general" },
+  logging_level: { tasks_only: "tasks_only", tasks_final_outputs: "tasks_and_finals", full_durable_record: "full", custom: "custom" },
+  log_artifacts: { briefs: "brief", plans: "plan", specifications: "specification", decisions: "decision", final_deliverables: "final" },
+} as const;
+const LEVEL_WHEN_EMPTY = "tasks_and_finals";
+const LEAST_PUBLISHED = "tasks_only";
 const PUBLISHABLE: Record<string, readonly string[]> = { tasks_only: [], tasks_and_finals: ["final"], full: ["brief", "plan", "specification", "decision", "final"] };
 const TWO_HOURS = 2 * 3600 * 1000;
 const TEN_MINUTES = 10 * 60 * 1000;
@@ -248,7 +253,21 @@ const CHOICES: Record<string, string[]> = {
 
 const minute = (stamp: string): string => stamp.slice(0, 16);
 
-const label = (table: Record<string, string>, value: string | null): string | null => (value === null || value === "" ? null : table[value.toLowerCase()] ?? null);
+export interface UnknownOption { property: keyof typeof SETTING_OPTIONS; value: string }
+
+function settingRead(property: keyof typeof SETTING_OPTIONS, value: string | null, unknown: UnknownOption[]): string | null {
+  if (value === null || value.trim() === "") return null;
+  const read = (SETTING_OPTIONS[property] as Record<string, string>)[optionKeyRead("projects", property, value) ?? ""];
+  if (read === undefined) unknown.push({ property, value });
+  return read ?? null;
+}
+
+function destinationSettings(destination: Json, settings: Json, unknown: UnknownOption[]): Json {
+  const level = settingRead("logging_level", destination.logging_level, unknown);
+  const logging = level ?? (unknown.some(({ property }) => property === "logging_level") ? LEAST_PUBLISHED : LEVEL_WHEN_EMPTY);
+  const artifacts = [...new Set((destination.log_artifacts as string[]).map((value) => settingRead("log_artifacts", value, unknown)).filter((value): value is string => value !== null))];
+  return { work_type: settingRead("work_type", destination.work_type, unknown) ?? settings.work_type, logging, custom: logging === "custom" ? artifacts : settings.custom };
+}
 
 export function openTasks(workflow: Json, snapshot: Json, holderOf: (page: string, brainId: string | null) => TaskHolder | null): Json[] {
   const fold = (option: string) => option.toLowerCase();
@@ -266,7 +285,7 @@ export function openTasks(workflow: Json, snapshot: Json, holderOf: (page: strin
   return [...open.filter((task) => task.meaning === "in_progress"), ...open.filter((task) => task.meaning === "todo")];
 }
 
-export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<string, Note>, now: Date, start: boolean, config: Record<string, unknown>, factory?: { archived: boolean }): { routine: Routine[]; busy: string[]; ops: string[] } {
+export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<string, Note>, now: Date, start: boolean, config: Record<string, unknown>, factory?: { archived: boolean }): { routine: Routine[]; busy: string[]; ops: string[]; unknown: UnknownOption[] } {
   const workflow = records.workflow;
   const asked = findingsTexts().question;
   const routine: Routine[] = [];
@@ -277,8 +296,8 @@ export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<s
   const state = destination.workflow !== null && destination.workflow.toLowerCase() === "connected" && factory?.archived !== true ? "connected" : "paused";
   if (state !== workflow.state) { routine.push({ kind: "state_changed", target: workflow.id, from: workflow.state, to: state }); workflow.state = state; }
   const settings = workflow.settings as Json;
-  const next: Json = factory !== undefined ? { ...settings } : { work_type: label(TYPE_LABELS, destination.work_type) ?? settings.work_type, logging: label(LEVEL_LABELS, destination.logging_level) ?? "tasks_and_finals" };
-  if (factory === undefined) next.custom = next.logging === "custom" ? [...new Set((destination.log_artifacts as string[]).map((value) => label(ARTIFACT_LABELS, value)).filter((value): value is string => value !== null))] : settings.custom;
+  const unknown: UnknownOption[] = [];
+  const next: Json = factory !== undefined ? { ...settings } : destinationSettings(destination, settings, unknown);
   for (const key of ["work_type", "logging", "custom"]) {
     if (JSON.stringify(next[key]) !== JSON.stringify(settings[key])) { routine.push({ kind: "settings_changed", target: workflow.id, from: { [key]: settings[key] }, to: { [key]: next[key] } }); settings[key] = next[key]; settings.read_at = snapshot.read_at; }
   }
@@ -426,7 +445,7 @@ export function reconcile(records: Records, snapshot: Json, notes: ReadonlyMap<s
   workflow.needs_you = kept;
 
   const runnable = connected ? sortOps([...records.ops.values()].filter((op) => op.state === "pending")).map((op) => op.id) : [];
-  return { routine, busy: [...busy].sort(), ops: runnable };
+  return { routine, busy: [...busy].sort(), ops: runnable, unknown };
 }
 
 export function resolve(records: Records, answers: Json[], config: Record<string, unknown>, now: Date): string[] {

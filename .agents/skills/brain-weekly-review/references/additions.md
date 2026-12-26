@@ -6,6 +6,8 @@ From 0.23.0 the week's row can also show **Loose ends**, two lines about goals, 
 
 Add these to the snapshot, asked for as snapshot.md says (`page_size` 15, only the properties named here). **Leave out a field you couldn't read whole:** left out means "not looked at", while `[]` says there is nothing.
 
+**In a Spanish space** (`notion.language` is `es`), the names here are the English ones: every query and write takes the space's own, from `names` in `brain sync properties` (for Tasks, the mapped ones).
+
 **One Inbox query** gives `inbox_captures` and step 2's `weekly_rows`: Name, Kind, Brain Status and Brain ID, filtered to the rows whose Brain Status is New or whose Kind is Weekly.
 
 ```json

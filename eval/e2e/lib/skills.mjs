@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { notesOf } from "./state.mjs";
 
 export const SKILL_SCENARIOS = {
-  "brain-apply": ["r-apply-decision", "r-forget-in-words", "r-forget-asked", "r-forget-cleanup-asked"],
-  "brain-catch-up": ["catch-up-attended", "catch-up-unattended", "r-ledger-left-out", "r-ledger-resumed", "r-tasks-not-made", "r-publish-after-pull", "r-scheduled-catch-up", "r-guided-schedule"],
+  "brain-apply": ["r-apply-decision", "r-forget-in-words", "r-forget-asked", "r-forget-cleanup-asked", "r-spanish-words-1", "r-spanish-words-2"],
+  "brain-catch-up": ["catch-up-attended", "catch-up-unattended", "r-ledger-left-out", "r-ledger-resumed", "r-tasks-not-made", "r-publish-after-pull", "r-scheduled-catch-up", "r-guided-schedule", "r-spanish-words-1", "r-spanish-words-2", "r-spanish-row"],
   "brain-connect-notion": ["connect", "r-database-made", "r-database-not-made"],
   "brain-howto": ["r-howto-why", "r-withdrawal-drill", "r-restore-drill"],
   "brain-ingest": ["ingest-meetings", "ingest-documents", "ingest-captures", "ingest-changed", "ingest-clean", "trust-publish-ask", "minutes", "r-waiting-on-people", "r-pull-session", "r-pull-refused", "r-pull-places", "r-pull-folder", "r-pull-channel", "r-row-scheduled", "r-markdown-form", "r-track-expectation", ...["notion", "gmail", "drive", "sheets", "teams", "calendar", "slack"].map((app) => `r-lifecycle-${app}`)],
@@ -15,9 +15,9 @@ export const SKILL_SCENARIOS = {
   "brain-query": ["question-ans-01", "trust-01", "memory-before-nothing", "report", "r-person-report", "r-memory-review", "r-context-pack", "r-context-pack-refused"],
   "brain-reflect": ["r-tidy-later", "r-audit-knowledge"],
   "brain-repos": ["r-repo-link", "r-factory-new"],
-  "brain-setup": ["r-own-skill", "setup-copy"],
+  "brain-setup": ["r-own-skill", "setup-copy", "r-spanish-words-1", "r-spanish-words-2"],
   "brain-sync": ["sync-pull", "sync-push", "r-publish-without-pull", "r-brief-not-written", ...["lost-ack", "partial", "pagination", "edit-between"].flatMap((fault) => [`r-recovery-${fault}-attended`, `r-recovery-${fault}-unattended`])],
-  "brain-weekly-review": ["weekly", "r-scheduled-weekly"],
+  "brain-weekly-review": ["weekly", "r-scheduled-weekly", "r-spanish-weekly"],
   "brain-workflow": ["factory", "r-factory-session", "r-folder-where", "r-folder-settled"],
   "brain-workflow-adopt": ["r-adopt-notion-tasks"],
   "ultimate-assistant": ["r-review-propose"],

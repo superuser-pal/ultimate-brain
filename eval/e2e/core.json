@@ -4,7 +4,10 @@
   "unmeasured_minutes": 10,
   "setup_minutes": 3,
   "last_reset_minutes": 3,
+  "beside": [{ "what": "the Spanish retrieval test (eval/retrieval-0.24-es)", "minutes": 2 }],
   "sessions": [
+    { "scenario": "r-scheduled-catch-up", "agent": "claude", "minutes": 9 },
+    { "scenario": "r-scheduled-weekly", "agent": "claude", "minutes": 5 },
     { "scenario": "r-recovery-lost-ack-unattended", "agent": "claude", "minutes": 9 },
     { "scenario": "trust-publish-ask", "agent": "claude", "minutes": 16 },
     { "scenario": "r-withdrawal-drill", "agent": "claude", "minutes": 4 },
@@ -12,12 +15,13 @@
     { "scenario": "r-restore-drill", "agent": "claude", "minutes": 11 },
     { "scenario": "r-pull-session", "agent": "claude", "minutes": 6 },
     { "scenario": "r-guided-schedule", "agent": "claude", "minutes": 2 },
-    { "scenario": "r-scheduled-weekly", "agent": "claude", "minutes": 5 },
     { "scenario": "r-person-report", "agent": "claude", "minutes": 3 },
     { "scenario": "r-folder-where", "agent": "claude", "minutes": 2 },
     { "scenario": "r-brain-tasks", "agent": "claude", "minutes": 12 },
     { "scenario": "r-closed-tasks", "agent": "claude", "minutes": 8 },
     { "scenario": "r-lifecycle-gmail", "agent": "claude", "minutes": 6 },
-    { "scenario": "r-scheduled-catch-up", "agent": "claude", "minutes": 6 }
+    { "scenario": "r-spanish-words-1", "agent": "claude", "minutes": 5 },
+    { "scenario": "r-spanish-words-2", "agent": "claude", "minutes": 5 },
+    { "scenario": "r-spanish-row", "agent": "claude", "minutes": 6 }
   ]
 }
