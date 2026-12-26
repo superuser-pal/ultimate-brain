@@ -1,4 +1,6 @@
-# "Show my key layer"
+# "Show my key layer", «muestra lo esencial»
+
+The Spanish phrase means the key layer only on its own. With a subject («muestra lo esencial de Acme») it is a question: answer it from the notes.
 
 The key layer is the small part of the brain that every context pack and Claude Desktop start from: the user's rules, the memories that hold everywhere, the current Areas and projects, and the people on them. New material never enters it by itself.
 

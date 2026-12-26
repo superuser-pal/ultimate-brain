@@ -493,6 +493,6 @@ test("a command that starts to take an input is named here, and one that takes r
 
 test("the line the brain leaves on a task is read as an agent's in either language", () => {
   const read = (line: string) => pageTexts(TASK, new Map([[TASK.replaceAll("-", ""), [{ object: "block", id: M(7), type: "paragraph", has_children: false, created_by: { type: "person" }, paragraph: { rich_text: text(line) } }]]]), []);
-  for (const line of ["Done by the brain, 2026-12-03: the FAQ", "Completado por el cerebro, 2026-12-03: las respuestas"]) assert.deepEqual(read(line), { yours: "", agents: `${line}\n`, unconverted: 0 });
+  for (const line of ["Done by the brain, 2026-12-03: the FAQ", "Hecho por el cerebro, 2026-12-03: las respuestas", "Completado por el cerebro, 2026-12-03: las respuestas"]) assert.deepEqual(read(line), { yours: "", agents: `${line}\n`, unconverted: 0 });
   assert.equal(read("Completado por Sam, 2026-12-03").agents, "");
 });

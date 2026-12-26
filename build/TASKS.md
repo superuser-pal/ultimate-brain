@@ -122,7 +122,9 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 
 **Moved by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §7 (2026-12-10).** 0.21.0 is the gateway, 0.22.0 sync in code and 0.23.0 the features moved out of 0.20.0; Español follows them in 0.24.0, every rule unchanged, and 1.0.0 follows it. Where this section or its rows say 0.22.0 or 0.21.0 for Español, read 0.24.0; it translates the texts of 0.18.0 to 0.23.0. CC-354 plans Spanish search and a time limit for a large brain with it ([0144](../decisions/0144-build-first-one-functional-test-on-0-23-0-the-beta-with-1-0-0-s-candidate.md) §7). **Its check** is the live test, `core`, with the Spanish retrieval test in the same two hours ([0180](../decisions/0180-a-release-s-live-test-takes-at-most-two-hours.md) §4). Its scope review read the list again: the 14 sessions stay, and CC-702 adds three.
 
-**The release waits for the author's read of the Spanish** ([0106](../decisions/0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) §5.4): everything on CC-702's list. Their answer is quoted here with its date, and **0.24.0 isn't published while this paragraph holds no quote.** The quote, and any Spanish the read changes, merge before the candidate, since nothing merges between it and the release ([docs/releasing.md](../docs/releasing.md#each-release), step 1). CC-714 brings the quote here, and `release.mjs` refuses 0.24.0 until that row is `done`. **Quote:** none yet.
+**The release waits for the author's read of the Spanish** ([0106](../decisions/0106-beta-on-0-16-x-patches-0-17-0-and-0-18-0-before-1-0-and-the-launch-bar.md) §5.4): everything on CC-702's list. Their answer is quoted here with its date, and **0.24.0 isn't published while this paragraph holds no quote.** The quote, and any Spanish the read changes, merge before the candidate, since nothing merges between it and the release ([docs/releasing.md](../docs/releasing.md#each-release), step 1). CC-723 brings the quote and the changed words here, CC-714 the template's link, and `release.mjs` refuses 0.24.0 until both rows are `done`.
+
+**Quote (2026-12-26).** On the rows that were still doubtful: "yes", "keep" or "better" to each of eight, and "yes to all the rest of suggestions". Then, asked about the texts that keep something out of the brain, shown to them in full, and about accepting sections 2 to 9 of the list as they are: "all good, with your 11b, and the rest too". With the twelve rows answered on 2026-12-25 ("all good", CC-723), **this answer covers the whole list:** `words.ts`, setup's screens, the program's messages, the two guides and CC-706's word groups.
 
 **Scope ([0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md), 2026-12-24).** Spanish as a second language, chosen by a setting: the program's messages, setup's screens, How it works, the Everyday Guide, Notion Brain Assistant, and a Notion space with Spanish names. The agent says the skills' other sentences in Spanish itself. A brain with no language set sees nothing change. Also in it: Spanish search and a time limit for a large brain, a ticked fact change that waits in a shared space (CC-704), and the end of the rules-block split trial (CC-680). **Not in it:** the README and `docs/setup.md` in Spanish (0.25.0, CC-615); converting a space, and approving a prepared change with one click (CC-565), both in `1.next`.
 
@@ -133,7 +135,8 @@ Future implementation tasks are decomposed by Claude Code after their opening sc
 4. One at a time, each on the one before, since many of them share a file: CC-710, CC-696, CC-698, CC-704, CC-697, CC-699, CC-703, CC-700, CC-598, CC-711, CC-712, CC-705, CC-706, CC-701, CC-707, CC-708, CC-709 and CC-702. U-40 comes after CC-703 and CC-700.
    **Grouped PRs ([0183](../decisions/0183-tasks-of-0-24-0-that-do-one-kind-of-work-share-a-pr.md)):** CC-689 to CC-693 share one, and so do CC-699 with CC-703, CC-711 with CC-712, CC-705 with CC-706, and CC-707 with CC-708 and CC-709.
 5. The repairs of 0.23.0's live test (#851). CC-717 and CC-718 stand alone and may run beside any row above, but CC-718 merges before CC-702, which also changes `eval/e2e/lib/guided-schedule.mjs`. CC-716 comes after CC-702: it changes files of CC-696, CC-697, CC-702 and CC-704. A program message it adds or changes is in both languages (0106 §5.4) and joins what the author reads.
-6. Last, once U-40's template is published and before the candidate: CC-714, with the author's read of the Spanish and the template's link.
+6. CC-723, with the words the author chose, after CC-716 and CC-719.
+7. Last, once U-40's template is published and before the candidate: CC-714, with the template's link.
 
 A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that change different skills merge with no conflict (CC-673). A builder who needs another shared word asks the coordinating session, which adds it to `words.ts` in a PR of its own.
 
@@ -174,12 +177,13 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 | CC-710 | The Notion rows the agent hands to a command are read in the space's language | `src/lib/{assistant-findings,closed-tasks,source-check,area-read,tracked-tasks,minutes-row,pack,views,ready-inputs,note-new}.ts`, `src/commands/{status,factory,workflow}.ts`; `src/lib/{weekly-additions,weekly-plan}.ts`; `src/lib/space-names.ts`; `spec/cli/{area,assistant,cleanup,factory,minutes-row,note-new,pack,source-check,status,sync-closed,sync-plan,views,weekly}.md`, `spec/{assistant,capture-and-review,connected-workflows,notion-manifest}.md`; tests | after CC-689 to CC-695; before CC-696, whose weekly files it also changes |
 | CC-711 | The last texts a person meets, in Spanish, and a check that reads every file | `src/lib/{views-write,proposals,apply,cleanup-row,audit,whole-links,pdf-document,kept-orphans,task-sends,records-lock,workflow-adopt,notion-check,sync-snapshot,log-find}.ts`, `src/commands/{config,index,problem-report,repo}.ts`; new `src/text/remaining.ts`; `scripts/language-check.mjs`; `spec/language.md` and `spec/cli/{apply,audit,config,index,link,lint,log-find,notion-check,problem-report,proposal,repo,repo-link-kits,source-cleanup-propose,sync-render,views}.md`, `spec/{connected-workflows,knowledge-upkeep,linked-repos}.md`; `brain/{brain-repos,brain-workflow,brain-catch-up}/` where they name «Repo tasks»; tests | after CC-598 |
 | CC-712 | The lines a command prints in the terminal, in Spanish | `src/commands/{area,audit,inputs,apply,mine,note,proposal,query,recall,reflect,source,views,lint,minutes}.ts`, `src/lib/minutes-check.ts`; new `src/text/printed.ts`; tests | after CC-711 |
-| CC-714 | The author's read of the Spanish is quoted, and the Spanish template's link is in | 0.24.0's section here; `notion/TEMPLATE.md`, `scripts/leak-allow.txt`; `src/text/`, `notion/es/` and `brain/` where the read changes a word | last, before the candidate: after CC-702, whose list is read, CC-716 and U-40; no row waits for it |
+| CC-714 | The Spanish template's link is in the product | `notion/TEMPLATE.md`, `scripts/leak-allow.txt` | last, before the candidate: after CC-723 and U-40; no row waits for it |
 | CC-715 | Close 0.23.0: its section to HISTORY.md, U-62 added, the record of its runs, #851's tasks | this plan, HISTORY.md, `eval/e2e/history/` | after 0.23.0 is released, before the first PR of 0.24.0 |
 | CC-716 | The scheduled weekly review finishes in a large Notion space, at a low cost | `spec/weekly-review.md`, `spec/cli/schedule.md`, `src/`, `brain/brain-weekly-review/`, `brain/brain-catch-up/references/schedule.md` | after CC-702, whose files it shares; before 0.24.0's first candidate |
 | CC-717 | "Take that email out" also asks whether to switch the app off | `brain/brain-apply/references/forget.md`, `spec/cli/source-forget.md`; a test | at any time before CC-714, whose read may change `brain/` |
 | CC-718 | Two checks of the live test read what happened | `eval/e2e/lib/{guided-schedule,lifecycle}.mjs`, `eval/e2e/lib/scenarios/0170-r-guided-schedule.mjs`, `eval/e2e/rejudge.mjs`, `eval/e2e/README.md`, `eval/memory-0.12/native/lib/answer.mjs`; tests | before CC-702 |
 | CC-720 | One command runs the checks that otherwise fail only in the full suite | `scripts/guards.mjs`, `package.json`, `.claude/agents/builder.md` | now, for the builders of 0.24.0 |
+| CC-723 | The Spanish words the author chose after reading the list | 0.24.0's section here; `src/text/`; `spec/language.md`, `spec/assistant.md` and `spec/capture-and-review.md` where a word is named; `notion/es/brain-assistant.md`; `brain/` (the two guides, setup's Spanish and five skills' phrases); `scripts/words-list.mjs`; `eval/e2e/`; tests | after CC-702, whose list was read, CC-716 and CC-719; before CC-714 |
 
 **From the architecture review (CC-579, 2026-12-16):** AR-04 is CC-598; the Spanish part of AR-05 and AR-10 is CC-694 (labels) and CC-695 (default titles).
 
@@ -602,19 +606,12 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] CC-711's repaired check passes on these files, and fails on a planted text in a file that imports no catalog.
 - [ ] `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-714 · The author's read of the Spanish is quoted, and the Spanish template's link is in · `todo`
+### CC-714 · The Spanish template's link is in the product · `todo`
 **Release:** 0.24.0
-**Changelog:** development only: the author's read of the Spanish is on record, and the Spanish Notion template's link is in the product.
-**Why a row:** `release.mjs` refuses a version while one of its rows isn't `done`, and it reads neither a `U-` row nor this release's section. A candidate isn't refused, so this one merges before it is cut: nothing merges between the candidate and the release.
-**Output:** (1) the author's answer on everything CC-702's list names, quoted with its date in this release's section, and each Spanish word they change, in its one place. (2) The link U-40 published, in `notion/TEMPLATE.md` as the row **Link in Spanish**, with the version and the `scripts/leak-allow.txt` entry, in one change. The author's read can start as soon as CC-702's list is there; it doesn't wait for U-40.
-**The read, first part (2026-12-25).** The author accepted the proposed wording of twelve doubtful rows, "all good", and CC-702 put each one everywhere it appears:
-  - row 5, the end of the minutes' notice: «Para confirmar, cambia su estado a Listo.»; row 9, withheld: «Oculto»; row 11, restricted text: «el texto que excluiste»;
-  - row 13: «no se pudo enviar la copia»; row 14: «en tu equipo»; row 15: «la CLI»; row 16: «la revisión de secretos»; row 17: «recuérdamelo»; row 18, facts: «datos»; row 19: «en tu equipo»; row 20, superseded and replaced: «reemplazar»; row 21: «deducido por la IA».
-
-  **Still open:** the other 23 rows marked «?», and the full read. This answer doesn't cover the whole list, so it isn't the quote the release waits for.
+**Changelog:** development only: the Spanish Notion template's link is in the product.
+**Why a row:** `release.mjs` refuses a version while one of its rows isn't `done`, and it doesn't read a `U-` row. A candidate isn't refused, so this one merges before it is cut: nothing merges between the candidate and the release.
+**Output:** the link U-40 published, in `notion/TEMPLATE.md` as the row **Link in Spanish**, with the version and the `scripts/leak-allow.txt` entry, in one change. The author's read of the Spanish, once part of this row, is CC-723's.
 **Acceptance:**
-- [ ] This release's section quotes the author's answer, with its date, and says that it covers the whole list: `words.ts`, setup's screens, the program's messages, the two guides and CC-706's word groups.
-- [ ] Each change the author asked for is in the product, or the quote says there was none. English texts are unchanged.
 - [ ] The link opens the published Spanish template for someone who isn't signed in to its workspace, and setup's test finds the row by its name.
 - [ ] The leak check passes with that one new entry.
 
@@ -629,6 +626,25 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] It takes at most about 20 seconds on the author's Mac, and needs no new dependency.
 - [ ] Its own test runs on Windows, and a check whose tests are all skipped there says that it was not run.
 - [ ] `builder.md` says to run it before every push and before saying "ready".
+
+### CC-723 · The Spanish words the author chose after reading the list · `in progress`
+**Release:** 0.24.0
+**Changelog:** development only: the Spanish texts say what the author chose when they read them, before their first release.
+**Why:** the release waits for the author's read of the Spanish (0106 §5.4). They answered on 2026-12-26, and the answer changes words that several parts repeat. This row takes the read and its words over from CC-714.
+**Output:** (1) The answer, quoted with its date in this release's section. (2) Each word it changes, wherever it appears; English texts stay byte for byte.
+- **Terms:** key layer is «lo esencial», drop folder is «carpeta para tus archivos» («la carpeta para mis archivos» when you say it), and a migration of the Notion space is an «actualización de Notion» where you read it. «migración» stays in file names, commands and developer docs. `brain upgrade` is named where both kinds of update meet in one sentence.
+- **What you say:** «qué tengo que decidir», «muestra lo esencial», «aplica las actualizaciones de Notion», «deja que mi … se ejecute solo». «continúa» and «deshaz la actualización de Notion …» follow the third. The earlier wordings are still understood (`also` in `PHRASES`, and a line of the word list), and the skill that owns a phrase names it where it is near another.
+- **Single texts:** «falta la revisión semanal», with the review's whole name in the line's other two messages; «no se puede leer qué texto excluiste»; «No se ejecutó …»; «añade una copia de seguridad privada»; «Te espera a ti: 3 decisiones. Di …»; «Mantenimiento del conocimiento»; «No tienes nada que atender.»; «Nunca aplica …»; the question about the workspace's owner.
+- **«Hecho por el cerebro»** is an exception to the glossary, where Done is «Completado». The spelling «Completado por el cerebro» is read too, since an agent may write it from the glossary.
+**The read, first part (2026-12-25).** The author accepted the proposed wording of twelve doubtful rows, "all good", and CC-702 put each one everywhere it appears:
+  - row 5, the end of the minutes' notice: «Para confirmar, cambia su estado a Listo.»; row 9, withheld: «Oculto»; row 11, restricted text: «el texto que excluiste»;
+  - row 13: «no se pudo enviar la copia»; row 14: «en tu equipo»; row 15: «la CLI»; row 16: «la revisión de secretos»; row 17: «recuérdamelo»; row 18, facts: «datos»; row 19: «en tu equipo»; row 20, superseded and replaced: «reemplazar»; row 21: «deducido por la IA».
+
+**Acceptance:**
+- [ ] This release's section quotes the author's answer, with its date, and says that it covers the whole list: `words.ts`, setup's screens, the program's messages, the two guides and CC-706's word groups.
+- [ ] Each change the author asked for is in the product: no old wording is left outside the spellings that are only read and the words the glossary avoids. English texts are unchanged (`npm run language`).
+- [ ] «Hecho por el cerebro, <date>» is read as the brain's text, and so is the earlier spelling, by the tests of `tests/language.test.ts` and `tests/text-space-rows.test.ts`.
+- [ ] The word list gives each earlier phrase with its new one, by the test of `tests/language-check.test.mjs`, and each phrase near another is named in its skill, by the test of `tests/language.test.ts`.
 
 ## 0.25.0 — From GitHub to your first answer, and the beta opens on it (decision 0163)
 

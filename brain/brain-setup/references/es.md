@@ -81,7 +81,7 @@ La página de Notion sobre los créditos: <the link>
 1. Las notas de reunión de Notion AI
 2. Otra herramienta que escribe en tus Reuniones (Granola, Fireflies, una automatización)
 3. Pego una transcripción o unas notas en la página de la reunión
-4. Archivos que dejo en la carpeta de entrada
+4. Transcripciones que dejo en la carpeta para mis archivos
 ```
 
 ### What the answers decide
@@ -124,7 +124,7 @@ Cierra todas las terminales, sal de Claude Code y vuelve a abrirlo (no basta con
 - "Your brain's settings." →
 
 ```text
-La configuración de tu cerebro. Di «déjalo así» o cambia lo que quieras («carpeta de entrada ~/Inbox/brain», «copia de seguridad: recuérdamelo»).
+La configuración de tu cerebro. Di «déjalo así» o cambia lo que quieras («carpeta para mis archivos ~/Inbox/brain», «copia de seguridad: recuérdamelo»).
 
  1. Carpeta del cerebro: ~/brain
     Tu cerebro: notas en Markdown dentro de un repositorio de Git. Todo lo que el cerebro sabe está aquí.
@@ -132,7 +132,7 @@ La configuración de tu cerebro. Di «déjalo así» o cambia lo que quieras («
     Cada cambio que hace el cerebro se guarda con este nombre; sin él no se guarda nada.
  3. Copia de seguridad: un repositorio privado de GitHub, que creo por ti
     Una copia privada de tu cerebro en GitHub, para que no se pierda nada y puedas usarlo en otro equipo.
- 4. Carpeta de entrada: ~/Documents/brain-dropbox/ (creada)
+ 4. Carpeta para tus archivos: ~/Documents/brain-dropbox/ (creada)
     Lo que dejes aquí se lee la próxima vez que el cerebro se ponga al día: documentos, exportaciones, notas.
  5. Idioma: español
     El cerebro te habla y escribe sus notas en español, sea cual sea el idioma de la fuente.
@@ -176,7 +176,7 @@ Lo que queda después de esta pantalla:
 - "4. Drop folder:" →
 
 ```text
- 4. Carpeta de entrada: ~/Documents/client-brain-dropbox/ (creada; ~/Documents/brain-dropbox/ ya la lee tu cerebro de ~/GitHub/brain)
+ 4. Carpeta para tus archivos: ~/Documents/client-brain-dropbox/ (creada; ~/Documents/brain-dropbox/ ya la lee tu cerebro de ~/GitHub/brain)
     Lo que dejes aquí se lee la próxima vez que el cerebro se ponga al día: documentos, exportaciones, notas.
 ```
 
@@ -315,7 +315,7 @@ Una guía breve para tener las notas de las reuniones en un solo lugar.
 
 ### Step 4c: your Notion token
 
-- "Do you own your Notion workspace?" → ¿El espacio de trabajo de Notion es tuyo? Si lo es, el cerebro puede leer y actualizar Notion por su cuenta, más rápido y sin gastar uso de tu agente: es un solo paso en Notion, unos cinco minutos, una vez. Si no lo es, o prefieres no hacerlo, todo funciona igual que ahora.
+- "Do you own your Notion workspace?" → ¿El espacio de trabajo de Notion es tuyo? Si lo es, el cerebro puede leer y actualizar Notion por su cuenta, más rápido y sin consumir el uso de tu plan de Claude o ChatGPT: es un solo paso en Notion, unos cinco minutos, una vez. Si no lo es, o prefieres no hacerlo, todo funciona igual que ahora.
 - "Then your agent keeps reading" → Entonces tu agente sigue leyendo y escribiendo en Notion por el cerebro, como ahora: solo el propietario del espacio de trabajo puede crear la integración que haría falta.
 - "Saved: the brain reads" → Guardado: a partir de ahora el cerebro lee y actualiza con él las propiedades de Notion.
 
@@ -406,7 +406,7 @@ Personas, por Organización
 ```text
 Todavía falta algo para el primer resultado:
 - organización: Robin Vale aparece dos veces. Siguiente: di «fusiona las dos notas de Robin Vale».
-- respuesta: no aceptaste nada de tus documentos. Siguiente: di «qué necesita mi decisión» y acepta algo.
+- respuesta: no aceptaste nada de tus documentos. Siguiente: di «qué tengo que decidir» y acepta algo.
 Cuando esté, di «configura mi cerebro»: solo comprobaré otra vez estas dos cosas.
 ```
 

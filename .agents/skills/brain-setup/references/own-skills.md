@@ -9,7 +9,7 @@ The skills Ultimate Brain ships are read-only: an edit to one is refused at the 
 | "change how catch-up works", "make brain-catch-up my own" | Make it theirs, below |
 | "show what changed in brain-catch-up" | Compare, below |
 | "go back to the product's" | `brain skills product <name>`, then commit (`skills: <name> back to the product's`). Give the `back` command of its reply: it brings their version back. `SKILL_NOT_COMMITTED`: their version isn't all in Git, and its message gives both ways on: ask which |
-| "let my brain-catch-up run on schedule" | `brain skills own <name> --unattended yes`, then commit. "Not on schedule any more": `--unattended no` |
+| "let my brain-catch-up run on schedule", «deja que mi brain-catch-up se ejecute solo» | `brain skills own <name> --unattended yes`, then commit. "Not on schedule any more": `--unattended no`. It allows their version and sets no time: with no version of their own, or for «deja que mi cerebro se ejecute solo», they want a schedule (brain-catch-up references/schedule.md) |
 | "check my skills" | `brain lint`: its findings `skill-duplicate`, `own-skill` and `product-file`, each with its fix. Two skills with one name: show both folders and ask which to rename or remove. Never pick one |
 
 ## Make it theirs

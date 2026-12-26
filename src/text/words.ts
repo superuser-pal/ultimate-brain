@@ -18,7 +18,9 @@ const CATCH_UP = "ponte al día";
 const CATCH_UP_NAME = "Ponte al día";
 const TAKE_IN = "procesar";
 const TO_SORT = "Por organizar";
-const DROP_FOLDER = "carpeta de entrada";
+const DROP_FOLDER = "carpeta para tus archivos";
+const KEY_LAYER = "lo esencial";
+const NOTION_MIGRATION = "actualización de Notion";
 const WEEKLY_REVIEW = "revisión semanal";
 
 export const ADDRESSES = {
@@ -84,7 +86,7 @@ export const WEEKLY = {
   goal_with_no_movement: word("Goal with no movement", "Objetivo sin movimiento"),
   goals_with_no_open_work: word("Goals with no open work", "Objetivos sin trabajo abierto"),
   databases_in_your_space: word("Databases in your space", "Bases de datos en tu espacio"),
-  knowledge_upkeep: word("Knowledge upkeep", "Cuidado del conocimiento"),
+  knowledge_upkeep: word("Knowledge upkeep", "Mantenimiento del conocimiento"),
   memories_to_review: word("Memories to review", "Memorias por revisar"),
   changed_without_your_yes: word("Changed without your yes", "Cambiado sin tu aprobación"),
   skills_you_tried_to_change: word("Skills you tried to change", "Habilidades que intentaste cambiar"),
@@ -146,7 +148,7 @@ export const NOTION_TEXT = {
   proposed_refresh: word("Proposed refresh · based on Notion", "Actualización propuesta · según Notion"),
   from_the_brain: word("From the brain", "Del cerebro"),
   example: word("Example · ", "Ejemplo · "),
-  done_by_the_brain: word("Done by the brain", `${DONE} por el cerebro`),
+  done_by_the_brain: word("Done by the brain", "Hecho por el cerebro", [`${DONE} por el cerebro`]),
   repo_tasks: word("Repo tasks", "Tareas del repo"),
 } as const satisfies Words;
 
@@ -195,7 +197,7 @@ export const WEEKDAYS = {
 export const PHRASES = {
   set_up_my_brain: word("set up my brain", "configura mi cerebro"),
   connect_notion: word("connect the brain to Notion", "conecta el cerebro con Notion"),
-  set_my_drop_folder: word("set my drop folder", `elige mi ${DROP_FOLDER}`),
+  set_my_drop_folder: word("set my drop folder", "elige la carpeta para mis archivos", ["elige mi carpeta de entrada"]),
   talk_more_simply: word("talk to me more simply", "háblame más sencillo"),
   shorter_answers: word("shorter answers", "respuestas más cortas"),
   back_to_normal: word("go back to normal", "vuelve a lo normal"),
@@ -215,15 +217,15 @@ export const PHRASES = {
   test_my_schedule: word("test my schedule", "prueba mi horario"),
   stop_the_catch_up: word("stop the daily catch-up", `quita ${CATCH_UP_NAME} del horario`),
   stop_the_weekly_review: word("stop the weekly review", `quita la ${WEEKLY_REVIEW} del horario`),
-  let_skill_run: (skill: string) => word(`let my ${skill} run on schedule`, `deja que mi ${skill} se ejecute según el horario`),
+  let_skill_run: (skill: string) => word(`let my ${skill} run on schedule`, `deja que mi ${skill} se ejecute solo`, [`deja que mi ${skill} se ejecute según el horario`]),
   weekly_review: word("weekly review", WEEKLY_REVIEW),
   weekly_corrections: word("weekly review corrections", `correcciones de la ${WEEKLY_REVIEW}`),
   undo_clean_up: (item: string) => word(`undo clean-up ${item}`, `deshaz la ${CLEAN_UP} ${item}`),
-  what_needs_my_decision: word("what needs my decision", "qué necesita mi decisión"),
+  what_needs_my_decision: word("what needs my decision", "qué tengo que decidir", ["qué necesita mi decisión"]),
   that_change_is_mine: word("that change is mine", "ese cambio es mío"),
   place_them: word("place them", "dales un lugar"),
   review_my_memories: word("review my memories", `revisa mis ${MEMORIES}`),
-  show_my_key_layer: word("show my key layer", "muestra mi capa clave"),
+  show_my_key_layer: word("show my key layer", `muestra ${KEY_LAYER}`, ["muestra mi capa clave"]),
   show_my_captures: word("show my captures", "muestra mis capturas"),
   make_my_context_pack: (app: string) => word(`make my context pack for ${app}`, `haz mi paquete de contexto para ${app}`),
   write_the_brief_again: word("write the brief again", `escribe el ${BRIEF} otra vez`),
@@ -232,9 +234,9 @@ export const PHRASES = {
   show_what_changed_in: (name: string) => word(`show what changed in ${name}`, `muestra qué cambió en ${name}`),
   switch_on: (name: string) => word(`switch on ${name}`, `activa ${name}`),
   check_my_notion_space: word("check my Notion space", "revisa mi espacio de Notion"),
-  apply_notion_migrations: word("apply the Notion migrations", "aplica las migraciones de Notion"),
-  continue_notion_migration: (number: string) => word(`continue Notion migration ${number}`, `continúa la migración de Notion ${number}`),
-  undo_notion_migration: (number: string) => word(`undo Notion migration ${number}`, `deshaz la migración de Notion ${number}`),
+  apply_notion_migrations: word("apply the Notion migrations", "aplica las actualizaciones de Notion", ["aplica las migraciones de Notion"]),
+  continue_notion_migration: (number: string) => word(`continue Notion migration ${number}`, `continúa la ${NOTION_MIGRATION} ${number}`, [`continúa la migración de Notion ${number}`]),
+  undo_notion_migration: (number: string) => word(`undo Notion migration ${number}`, `deshaz la ${NOTION_MIGRATION} ${number}`, [`deshaz la migración de Notion ${number}`]),
 } as const satisfies Readonly<Record<string, Word | ((name: string) => Word)>>;
 
 export interface Term extends Word { readonly not?: string }
@@ -254,7 +256,7 @@ export const GLOSSARY: readonly Term[] = [
   term("Ready", READY, "Listo para leer"),
   term("set it Ready", `márcalo como ${READY}`, "ponlo en Ready"),
   term("Sort (the page)", TO_SORT, "Por ubicar"),
-  term("Done", DONE, "Hecho, Listo"),
+  term("Done", DONE, "Hecho (salvo en «Hecho por el cerebro» y «Hecho: …»), Listo"),
   term("proposal", "propuesta", "sugerencia"),
   term("decision, decision log", "decisión, registro de decisiones", "log"),
   term("draft / reviewed / disputed", "borrador / revisado / en duda", "disputado"),
@@ -284,15 +286,16 @@ export const GLOSSARY: readonly Term[] = [
   term("note", "nota", "apunte"),
   term("source", "fuente", "origen"),
   term("memory, memories", `memoria, ${MEMORIES}`, "recuerdos"),
-  term("key layer", "capa clave"),
+  term("key layer", KEY_LAYER, "capa clave"),
   term("context pack", "paquete de contexto"),
-  term("drop folder", DROP_FOLDER),
+  term("drop folder", DROP_FOLDER, "carpeta de entrada"),
   term("schedule", "horario", "agenda"),
   term("backup", "copia de seguridad", "respaldo, backup"),
   term("warning", "aviso", "advertencia"),
   term("sync", "sincronizar, sincronización", "sincronía"),
   term("publish", "publicar", "subir"),
   term("upgrade", "actualizar a la versión …", "upgrade"),
+  term("Notion migration", NOTION_MIGRATION, "migración, actualización"),
   term("folder", "carpeta", "directorio"),
   term("computer", "tu equipo", "ordenador, computadora"),
   term("mobile phone", "teléfono", "móvil, celular"),

@@ -32,6 +32,7 @@ export const SAID_ANYWAY = new Set([
 
 const pair = ({ en, es }) => `${en.trim()} → ${es.trim()}`;
 const pairs = (words) => [...new Set(words.map(pair))].join("; ");
+const earlier = (words) => words.flatMap(({ es, also = [] }) => also.map((spelling) => `${spelling} = ${es}`)).join("; ");
 const phraseOf = (phrase) => (typeof phrase === "function" ? phrase("…") : phrase);
 
 export function wordsList() {
@@ -48,6 +49,8 @@ export function wordsList() {
     `- **The weekly review's fixed lines:** ${pairs(WEEKLY_LINES)}`,
     "",
     `**What you tell the user to say** (either works): ${pairs(Object.values(PHRASES).map(phraseOf))}`,
+    "",
+    `**Understood when the user says it,** never told to say: ${earlier(Object.values(PHRASES).map(phraseOf))}`,
     "",
     `**The other words:** ${pairs(GLOSSARY.filter(({ en }) => !SAID_ANYWAY.has(en)))}`,
     "",

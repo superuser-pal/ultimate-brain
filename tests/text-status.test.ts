@@ -139,7 +139,7 @@ test("a warning silenced in one language stays silent in the other", () => {
 test("each warning is in Spanish, with the dates and the names it had", () => {
   const messages = inLanguage("es", () => new Map(currentWarnings(everyWarning()).map(({ key, message }) => [key, message])));
   assert.equal(messages.get("backup-ahead"), "3 cambios aún sin copia de seguridad: di «arregla mi copia de seguridad».");
-  assert.equal(messages.get("version-mismatch"), "A tu espacio de Notion le faltan 2 migraciones: di «aplica las migraciones de Notion».");
+  assert.equal(messages.get("version-mismatch"), "A tu espacio de Notion le faltan 2 actualizaciones: di «aplica las actualizaciones de Notion».");
   assert.equal(messages.get("run-waiting:catch-up"), "Ponte al día te necesita: Q1");
   const english = new Map(currentWarnings(everyWarning()).map(({ key, message }) => [key, message]));
   for (const [key, message] of messages) if (key !== "tasks-status") assert.notEqual(message, english.get(key), key);
@@ -161,7 +161,7 @@ test("each warning is in Spanish, with the dates and the names it had", () => {
   ]);
   assert.deepEqual(inLanguage("es", () => run(complete, [slot, slot], "Notion login; lint error")), [
     "La revisión semanal del lun 7 dic a las 08:00 tuvo 2 fallos: inicio de sesión en Notion; lint error.",
-    "La revisión semanal no se ejecutó el lun 7 dic a las 08:00 (y otra vez antes): di «revisión semanal» para hacerlo ahora, o «sáltalo».",
+    "No se ejecutó la revisión semanal el lun 7 dic a las 08:00 (y otra vez antes): di «revisión semanal» para hacerlo ahora, o «sáltalo».",
   ]);
 });
 
@@ -174,7 +174,7 @@ test("the log's failures stay English whatever the setting, and are translated w
   const logged = ["Notion unreachable", "drop folder", "1 not read", "1 not taken in", "publish"];
   for (const language of LANGUAGES) assert.deepEqual(inLanguage(language, () => failuresOf(ledger)), logged);
   assert.equal(saidFailures(logged.join("; ")), logged.join("; "));
-  assert.equal(inLanguage("es", () => saidFailures(logged.join("; "))), "no se pudo conectar con Notion; carpeta de entrada; 1 sin leer; 1 sin procesar; publish");
+  assert.equal(inLanguage("es", () => saidFailures(logged.join("; "))), "no se pudo conectar con Notion; carpeta para tus archivos; 1 sin leer; 1 sin procesar; publish");
   assert.equal(inLanguage("es", () => leftOutWords(2, ["notion:login"])), "no dio cuenta de todo: 2 entradas sin revisar, inicio de sesión en Notion");
   assert.equal(inLanguage("es", () => savedMessage("catch-up")), "Your changes, saved before the catch-up");
 });
@@ -217,7 +217,7 @@ test("the status line keeps to 60 characters in Spanish, with each item alone an
         assert.ok(fitted.line!.startsWith(`Cerebro: ${item}`), fitted.line!);
       }
     }
-    assert.equal(fitLine(["fuera de su rama", "faltó la semanal"]).line, "Cerebro: fuera de su rama · faltó la semanal");
+    assert.equal(fitLine(["fuera de su rama", "falta la revisión semanal"]).line, "Cerebro: fuera de su rama · falta la revisión semanal");
   });
 });
 

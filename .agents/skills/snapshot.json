@@ -20,8 +20,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "a12f583fcfe8d7dfbc8923b1108c6c5c5acd73ffd105995bdb6503846fed8a46",
-          "bytes": 21431
+          "sha256": "8516d3f765ba01ddd18b528a1e061e757d4104804de4383284bac3f228ea7309",
+          "bytes": 21460
         },
         {
           "path": "references/checked-drafts.md",
@@ -149,13 +149,13 @@
         },
         {
           "path": "references/es/everyday-guide.md",
-          "sha256": "0d479d6e01ce3719921fb00e7753ebdfa3e37a8ad4b34f655e9c56c808a162f1",
-          "bytes": 35179
+          "sha256": "f477fb101f54e93fe879db8fa110a89cc33b25ea24088fea890997ec03755616",
+          "bytes": 35194
         },
         {
           "path": "references/es/guide.md",
-          "sha256": "1e549992f21e93c1ed104511a038451c0f779414a891c9c7fce988835762cec8",
-          "bytes": 144551
+          "sha256": "a10a4d0ee3288a1086e4301635b3487f7c7c4c8772ea0290addd95fa56811f32",
+          "bytes": 144554
         },
         {
           "path": "references/everyday-guide.md",
@@ -280,8 +280,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "4c17d6e97b1a3ed5217e552a7a898161046ef2f6ab7bab03df3add52a0216394",
-          "bytes": 11887
+          "sha256": "166947122d8298ab0414329cde174c81d67841e58e21e14333a8aafda6aef04f",
+          "bytes": 11930
         },
         {
           "path": "references/migration-record.md",
@@ -299,13 +299,13 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "93b2969a11ea96334df4e4a4ea5971d3e4cdb0f77859eb04e18dbdc25b487586",
-          "bytes": 18528
+          "sha256": "96ffe3b067d4d9922674de0fada7dc430d8b626b1b2b8fc99529ede382105526",
+          "bytes": 18566
         },
         {
           "path": "references/key-layer.md",
-          "sha256": "931978e00e363f6e3618c2b8133ba2bcf69d540a9775848cf32d7dbf764733ef",
-          "bytes": 2000
+          "sha256": "4bb23f8b3f0ed3149eb95fb3626c8db81c8ebde0033c0e4c52061f103bfb40fa",
+          "bytes": 2175
         },
         {
           "path": "references/memory.md",
@@ -324,8 +324,8 @@
         },
         {
           "path": "references/words-es.md",
-          "sha256": "36db9915ddda83b0bc878f731481c9389c407d5b02398ca96b92be13020da96f",
-          "bytes": 7374
+          "sha256": "a43d719d6e432498ffdbf9379990211da2f2c51bdbfc69beb87be750f8407551",
+          "bytes": 7964
         },
         {
           "path": "references/writing.md",
@@ -403,13 +403,13 @@
         },
         {
           "path": "references/backup.md",
-          "sha256": "e1c1bb22aafbab2c7832bf34613b48ae837df072feb72de21b2c10662dfcf7c3",
-          "bytes": 12751
+          "sha256": "6b68cd67d64fab3cedbf4ecb7d9bc32beb36a3acf5cad075558aa713d8a8d4f1",
+          "bytes": 12901
         },
         {
           "path": "references/es.md",
-          "sha256": "cd21cf9c28c3c1dd64dd5911993afd4a6ee10e79ae84a6d5e0dff7f24532d342",
-          "bytes": 27840
+          "sha256": "1e466e285aa30e259723a0a81638bcc62e37faa8bffa403df2cbad796bda1890",
+          "bytes": 27894
         },
         {
           "path": "references/first-value.md",
@@ -423,8 +423,8 @@
         },
         {
           "path": "references/own-skills.md",
-          "sha256": "033c5891e75c7b4483fb7b19f54d59ac5af5dd8843e643fdc1ffaa2e6e51f3f3",
-          "bytes": 5786
+          "sha256": "f6cf98e8ea2d69d8823a9b7c8c632303912c576ee0527e1fc0109313a14c35bb",
+          "bytes": 6016
         },
         {
           "path": "references/prerequisites.md",
@@ -645,8 +645,8 @@
         },
         {
           "path": "references/tasks-for-the-brain.md",
-          "sha256": "37ccaa307962b84daec9e9bad77584cdbbf01a6c5fb5c2c533bbaf52034060a8",
-          "bytes": 5854
+          "sha256": "190abf95f8ddb5e1c3b53710b8d1fec06cd1c2a0c73a8f0fb9fb7ea66523b3d5",
+          "bytes": 5849
         },
         {
           "path": "references/where-things-go.md",

@@ -20,8 +20,8 @@ export const setupTexts = texts({
 }, {
   next: {
     git_identity: "pon tu identidad de Git",
-    remote: "añade un remoto privado",
-    drop_folder: "crea la carpeta de entrada",
+    remote: "añade una copia de seguridad privada",
+    drop_folder: "crea la carpeta para tus archivos",
     language: "di en qué idioma van tus notas",
     "notion-mcp": "conecta tu agente con Notion",
     databases: "conecta Notion",
