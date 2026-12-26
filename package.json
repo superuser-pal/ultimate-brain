@@ -53,6 +53,7 @@
     "typecheck": "tsc --noEmit",
     "lint:comments": "node scripts/comments.mjs check",
     "guards": "node scripts/guards.mjs",
+    "touched": "node scripts/touched.mjs",
     "words": "node --experimental-strip-types scripts/words-list.mjs build",
     "language": "node --experimental-strip-types scripts/words-list.mjs check && node --experimental-strip-types scripts/language-check.mjs hardcoded && node --experimental-strip-types scripts/language-check.mjs moved",
     "manifest": "node --experimental-strip-types scripts/notion-manifest.ts"

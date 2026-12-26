@@ -38,6 +38,7 @@ export const MACOS_FILES = [
   "scripts/skills-pages-check.mjs",
   "scripts/test-extension.mjs",
   "scripts/test-package.mjs",
+  "scripts/test-reach.mjs",
   "src/cli.ts",
   "src/commands/factory.ts",
   "src/commands/init.ts",
