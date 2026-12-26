@@ -7,7 +7,7 @@ import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
 
 import { runCli } from "../src/cli.ts";
-import type { AgentProcess, AgentSpawn } from "../src/lib/agent-start.ts";
+import { ONE_COMMAND_A_CALL, type AgentProcess, type AgentSpawn } from "../src/lib/agent-start.ts";
 import { readLedgers, writeLedgers, type Ledger } from "../src/lib/inputs-ledger.ts";
 import { allowedPath, JOB_TABLE } from "../src/lib/job-table.ts";
 import { codexRunPrompt, limitsFor, runPrompt, TOKEN_UNREADABLE } from "../src/lib/run-folder.ts";
@@ -155,7 +155,7 @@ const runFolderOf = (runId: string) => join(TEMP, `ultimate-brain-${runId}`);
 const weeklyOf = (w: World) => join(w.home, ".ultimate-brain", "weekly");
 const limitsOf = (w: World, runId: string) => ["--permission-mode", "dontAsk", "--settings", join(runFolderOf(runId), "limits.json"), "--add-dir", join(runFolderOf(runId), "files"), weeklyOf(w)];
 const repliesOf = (runId: string) => join(runFolderOf(runId), "files", "notion", "replies");
-const promptOf = (job: "catch-up" | "weekly-review", runId: string) => runPrompt(job, job === "catch-up" ? "catch up unattended" : "weekly review unattended", { files: join(runFolderOf(runId), "files"), replies: repliesOf(runId), hooked: true });
+const promptOf = (job: "catch-up" | "weekly-review", runId: string) => `${runPrompt(job, job === "catch-up" ? "catch up unattended" : "weekly review unattended", { files: join(runFolderOf(runId), "files"), replies: repliesOf(runId), hooked: true })} ${ONE_COMMAND_A_CALL}`;
 const BRAIN_JS = join(import.meta.dirname, "..", "bin", "brain.js");
 const hookOf = (runId: string) => ({ PostToolUse: [{ matcher: "mcp__notion__.*", hooks: [{ type: "command", command: process.execPath, args: [BRAIN_JS, "run-due", "reply", "--into", repliesOf(runId)], timeout: 120 }] }] });
 const saveRuleOf = (runId: string) => `Edit(/${process.platform === "win32" ? `/${TEMP[0]!.toLowerCase()}${TEMP.slice(2).replaceAll("\\", "/")}` : TEMP}/ultimate-brain-${runId}/files/**)`;
@@ -220,7 +220,9 @@ test("each scheduled job's limits.json carries the reply hook, its prompt names 
       const limits = JSON.parse(await readFile(spawnInput.command[spawnInput.command.indexOf("--settings") + 1]!, "utf8"));
       assert.deepEqual(limits.hooks, hookOf(runId), job);
       assert.equal(spawnInput.command[spawnInput.command.indexOf("-p") + 1], promptOf(job, runId));
-      if (job === "weekly-review") assert.ok(promptOf(job, runId).includes(`Your pull folder is ${join(runFolderOf(runId), "files")}:`));
+      if (job === "weekly-review") assert.ok(promptOf(job, runId).includes(`--output ${join(runFolderOf(runId), "files", "pull", "snapshot.json")} `));
+      assert.equal(spawnInput.env.UB_RUN_REPLIES, job === "weekly-review" ? repliesOf(runId) : undefined);
+      assert.equal(spawnInput.env.MAX_MCP_OUTPUT_TOKENS, job === "weekly-review" ? "1000000" : undefined, "the catch-up's environment is as it was");
       const [script, ...args] = limits.hooks.PostToolUse[0].hooks[0].args;
       assert.equal(script, BRAIN_JS);
       const input = JSON.stringify({ hook_event_name: "PostToolUse", tool_name: "mcp__notion__API-query-data-source", tool_input: {}, tool_response: [{ type: "text", text }] });
@@ -414,6 +416,7 @@ test("only the latest missed slot is caught up, and none before the job was boun
 
 test("a sign-in failure is one keyed problem in Claude Code and Codex, withdrawn by the next good run; a found-nothing run reads as ran", async (context) => {
   for (const [agentName, answer, message] of [
+    ["claude", { code: 1, stdout: "Failed to authenticate. API Error: 401 OAuth access token is invalid.\n" }, "Scheduled runs can't sign in to Claude Code: in a terminal, in your brain's folder, run brain schedule sign-in."],
     ["claude", { code: 1, stderr: "Not logged in · Please run /login" }, "Scheduled runs can't sign in to Claude Code: in a terminal, in your brain's folder, run brain schedule sign-in."],
     ["codex", { code: 1, stderr: "ERROR: unexpected status 401 Unauthorized: Missing bearer or basic authentication in header, url: https://api.openai.com/v1/responses" }, "Scheduled runs can't sign in to Codex: run codex login."],
   ] as const) {
@@ -1052,13 +1055,105 @@ test("codex gets every variable of the run's environment, and the weekly review'
   const codex = await world(context, { agent: "codex" });
   const agent = fakeAgent({ stdout: "Run outcome: complete. Done." });
   const codexRun = await runDue(codex, iso(2026, 11, 21, 8, 0), { agent: agent.process });
-  assert.deepEqual(agent.calls[0]!.command, [join(codex.bin, "codex"), "exec", "--model", CODEX_MODEL, "--sandbox", "workspace-write", "-c", "approval_policy=never", "-c", "sandbox_workspace_write.network_access=true", "-c", "shell_environment_policy.inherit=all", codexRunPrompt("catch-up", "catch up unattended", join(runFolderOf(codexRun.json.data.run.id), "files"))]);
+  assert.deepEqual(agent.calls[0]!.command, [join(codex.bin, "codex"), "exec", "--model", CODEX_MODEL, "--sandbox", "workspace-write", "-c", "approval_policy=never", "-c", "sandbox_workspace_write.network_access=true", "-c", "shell_environment_policy.inherit=all", `${codexRunPrompt("catch-up", "catch up unattended", join(runFolderOf(codexRun.json.data.run.id), "files"))} ${ONE_COMMAND_A_CALL}`]);
 
   const weekly = await world(context, { job: "weekly-review", extra: ["--max-budget-usd", "1.5"] });
   const monday = fakeAgent({ stdout: "Run outcome: complete. The week's row is ready." });
   const ran = await runDue(weekly, iso(2026, 11, 23, 8, 10), { agent: monday.process });
   assert.equal(ran.json.data.job, "weekly-review");
   assert.deepEqual(monday.calls[0]!.command, [join(weekly.bin, "claude"), "-p", promptOf("weekly-review", ran.json.data.run.id), "--model", CLAUDE_MODEL, "--max-budget-usd", "1.5", ...limitsOf(weekly, ran.json.data.run.id)]);
+});
+
+test("a weekly review its limit stopped says so in plain words, with what was and wasn't done, and isn't tried again (CC-716)", async (context) => {
+  const stopped = { code: 1, stdout: "Error: Exceeded USD budget (6)\n" };
+  const reportNote = (generated: string, published: string) => `---\nid: view-7k2m9q4x\ntype: view\ntitle: Week 48\nstatus: draft\nview_kind: weekly_review\ngenerated_at: ${generated}\n${published}---\nThe week.\n`;
+  const cases = [
+    [null, "nothing", "before it wrote its report, so there is no review from it"],
+    [reportNote("2020-01-01T08:00:00Z", ""), "nothing", "before it wrote its report, so there is no review from it"],
+    [reportNote("2099-01-01T08:00:00Z", ""), "report", "after it wrote its report in your brain and before the week's row was in Notion"],
+    [reportNote("2099-01-01T08:00:00Z", "last_synced: 2099-01-01T08:05:00Z\nnotion_published:\n  Name: Week 48\n"), "published", "after the week's row was in Notion; only its last steps are missing"],
+  ] as const;
+  for (const [note, reached, words] of cases) {
+    const w = await world(context, { job: "weekly-review" });
+    const agent = fakeAgent(stopped, async ({ cwd }) => {
+      if (note === null) return;
+      await mkdir(join(cwd, "reports"), { recursive: true });
+      await writeFile(join(cwd, "reports", "2026-11-23-weekly-review.md"), note);
+      await git(cwd, "add", "-A");
+      await git(cwd, "commit", "-q", "-m", "weekly");
+    });
+    const { run } = (await runDue(w, iso(2026, 11, 23, 8, 10), { agent: agent.process })).json.data;
+    assert.deepEqual([run.outcome, run.reason, run.reached], ["failed", "spending-limit", reached], JSON.stringify(run));
+    const { warnings } = (await cli(w, ["status"], { now: iso(2026, 11, 23, 9, 0) })).json.data.attention;
+    const { message } = warnings.find((warning: any) => warning.key === "run-problem:weekly-review");
+    assert.ok(message.includes(`reached the spending limit you set and stopped ${words}; say "change my weekly limit to 8 dollars" for more, or "weekly review" to do it now`), message);
+    assert.notEqual((await runDue(w, iso(2026, 11, 23, 9, 30), { agent: agent.process })).json.data.done, "ran", "a second run would reach the same limit");
+  }
+});
+
+const MEASURED_RUN = [
+  "Partial: 23 checks not done (over the run's limit of 3); they come first next week.",
+  "Failed: publication. `brain sync render` needs the pull's plan as a `plan.json` file. My shell can't write that file, and I did not type the plan out by hand, so nothing was published to Notion.",
+  "Not backed up: `git push` failed because no remote is set. The work is committed locally. Say \"fix my backup\".",
+  "Run outcome: complete. Weekly review 2026-W52: 4 actions and 2 clean-up items to tick, 3 area reads written, 2 decisions waiting in the session; not published: the next catch-up publishes it.",
+].join("\n");
+
+test("a weekly review that should publish and couldn't sign in is a sign-in to renew, not a week that wasn't published, and isn't tried again (CC-719, CC-716)", async (context) => {
+  const w = await world(context, { job: "weekly-review" });
+  const config = JSON.parse(await readFile(join(w.dir, "brain.json"), "utf8"));
+  config.settings = { ...config.settings, publish: "auto" };
+  config.notion.databases.inbox = "a1000000-0000-4000-8000-00000000000c";
+  await writeFile(join(w.dir, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
+  await git(w.dir, "commit", "-q", "-am", "settings");
+  const agent = fakeAgent({ code: 1, stdout: "Failed to authenticate. API Error: 401 OAuth access token is invalid.\n" });
+  const { run } = (await runDue(w, iso(2026, 11, 23, 8, 10), { agent: agent.process })).json.data;
+  assert.deepEqual([run.outcome, run.reason, run.reached], ["failed", "sign-in", undefined]);
+  assert.ok(agent.calls[0]!.command[2]!.endsWith(`End with the Run outcome line and write nothing after it. ${ONE_COMMAND_A_CALL}`));
+  const { warnings } = (await cli(w, ["status"], { now: iso(2026, 11, 23, 9, 0) })).json.data.attention;
+  assert.deepEqual(warnings.map((warning: any) => warning.key).filter((key: string) => /^(agent-sign-in|run-problem)/.test(key)), ["agent-sign-in"]);
+  assert.equal((await runDue(w, iso(2026, 11, 23, 9, 30), { agent: agent.process })).json.data.done, "nothing-due");
+});
+
+test("a weekly review that should publish and didn't is never complete, whatever its last line says: the measured run of 2026-12-25 (CC-716)", async (context) => {
+  const weekNote = (published: string) => `---\nid: view-7k2m9q4x\ntype: view\ntitle: Week 48\nstatus: draft\nview_kind: weekly_review\ngenerated_at: 2099-01-01T08:00:00Z\n${published}---\nThe week.\n`;
+  const inNotion = "last_synced: 2099-01-01T08:05:00Z\nnotion_published:\n  Name: Week 48\n";
+  const incomplete = MEASURED_RUN.replace("Run outcome: complete.", "Run outcome: incomplete.");
+  const quiet = "Run outcome: nothing. Quiet week: nothing written.";
+  const reportOnly = "wrote this week's report in your brain, but the week's row isn't in Notion; the next catch-up publishes it, or say \"catch up\" to do it now";
+  const noReport = "ended without this week's report; say \"weekly review\" to do it now";
+  const cases: Array<[string, string, string | null, string, string | undefined, string | undefined, string | null]> = [
+    ["the measured run", MEASURED_RUN, weekNote(""), "auto", "not-published", "report", reportOnly],
+    ["the same run, said as it is", incomplete, weekNote(""), "auto", "not-published", "report", reportOnly],
+    ["complete with no report at all", "Run outcome: complete. Done.", null, "auto", "not-published", "nothing", noReport],
+    ["nothing, with a report left unpublished", quiet, weekNote(""), "auto", "not-published", "report", reportOnly],
+    ["a published week", MEASURED_RUN, weekNote(inNotion), "auto", undefined, undefined, null],
+    ["incomplete, but its row is in Notion", incomplete, weekNote(inNotion), "auto", undefined, undefined, null],
+    ["a quiet week", quiet, null, "auto", undefined, undefined, null],
+    ["publish: ask", MEASURED_RUN, weekNote(""), "ask", undefined, undefined, null],
+  ];
+  for (const [name, stdout, note, publish, reason, reached, words] of cases) {
+    const w = await world(context, { job: "weekly-review" });
+    const config = JSON.parse(await readFile(join(w.dir, "brain.json"), "utf8"));
+    config.settings = { ...config.settings, publish };
+    config.notion.databases.inbox = "a1000000-0000-4000-8000-00000000000c";
+    await writeFile(join(w.dir, "brain.json"), `${JSON.stringify(config, null, 2)}\n`);
+    await git(w.dir, "commit", "-q", "-am", "settings");
+    const agent = fakeAgent({ stdout }, async ({ cwd }) => {
+      if (note === null) return;
+      await mkdir(join(cwd, "reports"), { recursive: true });
+      await writeFile(join(cwd, "reports", "2026-11-23-weekly-review.md"), note);
+      await git(cwd, "add", "-A");
+      await git(cwd, "commit", "-q", "-m", "weekly");
+    });
+    const { run } = (await runDue(w, iso(2026, 11, 23, 8, 10), { agent: agent.process })).json.data;
+    assert.deepEqual([run.outcome, run.reason, run.reached], [reason === undefined ? "complete" : "failed", reason, reached], name);
+    assert.equal(run.says, (stdout.split("\n").at(-1)!.replace(/^Run outcome: \w+\. /, "")).slice(0, 200), name);
+    const { warnings } = (await cli(w, ["status"], { now: iso(2026, 11, 23, 9, 0) })).json.data.attention;
+    const problem = warnings.find((warning: any) => warning.key === "run-problem:weekly-review");
+    assert.equal(problem === undefined, words === null, name);
+    if (words !== null) assert.ok(problem.message.includes(words), problem.message);
+    if (reason !== undefined) assert.notEqual((await runDue(w, iso(2026, 11, 23, 9, 30), { agent: agent.process })).json.data.done, "ran", "the next catch-up publishes it");
+  }
 });
 
 test("a real agent process reads UB_RUN_SLOT back from its environment, under each agent", async (context) => {
@@ -1170,6 +1265,7 @@ test("Notion unreachable, or a write left unsettled, earns the retry; an expired
     ["a write left unsettled", { stdout: "Run outcome: complete. One write to check." }, unsettled, true],
     ["a Notion login", { stdout: "Run outcome: complete. Notion login." }, logged("login"), false],
     ["an expired sign-in", { code: 1, stderr: "Login expired" }, undefined, false],
+    ["a refused saved sign-in", { code: 1, stdout: "Failed to authenticate. API Error: 401 OAuth access token is invalid." }, undefined, false],
     ["a question for you", { stdout: "Run outcome: waiting. Which project?" }, undefined, false],
     ["a run that went well", { stdout: "Run outcome: complete. Done." }, undefined, false],
   ];

@@ -2,12 +2,19 @@ import { execFile, spawn, type ChildProcess } from "node:child_process";
 
 import type { OutputWriter } from "./command.ts";
 import { cutSays, type FailReason, type Outcome } from "./run-log.ts";
+import { savingEnvironment } from "./saved-calls.ts";
 import type { Agent, Job } from "./schedule.ts";
 
+const NOT_RUN = /^Not run: ([a-z0-9][a-z0-9-]*)\.(?:\s|$)/;
+const RUN_OUTCOME = /^Run outcome: (complete|nothing|waiting|incomplete)\.\s*(.*)$/;
+const ONLY_WEEKLY = /^Run outcome: incomplete\./;
+const SPENDING_LIMIT = /^Error: Exceeded USD budget\b/m;
 export const AGENT_LIMIT_MS = 2 * 3_600_000;
 const TAIL = 256 * 1024;
-const CLAUDE_SIGN_IN = /Not logged in|Login expired|Login reached its time limit/;
-const CODEX_SIGN_IN = /^(?=.*401 Unauthorized)(?=.*\b(?:api\.openai\.com|chatgpt\.com)\b).*$/m;
+const CLAUDE_SIGN_IN = /^(?:Not logged in|(?:Anthropic profile )?[Ll]ogin expired|Login reached its time limit|OAuth token revoked|Your account does not have access to Claude\. Please login again|Failed to authenticate: |(?:Failed to authenticate\. |Please run \/login · )?API Error: 401\b)/;
+const CODEX_ERROR = /^(?:ERROR|Error)\b[^:]*: /;
+const CODEX_SIGN_IN = /^(?=.*401 Unauthorized)(?=.*\b(?:api\.openai\.com|chatgpt\.com)\b)|Your (?:access token|authentication session) could not be refreshed/;
+export const ONE_COMMAND_A_CALL = "Run each command in a call of its own, exactly as written, with nothing added before or after it, such as cd or echo.";
 
 export interface AgentCommandInput {
   agent: Agent;
@@ -21,16 +28,17 @@ export interface AgentCommandInput {
 }
 
 export function agentCommand(input: AgentCommandInput): string[] {
+  const prompt = `${input.prompt}${input.prompt.endsWith(".") ? "" : "."} ${ONE_COMMAND_A_CALL}`;
   if (input.agent === "claude") {
     return [
-      input.executable, "-p", input.prompt, "--model", input.model, ...(input.budget === undefined ? [] : ["--max-budget-usd", String(input.budget)]),
+      input.executable, "-p", prompt, "--model", input.model, ...(input.budget === undefined ? [] : ["--max-budget-usd", String(input.budget)]),
       "--permission-mode", "dontAsk", "--settings", input.limits, ...(input.deny === undefined ? [] : ["--disallowedTools", ...input.deny]), "--add-dir", ...input.folders,
     ];
   }
   return [
     input.executable, "exec", "--model", input.model, "--sandbox", "workspace-write",
     "-c", "approval_policy=never", "-c", "sandbox_workspace_write.network_access=true", "-c", "shell_environment_policy.inherit=all",
-    input.prompt,
+    prompt,
   ];
 }
 
@@ -70,6 +78,7 @@ export interface AgentRun {
   slot: string;
   runId: string;
   folder: string;
+  savedReplies?: string;
   token: string | null;
   env: NodeJS.ProcessEnv;
   timeoutMs?: number;
@@ -77,8 +86,8 @@ export interface AgentRun {
   process?: AgentProcess;
 }
 
-export function agentEnvironment(run: Pick<AgentRun, "env" | "job" | "slot" | "runId" | "folder" | "token">): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...run.env, UB_RUN_JOB: run.job, UB_RUN_SLOT: run.slot, UB_RUN_ID: run.runId, UB_RUN_FOLDER: run.folder };
+export function agentEnvironment(run: Pick<AgentRun, "env" | "job" | "slot" | "runId" | "folder" | "savedReplies" | "token">): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...run.env, UB_RUN_JOB: run.job, UB_RUN_SLOT: run.slot, UB_RUN_ID: run.runId, UB_RUN_FOLDER: run.folder, ...(run.savedReplies === undefined ? {} : savingEnvironment(run.savedReplies)) };
   delete env.CLAUDE_CODE_OAUTH_TOKEN;
   if (run.token !== null) env.CLAUDE_CODE_OAUTH_TOKEN = run.token;
   return env;
@@ -92,8 +101,17 @@ export function startAgent(run: AgentRun): Promise<AgentResult> {
 
 async function withSignIn(agent: Agent, ended: ReturnType<AgentProcess["run"]>): Promise<AgentResult> {
   const result = await ended;
-  const signIn = agent === "claude" ? CLAUDE_SIGN_IN.test(result.stderr) || CLAUDE_SIGN_IN.test(result.stdout) : CODEX_SIGN_IN.test(result.stderr);
-  return { ...result, signIn };
+  return { ...result, signIn: result.code !== 0 && (agent === "claude" ? claudeRefused(result) : codexRefused(result)) };
+}
+
+const linesOf = (text: string): string[] => text.split(/\r?\n/).map((line) => line.trimEnd()).filter((line) => line !== "");
+
+function claudeRefused({ stdout, stderr }: { stdout: string; stderr: string }): boolean {
+  return [...linesOf(stderr), linesOf(stdout).at(-1) ?? ""].some((line) => CLAUDE_SIGN_IN.test(line));
+}
+
+function codexRefused({ stderr }: { stderr: string }): boolean {
+  return CODEX_SIGN_IN.test(linesOf(stderr).filter((line) => CODEX_ERROR.test(line)).at(-1) ?? "");
 }
 
 export interface ReadOutcome {
@@ -104,16 +122,18 @@ export interface ReadOutcome {
   says?: string;
 }
 
-export function readOutcome(result: AgentResult): ReadOutcome {
+export function readOutcome(result: AgentResult, job: Job): ReadOutcome {
   if (result.timedOut) return { outcome: "failed", reason: "timeout" };
   if (result.signIn) return { outcome: "failed", reason: "sign-in" };
+  if (result.code !== 0 && SPENDING_LIMIT.test(result.stdout)) return { outcome: "failed", reason: "spending-limit" };
   if (result.code !== 0) return { outcome: "failed", reason: "exit", exit: result.code ?? -1 };
-  const last = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "").at(-1) ?? "";
-  const notRun = /^Not run: ([a-z0-9][a-z0-9-]*)\.(?:\s|$)/.exec(last);
+  const last = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => NOT_RUN.test(line) || (RUN_OUTCOME.test(line) && (job === "weekly-review" || !ONLY_WEEKLY.test(line)))).at(-1) ?? "";
+  const notRun = NOT_RUN.exec(last);
   if (notRun !== null) return { outcome: "not-run", reason: notRun[1]! };
-  const outcome = /^Run outcome: (complete|nothing|waiting)\.\s*(.*)$/.exec(last);
+  const outcome = RUN_OUTCOME.exec(last);
   if (outcome !== null) {
     const says = cutSays(outcome[2]!);
+    if (outcome[1] === "incomplete") return { outcome: "failed", reason: "not-published", says };
     if (outcome[1] === "waiting") return { outcome: "waiting", says };
     return { outcome: "complete", nothing: outcome[1] === "nothing", says };
   }

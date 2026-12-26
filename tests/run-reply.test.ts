@@ -101,8 +101,7 @@ test("the prompt names the replies folder, says the replies are there, and lists
     assert.ok(catchUp.includes(part), part);
   }
   const weekly = runPrompt("weekly-review", "weekly review unattended", folder);
-  assert.ok(weekly.startsWith("weekly review unattended. Each Notion reply is saved for you by the product"), weekly);
-  assert.ok(weekly.includes("Your pull folder is /T/ultimate-brain-run-a1b2c3d4/files: save the replies and the snapshot of the pull there, not in a folder beside weekly_snapshot."), weekly);
+  assert.ok(weekly.startsWith("weekly review unattended. The product saves each Notion reply"), weekly);
   assert.ok(!weekly.includes("brain inputs list"));
   for (const prompt of [catchUp, weekly]) assert.ok(!/[\r\n"%]/.test(prompt), "one line, nothing cmd.exe reads specially");
   assert.ok(!catchUp.includes("jq"), "jq isn't on every Windows computer");
@@ -111,32 +110,104 @@ test("the prompt names the replies folder, says the replies are there, and lists
   assert.ok(windows.includes("in C:\\Users\\jo doe\\Temp\\ultimate-brain-run-a1b2c3d4\\files\\notion, with brain run-due reply --name"), windows);
 });
 
-test("the weekly review copies only its pull's replies, and the catch-up's prompt stays as it was, word for word (CC-713)", () => {
+test("the weekly review types and copies no reply and always publishes (CC-716), and the catch-up's prompt stays as it was, word for word (CC-713)", () => {
   const folder = { files: "/T/run/files", replies: "/T/run/files/notion/replies", hooked: true };
   assert.equal(runPrompt("catch-up", "catch up unattended", folder), "catch up unattended. Each Notion reply is saved for you by the product, in /T/run/files/notion/replies, and the result of each call names its file. Copy each to the name brain-sync step 3 gives, in /T/run/files/notion, with brain run-due reply --name <name> <file>. Never write a reply with the file tools. List the drop folder with brain inputs list, without --only or --file, never with ls.");
-  assert.equal(runPrompt("weekly-review", "weekly review unattended", folder), "weekly review unattended. Each Notion reply is saved for you by the product, in /T/run/files/notion/replies, and the result of each call names its file. Copy only the replies of a brain-sync pull, the one your publishing step makes, each to the name brain-sync step 3 gives, in /T/run/files/notion, with brain run-due reply --name <name> <file>; never copy the replies you read for the weekly snapshot. Never write a reply with the file tools. Your pull folder is /T/run/files: save the replies and the snapshot of the pull there, not in a folder beside weekly_snapshot.");
+  const weekly = "weekly review unattended. The product saves each Notion reply of this run and shows you one line of a long one. Read Notion for the week with brain weekly snapshot: make each call it names, exactly as given and all of them side by side, then run it again until it names none. Do the same with brain sync pull --output /T/run/files/pull/snapshot.json when you publish, then run brain sync plan --input /T/run/files/pull/snapshot.json --output /T/run/files/pull/plan.json: brain sync render --plan takes that file. Never copy or retype a Notion reply or a plan; only what you publish goes to Notion, through its tools. Every step runs, the publication included, whatever it costs; only the judging gets shorter. End with the Run outcome line and write nothing after it.";
+  assert.equal(runPrompt("weekly-review", "weekly review unattended", folder), weekly);
+  assert.ok(runPrompt("weekly-review", "weekly review unattended", { files: "C:\\T\\run\\files", replies: "C:\\T\\run\\files\\notion\\replies", hooked: true }).includes("--output C:\\T\\run\\files\\pull\\snapshot.json when"));
 });
 
-test("in a weekly review the hook's line beside each reply asks for a copy of a pull's reply only; in a catch-up and by hand it is unchanged (CC-713)", async (context) => {
+test("a catch-up's hook line, and one by hand or without a run id, are unchanged and no call is kept (CC-713, CC-716)", async (context) => {
   const { files, replies } = await runFolder(context);
   const line = async (env: NodeJS.ProcessEnv) => {
     const saved = await reply(replies, hookInput(), env);
     assert.equal(saved.code, 0, saved.stderr);
-    return JSON.parse(saved.stdout).hookSpecificOutput.additionalContext;
+    const { additionalContext, ...rest } = JSON.parse(saved.stdout).hookSpecificOutput;
+    assert.deepEqual(rest, { hookEventName: "PostToolUse" }, "the reply is shown as Notion gave it");
+    return additionalContext;
   };
   const copy = (n: number) => `to its name in ${join(files, "notion")} with brain run-due reply --name <name> ${join(replies, `000${n}.API-query-data-source.json`)}; don't write it with the file tools.`;
   const saved = (n: number) => `The product saved this reply as ${join(replies, `000${n}.API-query-data-source.json`)}.`;
   assert.equal(await line({ UB_RUN_JOB: "weekly-review" }), `${saved(1)} Only a reply of a brain-sync pull is copied, ${copy(1)}`);
   assert.equal(await line({ UB_RUN_JOB: "catch-up" }), `${saved(2)} Copy it ${copy(2)}`);
   assert.equal(await line({}), `${saved(3)} Copy it ${copy(3)}`);
+  assert.deepEqual(await readdir(join(files, "notion")), ["replies"]);
+});
+
+test("in a scheduled weekly review the hook keeps the call beside the reply and shows one short line for a long list, with the reply whole on disk (CC-716)", async (context) => {
+  const { files, replies } = await runFolder(context);
+  const env = { UB_RUN_JOB: "weekly-review", UB_RUN_ID: "run-a1b2c3d4" };
+  const long = JSON.stringify({ object: "list", results: Array.from({ length: 100 }, (_, i) => ({ object: "page", id: `p${i}`, note: "é".repeat(900) })), has_more: true, next_cursor: "c2" });
+  const saved = await reply(replies, hookInput({ tool_input: { data_source_id: "d", page_size: 100 }, tool_response: [{ type: "text", text: long }] }), env);
+  assert.equal(saved.code, 0, saved.stderr);
+  const path = join(replies, "0001.API-query-data-source.json");
+  const { additionalContext, updatedToolOutput } = JSON.parse(saved.stdout).hookSpecificOutput;
+  assert.equal(await readFile(path, "utf8"), long);
+  assert.equal(updatedToolOutput.length, 1);
+  assert.equal(updatedToolOutput[0].type, "text");
+  assert.deepEqual(JSON.parse(updatedToolOutput[0].text), { object: "list", rows: 100, has_more: true, next_cursor: "c2", saved_whole_in: path });
+  assert.equal(additionalContext, `The product saved this reply whole as ${path}. brain weekly snapshot and brain sync pull read it there by themselves: don't copy it, and don't write it with the file tools.`);
+  const record = join(files, "notion", "calls", "0001.API-query-data-source.json");
+  assert.deepEqual(JSON.parse(await readFile(record, "utf8")), { run: "run-a1b2c3d4", tool: "API-query-data-source", input: { data_source_id: "d", page_size: 100 }, bytes: Buffer.byteLength(long), too_large: false });
+  if (process.platform !== "win32") assert.equal((await stat(record)).mode & 0o777, 0o600);
+});
+
+test("what the weekly's agent reads for its work stays whole: a list of two rows, a page, blocks, a body and an error, of a write too (CC-716)", async (context) => {
+  const { replies } = await runFolder(context);
+  const rows = (count: number) => JSON.stringify({ object: "list", results: Array.from({ length: count }, (_, i) => ({ object: "page", id: `p${i}` })), has_more: false, next_cursor: null });
+  const shown = async (tool: string, text: string) => {
+    const saved = await reply(replies, hookInput({ tool_name: `mcp__notion__${tool}`, tool_response: [{ type: "text", text }] }), { UB_RUN_JOB: "weekly-review", UB_RUN_ID: "run-a1b2c3d4" });
+    assert.equal(saved.code, 0, saved.stderr);
+    return JSON.parse(saved.stdout).hookSpecificOutput.updatedToolOutput;
+  };
+  for (const [tool, text] of [["API-query-data-source", rows(2)], ["API-retrieve-a-page", '{"object":"page","id":"p1"}'], ["API-get-block-children", rows(30)], ["API-retrieve-page-markdown", "# Week"], ["API-patch-page", `{"object":"error","status":400,"code":"validation_error","message":"${"x".repeat(500)}"}`], ["API-patch-page", '{"object":"page","id":"p1"}'], ["API-query-data-source", '{"object":"error","status":400,"code":"validation_error"}']] as const) {
+    assert.equal(await shown(tool, text), undefined, `${tool} ${text.slice(0, 40)}`);
+  }
+  assert.notEqual(await shown("API-query-data-source", rows(3)), undefined);
+});
+
+test("a write's long reply is one line with its id, and what Notion cut short is still said; another job's stays whole (CC-716)", async (context) => {
+  const { replies } = await runFolder(context);
+  const shown = async (tool: string, body: unknown, job = "weekly-review") => {
+    const saved = await reply(replies, hookInput({ tool_name: `mcp__notion__${tool}`, tool_response: [{ type: "text", text: JSON.stringify(body) }] }), { UB_RUN_JOB: job, UB_RUN_ID: "run-a1b2c3d4" });
+    assert.equal(saved.code, 0, saved.stderr);
+    const { updatedToolOutput, additionalContext } = JSON.parse(saved.stdout).hookSpecificOutput;
+    const short = updatedToolOutput === undefined ? null : JSON.parse(updatedToolOutput[0].text);
+    if (short !== null) {
+      assert.deepEqual(JSON.parse(await readFile(short.saved_whole_in, "utf8")), body);
+      assert.equal(additionalContext, `Notion made this write, and the product saved its reply whole as ${short.saved_whole_in}. Nothing in this run needs more of it.`);
+      delete short.saved_whole_in;
+    }
+    return short;
+  };
+  const filler = "x".repeat(2000);
+  assert.deepEqual(await shown("API-post-page", { object: "page", id: "p1", properties: { filler } }), { object: "page", id: "p1" });
+  assert.deepEqual(await shown("API-patch-page", { object: "page", id: "p2", properties: { filler } }), { object: "page", id: "p2" });
+  assert.deepEqual(await shown("API-patch-block-children", { object: "list", results: [{ object: "block", id: "b1", filler }, { object: "block", id: "b2" }], has_more: false, next_cursor: null }), { object: "list", rows: 2, has_more: false, next_cursor: null });
+  assert.deepEqual(await shown("API-delete-a-block", { object: "block", id: "b1", filler }), { object: "block", id: "b1" });
+  assert.deepEqual(await shown("API-update-page-markdown", { object: "page_markdown", id: "p3", markdown: filler, truncated: false, unknown_block_ids: [] }), { object: "page_markdown", id: "p3" });
+  assert.deepEqual(await shown("API-update-page-markdown", { object: "page_markdown", id: "p3", markdown: filler, truncated: true, unknown_block_ids: ["b9"] }), { object: "page_markdown", id: "p3", truncated: true, unknown_block_ids: ["b9"] });
+  assert.equal(await shown("API-patch-page", { object: "page", id: "p2", properties: { filler } }, "catch-up"), null);
+});
+
+test("a weekly reply whose call can't be kept is shown whole with the line it had, so nothing is lost (CC-716)", async (context) => {
+  const { files, replies } = await runFolder(context);
+  await writeFile(join(files, "notion", "calls"), "a file where the folder would be");
+  const long = JSON.stringify({ object: "list", results: Array.from({ length: 9 }, (_, i) => ({ object: "page", id: `p${i}` })), has_more: false });
+  const saved = await reply(replies, hookInput({ tool_response: [{ type: "text", text: long }] }), { UB_RUN_JOB: "weekly-review", UB_RUN_ID: "run-a1b2c3d4" });
+  assert.equal(saved.code, 0, saved.stderr);
+  const { additionalContext, updatedToolOutput } = JSON.parse(saved.stdout).hookSpecificOutput;
+  assert.equal(updatedToolOutput, undefined);
+  assert.match(additionalContext, /Only a reply of a brain-sync pull is copied/);
 });
 
 test("the weekly review never ends, skips or shortens itself over its cost, and only its judging has a limit (CC-713)", async () => {
   const skill = await readFile(join(import.meta.dirname, "..", "brain", "brain-weekly-review", "SKILL.md"), "utf8");
   const run = skill.slice(skill.indexOf("\n## The run\n"), skill.indexOf("\n1. **Preconditions.**"));
-  assert.match(run, /\*\*Read every page and run every step, whatever it costs\.\*\* Never stop, skip or shorten anything because of what the run has spent or may spend: its spending ceiling stops it by itself\./);
-  assert.match(run, /Only its judging is limited, as steps 6 and 9a say: `weekly\.minutes`, `weekly\.max_judged`, 12 new Area reads\./);
-  assert.match(await readFile(join(import.meta.dirname, "..", "brain", "brain-weekly-review", "references", "area-read.md"), "utf8"), /At most \*\*12\*\* Areas get a new read in one run/);
+  assert.match(run, /\*\*Every step runs, whatever it costs:\*\* the whole Notion read, the plan, the clean-up, the report and its commit, the pull and the publication, the push\./);
+  assert.match(run, /\*\*Only the judging gets shorter\*\*, and only at the limits steps 6 and 9a give\. Never stop, skip or shorten anything else because of what the run has spent or may spend: the user's limit stops it by itself\./);
+  assert.match(await readFile(join(import.meta.dirname, "..", "brain", "brain-weekly-review", "references", "area-read.md"), "utf8"), /At most \*\*12\*\* Areas get a new read in one run: the oldest `since` first, then the most `changes`, then by title\. `weekly\.max_judged` doesn't count them\./);
   assert.match(skill, /\*\*When the run may end\.\*\* Only at step 1's or step 4's own stop, or after `weekly record` returned the report's `path` and step 10 is done\./);
 });
 
@@ -270,7 +341,7 @@ test("the assistant's snapshot asks for the listed properties in small pages, an
   assert.match(additions, /`page_size` 15/);
   assert.match(additions, /filter_properties/);
   for (const name of ["Notion unreachable", "Notion login", "Notion read"]) assert.ok(weekly.includes(`\`${name}\``), name);
-  assert.match(weekly, /Run outcome: complete\. Notion answered, but Tasks couldn't be read:/);
+  assert.match(weekly, /Run outcome: incomplete\. Notion answered, but Tasks couldn't be read:/);
   assert.match(await skill("brain-catch-up/references/unattended.md"), /`date \+%s`/);
   for (const path of ["brain-catch-up/references/unattended.md", "brain-weekly-review/SKILL.md"]) assert.doesNotMatch(await skill(path), /`node -/, path);
 });

@@ -14,6 +14,7 @@ import { brainLabel } from "./weekly-state.ts";
 import { changedSince, takeBaseline } from "./write-list.ts";
 import { language, staysEnglish } from "../text/language.ts";
 import { scheduleTestTexts } from "../text/schedule.ts";
+import { signInStep } from "../text/status.ts";
 
 export const TEST_PROMPT = staysEnglish("test the schedule unattended. This is a read-only test: change nothing in the brain, in Git or in Notion, and save no file. 1. Run brain status --json, then git status --short, then read brain.json with the Read tool; if any of these is refused or blocked, the tools check failed. 2. Read one thing from Notion with your Notion tool, a search for the word Brain; if no Notion tool is there or the call fails, the notion check failed. 3. Run git ls-remote origin HEAD; if it fails or there is no origin, the backup check failed. End with exactly three lines: Check tools: <passed|failed|unknown>. <one sentence>, then Check notion: … and Check backup: …, in that order.");
 export const CHECKS_IN_ENGLISH = staysEnglish("The program reads these three lines: write the words Check tools, Check notion, Check backup, passed, failed and unknown in English as they are here, and only the sentence after them in the brain's language.");
@@ -118,12 +119,22 @@ export async function readResult(home: string, root: string): Promise<TestResult
   try {
     const value: unknown = JSON.parse(await readFile(resultPath(home, root), "utf8"));
     if (!isRecord(value) || value.version !== 1 || typeof value.id !== "string") return null;
-    const result = value as unknown as TestResult;
-    const { notion } = result.checks;
-    return notion.why === "notion-token" ? { ...result, checks: { ...result.checks, notion: { ...notion, says: scheduleTestTexts().why["notion-token"] } } } : result;
+    return saidNow(value as unknown as TestResult);
   } catch {
     return null;
   }
+}
+
+function saidNow(result: TestResult): TestResult {
+  const { "sign-in": signIn, notion } = result.checks;
+  return {
+    ...result,
+    checks: {
+      ...result.checks,
+      ...(signIn.why === "refused" ? { "sign-in": { ...signIn, says: signInStep(result.agent) } } : {}),
+      ...(notion.why === "notion-token" ? { notion: { ...notion, says: scheduleTestTexts().why["notion-token"] } } : {}),
+    },
+  };
 }
 
 export function emptyResult(request: TestRequest, context: TestContext, state: TestState, why: string | null = null): TestResult {
@@ -149,7 +160,7 @@ export async function runScheduleTest(input: TestInput): Promise<TestResult> {
   const { root, setting, request, context, clock } = input;
   const model = jobModel(setting, "catch-up");
   const base: TestResult = { ...emptyResult(request, context, "done"), started: formatTimestamp(clock()), agent: setting.agent, model };
-  const finish = (result: TestResult): TestResult => ({ ...result, ended: formatTimestamp(clock()), passed: CHECK_NAMES.every((name) => result.checks[name].result === "passed") && result.wrote !== null && result.wrote.length === 0 });
+  const finish = (result: TestResult): TestResult => saidNow({ ...result, ended: formatTimestamp(clock()), passed: CHECK_NAMES.every((name) => result.checks[name].result === "passed") && result.wrote !== null && result.wrote.length === 0 });
 
   const seen = await lockText(root);
   if (seen !== null) {
@@ -160,7 +171,7 @@ export async function runScheduleTest(input: TestInput): Promise<TestResult> {
 
   const checks = allUnknown(null);
   if (setting.agent === "codex" && (await notionAccess(root, input.config, input.store, input.env)).path === "agent") {
-    checks.notion = { result: "failed", why: "notion-token", says: scheduleTestTexts().why["notion-token"] };
+    checks.notion = { result: "failed", why: "notion-token", says: null };
   }
   let token: string | null = null;
   if (setting.agent === "claude" && setting.token !== undefined) {

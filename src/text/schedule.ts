@@ -27,6 +27,7 @@ export const scheduleTexts = texts({
   not_set: 'The schedule isn\'t in the brain yet: say "schedule my brain" to choose its times.',
   not_installed: 'The schedule isn\'t installed on this computer yet: say "schedule my brain".',
   no_ceiling: "Codex has no spend ceiling for a run: the weekly review stops at its own time and judgment budget (settings.weekly).",
+  limit_below_cost: (limit: number, cost: number) => `A complete weekly review of a large brain cost ${cost} USD when it was measured, more than your limit of ${limit} USD: a run that reaches the limit stops there, and may leave no review that week.`,
   scheduled: (dryRun: boolean, job: string, times: readonly string[], days: readonly string[] | null) => `${dryRun ? "Would schedule" : "Scheduled"} ${job} at ${times.join(", ")}${days === null ? "" : ` on ${days.join(", ")}`}\n`,
   removed: (dryRun: boolean, label: string) => `${dryRun ? "Would remove" : "Removed"} ${label}\n`,
   nothing_to_install: "nothing to install\n",
@@ -56,6 +57,7 @@ export const scheduleTexts = texts({
   not_set: `El horario aún no está en el cerebro: di «${PHRASES.schedule_my_brain.es}» para elegir las horas.`,
   not_installed: `El horario aún no está instalado en tu equipo: di «${PHRASES.schedule_my_brain.es}».`,
   no_ceiling: "Codex no tiene límite de gasto por ejecución: la revisión semanal se detiene cuando llega a su propio límite de tiempo y de análisis (settings.weekly).",
+  limit_below_cost: (limit, cost) => `Una revisión semanal completa de un cerebro grande costó ${cost} USD cuando se midió, más que tu límite de ${limit} USD: una ejecución que llega al límite se detiene ahí, y esa semana puede quedarse sin revisión.`,
   scheduled: (dryRun, job, times, days) => `${dryRun ? "Se programaría" : "Programado"}: ${trabajo(job)}, ${days === null ? "" : `${losDias(days)} `}${aLas(times)}\n`,
   removed: (dryRun, label) => `${dryRun ? "Se quitaría" : "Quitado"}: ${label}\n`,
   nothing_to_install: "no hay nada que instalar\n",
@@ -309,7 +311,6 @@ export const scheduleTestTexts = texts({
   why: {
     "agent-not-found": "The agent wasn't found on this computer.",
     "secret-store": "The saved sign-in couldn't be read on this computer.",
-    refused: "The agent couldn't sign in.",
     "notion-token": "A scheduled run in Codex reads Notion with your token, and it isn't usable on this computer.",
     "run-folder": "The test couldn't make its working folder on this computer.",
     timeout: "The test ran out of time.",
@@ -328,7 +329,6 @@ export const scheduleTestTexts = texts({
   why: {
     "agent-not-found": "No se encontró el agente en tu equipo.",
     "secret-store": "No se pudo leer en tu equipo el inicio de sesión guardado.",
-    refused: "El agente no pudo iniciar sesión.",
     "notion-token": "En Codex, una ejecución programada lee Notion con tu token, y en tu equipo no se puede usar.",
     "run-folder": "La prueba no pudo crear su carpeta de trabajo en tu equipo.",
     timeout: "La prueba se quedó sin tiempo.",

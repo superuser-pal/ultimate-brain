@@ -660,4 +660,5 @@ A brain whose `Language:` line names Spanish, with no `settings.language` and no
 - **A PR that changes one of those English texts changes the Spanish one.**
 - **The setup report itself stays in English** (language.md §7): it is filed in the product's repository. The question about sending it is in Spanish.
 - **Names are those of a Spanish space.** In an English space with Spanish replies, setup still speaks Spanish; the names of pages, databases, properties, options and buttons, and every text pasted or typed into Notion (the minutes prompt, the line after it, the Instructions, `Run Today`), are the English ones (0181 §7). The file's table holds each name its texts use.
+- **Step 8's sentences about the weekly limit** (0.24.0, CC-716) are brain-catch-up's (`references/schedule.md`), said in setup and outside it, so their one Spanish text is beside them, in `brain-catch-up/references/schedule-es.md`, and `es.md` has no copy. The same test compares them.
 - Every other sentence, brain-connect-notion's included, follows the agent's line (language.md §6).

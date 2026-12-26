@@ -399,7 +399,7 @@ test("the weekly review's budgets are the same in the CLI, the schema, the spec,
   for (const job of ["brain-weekly-review", "brain-catch-up"]) {
     const offer = await read(`brain/${job}/references/schedule.md`);
     assert.match(offer, new RegExp(`\\b${sonnet} on Sonnet\\b`), job);
-    assert.ok(offer.includes(`\`brain config set settings.weekly.max_usd ${opus}\``), job);
+    assert.match(offer, new RegExp(`\\b${opus} on Opus\\b`), job);
     assert.match(offer, /an amount `brain\.json` already holds kept as it is/, job);
   }
   for (const guide of ["brain/brain-howto/references/guide.md", "docs/setup.md"]) {
@@ -420,6 +420,29 @@ test("an amount the brain already holds stays when the schedule is installed aga
   await schedule(w, ["install", "weekly-review", "--at", "09:00", "--days", "tue"]);
   assert.equal((await configOf(w)).settings.weekly.max_usd, 3);
   assert.match((await schedule(w, ["show"])).json.data.jobs[1].ceiling, /Claude Code: 3 USD a run/);
+});
+
+test("the weekly limit is recorded with no other setting touched, and an amount under a run's known cost is said, in English and Spanish (CC-716)", async (context) => {
+  const w = await world(context, "darwin");
+  await schedule(w, ["install", "weekly-review", "--model", CLAUDE_MODEL]);
+  const before = await configOf(w);
+  const set = async (...args: string[]) => {
+    const out: string[] = [];
+    const code = await runCli(["config", "set", ...args, "--brain", w.dir, "--json"], { io: { stdout: { write: (value) => out.push(String(value)) }, stderr: { write: () => undefined } }, env: w.env, homeDirectory: w.home });
+    assert.equal(code, 0, out.join(""));
+    return JSON.parse(out.join("")).warnings as Array<{ code: string; message: string }>;
+  };
+  assert.deepEqual(await set("settings.weekly.max_usd", "4"), []);
+  assert.deepEqual(await configOf(w), { ...before, settings: { ...before.settings, weekly: { ...before.settings.weekly, max_usd: 4 } } });
+  const [low, ...rest] = await set("settings.weekly.max_usd", "1.5");
+  assert.deepEqual([low!.code, rest], ["LIMIT_BELOW_COST", []]);
+  assert.equal(low!.message, "A complete weekly review of a large brain cost 1.93 USD when it was measured, more than your limit of 1.5 USD: a run that reaches the limit stops there, and may leave no review that week.");
+  assert.equal((await configOf(w)).settings.weekly.max_usd, 1.5, "the limit is the user's: it is recorded all the same");
+  await set("settings.language", '"es"');
+  assert.match((await set("settings.weekly.max_usd", "1"))[0]!.message, /^Una revisión semanal completa de un cerebro grande costó 1\.93 USD cuando se midió, más que tu límite de 1 USD/);
+  const installed = await schedule(w, ["install", "weekly-review", "--max-budget-usd", "1"]);
+  assert.ok(installed.json.warnings.some((warning: any) => warning.code === "LIMIT_BELOW_COST"));
+  assert.ok(!(await schedule(w, ["install", "weekly-review", "--max-budget-usd", "6"])).json.warnings.some((warning: any) => warning.code === "LIMIT_BELOW_COST"));
 });
 
 test("a changed agent needs --model, and the entry is written again with the new agent", async (context) => {

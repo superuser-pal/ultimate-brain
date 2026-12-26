@@ -8,6 +8,7 @@ import { atomicWriteFile, ensureDirectory } from "./fs-safe.ts";
 import { ID_ALPHABET } from "./ids.ts";
 import { isRecord } from "./input.ts";
 import type { Job, Slot } from "./schedule.ts";
+import type { Reached } from "./weekly-reached.ts";
 
 export const RUNS_DIR = "_runs";
 export const RUNS_IGNORE = "_runs/";
@@ -16,7 +17,7 @@ export const SAYS_CHARS = 200;
 export const LOCK_HOURS = 3;
 
 export type Outcome = "running" | "complete" | "waiting" | "failed" | "not-run" | "paused";
-export type FailReason = "sign-in" | "secret-store" | "agent-not-found" | "skill-missing" | "skill-duplicate" | "skill-not-allowed" | "run-folder" | "timeout" | "exit" | "no-outcome" | "died" | "wrote-outside" | "git-unreadable" | "notion-token" | "incomplete";
+export type FailReason = "sign-in" | "secret-store" | "agent-not-found" | "skill-missing" | "skill-duplicate" | "skill-not-allowed" | "run-folder" | "timeout" | "exit" | "spending-limit" | "no-outcome" | "died" | "wrote-outside" | "git-unreadable" | "notion-token" | "incomplete" | "not-published";
 
 export interface Run {
   id: string;
@@ -37,6 +38,7 @@ export interface Run {
   why?: string;
   review?: string;
   retry?: boolean;
+  reached?: Reached;
 }
 
 export interface RunLog {

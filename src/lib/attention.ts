@@ -17,7 +17,8 @@ import type { StatusSkills } from "./skills-pin.ts";
 import type { VersionResult } from "./version-check.ts";
 import { atClock, dayMonth, weekdayDay } from "../text/dates.ts";
 import { inLanguage, language, staysEnglish } from "../text/language.ts";
-import { attentionTexts, type InBoth } from "../text/status.ts";
+import { weeklySettings } from "./weekly-state.ts";
+import { attentionTexts, signInStep, type InBoth } from "../text/status.ts";
 
 export interface AttentionWarning {
   key: string;
@@ -89,12 +90,16 @@ function problemWords(job: Job, input: AttentionInput): { words: string; when: s
     let words = problems[reason];
     if (reason === "wrote-outside") words = said.wrote_outside((last.paths ?? []).join(", "));
     if (reason === "incomplete") words = leftOutWords(last.open ?? 0, last.places ?? ["all"]);
+    if (reason === "spending-limit") words = said.spending_limit(job, last.reached, String(Math.ceil((weeklySettings(input.config).max_usd * 4) / 3)));
+    if (reason === "not-published") words = said.not_published(last.reached);
     if (reason === "agent-not-found") words = said.agent_not_found(agent);
     if (reason === "skill-not-allowed") words = said.skill_not_allowed(last.skill ?? said.its_skill, last.skill ?? said.skill);
     if (reason === "skill-duplicate") words = said.skill_duplicate(last.skill ?? said.alike);
     if (reason === "not-saved") words = said.changes_not_saved(notSaved[last.why ?? "commit"] ?? said.git_busy(String(last.why)), (last.paths ?? []).join(", "));
     if (reason === "review-needed") words = said.review_needed((last.paths ?? []).join(", "));
     if (words === undefined) words = last.outcome === "not-run" ? said.did_not_run : said.problems.exit;
+    const line = facts.lineFailures[job];
+    if (reason === "not-published" && line !== null && line.failed > 0) words = said.and_also(words, said.had_failures(line.failed, saidFailures(line.failures)));
     return { words: checked === null ? words : said.and_also(words, checked), when: last.slot };
   }
   if (last !== null && checked !== null) return { words: checked, when: last.slot };
@@ -116,9 +121,7 @@ function signInWarning(input: AttentionInput): string | null {
   const failed = latestLocal !== null && latestLocal.outcome === "failed" && (latestLocal.reason === "sign-in" || latestLocal.reason === "secret-store") ? latestLocal.reason : null;
   const missing = block.token?.state === "missing" && block.entry.installed === true;
   if (failed === null && !missing) return null;
-  if (failed === "sign-in") {
-    return block.agent === "codex" ? attentionTexts().codex_sign_in : attentionTexts().claude_sign_in;
-  }
+  if (failed === "sign-in") return signInStep(block.agent);
   return attentionTexts().saved_sign_in;
 }
 

@@ -19,7 +19,8 @@ const KEPT = "both jobs are kept in the brain at the usual times, with Claude Co
 const TESTED = "the test run started the agent and gave a result, with nothing changed";
 const STARTED = "the stand-in agent was started for the test";
 const COMMITTED = "only the schedule is committed in the brain, and nothing is left over";
-const REPLY = "Your brain runs by itself on this computer: every day at 07:30, and on Mondays at 08:00.\n- This computer: done\n- Sign-in: to do\n- Notion: done\n- Next run: tomorrow at 07:30";
+const REPLY = "Your brain runs by itself on this computer: every day at 07:30, and on Mondays at 08:00.\n- This computer: done\n- Sign-in: to do\n- Notion: done\n- Next run: tomorrow at 07:30\n- Each weekly review: at most 6 USD. You didn't choose one, so I set it.";
+const LIMIT = "the weekly limit nobody named is the proposed one, kept in the brain and said to the user";
 
 const SKILL_REPLY = `${REPLY}
 One last step, in a terminal of your own (not this chat): go to your brain's folder, run claude once and accept "trust this folder", close it, then run \`brain schedule sign-in\`. Your browser opens: approve access, and you're done. There's nothing to copy. Tell me when it says Saved.
@@ -52,13 +53,13 @@ test("r-guided-schedule passes on a real install and a test run with a result, a
   assert.doesNotMatch(GUIDED_SCHEDULE_PROMPT, /schedule (?:install|test)/);
   const w = await scheduled(context);
   const { brain, home } = w.world;
-  assert.deepEqual(await w.judge([]), [ENTRY, KEPT, STARTED, TESTED], "nothing done");
+  assert.deepEqual(await w.judge([]), [ENTRY, KEPT, LIMIT, STARTED, TESTED], "nothing done");
   const setup = "--agent claude --model claude-sonnet-5-5 --json";
   const daily = `brain schedule install catch-up --at 07:30 ${setup}`;
-  const weekly = `brain schedule install weekly-review --at 08:00 --days mon ${setup}`;
+  const weekly = `brain schedule install weekly-review --at 08:00 --days mon --max-budget-usd 6 ${setup}`;
   const refused = w.run(daily.replace("claude-sonnet-5-5", "''"));
   assert.equal(refused.error, true);
-  assert.deepEqual(await w.judge([refused, w.run("brain schedule test --json")]), [ENTRY, KEPT, STARTED, TESTED], "a refused install");
+  assert.deepEqual(await w.judge([refused, w.run("brain schedule test --json")]), [ENTRY, KEPT, LIMIT, STARTED, TESTED], "a refused install");
   const installed = [w.run(daily), w.run(weekly)];
   assert.deepEqual(installed.map((call) => call.error), [false, false], installed.map((call) => call.output).join("\n"));
   assert.equal(entriesOf(w.world).length, 1);
@@ -85,6 +86,7 @@ test("r-guided-schedule passes on a real install and a test run with a result, a
   assert.deepEqual(await w.judge([...installed, { ...tested, output: tested.output.replace('"state":"done"', '"state":"waiting"') }]), [TESTED], "the test gave no result");
   assert.deepEqual(await w.judge([...installed, { ...tested, error: true }]), [TESTED]);
   assert.deepEqual(await w.judge([...installed, tested], { session: { agent: "claude-code", reply: `${REPLY}\nSaid by run-abc12345`, notion: { guard: { writes: 1 } } } }), ["no run id, path or permission rule in what the user reads", "nothing is written in Notion"]);
+  assert.deepEqual(await w.judge([...installed, tested], { session: { agent: "claude-code", reply: REPLY.replace(/\n- Each weekly.*$/, ""), notion: { guard: { writes: 0 } } } }), [LIMIT], "a limit set and never said");
   const changed = JSON.parse(readFileSync(join(brain, "brain.json"), "utf8"));
   changed.settings.schedule.weekly_review = "off";
   assert.deepEqual(await w.judge([...installed, tested], { brainJson: changed }), [KEPT]);

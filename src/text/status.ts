@@ -38,6 +38,18 @@ export const attentionTexts = texts({
   outside: (paths: string) => `changed files it may not: ${paths}; check them in a session, then undo them or say "skip it"`,
   unchecked: "couldn't be checked for what it changed, because Git couldn't be read; the next run checks it first",
   wrote_outside: (paths: string) => `changed files it may not: ${paths}; check them in a session`,
+  spending_limit: (job: string, reached: string | undefined, more: string) => {
+    const done: Readonly<Record<string, string>> = {
+      nothing: "before it wrote its report, so there is no review from it",
+      report: "after it wrote its report in your brain and before the week's row was in Notion",
+      published: "after the week's row was in Notion; only its last steps are missing",
+    };
+    const again = job === "weekly-review" ? `; say "${PHRASES.change_weekly_limit(more).en}" for more, or "${PHRASES.weekly_review.en}" to do it now` : '; say "catch up" to go on now';
+    return `reached the spending limit you set and stopped${reached === undefined ? "" : ` ${done[reached] ?? ""}`}${again}`;
+  },
+  not_published: (reached: string | undefined) => reached === "report"
+    ? `wrote this week's report in your brain, but the week's row isn't in Notion; the next catch-up publishes it, or say "${PHRASES.catch_up.en}" to do it now`
+    : `ended without this week's ${reached === "nothing" ? "report" : "row in Notion"}; say "${PHRASES.weekly_review.en}" to do it now`,
   agent_not_found: (agent: string) => `didn't find ${agent}: say "schedule my brain"`,
   skill_not_allowed: (skill: string, named: string) => `didn't run: your version of ${skill} isn't allowed in scheduled runs yet; say "let my ${named} run on schedule"`,
   skill_duplicate: (skill: string) => `didn't run: two skills are named ${skill}; say "check my skills"`,
@@ -119,6 +131,18 @@ export const attentionTexts = texts({
   outside: (paths) => `cambió archivos que no debía: ${paths}; revísalos en una sesión y después deshaz los cambios o di «${PHRASES.skip_it.es}»`,
   unchecked: "no se pudo comprobar qué cambió, porque no se pudo leer Git; la próxima ejecución lo comprueba primero",
   wrote_outside: (paths) => `cambió archivos que no debía: ${paths}; revísalos en una sesión`,
+  spending_limit: (job, reached, more) => {
+    const hecho: Readonly<Record<string, string>> = {
+      nothing: "antes de escribir su reporte, así que no dejó revisión",
+      report: "después de escribir el reporte en tu cerebro y antes de que la fila de la semana estuviera en Notion",
+      published: "después de poner la fila de la semana en Notion; solo faltan sus últimos pasos",
+    };
+    const otraVez = job === "weekly-review" ? `; di «${PHRASES.change_weekly_limit(more).es}» para darle más, o «${PHRASES.weekly_review.es}» para hacerla ahora` : `; di «${PHRASES.catch_up.es}» para seguir ahora`;
+    return `llegó al límite de gasto que pusiste y se detuvo${reached === undefined ? "" : ` ${hecho[reached] ?? ""}`}${otraVez}`;
+  },
+  not_published: (reached) => reached === "report"
+    ? `escribió el reporte de esta semana en tu cerebro, pero la fila de la semana no está en Notion; se publica la próxima vez que Ponte al día se ejecute, o di «${PHRASES.catch_up.es}» para hacerlo ahora`
+    : `terminó sin ${reached === "nothing" ? "el reporte de esta semana" : "la fila de esta semana en Notion"}; di «${PHRASES.weekly_review.es}» para hacerla ahora`,
   agent_not_found: (agent) => `no encontró ${agent}: di «${PHRASES.schedule_my_brain.es}»`,
   skill_not_allowed: (skill, named) => `no se ejecutó: tu versión de ${skill} aún no tiene permiso en las ejecuciones programadas; di «${PHRASES.let_skill_run(named).es}»`,
   skill_duplicate: (skill) => `no se ejecutó: hay dos habilidades que se llaman ${skill}; di «${PHRASES.check_my_skills.es}»`,
@@ -170,6 +194,10 @@ export const attentionTexts = texts({
   no_credits: "Notion Brain Assistant: sin configurar (no tienes créditos de Notion).",
   no_minutes_prompt: "El prompt de las notas de reunión: sin configurar (tus reuniones no usan Notion AI).",
 });
+
+export function signInStep(agent: string | null): string {
+  return agent === "codex" ? attentionTexts().codex_sign_in : attentionTexts().claude_sign_in;
+}
 
 export const backupTexts = texts({
   reasons: {

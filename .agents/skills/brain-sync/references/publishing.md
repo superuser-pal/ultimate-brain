@@ -13,7 +13,7 @@ With `settings.publish: ask`, ask before step 2: a no needs no pull.
 
 **Renders without a plan.** Three, and no other:
 - `--preview`: to look at or show what would be sent. Its payloads are never written to Notion.
-- `--pending <render.json>`: the pending relations of an earlier render of this publication, from the saved `data` of its reply, not the whole reply. Repeat with each new reply's `data` until none is left. `--changed --plan <plan.json>` again does the same.
+- `--pending <render.json>`: the pending relations of an earlier render of this publication, from the file its `--output` saved. Repeat, each with its own new `--output`, until none is left. `--changed --plan <plan.json>` again does the same.
 - `--first`: the brain's first publication, while nothing of it is in Notion (brain-setup's seeding).
 
 **Never edit `plan.json` or `snapshot.json`.** What a run decides about an item is an option of `sync apply` (`--verified`, `--hold`: accepted-wording.md step 5).

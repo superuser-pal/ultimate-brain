@@ -182,6 +182,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 | CC-716 | The scheduled weekly review finishes in a large Notion space, at a low cost | `spec/weekly-review.md`, `spec/cli/schedule.md`, `src/`, `brain/brain-weekly-review/`, `brain/brain-catch-up/references/schedule.md` | after CC-702, whose files it shares; before 0.24.0's first candidate |
 | CC-717 | "Take that email out" also asks whether to switch the app off | `brain/brain-apply/references/forget.md`, `spec/cli/source-forget.md`; a test | at any time before CC-714, whose read may change `brain/` |
 | CC-718 | Two checks of the live test read what happened | `eval/e2e/lib/{guided-schedule,lifecycle}.mjs`, `eval/e2e/lib/scenarios/0170-r-guided-schedule.mjs`, `eval/e2e/rejudge.mjs`, `eval/e2e/README.md`, `eval/memory-0.12/native/lib/answer.mjs`; tests | before CC-702 |
+| CC-719 | A refused sign-in is named, and a scheduled run makes each command a call of its own | `spec/cli/schedule.md`, `src/lib/{agent-start,attention,schedule-test}.ts`, `src/text/schedule.ts` | after CC-716, whose files it changes; before 0.24.0's first candidate |
 | CC-720 | One command runs the checks that otherwise fail only in the full suite | `scripts/guards.mjs`, `package.json`, `.claude/agents/builder.md` | now, for the builders of 0.24.0 |
 | CC-723 | The Spanish words the author chose after reading the list | 0.24.0's section here; `src/text/`; `spec/language.md`, `spec/assistant.md` and `spec/capture-and-review.md` where a word is named; `notion/es/brain-assistant.md`; `brain/` (the two guides, setup's Spanish and five skills' phrases); `scripts/words-list.mjs`; `eval/e2e/`; tests | after CC-702, whose list was read, CC-716 and CC-719; before CC-714 |
 
@@ -206,7 +207,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] Each item of issue #851 is in the acceptance of CC-716, CC-717 or CC-718.
 - [ ] `node scripts/task.mjs check`, the test of `eval/e2e/history.mjs` (`tests/e2e-short-check.test.mjs`), and the leak and PR format checks pass.
 
-### CC-716 · The scheduled weekly review finishes in a large Notion space, at a low cost · `todo`
+### CC-716 · The scheduled weekly review finishes in a large Notion space, at a low cost · `in progress`
 **Release:** 0.24.0
 **Changelog:** A scheduled weekly review of a large Notion space goes on to the end and costs less: you set its spending limit when you schedule it, and it publishes its row to Notion within it.
 **Live-only:** on 0.24.0's first candidate, in Claude Code, on the reference brain with no saved Notion token: `r-scheduled-weekly` passes.
@@ -217,16 +218,24 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - **The user sets the limit.** The one question of "schedule my brain" names the weekly review's limit with the proposed amount (6 USD, or 16 on Opus) and takes another. The brain keeps the answer, and the user can change it later by saying so. An amount the brain already holds stays.
 - **The run aims to spend little.** The program makes the weekly snapshot from the replies it saved, so the agent types no row again, and the replies don't stay in the context that every later turn reads. How is this task's to measure and choose: for example, a reading step of its own that hands over only its result.
 - **What must happen comes before what can be shorter.** Only the judging gets shorter when money or time is short. The report, the row and its publication always come.
+- **The judging runs up to its limit.** The second live test judged none of the 3 checks it was allowed and blamed the budget. `brain weekly select` now refuses to go on while checks fit the limit, unless the time is up or three quarters of the money are spent, and works out why each one was left out. The Area reads have a limit of their own, 12, so the checks can't use up their room.
+- **The evidence comes with the check.** The third live test listed 3 checks as judged after reading 3 of their 16 evidence notes. The program now hands the notes over (spec/weekly-review.md §10), and says the closing line's counts itself (§9.6).
 - **`run-due` finds the outcome line when text follows it** (`src/lib/agent-start.ts`). With two such lines, the last one counts.
 
 **Acceptance:**
 - [ ] The schedule question names the weekly limit and records the user's amount; with no answer about it, the proposed amount is recorded and said in the closing summary.
-- [ ] A complete scheduled run on the reference brain, on Sonnet, costs no more than 1.86 USD, the dearer of 0.21.0's two complete runs. The PR gives the measured cost beside rc.3's 2.82.
+- [ ] Scheduling again keeps an amount the brain already holds, unless the user gives another.
+- [ ] "Change my weekly limit to 4 dollars" records it, with no other setting touched.
+- [ ] A complete scheduled run on the reference brain, on Sonnet, with the test's limit of 3 checks, costs no more than 2.60 USD. The owner set that line on 2026-12-26: "ok", to "Can I set the test's cost target at 2.60 USD?". It replaces 1.86, which was no complete run's price: 0.21.0's two runs, at 1.86 and 1.51, published no row and wrote no Area read. The PR gives the measured cost beside rc.3's 2.82.
 - [ ] No step of the weekly skill asks the agent to write Notion rows out by hand when their replies are saved.
 - [ ] The skill says which steps always run, the publication included, and that only the judging gets shorter.
 - [ ] A run whose last message goes on after `Run outcome: complete.` is recorded as complete; one with no such line still fails with `no-outcome`; one that names it inside a sentence doesn't count.
-- [ ] The daily catch-up's prompt and limit are as they were.
+- [ ] The daily catch-up's prompt and limit are as they were, but for the one sentence CC-719 gives every scheduled run.
 - [ ] `r-scheduled-weekly` checks that the week's row was published, not only that the report exists, and gives the run's cost.
+- [ ] A run judges up to its limit. `r-scheduled-weekly` fails when it judged nothing it could have, and when the report's reason for a check left out isn't the true one; the first two saved live runs fail it.
+- [ ] A check is judged from all of its evidence: `brain weekly evidence` hands it over, and `brain weekly select` refuses a judgment without it, or without a true quote from it. No text of a restricted note comes out. `r-scheduled-weekly` fails when a judged check's evidence wasn't read, as in the third saved live run, and reports whether Harbor's decision on the pilot depot, held by three of the notes, became a proposal.
+- [ ] The closing line's counts are the program's and are the week's row's own, in both languages and in a rerun week. `r-scheduled-weekly` compares them with the report and the row; the second and third saved live runs fail it.
+- [ ] The weekly report no longer asks whether to connect or ignore the user's own Tasks database.
 
 ### CC-717 · "Take that email out" also asks whether to switch the app off · `done` (#854)
 **Release:** 0.24.0
@@ -606,6 +615,23 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] CC-711's repaired check passes on these files, and fails on a planted text in a file that imports no catalog.
 - [ ] `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
+### CC-719 · A refused sign-in is named, and a scheduled run makes each command a call of its own · `in progress`
+**Release:** 0.24.0
+**Changelog:** When Claude or Codex no longer accepts your saved sign-in, your brain says so and names the command that renews it, and a scheduled run no longer loses a step because its agent put several commands in one call.
+**Closes #860, #861.** Built on CC-716, which changes the same files.
+**Found by:** a schedule in use on 0.23.0. For eight days each run ended with `Failed to authenticate. API Error: 401 OAuth access token is invalid.`, was recorded as an error and tried once more, and nothing named the sign-in (#860). `brain schedule test` twice said that the tools were refused, when the agent had only added `echo "exit $?"` to an allowed command (#861).
+**Output:** spec first (spec/cli/schedule.md §5.21.4, §5.21.9 and §5.21.12).
+- **A refused sign-in is known by its cause,** in each wording of the vendor's pages and of the repo's tests, for Claude Code and Codex: the run ended badly, and the agent's own last error says it. The outcome is `sign-in`, it isn't tried again, and `status`, the session start and the schedule's test say one sentence, which names the step.
+- **One sentence for every scheduled run:** each command in a call of its own, as written, with nothing added. It is in the agent-start module, which starts both jobs and the test, so no skill and no job's prompt repeats it.
+- **Not here:** the test doesn't tell a refusal of the command's form from one of the permission, since the program sees only the agent's words.
+
+**Acceptance:**
+- [ ] Each documented wording of a refused sign-in, on standard output or standard error, gives `failed`, `sign-in`; the same words quoted in a run's text, a 403, an account on hold and another server's 401 don't.
+- [ ] Codex's login that couldn't be refreshed gives `sign-in` too, and only Codex's last error counts. The PR says that these wordings come from Codex's public source and that no run has shown them.
+- [ ] A run refused this way isn't tried again an hour later.
+- [ ] `status` and `brain schedule test` say the same sentence, with the step, in English and in Spanish.
+- [ ] Both jobs and the test, with each agent, are told once to run each command in a call of its own; the sentences of CC-716's prompts are as they were.
+
 ### CC-714 · The Spanish template's link is in the product · `todo`
 **Release:** 0.24.0
 **Changelog:** development only: the Spanish Notion template's link is in the product.
@@ -635,6 +661,7 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - **Terms:** key layer is «lo esencial», drop folder is «carpeta para tus archivos» («la carpeta para mis archivos» when you say it), and a migration of the Notion space is an «actualización de Notion» where you read it. «migración» stays in file names, commands and developer docs. `brain upgrade` is named where both kinds of update meet in one sentence.
 - **What you say:** «qué tengo que decidir», «muestra lo esencial», «aplica las actualizaciones de Notion», «deja que mi … se ejecute solo». «continúa» and «deshaz la actualización de Notion …» follow the third. The earlier wordings are still understood (`also` in `PHRASES`, and a line of the word list), and the skill that owns a phrase names it where it is near another.
 - **Single texts:** «falta la revisión semanal», with the review's whole name in the line's other two messages; «no se puede leer qué texto excluiste»; «No se ejecutó …»; «añade una copia de seguridad privada»; «Te espera a ti: 3 decisiones. Di …»; «Mantenimiento del conocimiento»; «No tienes nada que atender.»; «Nunca aplica …»; the question about the workspace's owner.
+- **The live test's judge** (`eval/e2e/lib/scheduled.mjs`, CC-716) reads the row's waiting decisions by the line's label, since the words after the number changed.
 - **«Hecho por el cerebro»** is an exception to the glossary, where Done is «Completado». The spelling «Completado por el cerebro» is read too, since an agent may write it from the glossary.
 **The read, first part (2026-12-25).** The author accepted the proposed wording of twelve doubtful rows, "all good", and CC-702 put each one everywhere it appears:
   - row 5, the end of the minutes' notice: «Para confirmar, cambia su estado a Listo.»; row 9, withheld: «Oculto»; row 11, restricted text: «el texto que excluiste»;
