@@ -228,7 +228,7 @@ function pilotProposed(calls) {
 
 const counted = (text) => {
   const lines = (letter) => (text.match(new RegExp(`^- \\[[ x]\\] ${letter}\\d+ `, "gm")) ?? []).length;
-  const waiting = /:\*\* (\d+) (?:decisions? waits?|decisi(?:ón|ones) esperan?)/m.exec(text)?.[1];
+  const waiting = /^\*\*(?:Waiting for you|Te espera a ti):\*\* (\d+) decisi/m.exec(text)?.[1];
   return { actions: lines("A"), doubtful: lines("C"), cleaned: lines("U"), waiting: Number(waiting ?? 0) };
 };
 

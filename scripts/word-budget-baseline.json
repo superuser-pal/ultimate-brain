@@ -29,7 +29,7 @@
     {
       "operation": "decide what the brain is waiting for (proposals, questions), in the session, and apply the answers",
       "skill": "brain-apply",
-      "words": 3469
+      "words": 3473
     },
     {
       "operation": "pull Notion edits and new rows, republish notes",
@@ -39,7 +39,7 @@
     {
       "operation": "answer a question from the brain, write a report on a subject, or \"make my context pack\"",
       "skill": "brain-query",
-      "words": 3041
+      "words": 3045
     },
     {
       "operation": "link a repo with its kit, show, change or unlink a link, check its health, show its tasks, start a new repo",
@@ -84,7 +84,7 @@
     {
       "operation": "change the Notion structure (databases, properties, views)",
       "skill": "brain-notion-change",
-      "words": 1892
+      "words": 1897
     },
     {
       "operation": "change how the brain talks to them (\"talk to me more simply\", \"shorter answers\", \"go back to normal\")",

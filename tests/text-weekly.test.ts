@@ -268,7 +268,7 @@ test("one and many, and what a line says when Notion or a run failed, in Spanish
     assert.equal(runProblemLine([1, 2, 3, 4, 5].map((n) => ({ key: `run-problem:${n}`, message: `Falló ${n}.` }))), "Ejecuciones programadas: falló 1; falló 2; falló 3; y 2 más.");
     assert.equal(say.header.line("9 nov 2026", say.header.first, false), "Semana del 9 nov 2026 · primera revisión, últimos 7 días · Notion sin leer: solo el cerebro");
     assert.deepEqual([1, 2].map((n) => say.header.covered(n, n, n)), ["Incluye 1 cambio de 1 reunión y 1 fuente.", "Incluye 2 cambios de 2 reuniones y 2 fuentes."]);
-    assert.deepEqual([1, 2].map((n) => say.week.waiting(n, "")), [1, 2].map((n) => `**Te espera a ti:** ${n === 1 ? "1 decisión espera" : "2 decisiones esperan"} en la sesión: di *qué necesita mi decisión* en Claude Code o Codex.`));
+    assert.deepEqual([1, 2].map((n) => say.week.waiting(n, "")), [1, 2].map((n) => `**Te espera a ti:** ${n === 1 ? "1 decisión" : "2 decisiones"}. Di «qué tengo que decidir» en Claude Code o Codex.`));
     assert.equal(say.ask.and(["Lena", "Irene"]), "Lena e Irene");
     assert.equal(say.ask.and(["Lena", "Hielo"]), "Lena y Hielo");
     const review = assistantTexts();

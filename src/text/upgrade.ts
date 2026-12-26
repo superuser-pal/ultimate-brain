@@ -54,7 +54,7 @@ export const upgradeTexts = texts({
   structure_markers: "En AGENTS.md, las marcas del bloque de estructura faltan, están desordenadas o se repiten; ese bloque se dejó como estaba.",
   no_rules_block: "AGENTS.md no tiene un único bloque de reglas de ultimate-brain; se dejó sin cambios.",
   style_markers: "En AGENTS.md, las marcas del bloque de estilo faltan, están desordenadas o se repiten; el archivo se dejó sin cambios.",
-  documents_on: (migration) => `Los reportes ahora están en Documentos, así que el módulo Documentos está activado. Aplica la migración de Notion 0019 antes de volver a publicar: ${migration}`,
+  documents_on: (migration) => `Los reportes ahora están en Documentos, así que el módulo Documentos está activado. Aplica la actualización de Notion 0019 antes de volver a publicar: ${migration}`,
   config_unparseable: "brain.json no es JSON válido; se dejó sin cambios.",
   concept_links: (path, links) => (links.length === 1
     ? `${path}: ${links[0]} apunta a una nota de concepto que ya no existe, y ningún documento aprendido tiene ese nombre de archivo. Corrige el enlace a mano.`
@@ -343,14 +343,14 @@ export const migrationTexts = texts({
   no_record: "No Notion migration has a record.\n",
   listed: (migration: string, outcome: string, done: number, steps: number) => `${migration}: ${outcome}, ${done} of ${steps} steps done`,
 }, {
-  needs_0027: "Tu espacio de Notion todavía tiene la base de datos Review o Questions. La migración de Notion 0027, de la versión 0.16.0, las lee una vez antes de archivarlas, y solo una versión 0.16.x puede hacerlo. Instala la última 0.16.x (npm install -g ultimate-brain@0.16), pide a tu agente que aplique con ella la migración 0027, y después instala otra vez esta versión y ejecuta brain upgrade.",
-  unknown: (folder) => `Notion: no se conoce la versión de la plantilla, así que la actualización no puede saber qué migraciones necesita tu espacio; pregunta a tu agente cuáles corresponden (${folder}/).`,
-  up_to_date: (version) => `Notion: tu espacio tiene todas las migraciones (plantilla ${version}).`,
-  newer: (files) => `Notion: ${plural(files.length, "migración más nueva", "migraciones más nuevas")} que tu espacio: ${files.join(", ")}. Pide a tu agente que ${files.length === 1 ? "la" : "las"} aplique («${PHRASES.apply_notion_migrations.es}»).`,
-  recorded: (migration, done, steps, outcome) => `Migración de Notion ${migration}: ${done} de ${plural(steps, "paso hecho", "pasos hechos")}, ${MIGRATION_STATES(outcome)}.\n`,
-  head: (migration, file, outcome) => `Migración de Notion ${migration} (${file}): ${MIGRATION_STATES(outcome)}.`,
+  needs_0027: "Tu espacio de Notion todavía tiene la base de datos Review o Questions. La actualización de Notion 0027, de la versión 0.16.0, las lee una vez antes de archivarlas, y solo una versión 0.16.x puede hacerlo. Instala la última 0.16.x (npm install -g ultimate-brain@0.16), pide a tu agente que aplique con ella la actualización de Notion 0027, y después instala otra vez esta versión y ejecuta brain upgrade.",
+  unknown: (folder) => `Notion: no se conoce la versión de la plantilla, así que brain upgrade no puede saber qué actualizaciones de Notion necesita tu espacio; pregunta a tu agente cuáles corresponden (${folder}/).`,
+  up_to_date: (version) => `Notion: tu espacio tiene todas las actualizaciones (plantilla ${version}).`,
+  newer: (files) => `Notion: ${plural(files.length, "actualización más nueva", "actualizaciones más nuevas")} que tu espacio: ${files.join(", ")}. Pide a tu agente que ${files.length === 1 ? "la" : "las"} aplique («${PHRASES.apply_notion_migrations.es}»).`,
+  recorded: (migration, done, steps, outcome) => `Actualización de Notion ${migration}: ${done} de ${plural(steps, "paso hecho", "pasos hechos")}, ${MIGRATION_STATES(outcome)}.\n`,
+  head: (migration, file, outcome) => `Actualización de Notion ${migration} (${file}): ${MIGRATION_STATES(outcome)}.`,
   step: (n, what, state) => `  ${n}. ${what}: ${STEP_STATES(state)}`,
-  no_record: "Ninguna migración de Notion tiene registro.\n",
+  no_record: "Ninguna actualización de Notion tiene registro.\n",
   listed: (migration, outcome, done, steps) => `${migration}: ${MIGRATION_STATES(outcome)}, ${done} de ${plural(steps, "paso hecho", "pasos hechos")}`,
 });
 
