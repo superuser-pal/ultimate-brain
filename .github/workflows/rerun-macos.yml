@@ -1,6 +1,6 @@
 name: rerun-macos
 
-# Decision 0179: a `test-macos` that was cancelled without a failed step runs again, up to three attempts in all.
+# Decisions 0179, 0184: when a part of `test-macos` was cancelled and no step failed, the run's cancelled jobs run again, up to three attempts in all.
 # GitHub runs this trigger from the workflow file and the script on `main`.
 on:
   workflow_run:

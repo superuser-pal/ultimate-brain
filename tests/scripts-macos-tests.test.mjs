@@ -72,8 +72,10 @@ test("CI's step says whether macOS is needed, and that it is whenever the change
 
 test("test-macos runs on every push to main, and on a PR unless the list says it isn't needed (decision 0179)", () => {
   const { jobs } = parse(readFileSync(join(source, ".github/workflows/ci.yml"), "utf8"));
-  assert.equal(jobs["test-macos"].if, "${{ !cancelled() && (github.event_name != 'pull_request' || needs.macos-needed.outputs.needed != 'false') }}");
-  assert.deepEqual(jobs["test-macos"].needs, ["macos-needed"]);
+  for (const job of ["test-macos-part", "test-macos-package"]) {
+    assert.equal(jobs[job].if, "${{ !cancelled() && (github.event_name != 'pull_request' || needs.macos-needed.outputs.needed != 'false') }}", job);
+    assert.deepEqual(jobs[job].needs, ["macos-needed"], job);
+  }
   assert.equal(jobs["macos-needed"].if, "github.event_name == 'pull_request'");
   assert.deepEqual(jobs["macos-needed"].outputs, { needed: "${{ steps.files.outputs.needed }}" });
   const step = jobs["macos-needed"].steps.find(({ id }) => id === "files");

@@ -19,18 +19,18 @@ How a change reaches a brain (decision 0038). npm is the only channel: the packa
 
 ### What CI runs
 
-On each push to a PR, once (decision 0143 §1), and on each push to `main`. [0179](../decisions/0179-the-tests-run-in-parts-and-macos-runs-on-main.md) sets this layout; [ci.yml](../.github/workflows/ci.yml) holds the number of parts.
+On each push to a PR, once (decision 0143 §1), and on each push to `main`. [0179](../decisions/0179-the-tests-run-in-parts-and-macos-runs-on-main.md) and [0184](../decisions/0184-the-macos-tests-run-in-parts-too.md) set this layout; [ci.yml](../.github/workflows/ci.yml) holds the number of parts.
 
 | Job | What it does | Required to merge |
 |---|---|---|
 | `test` | sums up Linux: `test-part (n)`, each a share of `npm test`, and `test-package` (leak check, typecheck, comment lint, package test) | always |
 | `test-windows` | sums up Windows: `test-windows-part (n)` and `test-windows-package` (typecheck, package test, the line-ending check) | always |
-| `test-macos` | the whole suite and every check, in one job | when the PR changes a file listed in [scripts/macos-tests.mjs](../scripts/macos-tests.mjs), or its changed files can't be read |
+| `test-macos` | sums up macOS: `test-macos-part (n)` and `test-macos-package`, with the same steps as Linux's | when the PR changes a file listed in [scripts/macos-tests.mjs](../scripts/macos-tests.mjs), or its changed files can't be read |
 
-- **A required job must end `success` on the head commit,** in every run of it (0124). A skipped one is no pass, so a `test-macos` that was skipped where the PR needs it stays red: merge `main` in, or rerun all jobs of the CI run. A cancelled run is left out when another run of that job passed on the same commit (0176). A `test-macos` that failed blocks also where it isn't required.
+- **A required job must end `success` on the head commit,** in every run of it (0124). A skipped one is no pass, so a `test-macos` that was skipped where the PR needs it stays red: merge `main` in, or rerun all jobs of the CI run. A cancelled run is left out when another run of that job passed on the same commit (0176). A `test-macos` that failed, or a failed part of it, blocks also where it isn't required. Where the PR doesn't need it, it is skipped with its parts.
 - **After a commit that changes only the task list,** a job that passed on an earlier commit of the PR leaves its suite out ([0177](../decisions/0177-a-commit-of-the-task-list-only-keeps-the-tests-that-passed.md)).
 - **On `main` macOS always runs,** and `release.mjs` refuses while `main`'s newest CI run isn't green ([step 5](#step-5)).
-- **A `test-macos` that was cancelled without a failed step,** mostly because GitHub had no runner, is started again by `rerun-macos`, up to three attempts in all. The commit must still be an open PR's head or `main`'s newest, with no other run of the job there running or passed. One you cancel by hand comes back too: cancel it again. After the third attempt, or after a failure, rerun it by hand.
+- **A part of `test-macos` that was cancelled,** mostly because GitHub had no runner, is started again by `rerun-macos` when no step of the run failed, with the run's other cancelled jobs, up to three attempts in all. The commit must still be an open PR's head or `main`'s newest, with no other run of the job there running or passed. One you cancel by hand comes back too: cancel it again. After the third attempt, or after a failure, rerun it by hand.
 - **`pr-format` checks the PR itself:** the branch name, the task id in the title, that the head has the task's own row with its `**Changelog:**` line, that no other task's line was lost, and [the rules above](#the-rules) on table rows, the Status column and decision numbers. The `pre-push` hook checks the task rows and the types first.
 - **`merge-ready` is computed again** when the `CI` workflow completes.
 
@@ -390,7 +390,8 @@ The reasons behind `scripts/` and the launcher that their code alone doesn't sho
 - `merge.mjs` asks again every 2 seconds, for up to 20, while GitHub says `UNKNOWN`: GitHub computes mergeability only once someone asks for it.
 - `merge-ready.mjs` exits 0 once it has set the status, red or green: the status is the signal, not the job. It exits 1 only when it can't read the PR or set the status.
 - `passed-suite.mjs` exits 0 and names no commit whenever it can't be sure, so the job's next steps run the suite. It walks the PR's commits one parent at a time instead of comparing the two ends, because a merge in between can bring in code that a comparison of the files wouldn't tell apart from the PR's own.
-- `common.mjs` reads `test` and `test-windows` through their parts (0179). When a run is cancelled, their `if: always()` still runs the last job, which then fails over parts that were cancelled: that is no result, as a cancelled job was before the split. While a part runs, the last job isn't listed yet, or is an earlier attempt's.
+- `common.mjs` reads `test`, `test-windows` and `test-macos` through their parts (0179, 0184). When a run is cancelled, their `always()` still runs the last job, which then fails over parts that were cancelled: that is no result, as a cancelled job was before the split. While a part runs, the last job isn't listed yet, or is an earlier attempt's. A run cancelled while `macos-needed` runs, or one that doesn't need macOS, lists one `test-macos-part` with no number, and a rerun adds the numbered ones beside it. The one without a number is left out then, and counts when it stands alone. Every other job keeps its name, so GitHub lists only its latest attempt.
+- `rerun-macos.mjs` asks for all of the run's failed and cancelled jobs in one request: GitHub refuses to rerun a second job of a run that is already going again.
 - `pr-format.mjs` refuses a new task id that another open PR gives to another title. The same id with the same title is no clash: a PR stacked on this one, or below it, carries the same row.
 
 **Worktrees** (`scripts/task.mjs`)
