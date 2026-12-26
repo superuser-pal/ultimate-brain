@@ -10,7 +10,7 @@ import { weeklyTexts } from "../text/weekly.ts";
 
 export interface JudgedFinding { cluster: string; kind: "contradiction" | "stale" | "promotion" | "duplicate" | "theme"; fingerprint: string; targets: string[]; evidence: string[]; subject: string; decide: string }
 export interface NextStep { key: string; task_title: string; why: string }
-export interface SelectInput { plan: PlanData; judged: { clusters: string[]; findings: JudgedFinding[]; corrections: Array<{ claim: string; note: string; verdict: string }>; next_steps?: NextStep[]; spent_usd?: number; quotes?: Record<string, { note: string; quote: string }> } }
+export interface SelectInput { plan: PlanData; judged: { clusters: string[]; findings: JudgedFinding[]; corrections: Array<{ claim: string; note: string; verdict: string }>; next_steps?: NextStep[]; spent_usd?: number; quotes?: Record<string, { note: string; quote: string }>; answers?: Record<string, Record<string, string>> } }
 export interface LeftOutWhy { cap: number; time: number; money: number }
 export interface JudgingLimits { now: Date; max_usd: number; scheduled: boolean }
 export type Part = "A" | "C" | "T";

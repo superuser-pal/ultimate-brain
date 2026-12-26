@@ -29,22 +29,25 @@ export async function select(root: string, input: unknown, now: string): Promise
 export async function evidence(root: string): Promise<CliRun> {
   return brain(["weekly", "evidence", "--brain", root, "--json"], homeOf(root));
 }
-export async function handedOver(root: string, clusters: readonly { key: string }[]): Promise<Record<string, { note: string; quote: string }>> {
+export async function handedOver(root: string, clusters: readonly { key: string }[]): Promise<{ quotes: Record<string, { note: string; quote: string }>; answers: Record<string, Record<string, string>> }> {
   const quotes: Record<string, { note: string; quote: string }> = {};
+  const answers: Record<string, Record<string, string>> = {};
   const text = new Map<string, string>();
   for (let left = 1; left > 0;) {
     const { data } = (await evidence(root)).json;
     left = data.left;
-    for (const note of data.notes) {
+    for (const note of data.checks.flatMap((check: any) => [...check.notes, ...check.evidence])) {
       const said = [note.summary, note.body, JSON.stringify(note.facts ?? "")].flatMap((part: any) => String(part ?? "").split("\n")).map((line: string) => line.trim()).find((line: string) => line.length >= 12);
       if (said !== undefined) text.set(note.id, said);
     }
     for (const { check, evidence: rest, notes } of data.checks) {
-      const from = [...rest, ...notes].find((id: string) => text.has(id));
+      const from = [...rest, ...notes].map((note: any) => note.id).find((id: string) => text.has(id));
+      if (String(check).startsWith("overtaken:")) answers[check] = { ...answers[check], ...Object.fromEntries(rest.filter((note: any) => !note.withheld).map((note: any) => [note.id, "nothing new"])) };
       if (from !== undefined) quotes[check] = { note: from, quote: text.get(from)! };
     }
   }
-  return Object.fromEntries(clusters.flatMap(({ key }) => (quotes[key] === undefined ? [] : [[key, quotes[key]]])));
+  const of = <T>(all: Record<string, T>): Record<string, T> => Object.fromEntries(clusters.flatMap(({ key }) => (all[key] === undefined ? [] : [[key, all[key]]])));
+  return { quotes: of(quotes), answers: of(answers) };
 }
 export async function record(root: string, input: unknown, now: string): Promise<CliRun> {
   return brain(["weekly", "record", "--brain", root, "--input", await file(root, input), "--now", now, "--json"], homeOf(root));
@@ -97,8 +100,8 @@ export async function prepare(root: string, snap: any, now: string, options: { s
   const strip = ({ field: _f, before: _b, after: _a, why: _w, proposal: _p, ...rest }: any) => rest;
   const corrections = planData.corrections.flatMap((claim: any) => claim.targets.filter((target: any) => target.pending === null)
     .map((target: any) => ({ claim: claim.claim, note: target.note, verdict: options.correct?.(claim, target) ?? null })).filter((judgment: any) => judgment.verdict !== null));
-  const quotes = await handedOver(root, judged);
-  const selectInput = { input_hash: planData.input_hash, judged: { clusters: judged.map((cluster: any) => cluster.key), quotes, findings: findings.map(strip), corrections, ...(options.nextSteps === undefined ? {} : { next_steps: options.nextSteps }) } };
+  const given = await handedOver(root, judged);
+  const selectInput = { input_hash: planData.input_hash, judged: { clusters: judged.map((cluster: any) => cluster.key), ...given, findings: findings.map(strip), corrections, ...(options.nextSteps === undefined ? {} : { next_steps: options.nextSteps }) } };
   const selected = await select(root, selectInput, options.selectAt ?? now);
   if (selected.code !== 0) throw new Error(`select failed: ${selected.stdout}${selected.stderr}`);
   const proposals: Array<{ key: string; proposal: string }> = [];

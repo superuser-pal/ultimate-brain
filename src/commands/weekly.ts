@@ -211,7 +211,7 @@ export const weeklyEvidenceCommand: Command = {
     const before = saved?.input_hash === plan.input_hash ? saved : { input_hash: plan.input_hash, notes: [], checks: [] };
     const { reply, after } = handOver(plan, before, await noteReader(brain!, plan));
     await saveHandoff(files.evidence, after);
-    return { data: reply, human: weeklyTexts().command.evidence(reply.checks.length, reply.notes.length, reply.left) };
+    return { data: reply, human: weeklyTexts().command.evidence(reply.checks.length, after.notes.length - before.notes.length, reply.left) };
   },
 };
 

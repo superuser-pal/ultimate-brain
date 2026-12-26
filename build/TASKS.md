@@ -214,7 +214,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - **The run aims to spend little.** The program makes the weekly snapshot from the replies it saved, so the agent types no row again, and the replies don't stay in the context that every later turn reads. How is this task's to measure and choose: for example, a reading step of its own that hands over only its result.
 - **What must happen comes before what can be shorter.** Only the judging gets shorter when money or time is short. The report, the row and its publication always come.
 - **The judging runs up to its limit.** The second live test judged none of the 3 checks it was allowed and blamed the budget. `brain weekly select` now refuses to go on while checks fit the limit, unless the time is up or three quarters of the money are spent, and works out why each one was left out. The Area reads have a limit of their own, 12, so the checks can't use up their room.
-- **The evidence comes with the check.** The third live test listed 3 checks as judged after reading 3 of their 16 evidence notes. The program now hands the notes over (spec/weekly-review.md §10), and says the closing line's counts itself (§9.6).
+- **The evidence comes with the check.** The third live test listed 3 checks as judged after reading 3 of their 16 evidence notes. The fourth was handed all of them and passed over a standing rule that three of them hold. The program now hands the notes over, each target before its notes, and wants one short answer per note (spec/weekly-review.md §10), and says the closing line's counts itself (§9.6).
 - **`run-due` finds the outcome line when text follows it** (`src/lib/agent-start.ts`). With two such lines, the last one counts.
 
 **Acceptance:**
@@ -228,7 +228,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] The daily catch-up's prompt and limit are as they were.
 - [ ] `r-scheduled-weekly` checks that the week's row was published, not only that the report exists, and gives the run's cost.
 - [ ] A run judges up to its limit. `r-scheduled-weekly` fails when it judged nothing it could have, and when the report's reason for a check left out isn't the true one; the first two saved live runs fail it.
-- [ ] A check is judged from all of its evidence: `brain weekly evidence` hands it over, and `brain weekly select` refuses a judgment without it, or without a true quote from it. No text of a restricted note comes out. `r-scheduled-weekly` fails when a judged check's evidence wasn't read, and when Harbor's decision on the pilot depot became no proposal; the third saved live run fails both.
+- [ ] A check is judged from all of its evidence: `brain weekly evidence` hands it over, and `brain weekly select` refuses a judgment without it, without a true quote from it, or without a short answer for each of its evidence notes. The finding rules come first, and each target before its notes. No text of a restricted note comes out. `r-scheduled-weekly` fails when a judged check's evidence wasn't read, as in the third saved live run, and reports whether Harbor's decision on the pilot depot, held by three of the notes, became a proposal.
 - [ ] The closing line's counts are the program's and are the week's row's own, in both languages and in a rerun week. `r-scheduled-weekly` compares them with the report and the row; the second and third saved live runs fail it.
 - [ ] The weekly report no longer asks whether to connect or ignore the user's own Tasks database.
 

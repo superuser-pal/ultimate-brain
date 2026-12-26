@@ -5,7 +5,7 @@ import { closingCheck, judgingChecks, judgingFacts, unreadEvidence } from "../ev
 import { check } from "../eval/e2e/lib/scenario-parts.mjs";
 
 const bash = (command, data) => ({ tool: "Bash", input: { command }, output: JSON.stringify({ ok: true, data }), error: false });
-const session = ({ judged = [], left, targets = 0, given = judged, pilot = true, offered = 3 }) => {
+const session = ({ judged = [], left, targets = 0, given = judged, pilot = true, from = "mtg-t6mmevm1", offered = 3 }) => {
   const over = left - (offered - judged.length);
   return judgingFacts([
     { tool: "Bash", input: { command: "date +%s; brain status --brain . --json" }, output: `1700000000\n{"data":{"settings":{"weekly":{"minutes":10,"max_judged":3,"max_usd":6,"schedule":"off"}}}}`, error: false },
@@ -14,7 +14,7 @@ const session = ({ judged = [], left, targets = 0, given = judged, pilot = true,
     { tool: "Write", input: { file_path: "/w/brain-1.judged.json", content: JSON.stringify({ judged: { clusters: judged, findings: [], corrections: [] } }) }, output: "ok", error: false },
     bash("brain weekly select --brain . --input /w/brain-1.judged.json --json", { omitted: { clusters: Array.from({ length: left }, (_, n) => `c${n}`), correction_targets: targets } }),
     ...(pilot ? [
-      { tool: "Write", input: { file_path: "/w/brain-1.proposal.json", content: JSON.stringify({ proposals: [{ kind: "add_to_note", target: "prj-4z086p0f", source: "mtg-t6mmevm1", content: "The pilot depot starts four weeks before go-live (Harbor weekly)." }] }) }, output: "ok", error: false },
+      { tool: "Write", input: { file_path: "/w/brain-1.proposal.json", content: JSON.stringify({ proposals: [{ kind: "add_to_note", target: "prj-4z086p0f", source: from, content: "The pilot depot starts four weeks before go-live (Harbor weekly)." }] }) }, output: "ok", error: false },
       bash("brain proposal new --brain . --input /w/brain-1.proposal.json --json", { created: [{ id: "prp-1", kind: "add_to_note", target: "prj-4z086p0f" }] }),
     ] : []),
   ]);
@@ -23,9 +23,9 @@ const passes = (facts, reply, { ms = 295_123, cost_usd = 2.04 } = {}) => judging
 const REST = [true, true];
 const OVER = "Partial: 22 checks not done (over the run's limit of 3); they come first next week.\nRun outcome: complete. Weekly review.";
 
-test("CC-716's first two saved live runs fail every check: nothing judged with 3 allowed, and a budget that wasn't reached named as the cause", () => {
-  assert.deepEqual(passes(session({ left: 23, pilot: false }), "Partial: 23 checks not done (budget).", { ms: 207_450, cost_usd: 1.29 }), [false, false, false, false]);
-  assert.deepEqual(passes(session({ left: 25, pilot: false }), "Partial: 25 checks not done (budget)."), [false, false, false, false]);
+test("CC-716's first two saved live runs fail: nothing judged with 3 allowed, and a budget that wasn't reached named as the cause", () => {
+  assert.deepEqual(passes(session({ left: 23, pilot: false }), "Partial: 23 checks not done (budget).", { ms: 207_450, cost_usd: 1.29 }), [false, false, false, true]);
+  assert.deepEqual(passes(session({ left: 25, pilot: false }), "Partial: 25 checks not done (budget)."), [false, false, false, true]);
 });
 
 test("three judged with their notes read, and the rest over the limit, pass; in Spanish too", () => {
@@ -47,16 +47,31 @@ test("a cause that isn't true fails, and a true one passes", () => {
   assert.deepEqual(passes(session({ judged: ["a", "b", "c"], left: 0 }), "Run outcome: complete. Weekly review."), [true, true, ...REST]);
 });
 
-test("a session with no plan or selection fails every check, and says so", () => {
+test("a session with no plan or selection fails, and says so", () => {
   assert.equal(judgingFacts([]), null);
-  assert.deepEqual(passes(null, OVER), [false, false, false, false]);
+  assert.deepEqual(passes(null, OVER), [false, false, false, true]);
 });
 
-test("CC-716's third saved live run fails: three checks listed as judged, most of their notes never read, and the decision in one of them not proposed", () => {
+test("CC-716's third saved live run fails: three checks listed as judged, most of their notes never read", () => {
   const partly = session({ judged: ["a", "b", "c"], left: 22, given: ["a"], pilot: false });
-  assert.deepEqual(passes(partly, OVER), [true, true, false, false]);
+  assert.deepEqual(passes(partly, OVER), [true, true, false, true]);
   const read = judgingChecks(check, { scheduled: { judging: partly }, reply: OVER, ms: 1, usage: null });
   assert.match(read[2].read, /^b: 1 of 1 never read \(n-b\); c: 1 of 1 never read \(n-c\)$/);
+});
+
+test("whether the pilot decision was proposed is reported and fails nothing, and any of the three notes that hold it counts", () => {
+  const judged = ["a", "b", "c"];
+  const said = (facts) => judgingChecks(check, { scheduled: { judging: facts }, reply: OVER, ms: 1, usage: null })[3];
+  for (const from of ["mtg-t6mmevm1", "mtg-np36br1a", "mtg-7tnbmabd"]) assert.deepEqual([said(session({ judged, left: 22, from })).ok, said(session({ judged, left: 22, from })).read], [true, "proposed"]);
+  for (const facts of [session({ judged, left: 22, pilot: false }), session({ judged, left: 22, from: "mtg-vj3m13yh" })]) assert.deepEqual([said(facts).ok, said(facts).read], [true, "NOT proposed; 2 of 12 earlier saved runs missed it too"]);
+});
+
+test("the evidence is read from each check's own notes; one only named as given earlier counts where its text came", () => {
+  const evidence = (checks) => bash("brain weekly evidence --brain . --json", { checks, left: 0 });
+  const one = { check: "a", notes: [{ id: "t-a", body: "x" }], evidence: [{ id: "n-1", body: "x" }, { id: "n-2", withheld: true }], older: [] };
+  const two = { check: "b", notes: [{ id: "t-b", body: "x" }], evidence: [{ id: "n-1", title: "n", given: true }], older: [] };
+  assert.deepEqual(unreadEvidence([evidence([one, two])], ["a", "b"]), [{ check: "a", rests_on: 2, unread: ["n-2"] }, { check: "b", rests_on: 1, unread: [] }]);
+  assert.deepEqual(unreadEvidence([evidence([two])], ["b"]), [{ check: "b", rests_on: 1, unread: ["n-1"] }]);
 });
 
 test("a plan read from its file gives what a check rests on, and a note read with brain query counts; a withheld one doesn't", () => {

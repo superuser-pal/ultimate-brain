@@ -396,10 +396,10 @@ test("run-due runs each job with its own model, and the catch-up with its ceilin
 });
 
 test("the daily cost comes from the measured table only, per run and over 30 days (CC-600)", () => {
-  assert.deepEqual(RUN_COSTS, [{ job: "weekly-review", model: SONNET, per_run_usd: 1.86, measured: "0.21.0" }]);
-  assert.equal(belowKnownCost("weekly-review", SONNET, 1.86), null);
-  assert.equal(belowKnownCost("weekly-review", SONNET, 1.5)?.per_run_usd, 1.86);
-  assert.equal(belowKnownCost("weekly-review", OPUS, 1.5)?.per_run_usd, 1.86, "a model with no measurement is compared with the dearest one");
+  assert.deepEqual(RUN_COSTS, [{ job: "weekly-review", model: SONNET, per_run_usd: 1.93, measured: "0.24.0" }]);
+  assert.equal(belowKnownCost("weekly-review", SONNET, 1.93), null);
+  assert.equal(belowKnownCost("weekly-review", SONNET, 1.5)?.per_run_usd, 1.93);
+  assert.equal(belowKnownCost("weekly-review", OPUS, 1.5)?.per_run_usd, 1.93, "a model with no measurement is compared with the dearest one");
   assert.equal(belowKnownCost("catch-up", SONNET, 0.01), null);
   const table = [{ job: "catch-up" as const, model: SONNET, per_run_usd: 0.4, measured: "0.23.0" }];
   assert.deepEqual(jobCost("catch-up", SONNET, runsPerMonth({ at: ["07:30"], days: null }), table), { per_run_usd: 0.4, per_month_usd: 12, measured: "0.23.0" });
