@@ -84,29 +84,59 @@ test("what can't be told picks more tests, never fewer, and the report says so",
     "tests/git.test.ts": `${HEAD}execFileSync("git", ["ls-files"], { cwd: root });`,
     "tests/imports.test.ts": "await import(process.env.FILE);",
     "tests/listing.test.ts": `${HEAD}readdirSync(root);`,
+    "tests/package.test.ts": `${HEAD}import tool from "some-package";\ntool.scan(root);`,
   };
   const found = picks(repository, "docs/unread.md");
-  assert.deepEqual(names(found), ["environment", "git", "imports", "listing"]);
+  assert.deepEqual(names(found), ["environment", "git", "imports", "listing", "package"]);
   assert.deepEqual(found.unread, ["docs/unread.md"]);
-  const said = report({ commit: "abcdef0123", changed: ["docs/unread.md"], ...found }, { why: true });
-  assert.match(said, /^Picked 4 of 5 test files, for 1 changed file since abcdef01\.$/m);
-  assert.match(said, /^4 of them are picked at every change: /m);
-  assert.match(said, /^No test names this changed file, .*: docs\/unread\.md$/m);
+  assert.deepEqual([...found.near.keys()], ["tests/git.test.ts", "tests/listing.test.ts"]);
+  const said = report({ commit: "abcdef0123", changed: ["docs/unread.md"], ...found }, { all: true, why: true });
+  assert.match(said, /^Picked 5 of 6 test files, all that can be affected by 1 changed file since abcdef01\.$/m);
+  assert.match(said, /^5 of them are counted at every change: /m);
+  assert.match(said, /^No test is known to read this changed file: docs\/unread\.md$/m);
   assert.match(said, /^ {4}tests\/listing\.test\.ts:4 reads the whole repository$/m);
   assert.match(said, /^This doesn't replace the full suite or CI/m);
   const every = picks(repository, "package.json");
   assert.equal(every.picked.size, every.tests.length);
-  assert.match(report({ commit: "abcdef0123", changed: ["package.json"], ...every }), /^Every test file is picked: package\.json /m);
+  assert.match(report({ commit: "abcdef0123", changed: ["package.json"], ...every }), /^package\.json can change what any test does\.$/m);
+});
+
+test("without --all it picks the tests that read, import or run the changed file themselves, and says how many it left out", () => {
+  const command = (name) => `export const one = { name: "${name}", usage: "brain ${name}" };`;
+  const repository = {
+    "src/cli.ts": 'import "./commands/note.ts"; import "./commands/lint.ts"; export const runCli = 1;',
+    "src/commands/note.ts": `import "../lib/title.ts"; ${command("note new")}`,
+    "src/commands/lint.ts": command("lint"),
+    "src/lib/title.ts": 'import "./deep.ts";', "src/lib/deep.ts": "export {};",
+    "tests/helpers.ts": 'import "../src/cli.ts";',
+    "tests/note-world.ts": 'import "../src/commands/note.ts";',
+    "tests/note.test.ts": 'import { brain } from "./helpers.ts"; brain(["note", "new", "--json"]);',
+    "tests/lint.test.ts": 'import { brain } from "./helpers.ts"; brain(["lint"]);',
+    "tests/world.test.ts": 'import "./note-world.ts";',
+    "tests/title.test.ts": 'import "../src/lib/title.ts";',
+    "tests/sources.test.ts": `${HEAD}readdirSync(join(root, "src"), { recursive: true });`,
+    "tests/listing.test.ts": `${HEAD}readdirSync(root);`,
+  };
+  const near = (...changed) => [...picks(repository, ...changed).near.keys()].map((test) => test.slice(6, -8));
+  assert.deepEqual(near("src/commands/note.ts"), ["listing", "note", "sources", "world"]);
+  assert.deepEqual(near("src/lib/title.ts"), ["listing", "sources", "title"]);
+  assert.deepEqual(near("build/TASKS.md"), []);
+  const found = picks(repository, "src/lib/title.ts");
+  assert.deepEqual(names(found), ["lint", "listing", "note", "sources", "title", "world"]);
+  const said = report({ commit: "abcdef0123", changed: ["src/lib/title.ts"], ...found });
+  assert.match(said, /^Picked 3 of 7 test files, the nearest to 1 changed file since abcdef01\.$/m);
+  assert.match(said, /^NOT RUN HERE: 3 more could be affected, through other modules\. The joined full suite runs them; --all runs them now\.$/m);
+  delete repository["tests/sources.test.ts"];
+  delete repository["tests/title.test.ts"];
+  assert.deepEqual(near("src/lib/deep.ts"), ["listing", "note", "world"]);
 });
 
 test("the tests that builders missed in 0.24.0 are picked (CC-721)", () => {
   const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: source, encoding: "utf8" }).split("\0").filter((file) => file !== "" && existsSync(join(source, file)));
   const read = (file) => readFileSync(join(source, file), "utf8");
-  const picked = (changed) => touchedTests({ files, changed: [changed], read }).picked;
-  assert.ok(picked("brain/brain-catch-up/references/schedule.md").has("tests/setup-spanish.test.ts"));
-  const token = picked("src/lib/notion-token.ts");
-  for (const name of ["run-due", "schedule-guided", "attention"]) assert.ok(token.has(`tests/${name}.test.ts`), name);
-  assert.ok(picked("docs/setup.md").size < 200, "a guide doesn't pick every test");
+  const picked = (changed) => touchedTests({ files, changed: [changed], read }).near;
+  assert.ok(picked("brain/brain-setup/references/es.md").has("tests/setup-spanish.test.ts"));
+  for (const file of ["src/lib/schedule-test.ts", "src/lib/attention.ts"]) assert.ok(picked(file).has("tests/databases.test.ts"), file);
 });
 
 test("the installed brain is out of PATH, and the other programs beside it stay", (t) => {
@@ -155,7 +185,7 @@ test("the command reads committed, uncommitted and new files, runs only what it 
   git("init", "-q", "-b", "main");
   git("add", ".");
   git("commit", "-qm", "start");
-  assert.match(run().stdout, /^Picked 0 of 3 test files, for 0 changed files/);
+  assert.match(run().stdout, /^Picked 0 of 3 test files, the nearest to 0 changed files/);
   git("checkout", "-qb", "work");
   write("src/one.mjs", "export const value = 1; \n");
   git("commit", "-qam", "one");

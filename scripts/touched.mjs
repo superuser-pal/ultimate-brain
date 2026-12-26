@@ -8,9 +8,11 @@ import { parseArgs } from "node:util";
 import { command, fail, ROOT, tryCommand } from "./common.mjs";
 import { readerOf, touchedTests } from "./test-reach.mjs";
 
-const USAGE = `Usage: npm run touched [-- [<base>] [--list] [--why]]
-  Runs the test files that the changes since <base> can affect, committed or not.
+const USAGE = `Usage: npm run touched [-- [<base>] [--all] [--list] [--why]]
+  Runs the test files nearest to the changes since <base>, committed or not: those that
+  read, import or run a changed file themselves. The joined full suite runs the rest.
   <base>   a branch or commit; without it, main
+  --all    run every test file that the changes can affect, however far
   --list   print the test files and run nothing
   --why    print also why each one was picked`;
 
@@ -78,14 +80,17 @@ function runTests(tests) {
 
 const count = (number, one, many = `${one}s`) => `${number} ${number === 1 ? one : many}`;
 
-export function report({ commit, changed, tests, picked, every, unread }, { list = false, why = false } = {}) {
+export function report({ commit, changed, tests, picked, near, every, unread }, { all = false, list = false, why = false } = {}) {
+  const chosen = all ? picked : near;
+  const further = picked.size - chosen.size;
   const uncertain = [...picked.values()].filter((reasons) => reasons.every(({ file }) => file === undefined)).length;
-  const lines = [`Picked ${picked.size} of ${count(tests.length, "test file")}, for ${count(changed.length, "changed file")} since ${commit.slice(0, 8)}.`];
-  if (every.length > 0) lines.push(`Every test file is picked: ${every.join(", ")} can change what any of them does.`);
-  if (uncertain > 0) lines.push(`${uncertain} of them ${uncertain === 1 ? "is" : "are"} picked at every change: which files they read can't be told from their code.`);
-  if (unread.length > 0) lines.push(`No test names ${unread.length === 1 ? "this changed file" : "these changed files"}, so only the ones picked at every change could read ${unread.length === 1 ? "it" : "them"}: ${unread.join(", ")}`);
+  const lines = [`Picked ${chosen.size} of ${count(tests.length, "test file")}, ${all ? "all that can be affected by" : "the nearest to"} ${count(changed.length, "changed file")} since ${commit.slice(0, 8)}.`];
+  if (further > 0) lines.push(`NOT RUN HERE: ${further} more could be affected, through other modules. The joined full suite runs them; --all runs them now.`);
+  if (every.length > 0) lines.push(`${every.join(", ")} can change what any test does.`);
+  if (uncertain > 0 && (all || why)) lines.push(`${uncertain} of ${all ? "them" : "those that could be affected"} ${uncertain === 1 ? "is" : "are"} counted at every change: which files they read can't be told from their code.`);
+  if (unread.length > 0) lines.push(`No test is known to read ${unread.length === 1 ? "this changed file" : "these changed files"}: ${unread.join(", ")}`);
   if (list || why) {
-    for (const [test, reasons] of picked) {
+    for (const [test, reasons] of chosen) {
       lines.push(test);
       if (why) for (const { file, text } of reasons) lines.push(`    ${file === undefined ? "" : `${file}: `}${text}`);
     }
@@ -95,14 +100,15 @@ export function report({ commit, changed, tests, picked, every, unread }, { list
 }
 
 function main(args) {
-  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { list: { type: "boolean" }, why: { type: "boolean" }, help: { type: "boolean" } } });
+  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { all: { type: "boolean" }, list: { type: "boolean" }, why: { type: "boolean" }, help: { type: "boolean" } } });
   if (values.help) return void process.stdout.write(`${USAGE}\n`);
   if (positionals.length > 1) throw new Error(USAGE);
   const { commit, changed, files } = changesSince(positionals[0]);
   const found = touchedTests({ files, changed, read: readerOf(ROOT) });
   process.stdout.write(report({ commit, changed, ...found }, values));
-  if (values.list || found.picked.size === 0) return undefined;
-  process.exitCode = runTests([...found.picked.keys()]);
+  const chosen = values.all ? found.picked : found.near;
+  if (values.list || chosen.size === 0) return undefined;
+  process.exitCode = runTests([...chosen.keys()].sort());
   return undefined;
 }
 

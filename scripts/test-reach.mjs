@@ -3,6 +3,8 @@ import { posix, resolve } from "node:path";
 
 import ts from "typescript";
 
+import { PLANNING_FILES } from "./passed-suite.mjs";
+
 const CODE = /\.[mc]?[jt]s$/;
 const SHELL = /\.sh$|^\.githooks\//;
 const TEST = /^tests\/[^/]+\.test\.(?:ts|mjs)$/;
@@ -13,6 +15,9 @@ const UNKNOWN = "\uE002";
 const MARKS = /[\uE000-\uE002]/;
 const MOST_VALUES = 400;
 const DEEPEST = 24;
+
+const IS_PART_OF_ITS_TESTS = /^tests\/(?!helpers\.ts$)(?![^/]*\.test\.)[^/]+\.(?:ts|mjs)$/;
+const HUBS = new Set(["src/cli.ts", "tests/helpers.ts"]);
 
 const PATH_JOINS = new Set(["join", "resolve"]);
 const SAME_PATH = new Set(["fileURLToPath", "pathToFileURL", "realpathSync", "realpath", "normalize", "native", "String", "toString", "replaceAll", "replace", "trim"]);
@@ -29,6 +34,7 @@ const unwrap = (node) => {
   return inner;
 };
 const calledName = (node) => (ts.isIdentifier(node) ? node.text : ts.isPropertyAccessExpression(node) ? node.name.text : undefined);
+const firstName = (node) => (ts.isPropertyAccessExpression(node) ? firstName(node.expression) : ts.isIdentifier(node) ? node.text : undefined);
 const isFunction = (node) => ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isArrowFunction(node) || ts.isMethodDeclaration(node);
 const RELEASED_VERSION = /^["'`]v[\d$]/;
 const isGitVerb = (node) => ts.isArrayLiteralExpression(node.parent) && (node.parent.elements[0] === node || (node.parent.elements[0].text === "-C" && node.parent.elements[2] === node));
@@ -65,11 +71,12 @@ export function repositoryGraph(files, read) {
   function parse(file) {
     const kind = /\.[mc]?ts$/.test(file) ? ts.ScriptKind.TS : ts.ScriptKind.JS;
     const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true, kind);
-    const module = { file, source, imported: new Map(), calls: new Map() };
+    const module = { file, source, imported: new Map(), packages: new Set(), calls: new Map() };
     const visit = (node) => {
       if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
         const target = imported(file, node.moduleSpecifier.text);
         const bindings = node.importClause?.namedBindings;
+        if (!/^(?:\.|node:)/.test(node.moduleSpecifier.text)) for (const name of [node.importClause?.name, bindings && ts.isNamespaceImport(bindings) ? bindings.name : undefined, ...(bindings && ts.isNamedImports(bindings) ? bindings.elements.map((one) => one.name) : [])]) if (name) module.packages.add(name.text);
         if (target !== undefined && bindings && ts.isNamedImports(bindings)) for (const one of bindings.elements) module.imported.set(one.name.text, { target, name: (one.propertyName ?? one.name).text });
       }
       if (ts.isCallExpression(node)) {
@@ -263,6 +270,64 @@ export function repositoryGraph(files, read) {
     return results.length === 0 ? [UNKNOWN] : results;
   }
 
+  let commandFiles;
+  function commandsBy() {
+    if (commandFiles !== undefined) return commandFiles;
+    commandFiles = new Map();
+    for (const file of files.filter((path) => /^src\/commands\/[^/]+\.ts$/.test(path))) {
+      const visit = (node) => {
+        if (ts.isObjectLiteralExpression(node)) {
+          const text = (name) => { const one = node.properties.find((each) => ts.isPropertyAssignment(each) && each.name.getText() === name); return one && ts.isStringLiteralLike(one.initializer) ? one.initializer.text : undefined; };
+          if (text("name") !== undefined && node.properties.some((one) => one.name?.getText() === "usage")) commandFiles.set(text("name"), file);
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(moduleOf(file).source);
+    }
+    return commandFiles;
+  }
+
+  function commandsNamed(nodes) {
+    const found = new Set();
+    nodes.forEach((node, index) => {
+      if (index > 1 || !ts.isStringLiteral(node)) return;
+      const next = nodes[index + 1];
+      const pair = next && ts.isStringLiteral(next) ? `${node.text} ${next.text}` : undefined;
+      if (pair !== undefined && commandsBy().has(pair)) found.add(commandsBy().get(pair));
+      else if (commandsBy().has(node.text)) found.add(commandsBy().get(node.text));
+      else if (pair === undefined) for (const [name, file] of commandsBy()) if (name.startsWith(`${node.text} `)) found.add(file);
+    });
+    return found;
+  }
+
+  let users;
+  function usersOf(path) {
+    if (users === undefined) {
+      users = new Map();
+      for (const file of files.filter((one) => CODE.test(one) && !one.startsWith("tests/"))) for (const used of reachOf(file).sure) users.set(used, [...(users.get(used) ?? []), file]);
+    }
+    return users.get(path) ?? [];
+  }
+
+  function nearTo(test, changed) {
+    const parts = [test];
+    const reasons = [];
+    for (const part of parts) {
+      const { next, paths, sure, commands, scans, whole } = reachOf(part);
+      if (scans) reasons.push({ file: undefined, text: whole });
+      for (const path of next) if (IS_PART_OF_ITS_TESTS.test(path) && sure.has(path) && !parts.includes(path)) parts.push(path);
+      for (const file of changed) {
+        const place = (path) => `${part}:${paths.get(path)}`;
+        const covering = coveringPath(sure, file);
+        if (file === part) reasons.push({ file, text: part === test ? "the test itself changed" : `${test} is built on it` });
+        else if (covering !== undefined) reasons.push({ file, text: `${place(covering)} uses ${covering === file ? "it" : covering}` });
+        else if (commands.has(file)) reasons.push({ file, text: `${part} runs its command` });
+        else if (paths.has(file)) reasons.push({ file, text: `${place(file)} names it` });
+      }
+    }
+    return reasons;
+  }
+
   const inRepository = (path) => known.has(path) || folders.has(path);
 
   function named(value, { isPath, rooted }) {
@@ -306,13 +371,14 @@ export function repositoryGraph(files, read) {
   function analyse(id) {
     const rooted = id.endsWith("#root");
     const file = rooted ? id.slice(0, -5) : id;
-    const result = { next: new Set(), paths: new Map(), whole: undefined };
+    const result = { next: new Set(), paths: new Map(), whole: undefined, scans: false, sure: new Set(), commands: new Set() };
     if (SHELL.test(file)) { words(read(file), result); return result; }
     if (!CODE.test(file)) return result;
     const module = moduleOf(file);
     const lineOf = (node) => module.source.getLineAndCharacterOfPosition(node.getStart(module.source)).line + 1;
-    const add = (found, node) => {
+    const add = (found, node, value = "") => {
       if (found === undefined) return;
+      if (found.path !== undefined && (value.startsWith(ROOT) || rooted)) result.sure.add(`${found.path}${found.isPrefix ? "*" : ""}`);
       if (found.whole) result.whole ??= `${file}:${lineOf(node)} reads paths under the repository that can't be told from the code`;
       else {
         result.paths.set(`${found.path}${found.isPrefix ? "*" : ""}`, lineOf(node));
@@ -321,7 +387,7 @@ export function repositoryGraph(files, read) {
     };
     const follow = (specifier, node) => {
       const target = imported(file, specifier);
-      if (target !== undefined) { result.next.add(rooted ? `${target}#root` : target); result.paths.set(target, lineOf(node)); }
+      if (target !== undefined) { result.next.add(rooted ? `${target}#root` : target); result.paths.set(target, lineOf(node)); result.sure.add(target); }
     };
     let handsOver = false;
     const gitReads = [];
@@ -345,9 +411,10 @@ export function repositoryGraph(files, read) {
         if (!MARKS.test(node.text)) add(named(node.text, { isPath: false, rooted: false }), node);
         if (GIT_READS_CONTENT.has(node.text) && isGitVerb(node)) gitReads.push(node);
         if (!file.startsWith("src/") && node.text.length < 400) words(node.text, result, lineOf(node));
-      } else if (ts.isTemplateExpression(node)) valuesOf(module, node).filter((value) => value !== `${ROOT}/`).forEach((value) => add(named(value, { isPath: false, rooted: false }), node));
+      } else if (ts.isTemplateExpression(node)) valuesOf(module, node).filter((value) => value !== `${ROOT}/`).forEach((value) => add(named(value, { isPath: false, rooted: false }), node, value));
       if (ts.isArrayLiteralExpression(node) && node.elements.some((one) => ts.isStringLiteral(one) && one.text === "run")) words(`npm ${node.elements.map((one) => (ts.isStringLiteral(one) ? one.text : "")).join(" ")}`, result, lineOf(node));
-      if (ts.isNewExpression(node) && calledName(node.expression) === "URL") valuesOf(module, node).filter((value) => value !== `${ROOT}/`).forEach((value) => add(named(value, { isPath: true, rooted }), node));
+      if (ts.isNewExpression(node) && calledName(node.expression) === "URL") valuesOf(module, node).filter((value) => value !== `${ROOT}/`).forEach((value) => add(named(value, { isPath: true, rooted }), node, value));
+      if (!file.startsWith("src/") && (ts.isArrayLiteralExpression(node) || ts.isCallExpression(node))) for (const one of commandsNamed(node.elements ?? node.arguments)) result.commands.add(one);
       if (ts.isCallExpression(node)) visitCall(node);
       if (ts.isPropertyAssignment(node) && node.name.getText(module.source) === "cwd" && isRoot(node.initializer)) handsOver = true;
       ts.forEachChild(node, visit);
@@ -358,24 +425,26 @@ export function repositoryGraph(files, read) {
         for (const value of valuesOf(module, node.arguments[0])) {
           if (value.startsWith(".")) { follow(value, node); continue; }
           const found = named(value, { isPath: true, rooted });
-          if (found !== undefined) add(found, node);
+          if (found !== undefined) add(found, node, value);
           else if (value.startsWith(UNKNOWN) && !/^\uE002\/[^\uE002]/.test(value)) result.whole ??= `${file}:${lineOf(node)} imports a module whose path can't be told from the code`;
         }
         return;
       }
       const name = calledName(node.expression);
       if (PATH_JOINS.has(name) || SAME_PATH.has(name)) {
-        for (const value of valuesOf(module, node)) if (value !== ROOT && value !== `${ROOT}/`) add(named(value, { isPath: true, rooted }), node);
+        for (const value of valuesOf(module, node)) if (value !== ROOT && value !== `${ROOT}/`) add(named(value, { isPath: true, rooted }), node, value);
         return;
       }
       if (!node.arguments.some(isRoot)) return;
       const target = ts.isIdentifier(node.expression) ? module.imported.get(name)?.target : undefined;
       if (target !== undefined) result.next.add(`${target}#root`);
-      else if (TAKES_WHOLE_FOLDER.has(name)) result.whole ??= `${file}:${lineOf(node)} reads the whole repository`;
+      else if (TAKES_WHOLE_FOLDER.has(name)) { result.whole ??= `${file}:${lineOf(node)} reads the whole repository`; result.scans = true; }
+      else if (module.packages.has(firstName(node.expression))) result.whole ??= `${file}:${lineOf(node)} gives the repository to a package`;
       else handsOver = true;
     };
     visit(module.source);
     const gitRead = gitReads.find(readsRepository);
+    if (gitRead !== undefined) result.scans = true;
     if (gitRead !== undefined) result.whole ??= `${file}:${lineOf(gitRead)} reads the repository through Git`;
     return result;
   }
@@ -400,6 +469,8 @@ export function repositoryGraph(files, read) {
 
   return {
     tests: files.filter((file) => TEST.test(file)).sort(),
+    nearTo,
+    usersOf,
     closureOf(test) {
       const from = new Map([[test, undefined]]);
       const queue = [test];
@@ -416,14 +487,46 @@ export function repositoryGraph(files, read) {
   };
 }
 
-export function touchedTests({ files, changed, read }) {
-  const all = [...new Set([...files, ...changed])];
+const inBuild = (file) => file.replace(/^brain\//, ".agents/skills/");
+const withBuilds = (changed) => [...new Set(changed.flatMap((file) => [file, inBuild(file)]))];
+
+function graphOf({ files, changed, read }) {
   const present = new Set(files);
-  const graph = repositoryGraph(all, (file) => (present.has(file) ? read(file) : ""));
-  const tests = graph.tests.filter((test) => present.has(test));
+  const graph = repositoryGraph([...new Set([...files, ...changed])], (file) => (present.has(file) ? read(file) : ""));
+  return { graph, tests: graph.tests.filter((test) => present.has(test)) };
+}
+
+function nearestTests(graph, tests, changed) {
+  const near = new Map();
+  const add = (looked, reasonOf) => {
+    let found = false;
+    for (const test of tests) {
+      const reasons = graph.nearTo(test, looked);
+      if (reasons.length === 0) continue;
+      found ||= reasons.some(({ file }) => file !== undefined);
+      if (!near.has(test) || reasonOf !== undefined) near.set(test, [...(near.get(test) ?? []), ...(reasonOf === undefined ? reasons : reasons.filter(({ file }) => file !== undefined).map(reasonOf))]);
+    }
+    return found;
+  };
+  if (changed.length === 0) return near;
+  add(changed);
+  const covered = new Set([...near.values()].flat().map(({ file }) => file));
+  for (const file of changed.filter((one) => !covered.has(one) && !covered.has(inBuild(one)))) {
+    const seen = new Set([file]);
+    for (let level = [file]; level.length > 0;) {
+      level = [...new Set(level.flatMap(graph.usersOf))].filter((user) => !seen.has(user) && !HUBS.has(user));
+      level.forEach((user) => seen.add(user));
+      if (level.length > 0 && add(level, ({ text }) => ({ file, text: `nearest to it: ${text}` }))) break;
+    }
+  }
+  for (const [test, reasons] of near) if (reasons.length === 0) near.delete(test);
+  return near;
+}
+
+export function touchedTests({ files, changed, read }) {
+  const { graph, tests } = graphOf({ files, changed, read });
   const every = changed.filter((file) => CHANGES_EVERY_TEST.test(file));
-  const built = changed.flatMap((file) => (file.startsWith("brain/") ? [file.replace(/^brain\//, ".agents/skills/")] : []));
-  const looked = [...new Set([...changed, ...built])];
+  const looked = withBuilds(changed);
   const reached = new Set();
   const picked = new Map();
   for (const test of tests) {
@@ -447,15 +550,15 @@ export function touchedTests({ files, changed, read }) {
     if (whole !== undefined) reasons.push({ file: undefined, text: whole });
     if (reasons.length > 0) picked.set(test, reasons);
   }
-  const unread = every.length > 0 ? [] : changed.filter((file) => !reached.has(file) && !reached.has(file.replace(/^brain\//, ".agents/skills/")));
-  return { tests, picked, every, unread };
+  const unread = every.length > 0 ? [] : changed.filter((file) => !reached.has(file) && !reached.has(inBuild(file)));
+  const near = nearestTests(graph, tests, looked.filter((file) => !PLANNING_FILES.includes(file)));
+  return { tests, picked: new Map([...near, ...picked].sort(([a], [b]) => (a < b ? -1 : 1))), near, every, unread };
 }
 
 function coveringPath(paths, file) {
   if (paths.has(file)) return file;
   for (let at = file.lastIndexOf("/"); at !== -1; at = file.lastIndexOf("/", at - 1)) {
     if (paths.has(file.slice(0, at))) return file.slice(0, at);
-    if (at === 0) break;
   }
   for (const path of paths.keys()) if (path.endsWith("*") && file.startsWith(path.slice(0, -1))) return path;
   return undefined;
