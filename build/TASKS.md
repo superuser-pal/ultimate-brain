@@ -611,7 +611,7 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] CC-711's repaired check passes on these files, and fails on a planted text in a file that imports no catalog.
 - [ ] `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-719 · A refused sign-in is named, and a scheduled run makes each command a call of its own · `in progress`
+### CC-719 · A refused sign-in is named, and a scheduled run makes each command a call of its own · `done` (#881)
 **Release:** 0.24.0
 **Changelog:** When Claude or Codex no longer accepts your saved sign-in, your brain says so and names the command that renews it, and a scheduled run no longer loses a step because its agent put several commands in one call.
 **Closes #860, #861.** Built on CC-716, which changes the same files.
