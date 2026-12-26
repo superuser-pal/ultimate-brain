@@ -137,7 +137,7 @@ const inputsClose: Command = {
     if (next !== ledger) await updateLedger(root, read, next);
     const closed = closedInputs(next, new Map()).filter((input) => ids.includes(input.id));
     const { open } = countsOf(next);
-    return { data: { run, closed, open }, human: inputsPrintedTexts().closed(closed.map((input) => `${input.id} ${input.outcome}\n`).join(""), open) };
+    return { data: { run, closed, open }, human: inputsPrintedTexts().closed(closed.map((input) => `${input.id} ${inputsPrintedTexts().outcomes[input.outcome!]}\n`).join(""), open) };
   },
 };
 

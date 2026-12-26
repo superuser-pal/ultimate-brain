@@ -4,7 +4,7 @@ import { readJsonInput } from "../lib/input.ts";
 import { readPull } from "../lib/sync-pull.ts";
 import { Workspace } from "../lib/workspace.ts";
 import { lintWarnings } from "../lib/warnings.ts";
-import { writePrintedTexts } from "../text/findings.ts";
+import { decisionLine, writePrintedTexts } from "../text/findings.ts";
 
 export const applyCommand: Command = {
   name: "apply",
@@ -27,14 +27,11 @@ export const applyCommand: Command = {
     if (!dryRun) {
       await workspace.commit(result.log, now);
     }
-    const lines = [
-      ...result.decisions.map((item) => `${item.result} ${item.proposal} ${item.action}${item.reason === undefined ? "" : ` (${item.reason})`}`),
-    ];
     return {
       data: { dry_run: dryRun, decisions: result.decisions, notion_writes: result.notion_writes, summary: result.summary },
       warnings,
       exitCode: result.summary.failed > 0 ? 1 : 0,
-      human: lines.length === 0 ? writePrintedTexts().nothing_to_apply : `${lines.join("\n")}\n`,
+      human: result.decisions.map(decisionLine).join("") || writePrintedTexts().nothing_to_apply,
     };
   },
 };

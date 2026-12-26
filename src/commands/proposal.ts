@@ -5,7 +5,7 @@ import { parseSettleInput, settle } from "../lib/notion-change.ts";
 import { listProposals, PROPOSAL_STATUSES, stageBacklog, stageProposals, waitingProposals } from "../lib/proposals.ts";
 import { Workspace } from "../lib/workspace.ts";
 import { lintWarnings } from "../lib/warnings.ts";
-import { proposalPrintedTexts, writePrintedTexts } from "../text/findings.ts";
+import { decisionLine, proposalPrintedTexts, writePrintedTexts } from "../text/findings.ts";
 
 const skipReason = (reason: string): string => (proposalPrintedTexts().skip as Readonly<Record<string, string>>)[reason] ?? reason;
 
@@ -113,7 +113,7 @@ export const proposalSettleCommand: Command = {
     const workspace = await Workspace.open(brain!);
     const { settled, log } = settle(workspace, items, now);
     if (!dryRun) await workspace.commit(log, now);
-    const human = settled.map((item) => `${item.result} ${item.proposal}${item.reason === undefined ? "" : ` (${item.reason})`}\n`).join("");
+    const human = settled.map(decisionLine).join("");
     return { data: { settled, dry_run: dryRun }, exitCode: settled.some((item) => item.result === "failed") ? 1 : 0, human: human || proposalPrintedTexts().nothing_to_settle };
   },
 };
