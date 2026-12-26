@@ -23,6 +23,20 @@ test("a cancelled test-macos runs again unless a step failed (decision 0179)", (
   assert.match(refusal({ jobs: [passed] }), /without a result/);
 });
 
+test("a cancelled part of test-macos starts the run's cancelled jobs again, unless a part failed (decision 0184)", () => {
+  const sum = { ...failed, name: "test-macos" };
+  const part = (index, conclusion, steps = []) => ({ id: 20 + index, name: `test-macos-part (${index})`, status: "completed", conclusion, steps });
+  const pack = { ...passed, id: 30, name: "test-macos-package" };
+  assert.equal(refusal({ jobs: [passed, pack, part(1, "success"), part(2, "cancelled"), sum] }), undefined, "it never got a runner");
+  assert.equal(refusal({ jobs: [passed, pack, part(1, "cancelled"), part(2, "cancelled", [{ conclusion: "cancelled" }]), sum] }), undefined, "two parts");
+  assert.equal(refusal({ jobs: [passed, { ...pack, conclusion: "cancelled", steps: [] }, part(1, "success"), sum] }), undefined, "the package job");
+  assert.equal(refusal({ jobs: [passed, pack, part(1, "success"), macos] }), undefined, "the summing job itself");
+  assert.match(refusal({ jobs: [passed, pack, part(1, "failure", [{ conclusion: "failure" }]), part(2, "cancelled"), sum] }), /a step of this run failed/);
+  assert.match(refusal({ jobs: [passed, pack, part(1, "failure", [{ conclusion: "failure" }]), sum] }), /ended failure, not cancelled/);
+  assert.match(refusal({ jobs: [passed, pack, part(1, "success"), { ...macos, conclusion: "success" }] }), /ended success, not cancelled/);
+  assert.match(refusal({ jobs: [passed, { ...pack, conclusion: "skipped" }, { ...macos, conclusion: "skipped" }] }), /ended skipped, not cancelled/);
+});
+
 test("a replaced commit, or one that another run covers, is never rerun (decision 0179)", () => {
   assert.match(refusal({ heads: ["def"] }), /neither an open PR's head nor main's newest/);
   assert.match(refusal({ heads: [] }), /neither an open PR's head nor main's newest/);
@@ -36,7 +50,7 @@ test("test-macos has three attempts in all (decision 0179)", () => {
   for (const attempt of [3, 4]) assert.match(refusal({ run: { ...run, run_attempt: attempt } }), /attempt . of 3/);
 });
 
-test("the script asks GitHub for a rerun of that one job, and for none when it can't read the run (decision 0179)", (t) => {
+test("the script asks GitHub once to rerun the run's cancelled jobs, and never when it can't read the run (decisions 0179, 0184)", (t) => {
   const root = temporaryRoot();
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const asked = join(root, "asked");
@@ -56,11 +70,11 @@ test("the script asks GitHub for a rerun of that one job, and for none when it c
   };
   const done = rerun();
   assert.equal(done.status, 0, done.stderr);
-  assert.equal(done.asked, "repos/owner/repo/actions/jobs/7/rerun\n");
+  assert.equal(done.asked, "repos/owner/repo/actions/runs/5/rerun-failed-jobs\n");
   const newer = rerun({ "repos/owner/repo/commits/abc/pulls": JSON.stringify([[{ state: "open", head: { sha: "def" } }]]) });
   assert.deepEqual([newer.status, newer.asked], [0, ""]);
   const push = { "repos/owner/repo/actions/runs/5": JSON.stringify({ ...run, event: "push" }) };
-  assert.equal(rerun({ ...push, "repos/owner/repo/commits/main": JSON.stringify({ sha: "abc" }) }).asked, "repos/owner/repo/actions/jobs/7/rerun\n");
+  assert.equal(rerun({ ...push, "repos/owner/repo/commits/main": JSON.stringify({ sha: "abc" }) }).asked, "repos/owner/repo/actions/runs/5/rerun-failed-jobs\n");
   assert.equal(rerun({ ...push, "repos/owner/repo/commits/main": JSON.stringify({ sha: "def" }) }).asked, "", "main moved on");
   assert.equal(rerun({ "repos/owner/repo/commits/abc/check-runs?check_name=test-macos&per_page=100": JSON.stringify([{ check_runs: [macos, { id: 70, status: "completed", conclusion: "success" }] }]) }).asked, "");
   assert.equal(rerun({ "repos/owner/repo/actions/workflows/ci.yml/runs?head_sha=abc&per_page=100": JSON.stringify([{ workflow_runs: [{ id: 5, status: "completed" }, { id: 6, status: "queued" }] }]) }).asked, "");

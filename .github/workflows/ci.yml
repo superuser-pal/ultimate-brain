@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: ${{ github.event.action == 'synchronize' }}
 
 jobs:
-  # Decision 0179: `test` and `test-windows` are the jobs merge-ready reads. Each one only sums up its own parts and its package job.
+  # Decisions 0179, 0184: `test`, `test-windows` and `test-macos` are the jobs merge-ready reads. Each one only sums up its own parts and its package job.
   test-part:
     runs-on: ubuntu-latest
     permissions:
@@ -179,7 +179,7 @@ jobs:
       - name: Every part ended in success
         run: test "${{ join(needs.*.result, ' ') }}" = "success success"
 
-  # Decision 0179: every push to main runs macOS. A PR runs it when it changes a file that scripts/macos-tests.mjs lists, or when that can't be told.
+  # Decision 0179: every push to main runs macOS. A PR runs it when it changes a file that scripts/macos-tests.mjs lists, or when that can't be told; otherwise its parts and `test-macos` are skipped (decision 0184).
   macos-needed:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -198,7 +198,40 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  test-macos:
+  test-macos-part:
+    needs: [macos-needed]
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.macos-needed.outputs.needed != 'false') }}
+    runs-on: macos-15-intel
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Whether test-macos passed on an earlier commit and only the task list changed since (decision 0177)
+        id: suite
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: node scripts/passed-suite.mjs test-macos "${{ github.event.pull_request.number }}" "${{ github.event.pull_request.head.sha }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: npm ci
+        if: steps.suite.outputs.passed == ''
+      - name: The suite runs without the two files, so no test can come to depend on them
+        if: steps.suite.outputs.passed == ''
+        run: git rm --quiet build/TASKS.md build/HISTORY.md
+      - run: node --experimental-strip-types --test --test-shard=${{ matrix.part }}/${{ strategy.job-total }} tests/*.test.ts tests/*.test.mjs
+        if: steps.suite.outputs.passed == ''
+
+  test-macos-package:
     needs: [macos-needed]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.macos-needed.outputs.needed != 'false') }}
     runs-on: macos-15-intel
@@ -232,10 +265,19 @@ jobs:
       - name: The suite runs without the two files, so no test can come to depend on them
         if: steps.suite.outputs.passed == ''
         run: git rm --quiet build/TASKS.md build/HISTORY.md
-      - run: npm test
+      - run: npm run pretest
         if: steps.suite.outputs.passed == ''
       - run: npm run test:package
         if: steps.suite.outputs.passed == ''
+
+  test-macos:
+    needs: [macos-needed, test-macos-part, test-macos-package]
+    if: ${{ always() && (github.event_name != 'pull_request' || needs.macos-needed.outputs.needed != 'false') }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Every part ended in success
+        run: test "${{ needs.test-macos-part.result }} ${{ needs.test-macos-package.result }}" = "success success"
 
   pr-format:
     if: github.event_name == 'pull_request'

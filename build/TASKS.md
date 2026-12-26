@@ -180,6 +180,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 | CC-717 | "Take that email out" also asks whether to switch the app off | `brain/brain-apply/references/forget.md`, `spec/cli/source-forget.md`; a test | at any time before CC-714, whose read may change `brain/` |
 | CC-718 | Two checks of the live test read what happened | `eval/e2e/lib/{guided-schedule,lifecycle}.mjs`, `eval/e2e/lib/scenarios/0170-r-guided-schedule.mjs`, `eval/e2e/rejudge.mjs`, `eval/e2e/README.md`, `eval/memory-0.12/native/lib/answer.mjs`; tests | before CC-702 |
 | CC-720 | One command runs the checks that otherwise fail only in the full suite | `scripts/guards.mjs`, `package.json`, `.claude/agents/builder.md` | now, for the builders of 0.24.0 |
+| CC-722 | The macOS tests run in parts | `.github/workflows/{ci,rerun-macos}.yml`, `scripts/{common,rerun-macos}.mjs`, `docs/releasing.md`, decision 0184; tests | pushed after #867 to #877 are merged; before 0.24.0's first candidate |
 
 **From the architecture review (CC-579, 2026-12-16):** AR-04 is CC-598; the Spanish part of AR-05 and AR-10 is CC-694 (labels) and CC-695 (default titles).
 
@@ -620,6 +621,21 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] It takes at most about 20 seconds on the author's Mac, and needs no new dependency.
 - [ ] Its own test runs on Windows, and a check whose tests are all skipped there says that it was not run.
 - [ ] `builder.md` says to run it before every push and before saying "ready".
+
+### CC-722 · The macOS tests run in parts · `in progress`
+**Release:** 0.24.0
+**Changelog:** Development only: the tests on macOS finish sooner, in parallel parts, with every test still run.
+**Why:** since 0179 split Linux and Windows, `test-macos` is the job everything waits for: a median of 67 minutes on 2026-12-25 and 26, against about 25 for the rest. The owner accepted this task on 2026-12-26.
+**Output:** [0184](../decisions/0184-the-macos-tests-run-in-parts-too.md), which amends 0179, 0149 and 0174.
+- **The parts:** `ci.yml` runs the suite on macOS in four parts, and the package test as its own job, on the Intel runner. `test-macos` keeps its name and sums them up. On a PR that doesn't need macOS all of them are skipped.
+- **Reading it:** `scripts/common.mjs` reads `test-macos` through its parts, for `merge-ready`, `merge.mjs` and `passed-suite.mjs`.
+- **The rerun:** `rerun-macos` starts the run's cancelled jobs again when a macOS part was cancelled and no step failed.
+**Acceptance:**
+- [ ] Each test file is in exactly one macOS part, and the parts and the package job run what Linux's run.
+- [ ] A PR that doesn't need macOS leaves `test-macos` skipped, and `merge-ready` can turn green. On one that needs it, a skipped, cancelled or failed part never gives a green `test-macos` or `merge-ready`.
+- [ ] 0176 and 0177 hold with macOS parts, and a head tested before the split is read as before.
+- [ ] A cancelled part starts again, at most twice, and never after a failed step.
+- [ ] The PR's own run shows all five jobs and the sum, their test counts add up to Linux's, and the PR gives their times.
 
 ## 0.25.0 — From GitHub to your first answer, and the beta opens on it (decision 0163)
 

@@ -123,26 +123,27 @@ function checkRuns(tsv) {
   return tsv.split("\n").filter(Boolean).map((line) => line.split("\t")).map(([name, status, conclusion = "", suite = ""]) => ({ name, status, conclusion, suite }));
 }
 
-const JOB_PARTS = new Map([
-  ["test", /^test-(?:part \(\d+\)|package)$/],
-  ["test-windows", /^test-windows-(?:part \(\d+\)|package)$/],
-]);
+export const REQUIRED_CI_JOBS = ["test", "test-windows"];
+export const MACOS_CI_JOB = "test-macos";
+const JOB_PARTS = new Map([...REQUIRED_CI_JOBS, MACOS_CI_JOB].map((job) => [job, new RegExp(`^${job}-(?:part(?: \\(\\d+\\))?|package)$`)]));
+export const isPartOf = (job, name) => JOB_PARTS.get(job).test(name);
 const SAYS_NOTHING = ["cancelled", "skipped", ""];
 
-const hasFailed = ({ status, conclusion }) => status === "completed" && conclusion !== "success" && !SAYS_NOTHING.includes(conclusion);
+const saysSomething = ({ status, conclusion }) => status === "completed" && !SAYS_NOTHING.includes(conclusion);
+const hasFailed = (run) => saysSomething(run) && run.conclusion !== "success";
 
 function jobFromParts(job, own, parts) {
   if (parts.some(hasFailed)) return [{ name: job, status: "completed", conclusion: "failure" }];
   if (parts.some(({ status }) => status !== "completed")) return [{ name: job, status: "in_progress", conclusion: "" }];
   if (parts.every(({ conclusion }) => conclusion === "success")) return own;
-  return own.map((run) => (hasFailed(run) ? { ...run, conclusion: "cancelled" } : run));
+  return own.map((run) => (saysSomething(run) ? { ...run, conclusion: "cancelled" } : run));
 }
 
 function readThroughParts(runs) {
   let read = runs;
-  for (const [job, pattern] of JOB_PARTS) {
+  for (const job of JOB_PARTS.keys()) {
     for (const suite of new Set(runs.map((run) => run.suite))) {
-      const parts = runs.filter((run) => run.suite === suite && pattern.test(run.name));
+      const parts = runs.filter((run) => run.suite === suite && isPartOf(job, run.name));
       if (parts.length === 0) continue;
       const isOwn = (run) => run.suite === suite && run.name === job;
       read = [...read.filter((run) => !isOwn(run)), ...jobFromParts(job, runs.filter(isOwn), parts).map((run) => ({ ...run, suite }))];
@@ -158,11 +159,8 @@ function withoutCancelledDuplicates(runs) {
 
 const countedRuns = (tsv) => withoutCancelledDuplicates(readThroughParts(checkRuns(tsv)));
 
-export const REQUIRED_CI_JOBS = ["test", "test-windows"];
-export const MACOS_CI_JOB = "test-macos";
-
 export function checksPassed(tsv, { macosNeeded = true } = {}) {
-  const runs = countedRuns(tsv).filter((run) => macosNeeded || run.name !== MACOS_CI_JOB || hasFailed(run));
+  const runs = countedRuns(tsv).filter((run) => macosNeeded || (run.name !== MACOS_CI_JOB && !isPartOf(MACOS_CI_JOB, run.name)) || hasFailed(run));
   return runs.some(({ conclusion }) => conclusion === "success")
     && runs.every(({ status, conclusion }) => status === "completed" && ["success", "skipped", "neutral"].includes(conclusion));
 }

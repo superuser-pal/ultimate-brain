@@ -8,7 +8,8 @@ import { MACOS_CI_JOB, REQUIRED_CI_JOBS, sharedDecisionNumberProblem } from "../
 import { PLANNING_FILES } from "../scripts/passed-suite.mjs";
 import { test, temporaryRoot, run, fakeCommands, taskRows, mergeReviewPath, claudeTask, prFormatPath, historyFormatPath, mergeabilityPath, guardRepo, guardPath, mergeReadyPath, ownRowPath } from "./scripts-helpers.mjs";
 
-const SUITE_JOBS = ["test-part", "test-package", "test-windows-part", "test-windows-package", MACOS_CI_JOB];
+const MACOS_SUITE_JOBS = ["test-macos-part", "test-macos-package"];
+const SUITE_JOBS = ["test-part", "test-package", "test-windows-part", "test-windows-package", ...MACOS_SUITE_JOBS];
 
 test("merge dry-run requires a green, mergeable PR and does not merge it", (t) => {
   const root = temporaryRoot();
@@ -426,25 +427,25 @@ test("the merge-ready workflow recomputes when CI completes and may read check r
 test("CI tests a PR's push once, whatever the PR's base, and every push to main (decision 0143)", () => {
   const ci = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
   assert.deepEqual(ci.on, { push: { branches: ["main"] }, pull_request: null });
-  for (const job of SUITE_JOBS.filter((name) => name !== MACOS_CI_JOB)) assert.equal(ci.jobs[job].if, undefined, job);
+  for (const job of SUITE_JOBS.filter((name) => !MACOS_SUITE_JOBS.includes(name))) assert.equal(ci.jobs[job].if, undefined, job);
   assert.deepEqual(ci.concurrency, {
     group: "ci-${{ github.event.pull_request.number || github.run_id }}",
     "cancel-in-progress": "${{ github.event.action == 'synchronize' }}",
   });
 });
 
-test("test-macos runs on a Mac, in one job, every check that Ubuntu's jobs run (decisions 0149, 0174, 0179)", () => {
+test("test-macos's jobs run on an Intel Mac what Ubuntu's jobs run, step for step (decisions 0149, 0174, 0184)", () => {
   const { jobs } = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
-  const runs = (job) => jobs[job].steps.map((step) => step.run).filter(Boolean);
-  assert.equal(jobs["test-macos"]["runs-on"], "macos-15-intel");
-  const macos = runs("test-macos").map((run) => run.replace("passed-suite.mjs test-macos ", "passed-suite.mjs test "));
-  const parts = runs("test-part").map((run) => (run.includes("--test-shard") ? "npm test" : run));
-  assert.deepEqual([...parts, ...runs("test-package")].filter((run) => !macos.includes(run)), ["npm run pretest"], "npm test runs pretest itself");
+  for (const job of MACOS_SUITE_JOBS) {
+    assert.equal(jobs[job]["runs-on"], "macos-15-intel", job);
+    const steps = jobs[job].steps.map((step) => ({ ...step, name: step.name?.replace("test-macos", "test"), run: step.run?.replace("passed-suite.mjs test-macos ", "passed-suite.mjs test ") }));
+    assert.deepEqual(steps, jobs[job.replace("-macos", "")].steps.map((step) => ({ ...step, name: step.name, run: step.run })), job);
+  }
 });
 
 test("each system typechecks before it runs the long checks, so a type error shows in a minute (CC-672)", () => {
   const { jobs } = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
-  for (const [job, long] of [["test-package", "npm run test:package"], ["test-windows-package", "npm run test:package"], [MACOS_CI_JOB, "npm test"]]) {
+  for (const [job, long] of [["test-package", "npm run test:package"], ["test-windows-package", "npm run test:package"], ["test-macos-package", "npm run test:package"]]) {
     const runs = jobs[job].steps.map((step) => step.run);
     assert.ok(runs.includes("npm run typecheck") && runs.includes(long), job);
     assert.ok(runs.indexOf("npm run typecheck") < runs.indexOf(long), job);
@@ -467,7 +468,7 @@ test("a CI test job leaves out only the suite's steps, only on a PR and only aft
     }
     const runs = jobs[job].steps.map((step) => step.run);
     const removed = runs.indexOf(`git rm --quiet ${PLANNING_FILES.join(" ")}`);
-    const tests = runs.flatMap((run, index) => (/^npm test$|--test-shard|^npm run (pretest|test:package)$/.test(run ?? "") ? [index] : []));
+    const tests = runs.flatMap((run, index) => (/--test-shard|^npm run (pretest|test:package)$/.test(run ?? "") ? [index] : []));
     assert.ok(removed > 0 && tests.length > 0 && tests[0] === removed + 1, job);
   }
   assert.equal(jobs["pr-format"].if, "github.event_name == 'pull_request'");
