@@ -41,18 +41,18 @@ export function spanishLayer(baseGenerator) {
   return `${text.slice(0, cases)}writeFileSync(join(out, "ids.json"), \`\${JSON.stringify(Object.fromEntries(ids), null, 1)}\\n\`);\n`;
 }
 
-function main(out) {
+function main(out, gateOnly) {
   const work = mkdtempSync(join(tmpdir(), "retrieval-0.24-es-"));
   try {
     const base = join(work, "base.mjs");
     writeFileSync(base, spanishBase());
     mkdirSync(out, { recursive: true });
-    for (const [name, generator] of [["es", base], ["mixed", english.base]]) {
+    for (const [name, generator] of gateOnly ? [["es", base]] : [["es", base], ["mixed", english.base]]) {
       const layer = join(work, `${name}.mjs`);
       writeFileSync(layer, spanishLayer(generator));
       execFileSync("node", [layer, join(out, name)], { stdio: "inherit" });
     }
-    execFileSync("node", [english.layer, join(out, "en"), "--cases", join(work, "cases.json"), "--answers", join(work, "answers.json")], { stdio: ["ignore", "ignore", "inherit"] });
+    if (!gateOnly) execFileSync("node", [english.layer, join(out, "en"), "--cases", join(work, "cases.json"), "--answers", join(work, "answers.json")], { stdio: ["ignore", "ignore", "inherit"] });
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -61,8 +61,8 @@ function main(out) {
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const out = process.argv[2];
   if (!out || out.startsWith("--")) {
-    console.error("usage: make-brain.mjs <out-dir>");
+    console.error("usage: make-brain.mjs <out-dir> [--gate]");
     process.exit(2);
   }
-  main(resolve(out));
+  main(resolve(out), process.argv.includes("--gate"));
 }
