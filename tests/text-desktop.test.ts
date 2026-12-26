@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 
+import { resolveBrainDirectory } from "../src/lib/brain-path.ts";
 import { titlesFor } from "../src/mcp/titles.ts";
 import { TOOLS } from "../src/mcp/tools.ts";
 import { desktopTexts, TOOLS_FOR_A_SPANISH_READER } from "../src/text/desktop.ts";
@@ -40,7 +41,24 @@ test("a Spanish brain changes the titles of the tool list and nothing else, also
   assert.equal(JSON.stringify(await list()), JSON.stringify(english));
 });
 
-test("with no folder, or one that isn't a brain, the titles are English and the list still comes", async (context) => {
+async function homeWithSpanishBrain(context: TestContext): Promise<void> {
+  const { dir } = await desktopWorld(context);
+  await speak(dir, "es");
+  assert.deepEqual(await titlesFor(dir), es.titles);
+  const home = await mkdtemp(join(tmpdir(), "spanish-home-"));
+  const before = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  context.after(async () => {
+    for (const [name, value] of Object.entries(before)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    await rm(home, { recursive: true, force: true });
+  });
+  await mkdir(join(home, ".config", "ultimate-brain"), { recursive: true });
+  await writeFile(join(home, ".config", "ultimate-brain", "config.json"), JSON.stringify({ brain: dir }));
+  Object.assign(process.env, { HOME: home, USERPROFILE: home });
+  assert.equal(await resolveBrainDirectory({ env: {} }), await realpath(dir));
+}
+
+test("with no folder, or one that isn't a brain, the titles are English and the list still comes, also where a Spanish brain is configured", async (context) => {
+  await homeWithSpanishBrain(context);
   const empty = await mkdtemp(join(tmpdir(), "no-brain-"));
   context.after(() => rm(empty, { recursive: true, force: true }));
   for (const folder of ["", "relative", empty, join(empty, "missing")]) assert.deepEqual(await titlesFor(folder), en.titles, folder);

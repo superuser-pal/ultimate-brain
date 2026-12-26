@@ -136,6 +136,7 @@ The skills hold one text, in English (0181 §6). In a Spanish brain `styleLines(
 | `--help`, `usage` and `summary` | read by the agent |
 | Errors for the agent: every code that isn't in the list below, and every `{ pointer, message }` problem. One `INPUT_INVALID` is in your language: the one of `brain schedule token set` for a pasted value that is no token, which you read in your own terminal | the agent says what happened in its own words |
 | A reason that comes with a code: why a decision was closed, why an item was skipped, the notes of an adoption's preview | the same |
+| The status and the kind in each line of `brain proposal list`, and the kind in those of `brain inputs list` and `finish` | they name the item as `--json` and `--status` do. The words for what happened, in `apply`, `proposal settle` and `inputs close`, are in your language without `--json`, and codes with it |
 | The findings of `brain lint`, whatever they are about | the same; the same trouble in `brain status` or in a refusal is in your language |
 | `index.md`, the blocks of `AGENTS.md` other than the style line, `USAGE`, `Source:` in a note | read by the agent |
 | The files that `scripts/language-english.json` names with `why` | each has its reason there (§8) |

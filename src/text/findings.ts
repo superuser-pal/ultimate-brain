@@ -70,7 +70,59 @@ export const proposalPrintedTexts = texts({
   nothing_to_settle: "No hay nada que registrar.\n",
 });
 
+const named = (group: Readonly<Record<string, string>>, code: string): string => group[code] ?? code;
+
+export const decisionPrintedTexts = texts({
+  results: { applied: "applied", closed: "closed", recorded: "recorded", awaiting_notion: "awaiting_notion", skipped: "skipped", failed: "failed" },
+  actions: { approve: "approve", reject: "reject", fix: "fix", edit: "edit" },
+  reasons: {
+    ALREADY_TERMINAL: "ALREADY_TERMINAL",
+    STALE_PROPOSAL: "STALE_PROPOSAL",
+    SOURCE_EXCLUDED: "SOURCE_EXCLUDED",
+    NOT_AWAITING: "NOT_AWAITING",
+    NOT_MAPPED: "NOT_MAPPED",
+    UNKNOWN_ID: "UNKNOWN_ID",
+    EDIT_NOT_ALLOWED: "EDIT_NOT_ALLOWED",
+    EXCLUDE_UNKNOWN: "EXCLUDE_UNKNOWN",
+    FIX_UNKNOWN: "FIX_UNKNOWN",
+    FIELD_NOT_CORRECTABLE: "FIELD_NOT_CORRECTABLE",
+    INPUT_INVALID: "INPUT_INVALID",
+    INVALID_RESULT: "INVALID_RESULT",
+    READ_NOT_APPLIED: "READ_NOT_APPLIED",
+    STILL_RESTRICTED: "STILL_RESTRICTED",
+    UNREADABLE_PROPOSED: "UNREADABLE_PROPOSED",
+  },
+  line: (result: string, proposal: string, action: string | undefined, reason: string | undefined) => `${result} ${proposal}${action === undefined ? "" : ` ${action}`}${reason === undefined ? "" : ` (${reason})`}\n`,
+}, {
+  results: { applied: "aplicada", closed: "cerrada", recorded: "anotada", awaiting_notion: "falta escribirla en Notion", skipped: "omitida", failed: "con error" },
+  actions: { approve: "aprobada", reject: "rechazada", fix: "corregida", edit: "editada" },
+  reasons: {
+    ALREADY_TERMINAL: "ya estaba decidida",
+    STALE_PROPOSAL: "algo cambió desde que se propuso",
+    SOURCE_EXCLUDED: "se basa en contenido que excluiste",
+    NOT_AWAITING: "no esperaba ningún cambio en Notion",
+    NOT_MAPPED: "tu base de datos de tareas ya no tiene esa propiedad",
+    UNKNOWN_ID: "no existe esa propuesta, o la nota que cambia",
+    EDIT_NOT_ALLOWED: "esta propuesta no se puede editar",
+    EXCLUDE_UNKNOWN: "lo que pides dejar fuera no está en la propuesta",
+    FIX_UNKNOWN: "la corrección no es de esta propuesta",
+    FIELD_NOT_CORRECTABLE: "ese campo no se puede corregir",
+    INPUT_INVALID: "esa respuesta no sirve para esta propuesta",
+    INVALID_RESULT: "la nota no quedaría bien escrita",
+    READ_NOT_APPLIED: "falta aplicar la última lectura de Notion",
+    STILL_RESTRICTED: "el texto aún se basa en contenido que excluiste",
+    UNREADABLE_PROPOSED: "no se puede leer el texto propuesto",
+  },
+  line: (result, proposal, action, reason) => `${result}: ${proposal}${action === undefined ? "" : `, ${action}`}${reason === undefined ? "" : ` (${reason})`}\n`,
+});
+
+export function decisionLine(item: { result: string; proposal: string; action?: string; reason?: string }): string {
+  const { results, actions, reasons, line } = decisionPrintedTexts();
+  return line(named(results, item.result), item.proposal, item.action === undefined ? undefined : named(actions, item.action), item.reason === undefined ? undefined : named(reasons, item.reason));
+}
+
 export const inputsPrintedTexts = texts({
+  outcomes: { taken: "taken", proposed: "proposed", duplicate: "duplicate", dropped: "dropped", empty: "empty", blocked: "blocked", deferred: "deferred", gone: "gone" },
   list: (run: string, n: number, inputs: string, places: string) => `${run}: ${count(n, "input")} to take in\n${inputs}${places}`,
   not_listed: (place: string) => `not listed: ${place}\n`,
   closed: (inputs: string, open: number) => `${inputs}${open} open\n`,
@@ -80,6 +132,7 @@ export const inputsPrintedTexts = texts({
   moved: (file: string, to: string) => `${file} moved to ${to}\n`,
   nothing_to_move: (to: string) => `Nothing to move: ${to} is already there\n`,
 }, {
+  outcomes: { taken: "procesada", proposed: "propuesta", duplicate: "duplicada", dropped: "descartada", empty: "vacía", blocked: "bloqueada", deferred: "aplazada", gone: "ya no está" },
   list: (run, n, inputs, places) => `${run}: ${count(n, "entrada")} por procesar\n${inputs}${places}`,
   not_listed: (place) => `no se pudo leer la lista de: ${place}\n`,
   closed: (inputs, open) => `${inputs}${open} sin cerrar\n`,

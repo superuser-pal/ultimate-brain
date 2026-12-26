@@ -578,7 +578,7 @@ El cerebro habla inglés o español: lo que te dice tu agente, los mensajes del 
 | **Los nombres de tu espacio de Notion** (bases de datos, propiedades, opciones, vistas) | El idioma en el que se hizo el espacio | No: cada espacio conserva el suyo |
 | **El idioma en el que se escriben tus notas** | La línea `Language:` del `AGENTS.md` de tu cerebro, desde la configuración | Cuando quieras: díselo a tu agente. Las notas que ya tienes se quedan como están |
 
-**Después de cambiar el primero,** cada resumen cambia la próxima vez que se escribe. Los reportes guardados, las filas semanales que ya decidiste y tus notas se quedan como estaban. El ajuste es un solo comando, `brain config set settings.language es` (o `en`), que también puedes ejecutar tú en la carpeta de tu cerebro. Una carpeta enlazada lo sigue la próxima vez que ejecutas `brain link` en ella.
+**Después de cambiar el primero,** cada resumen cambia la próxima vez que se escribe. Los reportes guardados, las filas semanales que ya decidiste y tus notas se quedan como estaban. Dilo en una sesión en la carpeta de tu cerebro, y tu agente guarda el ajuste. Para volver al inglés sin tu agente, ejecuta `brain config unset settings.language` en esa carpeta. Una carpeta enlazada lo sigue la próxima vez que ejecutas `brain link` en ella.
 
 **Un espacio de Notion en inglés con respuestas en español necesita una línea más,** si usas Notion Brain Assistant y lo configuraste antes de la versión 0.24.0. En Notion, abre Agentes → Notion Brain Assistant y, en sus instrucciones, pega esto como primera línea debajo de «Rules:», si no está ya. Va en inglés, como el resto de esas instrucciones:
 
@@ -605,12 +605,12 @@ Sin ella, la revisión semanal llega en español, y puede que Notion Brain Assis
 
 **Lo que solo está en inglés:** el [README](https://github.com/superuser-pal/ultimate-brain#readme) del proyecto y su [guía de instalación](https://github.com/superuser-pal/ultimate-brain/blob/main/docs/setup.md), hasta la versión 0.25.0; y los comandos, su ayuda y sus errores técnicos, que tu agente te explica.
 
-**Volver a una versión anterior a la 0.24.0.** Las versiones más antiguas no pueden leer estos ajustes, así que quítalos antes, con la versión que tienes ahora, en la carpeta de tu cerebro:
-1. Ejecuta `brain config unset notion.shared` y después `brain config unset settings.language`. Una versión anterior aplica todos los datos marcados sin preguntar.
-2. Ejecuta `brain config get notion`. Si muestra `"language": "en"`, ejecuta `brain config unset notion.language`.
-3. Di «guarda mis cambios», y solo entonces instala la versión anterior.
+**Volver a una versión anterior a la 0.24.0.** No basta con instalar la versión anterior: rechaza tu cerebro mientras tus ajustes tengan alguno que no conoce. Antes de instalar nada, sigue [Going back to an earlier version](https://github.com/superuser-pal/ultimate-brain/blob/main/docs/setup.md#going-back-to-an-earlier-version), en la guía de instalación (en inglés hasta la versión 0.25.0), o pide a tu agente que te acompañe paso a paso. En resumen:
+1. Con la versión que tienes ahora, quita los ajustes que la anterior no puede leer. La página los enumera para cada versión, por antigua que sea.
+2. Di «guarda mis cambios», hablara lo que hablara tu cerebro. Si hablaba español, ejecuta `brain upgrade` justo antes, todavía con la versión que tienes ahora, y otra vez en cada uno de tus otros equipos cuando el cambio haya llegado a él.
+3. Deshaz el commit de la actualización e instala la versión anterior. A partir de ahí, todos los datos marcados se aplican sin preguntar, aunque otras personas puedan editar tu espacio.
 
-**Un espacio hecho en español no puede volver a una versión anterior a la 0.24.0:** una versión más antigua busca los nombres en inglés y no los encontraría. Quédate en la 0.24.0 o una posterior, o conecta un espacio hecho en inglés.
+**Un espacio hecho en español no puede volver a una versión anterior a la 0.24.0:** una versión más antigua busca los nombres en inglés y no los encontraría. Quédate en la 0.24.0 o una posterior. Si tienes que volver, tu cerebro puede funcionar sin Notion: pide antes a tu agente que lo desconecte, como dice la misma página.
 
 ---
 

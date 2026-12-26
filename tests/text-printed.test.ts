@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
 
+import { OUTCOMES } from "../src/lib/inputs-ledger.ts";
 import { minutesCheckText } from "../src/lib/minutes-check.ts";
-import { inputsPrintedTexts, proposalPrintedTexts, sourcePrintedTexts, writePrintedTexts } from "../src/text/findings.ts";
+import { decisionLine, decisionPrintedTexts, inputsPrintedTexts, proposalPrintedTexts, sourcePrintedTexts, writePrintedTexts } from "../src/text/findings.ts";
 import { inLanguage, LANGUAGES, type Language } from "../src/text/language.ts";
 import { minutesTexts } from "../src/text/minutes.ts";
 import { printedTexts } from "../src/text/printed.ts";
@@ -93,6 +94,8 @@ async function play(context: TestContext, language: Language, json: boolean): Pr
   await run("note new", "note", "new", "--dry-run", "--input", await file("note.json", { notes: [{ type: "person", title: "Marta Gil", frontmatter: { summary: "A supplier." }, body: "" }] }));
   await run("mine", "mine", "dec-7k2m9q4x");
   await run("apply", "apply");
+  await run("apply, unknown", "apply", "--input", await file("decisions.json", { decisions: [{ proposal: "prp-7k2m9q4x", action: "approve", decided_at: NOW, decided_by: "chat" }] }));
+  await run("proposal settle, unknown", "proposal", "settle", "--input", await file("settle-one.json", { settled: [{ proposal: "prp-7k2m9q4x", result: "applied" }] }));
   await run("source cleanup-plan", "source", "cleanup-plan", "--page", PAGE);
   await run("source forget", "source", "forget", "--from", "slack", "--dry-run");
   const transcript = await file("Launch plan.txt", TRANSCRIPT);
@@ -142,6 +145,8 @@ const PRINTED: Readonly<Record<string, readonly [en: string, es: string]>> = {
   "note new": ["would create knowledge/people/marta-gil.md\n", "se crearía knowledge/people/marta-gil.md\n"],
   "mine": ["Nothing to mark.\n", "No hay nada que marcar.\n"],
   "apply": ["Nothing to apply.\n", "No hay nada que aplicar.\n"],
+  "apply, unknown": ["failed prp-7k2m9q4x approve (UNKNOWN_ID)\n", "con error: prp-7k2m9q4x, aprobada (no existe esa propuesta, o la nota que cambia)\n"],
+  "proposal settle, unknown": ["failed prp-7k2m9q4x (UNKNOWN_ID)\n", "con error: prp-7k2m9q4x (no existe esa propuesta, o la nota que cambia)\n"],
   "source cleanup-plan": ["0 note(s), 0 Task(s), 0 Document(s) affected\n", "afecta a 0 notas, 0 tareas y 0 Documentos\n"],
   "source forget": ["dry run: 0 items forgotten\n", "simulación: 0 elementos olvidados\n"],
   "source extract-plan": ["1 paragraph(s) would enter the extract; write required\n", "1 párrafo entraría en el extracto; hay que escribirlo\n"],
@@ -149,7 +154,7 @@ const PRINTED: Readonly<Record<string, readonly [en: string, es: string]>> = {
   "minutes row": ["meeting row: Launch (2026-12-10)\n", "fila de la reunión: Launch (2026-12-10)\n"],
   "inputs list": ["led-ID: 1 input to take in\ninp-8dbd9363e99d file file:sha256:8e943e78a395c66090565efdc1e12f8800b07863c4caf043616945251bdd99b8\n", "led-ID: 1 entrada por procesar\ninp-8dbd9363e99d file file:sha256:8e943e78a395c66090565efdc1e12f8800b07863c4caf043616945251bdd99b8\n"],
   "inputs finish, open": ["Incomplete.\nopen: inp-8dbd9363e99d file file:sha256:8e943e78a395c66090565efdc1e12f8800b07863c4caf043616945251bdd99b8\n", "Incompleto.\nsin cerrar: inp-8dbd9363e99d file file:sha256:8e943e78a395c66090565efdc1e12f8800b07863c4caf043616945251bdd99b8\n"],
-  "inputs close": ["inp-8dbd9363e99d deferred\n0 open\n", "inp-8dbd9363e99d deferred\n0 sin cerrar\n"],
+  "inputs close": ["inp-8dbd9363e99d deferred\n0 open\n", "inp-8dbd9363e99d aplazada\n0 sin cerrar\n"],
   "inputs finish": ["Complete: 0 in, 0 left, 1 skipped, 0 failed\n", "Completo: 0 procesadas, 0 por procesar, 1 omitida, 0 con fallos\n"],
   "inputs move": ["old.txt moved to skipped/old.txt\n", "old.txt se movió a skipped/old.txt\n"],
   "inputs move, again": ["Nothing to move: skipped/old.txt is already there\n", "No hay nada que mover: skipped/old.txt ya está ahí\n"],
@@ -177,6 +182,18 @@ test("each command prints its line in the language set, and with --json gives th
     const bytes = (reply: string) => { if (same === undefined) return reply; const read = JSON.parse(reply); same(read); return JSON.stringify(read); };
     assert.equal(bytes(esJson.get(name)!), bytes(english), name);
   }
+});
+
+test("every result, answer, reason and outcome that these lines print has its Spanish words, and its code in English", async () => {
+  const source = (await Promise.all(["apply", "cleanup-row", "notion-change"].map((name) => readFile(join(ROOT, `src/lib/${name}.ts`), "utf8")))).join("\n");
+  const thrown = [...source.matchAll(/(?:ItemFailure\(|CleanupSkip\(|reason: )"([A-Z_]+)"/g)].map(([, code]) => code!);
+  const { en, es } = decisionPrintedTexts.all;
+  assert.deepEqual(Object.keys(es.reasons).sort(), [...new Set(thrown)].sort());
+  assert.deepEqual(Object.keys(inputsPrintedTexts.all.es.outcomes), [...OUTCOMES]);
+  for (const group of ["results", "actions", "reasons"] as const) for (const [code, said] of Object.entries(en[group])) assert.equal(said, code);
+  for (const [code, said] of Object.entries(inputsPrintedTexts.all.en.outcomes)) assert.equal(said, code);
+  for (const words of [es.results, es.actions, es.reasons, inputsPrintedTexts.all.es.outcomes]) for (const [code, said] of Object.entries(words)) assert.ok(said !== code && !/[A-Z_]{3}/.test(said), code);
+  assert.deepEqual(both(() => decisionLine({ result: "closed", proposal: "prp-1", action: "approve", reason: "STALE_PROPOSAL" })), ["closed prp-1 approve (STALE_PROPOSAL)\n", "cerrada: prp-1, aprobada (algo cambió desde que se propuso)\n"]);
 });
 
 const both = (make: () => string): string[] => LANGUAGES.map((each) => inLanguage(each, make));
