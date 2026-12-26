@@ -624,7 +624,7 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] Its own test runs on Windows, and a check whose tests are all skipped there says that it was not run.
 - [ ] `builder.md` says to run it before every push and before saying "ready".
 
-### CC-722 · The macOS tests run in parts · `in progress`
+### CC-722 · The macOS tests run in parts · `done` (#879)
 **Release:** 0.24.0
 **Changelog:** Development only: the tests on macOS finish sooner, in parallel parts, with every test still run.
 **Why:** since 0179 split Linux and Windows, `test-macos` is the job everything waits for: a median of 67 minutes on 2026-12-25 and 26, against about 25 for the rest. The owner accepted this task on 2026-12-26.
