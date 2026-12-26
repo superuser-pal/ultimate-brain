@@ -654,7 +654,7 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] Its own test runs on Windows, and a check whose tests are all skipped there says that it was not run.
 - [ ] `builder.md` says to run it before every push and before saying "ready".
 
-### CC-725 · A scheduled catch-up never hangs on a folder macOS protects · `in progress`
+### CC-725 · A scheduled catch-up never hangs on a folder macOS protects · `done` (#884)
 **Release:** 0.24.0
 **Changelog:** A scheduled run no longer stops for good at a folder macOS protects: it says which folder it couldn't read and goes on. New brains keep your files in `~/brain-dropbox/`, and a brain with its folder in Documents is offered the move.
 **Closes #878.** Built on CC-719, and after CC-723, which writes the Spanish name of the folder.
