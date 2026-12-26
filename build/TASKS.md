@@ -391,7 +391,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Output:** a Spanish copy of its instructions, its ten skills and the three button messages (5,100 words), with the space's own names, and one line in both: answer in the language I write in. A button message names its skill, so both change together. `skills-pages-check.mjs` compares a space with the set of its language.
 **Acceptance:** the check says "11 same" for a Spanish set and for an English one; every property, option and skill it names is the manifest's Spanish label or the Skills page's name, by a test; the English text changes only by its new lines.
 
-### CC-700 · How it works and the Everyday Guide in Spanish · `todo`
+### CC-700 · How it works and the Everyday Guide in Spanish · `done` (#871)
 **Release:** 0.24.0
 **Changelog:** How it works and the Everyday Guide are in Spanish too.
 **Output:** both guides in Spanish (26,500 words), the file chosen by `settings.language`. They say how to change the language, that a space keeps its own, how to go back to an earlier version, and that a tick in Notion is trusted, not proven. `docs/guide.md` is corrected: the guides are written in `brain/`, no longer in the fork. Where the guide explains switching the replies to Spanish, it gives the one line of Notion Brain Assistant's Instructions that CC-699 added, to paste in an English space that exists: no migration of 0.24.0 carries it (0181 §7).
