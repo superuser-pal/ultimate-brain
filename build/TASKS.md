@@ -397,11 +397,12 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Output:** both guides in Spanish (26,500 words), the file chosen by `settings.language`. They say how to change the language, that a space keeps its own, how to go back to an earlier version, and that a tick in Notion is trusted, not proven. `docs/guide.md` is corrected: the guides are written in `brain/`, no longer in the fork. Where the guide explains switching the replies to Spanish, it gives the one line of Notion Brain Assistant's Instructions that CC-699 added, to paste in an English space that exists: no migration of 0.24.0 carries it (0181 §7).
 **Acceptance:** the same headings in the same order in both languages, by a test; each property, view and button named in Spanish is the manifest's; the README's and the setup page's links say that those pages are in English until 0.25.0. The line in both guides' text is the one in `notion/brain-assistant.md`, by a test.
 
-### CC-701 · The Claude Desktop extension in Spanish · `todo`
+### CC-701 · The Claude Desktop extension in Spanish · `done` (#875)
 **Release:** 0.24.0
-**Changelog:** The Claude Desktop extension shows its name, description and tools in Spanish.
+**Changelog:** The Claude Desktop extension's tools have Spanish titles; its name and description are in Spanish wherever Claude Desktop shows them.
 **Output:** the five tool titles, and the extension's name and description through its manifest's `localization` field ([MCPB manifest](https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md), read 2026-12-24). Claude Desktop picks the language of that part, not your setting, and the folder setting's title isn't in the field's list, so it stays English unless the page now says otherwise. What the tools say to the agent stays English.
-**Acceptance:** the built package holds both languages and its text files, by `test-extension.mjs` on macOS and Windows; an English brain's tool list is unchanged.
+**Acceptance:** the built package holds both languages and its text files, by `test-extension.mjs` on macOS and Windows; the five tool titles are Spanish in a Spanish brain, and an English brain's tool list is unchanged. That Claude Desktop shows the Spanish name and description is not part of this: on 2026-12-24 no code that reads those files was found in version 19.56994.1 on macOS, which accepts the field.
+**What came out (2026-12-24):** the manifest page is unchanged since 2026-03-12, and the folder setting's title is still not in its list. It lists the tools' descriptions, so those are in the Spanish files too, in words for a person. **Claude Desktop 19.56994.1 on macOS accepts `localization`, but no code that reads the files was found in its own program:** until it does, the extension's own page can stay English there. The five titles don't depend on it: the server gives them in the brain's language.
 
 ### CC-702 · Español closed: the whole product read in Spanish, and the check on the candidate · `todo`
 **Release:** 0.24.0

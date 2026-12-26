@@ -53,6 +53,18 @@ Each tool has one job. None takes an argument that chooses between jobs, and wha
 | `get_current_state` | `Say where one of the user's Areas or active projects stands: summary, status, key facts, recent decisions, open questions and people. Takes a note_id from list_current_work or search_brain. Status and dates are as of the brain's last sync. To read a whole note, call read_note.` |
 | `capture` | `Save a thought, a decision or a piece of text the user wants to keep. It waits outside the brain until the user looks at it in their next brain session. It changes no note. Make up a new capture_key for each thing you save; if you get no answer, call again with the same key, title and text.` |
 
+**The titles** (normative; what a person sees as the tool's name, from 0.24.0 in the language of the brain, [language.md](../language.md) §1):
+
+| Tool | English | Spanish |
+|---|---|---|
+| `search_brain` | Search your brain | Buscar en tu cerebro |
+| `read_note` | Read a note | Leer una nota |
+| `list_current_work` | List your current work | Ver en qué trabajas ahora |
+| `get_current_state` | See where something stands | Ver cómo va un área o un proyecto |
+| `capture` | Save something for later | Guardar algo para después |
+
+`tools/list` reads `settings.language` in the chosen folder's `brain.json`, each time it is asked and whatever the switch says, and nothing else of the brain. With no folder, or one it can't read, the titles are English, and the list never fails for it. The app asks for the list when it starts the server, so after a change of setting it can show the old titles until it starts it again. **Only the titles change:** the descriptions, the arguments' descriptions, the instructions and the errors are for the agent and stay English.
+
 **The server's instructions** (normative; the routing rule, 0140 §1), given where the protocol version in use puts them (the `initialize` result, or `server/discover` from protocol `2026-07-28`):
 
 ```text
@@ -173,6 +185,7 @@ A key counts as used when its file is in `claude-desktop/`, or in the drop folde
 
 - **The file** is `ultimate-brain-<version>.mcpb`, built from the same commit as the npm package of that version and attached to that version's GitHub release. It holds the server, the CLI modules it uses as built JavaScript, the schemas, the package's `package.json` and licence, and their dependencies, in the package's folder layout. `node scripts/build-extension.mjs` writes it, the same bytes for the same commit. It never runs `brain`, and works with none installed. The npm package gains no dependency from it.
 - **Its manifest:** `server.type` `node`; `compatibility.platforms` `darwin` and `win32`; one setting, `brain`, of type `directory`, required, titled `Your brain folder`; `tools` equal to §5.54.2's list, and no `tools_generated`. A `directory` setting is the app's own folder picker ([MANIFEST.md](https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md), read 2026-12-15).
+- **Its Spanish** (0.24.0): `localization` is `{ "resources": "mcpb-resources/${locale}.json", "default_locale": "en-US" }`, and the package holds `es-419.json` and `es-ES.json` there, the same text in both, so neither depends on the app's fallback. Each gives the manifest's own keys: `display_name`, the same name; `description`; and `tools`, with the same `name`s and a `description` written for the person who reads the list, not the English one, which is for the agent. English stays in the manifest. **The app decides** whether to use these files and in which language, not `settings.language`. A setting's title and description aren't among the localizable fields, so `Your brain folder` stays English (the same page, "Localization", last changed 2026-03-12, read 2026-12-24).
 - **Installing it,** the same on macOS and Windows: Settings, Desktop app, Manage beside Extensions, Install Extension…, choose the file, pick the brain folder ([local MCP servers on Claude Desktop](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop), read 2026-12-15: "Claude Desktop includes a built-in Node.js environment, so Node.js installation isn't required"). Then the user's yes in the agent session turns the switch on. Until then every tool answers `SWITCH_OFF`.
 - **A newer extension is installed by hand:** "For privately distributed extensions, users will need to install updated .mcpb files manually" (same page).
 
