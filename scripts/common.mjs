@@ -127,6 +127,7 @@ export const REQUIRED_CI_JOBS = ["test", "test-windows"];
 export const MACOS_CI_JOB = "test-macos";
 const JOB_PARTS = new Map([...REQUIRED_CI_JOBS, MACOS_CI_JOB].map((job) => [job, new RegExp(`^${job}-(?:part(?: \\(\\d+\\))?|package)$`)]));
 export const isPartOf = (job, name) => JOB_PARTS.get(job).test(name);
+const jobOfPart = (name) => [...JOB_PARTS.keys()].find((job) => isPartOf(job, name));
 const SAYS_NOTHING = ["cancelled", "skipped", ""];
 
 const saysSomething = ({ status, conclusion }) => status === "completed" && !SAYS_NOTHING.includes(conclusion);
@@ -137,6 +138,11 @@ function jobFromParts(job, own, parts) {
   if (parts.some(({ status }) => status !== "completed")) return [{ name: job, status: "in_progress", conclusion: "" }];
   if (parts.every(({ conclusion }) => conclusion === "success")) return own;
   return own.map((run) => (saysSomething(run) ? { ...run, conclusion: "cancelled" } : run));
+}
+
+function withoutUnnumberedLeftovers(runs) {
+  const numbered = new Set(runs.filter(({ name }) => / \(\d+\)$/.test(name)).map(({ name, suite }) => `${suite} ${name.replace(/ \(\d+\)$/, "")}`));
+  return runs.filter(({ name, suite }) => jobOfPart(name) === undefined || !numbered.has(`${suite} ${name}`));
 }
 
 function readThroughParts(runs) {
@@ -154,10 +160,10 @@ function readThroughParts(runs) {
 
 function withoutCancelledDuplicates(runs) {
   const passed = new Set(runs.filter(({ conclusion }) => conclusion === "success").map(({ name }) => name));
-  return runs.filter(({ name, conclusion }) => conclusion !== "cancelled" || !passed.has(name));
+  return runs.filter(({ name, conclusion }) => conclusion !== "cancelled" || !(passed.has(name) || passed.has(jobOfPart(name))));
 }
 
-const countedRuns = (tsv) => withoutCancelledDuplicates(readThroughParts(checkRuns(tsv)));
+const countedRuns = (tsv) => withoutCancelledDuplicates(readThroughParts(withoutUnnumberedLeftovers(checkRuns(tsv))));
 
 export function checksPassed(tsv, { macosNeeded = true } = {}) {
   const runs = countedRuns(tsv).filter((run) => macosNeeded || (run.name !== MACOS_CI_JOB && !isPartOf(MACOS_CI_JOB, run.name)) || hasFailed(run));

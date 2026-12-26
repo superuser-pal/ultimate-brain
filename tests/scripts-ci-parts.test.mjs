@@ -158,6 +158,30 @@ test("test-macos is read through its parts: skipped or cancelled ones never make
   assert.deepEqual(read(notNeeded, false), [undefined, true]);
 });
 
+const inSuite = (job, own, suite, parts) => [line(job, own, suite), ...Object.entries(parts).map(([name, conclusion]) => line(`${job}-${name}`, conclusion, suite))];
+const systemsWith = (job, ...runs) => [...SPLIT.filter((other) => other !== job).map((other) => line(other, "success")), ...runs.flat()].join("\n");
+const ALL_PASSED = { "package": "success", "part (1)": "success", "part (2)": "success" };
+
+test("a part without a number, left by an attempt cancelled before its parts were numbered, doesn't hold back the attempt that passed (decision 0184)", () => {
+  for (const job of SPLIT) for (const left of ["cancelled", "skipped"]) {
+    const rerun = systemsWith(job, inSuite(job, "success", 2, { part: left, ...ALL_PASSED }));
+    assert.deepEqual([ciJobsProblem(rerun, "abcdef0"), checksPassed(rerun), ciJobState(rerun, job)], [undefined, true, "passed"], `${job} ${left}`);
+    const failed = systemsWith(job, inSuite(job, "failure", 2, { part: left, ...ALL_PASSED, "part (2)": "failure" }));
+    assert.deepEqual([ciJobsProblem(failed, "abcdef0"), checksPassed(failed)], [`CI at abcdef0: ${job} ended failure`, false], `${job} ${left}`);
+    const again = systemsWith(job, inSuite(job, "failure", 2, { part: left, ...ALL_PASSED, "part (2)": "running" }));
+    assert.equal(ciJobsProblem(again, "abcdef0"), `CI at abcdef0: ${job} is running`, `${job} ${left}`);
+  }
+});
+
+test("a part without a number counts when no numbered one stands beside it in its run (decision 0184)", () => {
+  for (const job of SPLIT) for (const conclusion of ["cancelled", "skipped"]) for (const own of ["success", "failure"]) {
+    const alone = systemsWith(job, inSuite(job, own, 2, { "package": "success", part: conclusion }));
+    assert.deepEqual([ciJobsProblem(alone, "abcdef0"), checksPassed(alone), ciJobState(alone, job)], [`CI at abcdef0: ${job} ended cancelled`, false, "unfinished"], `${job} ${conclusion} ${own}`);
+    const besideAPassedRun = systemsWith(job, inSuite(job, "success", 1, ALL_PASSED), inSuite(job, own, 2, { "package": "success", part: conclusion }));
+    assert.deepEqual([ciJobsProblem(besideAPassedRun, "abcdef0"), checksPassed(besideAPassedRun), ciJobState(besideAPassedRun, job)], [undefined, true, "passed"], `${job} ${conclusion} ${own}`);
+  }
+});
+
 test("a replaced duplicate whose last job failed over cancelled parts doesn't hold a passed commit back; a failed part does (decisions 0176, 0179)", () => {
   const replaced = attempt("failure", ["success", "cancelled", "cancelled"], 2);
   assert.equal(problem(PASSED, replaced), undefined);

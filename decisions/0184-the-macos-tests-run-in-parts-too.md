@@ -20,6 +20,7 @@
 - When `macos-needed` answers no, the parts, the package job and `test-macos` are all skipped, as the one job was.
 - In every other case `test-macos` runs, after a cancel too, and fails when a part failed, was cancelled or was skipped.
 - `merge-ready`, `merge.mjs` and `passed-suite.mjs` read `test-macos` through its parts, as 0179 §1 has it for the other two. A part that failed blocks at once, also on a PR that doesn't need macOS. **A `test-macos` beside a cancelled or skipped part counts as cancelled, even one that says `success`.**
+- **GitHub names the parts only once it starts them.** A run that is cancelled or skipped before that lists one `test-macos-part` without a number. It counts when it stands alone, and is left out when the same run has numbered parts, which came from another attempt. The rule is the same for the three systems.
 
 ### 3. A cancelled part starts again
 `rerun-macos` acts when `test-macos`, one of its parts or its package job was cancelled and no step of the run failed. It asks GitHub once to rerun the run's failed and cancelled jobs, since a run that is going again takes no second request. The parts that passed keep their result. A cancelled Linux or Windows part of the same run starts again with them. 0179 §3's limits stay: three attempts in all, only for an open PR's head or `main`'s newest commit, and not while another run covers it.
