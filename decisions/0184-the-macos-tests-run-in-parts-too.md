@@ -35,7 +35,9 @@
 ## Not taken
 - **Three parts:** no better at any number of runs at once.
 - **Parts of equal time:** they need a list of times to keep up to date, for a few minutes.
-- **Cancelling a run of `main` that a newer push overtook:** the author's to decide. The same workflow runs `main-guard`, which checks each push, so only the macOS jobs could be cancelled.
+- **Cancelling a run of `main` that a newer push overtook** (decided on 2026-12-26).
+  - *For:* it would free about 75 minutes of a Mac each time, and a release needs only `main`'s newest run to be green.
+  - *Against:* it hides which merge broke macOS, and steady merging could leave `main` untested there for hours. The same workflow runs `main-guard`, which checks every push, so only the macOS jobs could be cancelled.
 
 ## Evidence
 - The jobs of the 32 passed `test-macos` runs from 2026-12-25 17:15 to 12-26 04:03 UTC, read from GitHub's API.
