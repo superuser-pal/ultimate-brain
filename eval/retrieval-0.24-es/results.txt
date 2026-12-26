@@ -98,3 +98,16 @@ After (2803d70f):
 | new blind set, mixed brain | dates | 8/8 | 7 | 0.94 |
 | new blind set, mixed brain | short | 8/8 | 6 | 0.81 |
 | new blind set, mixed brain | **all** | 37/40 | 27 | 0.75 |
+
+After the review of #874, 2026-12-26, code of 6b4e3bde: every line of score.mjs is the same as at b1672937. English, identity.mjs against 0fc0a320 (the base of the pull request):
+
+en brain, the eighty cases: 80 of 80 identical
+en brain, the originals: 50 of 50 identical
+en brain, gateway-0.21: 40 of 40 identical
+en brain, memory-0.12: 108 of 108 identical
+en brain, short English questions: 98 of 98 identical
+mixed brain, the eighty cases: 80 of 80 identical
+mixed brain, the originals: 50 of 50 identical
+mixed brain, gateway-0.21: 40 of 40 identical
+mixed brain, memory-0.12: 108 of 108 identical
+mixed brain, short English questions: 98 of 98 identical
