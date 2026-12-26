@@ -3,6 +3,8 @@ import { assertNoProblems, type InputProblem } from "./input.ts";
 import { loadSchemas } from "./schemas.ts";
 import { openOp, progress, ts } from "./workflow-model.ts";
 import type { Json, Records } from "./workflow-store.ts";
+import { staysEnglish } from "../text/language.ts";
+import { noteTexts } from "../text/remaining.ts";
 
 const originKey = (origin: Json): string => `${origin.kind}\u0000${origin.ref}\u0000${origin.key}`;
 const TREATMENTS: Record<string, readonly string[]> = { markdown: ["keep"], notion: ["keep"], other: ["keep"], github: ["keep", "mark_transferred", "close_transferred"], gitlab: ["keep", "mark_transferred", "close_transferred"] };
@@ -48,14 +50,14 @@ export function adoptPreview(records: Records, input: Json): Json {
       if (current !== undefined && item.title !== current.title) changes.title = item.title;
       if (current !== undefined && item.body !== "" && item.body !== current.scope) changes.body = item.body;
       if (Object.keys(changes).length === 0) untouched.push({ key: item.origin.key, item: entry.item, reason: "unchanged" });
-      else if (Array.isArray(input.selected) && !(input.selected as string[]).includes(item.origin.key)) untouched.push({ key: item.origin.key, item: entry.item, reason: "not selected" });
+      else if (Array.isArray(input.selected) && !(input.selected as string[]).includes(item.origin.key)) untouched.push({ key: item.origin.key, item: entry.item, reason: staysEnglish("not selected") });
       else update.push({ key: item.origin.key, item: entry.item, changes });
       continue;
     }
     const selected = isSelected(input, item);
     create.push({ key: item.origin.key, title: item.title, meaning: item.meaning, option: workflow.status_map[item.meaning], selected });
     if (!selected) continue;
-    if (/#\d+$/.test(item.origin.key)) warnings.push(`${item.origin.key}: a repeated line; its mapping depends on its order in ${item.origin.ref}`);
+    if (/#\d+$/.test(item.origin.key)) warnings.push(staysEnglish(`${item.origin.key}: a repeated line; its mapping depends on its order in ${item.origin.ref}`));
     const choices = TREATMENTS[item.origin.kind]!;
     originals.push({ key: item.origin.key, choices, default: "keep" });
     if ((item.depends_on as string[]).length > 0) {
@@ -65,8 +67,8 @@ export function adoptPreview(records: Records, input: Json): Json {
         const mapped = [...map.values()].find((entry) => entry.origin.key === dep);
         const status = other?.meaning ?? (mapped === undefined ? undefined : records.items.get(mapped.item)?.status);
         if (status === "done") dropped.push(dep);
-        else if (other !== undefined && mapped === undefined && !isSelected(input, other)) notes.push(`${dep} is open and not selected`);
-        else if (other === undefined && mapped === undefined) notes.push(`${dep} is not in the input`);
+        else if (other !== undefined && mapped === undefined && !isSelected(input, other)) notes.push(staysEnglish(`${dep} is open and not selected`));
+        else if (other === undefined && mapped === undefined) notes.push(staysEnglish(`${dep} is not in the input`));
       }
       dependencies.push({ key: item.origin.key, depends_on: item.depends_on, dropped, warnings: notes });
     }
@@ -113,7 +115,7 @@ export function adoptApply(records: Records, input: Json, now: Date): { created:
       id, rev: 1, title: source.title, scope: source.body === "" ? source.title : source.body, acceptance: [], approved_at: ts(now),
       status: source.meaning, logging: null,
       depends_on: [...new Set((source.depends_on as string[]).filter((dep) => !dropped.has(dep)).map((dep) => ids.get(dep)).filter((dep): dep is string => dep !== undefined))],
-      origin: source.origin, accepted: source.meaning === "done" ? { at: ts(now), statement: "Done before adoption" } : null,
+      origin: source.origin, accepted: source.meaning === "done" ? { at: ts(now), statement: noteTexts().adopted.done } : null,
       claim: null, progress: [], notion: null, publication: { state: "pending", at: ts(now), error: null },
     };
     progress(item, now, adoptedFrom(source));
@@ -150,11 +152,10 @@ export function assertAdoptionRev(records: Records, rev: number): void {
   if (current !== rev) throw new BrainError("STALE_RECORD", `adoption.json is at revision ${current}, not ${rev}: preview again and retry`);
 }
 
-const STATUS_WORDS: Readonly<Record<string, string>> = { todo: "to do", in_progress: "in progress", waiting: "waiting", review: "in review", done: "done", dropped: "dropped" };
-
 function adoptedFrom(source: Json): string {
   const origin = source.origin as Json;
+  const words: Readonly<Record<string, string>> = noteTexts().status;
   const where = origin.kind === "github" || origin.kind === "gitlab" ? `${origin.ref} ${origin.key}` : origin.kind === "notion" ? "Notion" : String(origin.ref);
-  const status = origin.kind === "markdown" ? STATUS_WORDS[String(source.meaning)] ?? String(source.meaning) : String(source.raw_status);
-  return `Adopted from ${where} (${status} there)`;
+  const status = origin.kind === "markdown" ? words[String(source.meaning)] ?? String(source.meaning) : String(source.raw_status);
+  return noteTexts().adopted.from(where, status);
 }

@@ -37,7 +37,7 @@ test("no tool takes an argument that chooses between jobs, and each takes the co
 });
 
 test("the hints: four tools read, Capture adds and destroys nothing, none reaches outside", () => {
-  const hints = Object.fromEntries(TOOLS.map((tool) => [tool.name, listedTool(tool).annotations as Record<string, unknown>]));
+  const hints = Object.fromEntries(TOOLS.map((tool) => [tool.name, listedTool(tool, "").annotations as Record<string, unknown>]));
   for (const name of ["search_brain", "read_note", "list_current_work", "get_current_state"]) {
     assert.equal(hints[name]!.readOnlyHint, true, name);
     assert.equal(hints[name]!.openWorldHint, false, name);

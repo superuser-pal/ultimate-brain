@@ -1,6 +1,8 @@
 import type { Note } from "./notes.ts";
+import { language, type Language } from "../text/language.ts";
+import { documentTexts } from "../text/remaining.ts";
 
-export const MARKITDOWN_TABLES = "> Converted by MarkItDown, which doesn't keep a PDF's tables: a table in the original reads as lines of values here.";
+export const MARKITDOWN_TABLES = documentTexts.all.en.no_tables;
 const COMMENTS_ONLY = /^\s*(?:<!--[\s\S]*?-->\s*)+$/;
 const BLOCK_LINE = /^(?:\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>|\||<)| {2,}|\t)/;
 const RULE = /^\s*([-*_])(?:\s*\1){2,}\s*$/;
@@ -14,8 +16,8 @@ export function isPdfSource(source: Note | undefined): boolean {
   return source?.type === "source" && typeof source.attributes.file_name === "string" && /\.pdf$/i.test(source.attributes.file_name);
 }
 
-export function garbledLineCount(count: number): string {
-  return count === 1 ? "1 line the scan couldn't read is left out here; the brain keeps it." : `${count} lines the scan couldn't read are left out here; the brain keeps them.`;
+export function garbledLineCount(count: number, space: Language = language()): string {
+  return documentTexts.all[space].garbled(count);
 }
 
 const LEADERS = /[.·…_-](?:\s*[.·…_-])+/gu;
@@ -54,7 +56,7 @@ function widthOf(lines: readonly Line[]): number {
   return lengths.length === 0 ? 0 : lengths[Math.ceil(lengths.length * WIDTH_PERCENTILE) - 1]!;
 }
 
-export function pdfDocumentMarkdown(text: string, converter: unknown, tail = ""): string {
+export function pdfDocumentMarkdown(text: string, converter: unknown, tail = "", space: Language = language()): string {
   const { lines, left } = linesOf(text);
   const full = widthOf(lines) * FULL_SHARE;
   const out: string[] = [];
@@ -68,7 +70,7 @@ export function pdfDocumentMarkdown(text: string, converter: unknown, tail = "")
     joinable = line.kind === "text" && [...line.text].length >= full;
   }
   while (out.at(-1) === "") out.pop();
-  const opening = typeof converter === "string" && converter.startsWith("markitdown") ? [MARKITDOWN_TABLES, ""] : [];
+  const opening = typeof converter === "string" && converter.startsWith("markitdown") ? [documentTexts.all[space].no_tables, ""] : [];
   const page = `${[...opening, ...out].join("\n")}\n${tail}`;
-  return left > 0 ? `${page.replace(/\n+$/, "")}\n\n${garbledLineCount(left)}\n` : page;
+  return left > 0 ? `${page.replace(/\n+$/, "")}\n\n${garbledLineCount(left, space)}\n` : page;
 }

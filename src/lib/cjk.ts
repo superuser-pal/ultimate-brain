@@ -6,6 +6,8 @@ const CJK: ReadonlyArray<readonly [number, number]> = [
   [0xf900, 0xfaff], [0xff66, 0xff9f], [0x20000, 0x2fa1f], [0x30000, 0x323af],
 ];
 
+const ANY_CJK = new RegExp(`[${CJK.map(([start, end]) => `\\u{${start.toString(16)}}-\\u{${end.toString(16)}}`).join("")}]`, "u");
+
 function isCjk(char: string): boolean {
   const code = char.codePointAt(0)!;
   return CJK.some(([start, end]) => code >= start && code <= end);
@@ -22,6 +24,8 @@ function ngrams(chars: readonly string[]): string[] {
 }
 
 export function withCjkNgrams(text: string, words: (text: string) => string[]): string[] {
+  const normalized = text.normalize("NFKC");
+  if (!ANY_CJK.test(normalized)) return words(normalized);
   const other: string[] = [];
   const grams: string[] = [];
   let run: string[] = [];
@@ -32,7 +36,7 @@ export function withCjkNgrams(text: string, words: (text: string) => string[]): 
     else other.push(run.join(""));
     run = [];
   };
-  for (const char of text.normalize("NFKC")) {
+  for (const char of normalized) {
     const next = isCjk(char);
     if (run.length > 0 && next !== cjk) flush();
     cjk = next;

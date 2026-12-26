@@ -24,6 +24,8 @@ import { loadSuppressions } from "./suppressions.ts";
 import { versionCheck, type VersionResult } from "./version-check.ts";
 import { ATTEMPT_PATH } from "./weekly-state.ts";
 import { loadSchemas } from "./schemas.ts";
+import { inLanguage } from "../text/language.ts";
+import type { InBoth } from "../text/status.ts";
 
 export interface AttentionContext {
   root: string;
@@ -56,13 +58,18 @@ export async function weeklyAttempt(root: string): Promise<{ week: string; start
   }
 }
 
-export function skillsMessageOf(root: string): string | null {
+function pinRefusal(root: string): string | null {
   try {
     guardPin(root, () => installedProduct().version);
     return null;
   } catch (error) {
     return error instanceof BrainError ? error.message : null;
   }
+}
+
+export function skillsMessageOf(root: string): InBoth | null {
+  const message = pinRefusal(root);
+  return message === null ? null : { message, english: inLanguage("en", () => pinRefusal(root)) ?? message };
 }
 
 export async function collectAttention(context: AttentionContext): Promise<Collected> {
@@ -82,7 +89,7 @@ export async function collectAttention(context: AttentionContext): Promise<Colle
     ...(context.host === undefined ? {} : { host: context.host }),
     branchWarning: branch.warning,
     backup,
-    setupFinished: backup !== null && backup.upstream === null && await setupFinished(root, config, setupLines),
+    setupFinished: backup !== null && backup.upstream === null && setupFinished(config, setupLines, notes),
     suppressionProblems: loadSuppressions(root).problems.length,
     skills,
     skillsMessage: ["invalid", "incompatible", "missing"].includes(skills.state) ? skillsMessageOf(root) : null,

@@ -1,8 +1,15 @@
 # User guide
 
-Start with the [Everyday Guide](../.agents/skills/brain-howto/references/everyday-guide.md) for the daily routine, copyable requests, Notion buttons and all eleven Notion AI prompts. Its editable source lives beside the full guide in the skills fork, at `brain/brain-howto/references/everyday-guide.md`; this repo receives it through the same released snapshot. Publish that copy as **Everyday guide** in Notion, linked from Home and **How it works**. Private brains receive the file through the normal skills upgrade.
+The product has two guides, each in English and in Spanish. All four are written in this repository, in the `brain-howto` skill, and every brain receives them with the skills at its next upgrade.
 
-The user guide ("How your brain works") ships with the `brain-howto` skill to every brain. It is written in the ultimate-brain-skills fork, at `brain/brain-howto/references/guide.md`, through a fork PR (spec/skills-delivery.md §9.5), and read here in the vendored copy, [.agents/skills/brain-howto/references/guide.md](../.agents/skills/brain-howto/references/guide.md). It is also published as the "How it works" page under System in Notion, where Notion Brain Assistant reads it for how-to questions ([notion/brain-assistant.md](../notion/brain-assistant.md)). After vendoring a release that changes it, update the Notion page from the vendored copy.
+| Guide | English | Spanish | Its page in Notion |
+|---|---|---|---|
+| The daily routine, copyable requests, Notion buttons and all eleven Notion AI prompts | [Everyday Guide](../brain/brain-howto/references/everyday-guide.md) | [Guía diaria](../brain/brain-howto/references/es/everyday-guide.md) | **Everyday guide**, linked from Home and **How it works** |
+| How the brain works, in full | [How your brain works](../brain/brain-howto/references/guide.md) | [Cómo funciona tu cerebro](../brain/brain-howto/references/es/guide.md) | **How it works**, under System, where Notion Brain Assistant reads it for how-to questions ([notion/brain-assistant.md](../notion/brain-assistant.md)) |
+
+- **To change one,** edit it in `brain/brain-howto/references/`, change the other language in the same line, run `npm run skills` and commit both (decision 0168). `.agents/skills/` holds a generated copy: never edit it. `tests/guides-es.test.ts` compares the two languages line by line: headings, tables, figures, links, the names of Notion in bold, and the tabs and names in the table of the Spaces. A name of Notion in plain text anywhere else is yours to check. It also runs each `brain config` command of the guides.
+- **Which one your agent reads** follows `settings.language` ([spec/language.md](../spec/language.md) §1).
+- **After a release that changes one,** update its page in Notion from it: the English guide in an English space, the Spanish one in a Spanish space.
 
 ## The files Claude Code doesn't open in your brain
 

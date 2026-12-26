@@ -317,6 +317,7 @@ test("the reset puts the brain's sections of an Area and a Project back to the s
       toggleHeading("project brief", paragraph("Mine")),
       toggleHeading("Workflow ideas", paragraph("Mine")),
       toggleHeading("Repo tasks", paragraph("Mine")),
+      toggleHeading("Tareas del repositorio · harbor-api", paragraph("Mine")),
       { type: "toggle", toggle: { rich_text: richText("Decision log") }, inside: [paragraph("Mine")] },
       { type: "heading_2", heading_2: { rich_text: richText("Area brain brief"), is_toggleable: false } },
       { type: "callout", callout: { rich_text: richText("A box") }, inside: [toggleHeading("Workflow", paragraph("Mine"))] },
@@ -326,7 +327,7 @@ test("the reset puts the brain's sections of an Area and a Project back to the s
     notion.put(section(project, "Project brief"), published);
     notion.put(section(project, "Decision log"), published);
     notion.put(section(bare, "Project brief"), published);
-    for (const page of [area, project]) notion.put(page, [...own, toggleHeading("Workflow", paragraph("A run's")), toggleHeading("Repo tasks · harbor-api", paragraph("A run's"))]);
+    for (const page of [area, project]) notion.put(page, [...own, toggleHeading("Workflow", paragraph("A run's")), toggleHeading(page === area ? "Tareas del repo · harbor-api" : "Repo tasks · harbor-api", paragraph("A run's"))]);
     const stale = JSON.parse(readFileSync(join(state, "map.json"), "utf8"));
     for (const entry of Object.values(stale)) if (entry.page) entry.edited = notion.pages.get(entry.page).edited;
     writeFileSync(join(state, "map.json"), JSON.stringify(stale));
@@ -342,9 +343,9 @@ test("the reset puts the brain's sections of an Area and a Project back to the s
     const before = { [area]: emptied(seeded[area], "Area brain brief"), [project]: emptied(seeded[project], "Decision log") };
     for (const page of [area, project]) {
       assert.deepEqual(notion.outline(page).slice(0, seeded[page].length), before[page]);
-      assert.deepEqual(notion.outline(page).slice(seeded[page].length).map((b) => b[1]), ["Project brief, my notes", "project brief", "Workflow ideas", "Repo tasks", "Decision log", "Area brain brief", "A box"]);
+      assert.deepEqual(notion.outline(page).slice(seeded[page].length).map((b) => b[1]), ["Project brief, my notes", "project brief", "Workflow ideas", "Repo tasks", "Tareas del repositorio · harbor-api", "Decision log", "Area brain brief", "A box"]);
       assert.doesNotMatch(JSON.stringify(notion.outline(page)), /Published by a run|A run's/);
-      assert.equal(JSON.stringify(notion.outline(page)).match(/"Mine"/g).length, 6, "a person's own blocks keep their content");
+      assert.equal(JSON.stringify(notion.outline(page)).match(/"Mine"/g).length, 7, "a person's own blocks keep their content");
     }
     assert.deepEqual(notion.outline(bare), emptied(seeded[bare], "Project brief"), "no text in the seed, none on the page");
 

@@ -230,6 +230,8 @@ With Domains off, `placement.domain` is ignored and not checked. Until 0.17.0 a 
 
 ## 4. The read-only rollup (tracked-in-repo)
 
+**Its name (0.24.0, [language.md](language.md) §4).** The toggle is `Repo tasks · <name>` in an English space and `Tareas del repo · <name>` in a Spanish one, with its content in the same language. Whoever looks for it, to replace it or to remove it, looks for both names; this page writes the English one.
+
 **Only with the Factories module off (0.18.0, 0113 §6).** With it on, no `Repo tasks · <name>` toggle is written: its counts are a line of the Factory's overview (connected-workflows.md §9.1). When the skill writes a Factory's overview the first time, it removes that repo's toggle, found by its exact name, from the page of §4's placement: the yes to turning Factories on covers it, and the message or the module's steps say so. Turning Factories off brings the toggle back at the next catch-up. `brain repo tasks` works in both cases, because Ultimate Assistant and adoption read it.
 
 - **What it is.** A short, dated summary of the repo's tasks, built by `brain repo tasks <name>` (cli.md §5.29).

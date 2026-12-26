@@ -17,7 +17,7 @@ const SHIPPED_FILES = [
 const OLDER_MIGRATION = /^notion\/migrations\/(00[0-2]\d)-/;
 
 const OLD_NAME_ALLOWED = new RegExp([
-  "Brain Assistant Skills", "before 0\\.17\\.0", "antes de la 0\\.17\\.0", "Until you do B1", "still (named|says) Brain Assistant", "is renamed Notion Brain Assistant",
+  "Brain Assistant Skills", "before 0\\.17\\.0", "antes de la (versión )?0\\.17\\.0", "Until you do B1", "still (named|says) Brain Assistant", "todavía con el nombre Brain Assistant", "is renamed Notion Brain Assistant",
   "Brain Assistant became Notion Brain Assistant", "History \\(retired in 0\\.16\\.0", "^\\| \\[00[0-2]\\d\\]", "\"For Brain Assistant\"",
 ].join("|"));
 const RECORDS = /\*\*Migration 0023, text only\.\*\*|Review queue and Grill review|M10 · a format-2 Review page|T1 · Recording|9\.5 Round trip of a format-2 page|\*\*The grill\.\*\* The user ran the draft Grill review/;

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -125,4 +125,26 @@ test("Claude Code's empty .cc-writes leftover in a skill folder is no product-fi
   await mkdir(join(brain, ".agents/skills/brain-apply/.claude/other"));
   await mkdir(join(brain, ".claude/skills/brain-apply/.cc-other"));
   assert.deepEqual(await productFiles(), [".agents/skills/brain-apply/.claude", ".claude/skills/brain-apply/.cc-other", ".claude/skills/brain-query/references/.claude"]);
+});
+
+test("in a Spanish brain the findings stay English, and the same trouble with the skills is a Spanish warning with the English one's fingerprint", async (context) => {
+  const home = await temp(context);
+  const brain = await initBrain(context, await productRoot(context, A, "0.9.0"), home);
+  const older = await productRoot(context, A, "0.8.1");
+  await mkdir(join(brain, ".claude/skills/old-query"), { recursive: true });
+  await writeFile(join(brain, ".claude/skills/old-query/SKILL.md"), "---\nname: brain-query\ndescription: an old copy\n---\nold\n");
+  const seen = async (language: "en" | "es") => {
+    const path = join(brain, "brain.json");
+    const config = JSON.parse(await readFile(path, "utf8"));
+    await writeFile(path, `${JSON.stringify({ ...config, settings: { ...config.settings, language } }, null, 2)}\n`);
+    const { data: { attention } } = (await run(["status", "--brain", brain, "--json"], { product: older, home })).json;
+    const warning = attention.warnings.find((each: { key: string }) => each.key === "skills-invalid");
+    return { issues: skillIssues((await run(["lint", "--brain", brain, "--json"], { product: older, home })).json.data.issues), warning };
+  };
+  const [english, spanish] = [await seen("en"), await seen("es")];
+  assert.deepEqual(new Set(english.issues.map((issue) => issue.rule)), new Set(["skills-incompatible", "skill-duplicate"]));
+  assert.deepEqual(spanish.issues, english.issues);
+  assert.match(english.warning.message, /^This brain's skills \(ultimate-brain-skills 1\.0\.0\) need /);
+  assert.match(spanish.warning.message, /^Las habilidades de este cerebro /);
+  assert.equal(spanish.warning.fingerprint, english.warning.fingerprint);
 });

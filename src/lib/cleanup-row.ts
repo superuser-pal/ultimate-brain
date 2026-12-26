@@ -7,6 +7,7 @@ import type { Note } from "./notes.ts";
 import { bodyOf, writeProposal } from "./proposals.ts";
 import { contextFor, holdsText, inputSources, loadSuppressions, nothingLeftWithout, requireSuppressions, restrictionOf, restrictsClaims, suppressionFile } from "./suppressions.ts";
 import type { Workspace } from "./workspace.ts";
+import { noteTexts } from "../text/remaining.ts";
 
 export const CLEANUP_KINDS = ["remove", "restore", "independence"] as const;
 const STANDS_ON_ITS_TEXT = new Set(["decision", "question", "concept", "reference", "memory"]);
@@ -25,7 +26,7 @@ function withLinesOfOtherInputs(note: Note, fix: string, own: ReadonlySet<number
 function summaryFrom(note: Note, restricted: ReadonlySet<number>): string {
   const first = note.body.split(/\r?\n/).find((text, index) => !restricted.has(index) && holdsText(text));
   const plain = first?.replace(/\s*\^\[[^\]]*\]/g, "").replace(/^\s*(?:[-*+>]|\d+\.)\s+/, "").trim() ?? "";
-  return plain === "" ? "No summary: it rested on content you excluded." : plain.length > 200 ? `${plain.slice(0, 199)}…` : plain;
+  return plain === "" ? noteTexts().excluded.no_summary : plain.length > 200 ? `${plain.slice(0, 199)}…` : plain;
 }
 
 export interface CleanupWritten { result: "WRITTEN" | "PENDING_EXISTS" | "NOTHING_TO_CLEAN" | "TURNED_DOWN"; proposal?: string; path?: string; items?: number }
@@ -57,10 +58,10 @@ export function proposeCleanup(workspace: Workspace, input: string, today: strin
   const source = plan.latest_extract ?? inputSources(workspace.notes, input).sort((a, b) => String(b.attributes.captured ?? "").localeCompare(String(a.attributes.captured ?? "")))[0]?.id;
   if (source === undefined) return { result: "NOTHING_TO_CLEAN" };
   const latest = workspace.get(source);
-  const title = `Exclusion cleanup: ${String(latest?.attributes.title ?? input)}: ${items.length} ${items.length === 1 ? "item" : "items"}`;
+  const title = noteTexts().excluded.title(String(latest?.attributes.title ?? input), items.length);
   const written = writeProposal(workspace, {
     kind: "review_notes", title: title.length > 120 ? `${title.slice(0, 119)}…` : title, notes: [], links: [], items,
-    why: "You excluded content from this input. Decide what happens to what already rests on it.", source,
+    why: noteTexts().excluded.why, source,
     cleanup: { input, ...(typeof latest?.attributes.extract_version === "number" ? { version: latest.attributes.extract_version } : {}), tasks: plan.tasks },
   }, today);
   return { result: "WRITTEN", proposal: written.id, path: written.path, items: items.length };

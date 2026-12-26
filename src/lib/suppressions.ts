@@ -4,7 +4,7 @@ import { join, posix } from "node:path";
 import { eligible, isLive, latestExtracts, lineageOf, noteReleased, restrictedSources, type Context, type SourceInfo, type Suppression } from "./eligibility.ts";
 import { BrainError } from "./errors.ts";
 import type { Note } from "./notes.ts";
-import { viewLinks } from "./report-body.ts";
+import { linkMaps, viewLinksIn, type LinkMaps } from "./report-body.ts";
 import { PASSAGE_REF } from "./selection.ts";
 import { staysEnglish } from "../text/language.ts";
 
@@ -310,14 +310,27 @@ export interface WithheldView { readonly cause: "dependency" | "stale" | "unread
 export interface ViewDependencies {
   readonly byId: ReadonlyMap<string, Note>;
   readonly links: (view: Note) => { linked: readonly string[]; gone: boolean };
+  readonly captured: () => ReadonlyMap<string, number>;
 }
 
-export function viewDependencies(notes: readonly Note[], exists: (path: string) => boolean): ViewDependencies {
+export function viewDependencies(notes: readonly Note[], exists: (path: string) => boolean, maps: LinkMaps = linkMaps(notes)): ViewDependencies {
   const cache = new Map<string, { linked: readonly string[]; gone: boolean }>();
+  const byId = new Map(notes.map((note) => [note.id, note]));
+  let captured: ReadonlyMap<string, number> | undefined;
   return {
-    byId: new Map(notes.map((note) => [note.id, note])),
-    links: (view) => { let links = cache.get(view.id); if (links === undefined) { links = viewLinks(notes, view, exists); cache.set(view.id, links); } return links; },
+    byId,
+    captured: () => captured ??= capturedTimes(byId.values()),
+    links: (view) => { let links = cache.get(view.id); if (links === undefined) { links = viewLinksIn(maps, view, exists); cache.set(view.id, links); } return links; },
   };
+}
+
+function capturedTimes(notes: Iterable<Note>): ReadonlyMap<string, number> {
+  const captured = new Map<string, number>();
+  for (const note of notes) {
+    const key = `${String(note.attributes.extract_of)}\u0000${String(note.attributes.extract_version)}`;
+    if (note.type === "source" && typeof note.attributes.extract_of === "string" && typeof note.attributes.extract_version === "number" && !captured.has(key)) captured.set(key, stamp(note.attributes.captured));
+  }
+  return captured;
 }
 
 export function withheldView(view: Note, dependencies: ViewDependencies, context: Context): WithheldView | null {
@@ -340,11 +353,7 @@ function judgeView(view: Note, dependencies: ViewDependencies, context: Context,
   }
   if (view.attributes.view_kind !== "report") return provenance === null ? "unreadable" : null;
   const written = stamp(view.attributes.generated_at);
-  const captured = new Map<string, number>();
-  for (const note of dependencies.byId.values()) {
-    const key = `${String(note.attributes.extract_of)}\u0000${String(note.attributes.extract_version)}`;
-    if (note.type === "source" && typeof note.attributes.extract_of === "string" && typeof note.attributes.extract_version === "number" && !captured.has(key)) captured.set(key, stamp(note.attributes.captured));
-  }
+  const captured = dependencies.captured();
   let unreadable = provenance === null || Number.isNaN(written);
   for (const record of context.suppressions) {
     const time = record.kind === "forget" ? stamp(record.written) : captured.get(`${record.input}\u0000${String(record.version)}`) ?? Number.NaN;

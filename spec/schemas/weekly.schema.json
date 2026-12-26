@@ -1010,6 +1010,7 @@
               "result": { "enum": ["applied", "declined", "open", "stale", "waiting", "ask", "undone", "kept", "already", "skipped", "failed"] },
               "reason": { "type": "string" },
               "note": { "type": "string" },
+              "question": { "description": "With ask, for a ticked change to a fact in a space others can edit (weekly-review.md §15.4): the change, as a question to the user.", "type": "string", "minLength": 1 },
               "expectation": {
                 "description": "A due expectation's saved item (weekly-review.md §17.3): what the session rechecks before it asks. A tick never answers it.",
                 "type": "object",

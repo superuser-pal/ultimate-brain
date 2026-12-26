@@ -226,3 +226,26 @@ test("the answers: archive or publish again a note whose page is gone; trash, af
   assert.deepEqual(after.plan.orphans.filter((item: Orphan) => [MARIA_PAGE, STRAY_PAGE].includes(item.page_id)), [], "an answered orphan is not asked again");
   assert.ok(!JSON.stringify(after.plan.orphans).includes(PROJECT), "a note with no page is no orphan");
 });
+
+test("before a page goes to the trash, its id is asked for under the name the property has in your space, and any other page stays", async (context) => {
+  const manifest = JSON.parse(await readFile(join(import.meta.dirname, "..", "notion/manifest.json"), "utf8"));
+  const labels = manifest.databases.find((each: { key: string }) => each.key === "people").properties.find((each: { key: string }) => each.key === "brain_id").labels;
+  assert.notEqual(labels.en, labels.es);
+  for (const space of ["en", "es"] as const) {
+    const b = await bench(context);
+    await recorded(b);
+    const first = await b.planned([strayRow()], at(30));
+    const applied = await b.ok(["sync", "apply", "--input", first.path], at(30));
+    const proposal = applied.orphans.find((item: { page_id: string }) => item.page_id === STRAY_PAGE).proposal;
+    const path = join(b.dir, "brain.json");
+    const config = JSON.parse(await readFile(path, "utf8"));
+    if (space === "es") await writeFile(path, `${JSON.stringify({ ...config, notion: { ...config.notion, language: "es" } }, null, 2)}\n`);
+    const { notion_writes: [write] } = await decide(b, proposal, { action: "fix", note: "trash it", fixes: [{ trash: true }] });
+    assert.deepEqual(write.expect, { [labels[space]]: GONE_ID }, space);
+    const goes = (page: Record<string, unknown>) => Object.entries(write.expect).every(([name, id]) => page[name] === id);
+    assert.equal(goes({ [labels[space]]: GONE_ID }), true, space);
+    for (const stays of [{ [labels[space]]: "per-3h8w2n6c" }, { [labels[space]]: null }, {}, { [labels[space === "en" ? "es" : "en"]]: GONE_ID }]) assert.equal(goes(stays), false, `${space} ${JSON.stringify(stays)}`);
+  }
+  const skill = await readFile(join(import.meta.dirname, "..", "brain/brain-apply/references/orphan.md"), "utf8");
+  assert.match(skill, /has no property of that name, or whose value there is empty or another id: settle `stale`, and never trash it/);
+});

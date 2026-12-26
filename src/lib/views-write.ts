@@ -9,6 +9,8 @@ import { localNotes, NONE } from "./reach.ts";
 import { eligibleNotes, contextFor, publishableNote, publishedTitle, requireSuppressions, type Loaded } from "./suppressions.ts";
 import { areaBriefPath, deriveView, generatedBlockRange, projectViewPath, type ViewKind } from "./views.ts";
 import type { Workspace } from "./workspace.ts";
+import { staysEnglish } from "../text/language.ts";
+import { noteTexts } from "../text/remaining.ts";
 
 export interface ViewTarget { owner: Note; kind: ViewKind; path: string }
 export interface StagedViews { written: string[]; created: string[]; unchanged: string[]; errors: Array<{ path: string; reason: "MARKERS_INVALID" }> }
@@ -47,7 +49,7 @@ export function stageViews(workspace: Workspace, targets: ViewTarget[], now: Dat
         if (!check) {
           const id = generateId("vw", ids);
           ids.add(id);
-          workspace.write(path, serializeNewFile(newViewAttributes(id, owner, kind, derived.generatedFrom, now), `${derived.generatedBlock}\n\n<!-- @user:start -->\n<!-- @user:end -->\n`));
+          workspace.write(path, serializeNewFile(newViewAttributes(id, owner, kind, derived.generatedFrom, now), staysEnglish(`${derived.generatedBlock}\n\n<!-- @user:start -->\n<!-- @user:end -->\n`)));
         }
         continue;
       }
@@ -86,7 +88,7 @@ export function stageViews(workspace: Workspace, targets: ViewTarget[], now: Dat
 }
 
 function newViewAttributes(id: string, owner: Note, kind: ViewKind, generatedFrom: string[], now: Date): Record<string, unknown> {
-  const suffix = kind === "decision_log" ? "decision log" : "brief";
+  const suffix = kind === "decision_log" ? noteTexts().view.decision_log : noteTexts().view.brief;
   return {
     id,
     type: "view",

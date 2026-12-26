@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 
-import { hardcoded, moved, personCodes } from "../scripts/language-check.mjs";
+import { hardcoded, leftInEnglish, moved, personCodes } from "../scripts/language-check.mjs";
 import { READ_BACK, SAID_ANYWAY, WORDS_LIST, wordsList } from "../scripts/words-list.mjs";
 import { EXIT_CODES } from "../src/lib/errors.ts";
 import * as words from "../src/text/words.ts";
@@ -72,11 +72,10 @@ test("English put on the Spanish side is not kept, and a text the area lists as 
   assert.deepEqual(await moved("HEAD", root), []);
 });
 
-test("a file that uses no catalog may change its texts, and a text moved to another file is kept", async (context) => {
+test("a file that uses no catalog may change its texts without a word from moved, and a text moved to another file is kept", async (context) => {
   const { root, put } = world(context);
   put("src/lib/backup.ts", 'export const line = "all new";\n');
   assert.deepEqual(await moved("HEAD", root), []);
-  assert.deepEqual(await hardcoded(root), []);
   put("src/lib/other.ts", BEFORE);
   put("src/lib/backup.ts", CONVERTED);
   put("src/text/backup.ts", catalog('"x"', '"y"'));
@@ -151,6 +150,59 @@ test("on a push to main there is nothing to compare, and a commit that isn't her
   assert.match(check(shallow, base), /every English text that left a converted file since .* is kept/);
 });
 
-test("no file that uses a catalog holds a text of its own", async () => {
+test("a text planted in a file that uses no catalog is found, unless the list names the file with its reason", async (context) => {
+  const { root, put } = world(context);
+  put("src/lib/backup.ts", 'export const line = "all new";\n');
+  assert.deepEqual(await hardcoded(root), [{ path: "src/lib/backup.ts", line: 1, shape: "all new" }]);
+  const list = (...entries) => put("scripts/language-english.json", JSON.stringify(entries));
+  for (const entry of [{ why: "only the agent reads it" }, { waits_for: "CC-712" }]) {
+    list({ file: "src/lib/backup.ts", ...entry });
+    assert.deepEqual(leftInEnglish(root), { files: new Set(["src/lib/backup.ts"]), problems: [] });
+    assert.deepEqual(await hardcoded(root), []);
+  }
+  put("src/lib/backup.ts", 'import { backupTexts } from "../text/backup.ts";\nexport const line = "all new";\n');
+  assert.deepEqual(shapes(await hardcoded(root)), ["all new"], "a listed file that takes a text from a catalog is read all the same");
+});
+
+test("an entry of the list with no reason, two reasons, a row that is no row's id, no file or a second time is a problem, and its file is read", async (context) => {
+  const { root, put } = world(context);
+  put("src/lib/backup.ts", 'export const line = "all new";\n');
+  const file = "src/lib/backup.ts";
+  const reasons = [[{ file }], [{ file, why: "  " }], [{ file, why: "x", waits_for: "CC-712" }], [{ file, waits_for: "soon" }]];
+  for (const entries of reasons) {
+    put("scripts/language-english.json", JSON.stringify(entries));
+    assert.equal(leftInEnglish(root).problems.length, 1, JSON.stringify(entries));
+    assert.deepEqual(shapes(await hardcoded(root)), ["all new"], JSON.stringify(entries));
+  }
+  put("scripts/language-english.json", JSON.stringify([{ file, why: "x" }, { file, why: "y" }, { file: "src/lib/gone.ts", why: "x" }]));
+  assert.deepEqual(leftInEnglish(root).problems, ["src/lib/backup.ts: is listed twice", "src/lib/gone.ts: is no file"]);
+});
+
+test("a problem made through a helper of the file, and an error with a code only the agent reads, stay English; a helper that makes something else doesn't", async (context) => {
+  const { root, put } = world(context);
+  put("src/lib/backup.ts", [
+    'const at = (key: string, message: string) => problems.push({ pointer: `/${key}`, message });',
+    'at("notes", "must be a list");',
+    'throw new SkipError("NOTE_GONE_BAD", "the note is gone");',
+    'const tell = (message: string) => print(message);',
+    'tell("all is well");',
+    "",
+  ].join("\n"));
+  assert.deepEqual(shapes(await hardcoded(root)), ["all is well"]);
+});
+
+test("every file of this repo takes its texts from a catalog or stands on the list with its reason", async () => {
+  assert.deepEqual(leftInEnglish(REPO).problems, []);
   assert.deepEqual(await hardcoded(REPO), []);
+});
+
+test("the command fails, and names the file, for a planted text and for an entry with no reason", (context) => {
+  const { root, put } = world(context);
+  const check = () => execFileSync(process.execPath, ["--no-warnings", "--experimental-strip-types", join(REPO, "scripts/language-check.mjs"), "hardcoded"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, UB_ROOT: root } });
+  put("src/lib/backup.ts", 'export const line = "single";\n');
+  assert.match(check(), /^language OK/);
+  put("src/lib/backup.ts", 'export const line = "all new";\n');
+  assert.throws(check, (error) => error.status === 1 && error.stderr.includes('src/lib/backup.ts:1  "all new"'));
+  put("scripts/language-english.json", '[{ "file": "src/lib/backup.ts" }]');
+  assert.throws(check, (error) => error.status === 1 && error.stderr.includes("src/lib/backup.ts: needs one of why"));
 });
