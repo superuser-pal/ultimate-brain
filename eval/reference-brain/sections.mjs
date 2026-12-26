@@ -1,5 +1,5 @@
 const KEPT_HEADINGS = { Areas: ["Area brain brief"], Projects: ["Project brief", "Decision log"] };
-const isRemovedWhole = (name) => name === "Workflow" || /^Repo tasks · \S/.test(name);
+const isRemovedWhole = (name) => name === "Workflow" || /^(?:Repo tasks|Tareas del repo) · \S/.test(name);
 
 export const hasSections = (database) => Object.hasOwn(KEPT_HEADINGS, database);
 

@@ -45,9 +45,8 @@ function isReadAsExcluded(minutes: string, name: string): void {
 
 test("the files of this area take their words from src/text and hold no text of their own", () => {
   assert.equal(ENGLISH_GONE.length, 3);
-  for (const path of ["src/lib/selection.ts", "src/lib/minutes-row.ts"]) assert.match(read(path), /from "\.\.\/text\/minutes\.ts"/, path);
+  for (const path of ["src/lib/selection.ts", "src/lib/minutes-row.ts", "src/lib/minutes-check.ts"]) assert.match(read(path), /from "\.\.\/text\/minutes\.ts"/, path);
   for (const path of ["src/lib/lean-minutes.ts", "src/lib/default-title.ts"]) assert.match(read(path), /from "\.\.\/text\/words\.ts"/, path);
-  assert.doesNotMatch(read("src/lib/minutes-check.ts"), /text\//, "only the agent reads the check, in English");
   for (const path of ["selection", "lean-minutes", "minutes-check", "minutes-row", "default-title"]) assert.doesNotMatch(read(`src/lib/${path}.ts`), /reuni[oó]n|cerebro|título|página/i, path);
   assert.match(execFileSync(process.execPath, ["--experimental-strip-types", "scripts/language-check.mjs", "hardcoded"], { cwd: ROOT, encoding: "utf8" }), /^language OK/);
 });

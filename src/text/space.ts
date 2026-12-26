@@ -44,8 +44,8 @@ export const spaceTexts = texts({
   kept_until: (human: string, count: number) => `${human}${count} kept until each is in Notion.\n`,
   records: (count: number) => `${count} records\n`,
 }, {
-  tasks_off: "El módulo Tareas está desactivado. Actívalo con brain modules on tasks",
-  documents_off: "El módulo Documentos está desactivado. Actívalo con brain modules on documents",
+  tasks_off: "El módulo de Tareas está desactivado: brain modules on tasks",
+  documents_off: "El módulo de Documentos está desactivado: brain modules on documents",
   either: (options) => options.join(" o "),
   data_source: "fuente de datos",
   has_no: (name) => `en su fuente de datos falta ${name}`,

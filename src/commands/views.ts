@@ -3,6 +3,7 @@ import { BrainError } from "../lib/errors.ts";
 import { compareCodePoints } from "../lib/notes.ts";
 import { stageViews, viewTargets } from "../lib/views-write.ts";
 import { Workspace } from "../lib/workspace.ts";
+import { viewsPrintedTexts } from "../text/written.ts";
 
 export const viewsCommand: Command = {
   name: "views",
@@ -44,7 +45,7 @@ export const viewsCommand: Command = {
     return {
       data: { projects: projects.length, areas: areas.length, written, created, unchanged, errors, check },
       exitCode,
-      human: errors.length > 0 ? `${errors.map((error) => `${error.path}: ${error.reason}`).join("\n")}\n` : "Views are current.\n",
+      human: errors.length > 0 ? `${errors.map((error) => `${error.path}: ${error.reason}`).join("\n")}\n` : viewsPrintedTexts().current,
     };
   },
 };

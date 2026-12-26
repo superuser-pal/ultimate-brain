@@ -8,6 +8,7 @@ import { describeErrors, loadSchemas } from "../lib/schemas.ts";
 import { assertPlainPath } from "../lib/skills.ts";
 import { styleLines, withStyleBlock } from "../lib/style.ts";
 import { storedSwitches } from "../lib/switches.ts";
+import { settingsTexts } from "../text/remaining.ts";
 
 export const configGetCommand: Command = {
   name: "config get",
@@ -64,7 +65,7 @@ export const configSetCommand: Command = {
     return {
       data: { path, previous: previous ?? null, value, ...(files === undefined ? {} : { files }) },
       warnings,
-      human: `${path}: ${JSON.stringify(previous)} → ${JSON.stringify(value)}\n${files === undefined ? "" : `AGENTS.md: ${files[0]!.action}\n`}`,
+      human: settingsTexts().set(path, JSON.stringify(previous), JSON.stringify(value), files?.[0]!.action),
     };
   },
 };
@@ -99,12 +100,12 @@ async function writeStyleBlock(root: string, config: Record<string, unknown>, wa
     text = await readFile(join(root, "AGENTS.md"), "utf8");
   } catch (error) {
     if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
-    warnings.push({ code: "AGENTS_BLOCK_NOT_FOUND", message: "AGENTS.md is missing; brain.json was written. Run brain upgrade to restore it." });
+    warnings.push({ code: "AGENTS_BLOCK_NOT_FOUND", message: settingsTexts().agents_missing });
     return "skipped";
   }
   const written = withStyleBlock(text, styleLines(config));
   if (written === undefined) {
-    warnings.push({ code: "AGENTS_BLOCK_NOT_FOUND", message: "AGENTS.md's rules or style markers are missing, out of order or duplicated; brain.json was written, AGENTS.md left unchanged." });
+    warnings.push({ code: "AGENTS_BLOCK_NOT_FOUND", message: settingsTexts().agents_markers });
     return "skipped";
   }
   if (written.action !== "unchanged") await atomicWriteFile(root, "AGENTS.md", written.text);
@@ -130,7 +131,7 @@ export const configUnsetCommand: Command = {
     let parent: unknown = next;
     for (const segment of segments.slice(0, -1)) parent = isRecord(parent) ? parent[segment] : undefined;
     const final = segments[segments.length - 1]!;
-    if (!isRecord(parent) || !Object.hasOwn(parent, final)) return { data: { path, previous: null }, human: `${path}: already absent\n` };
+    if (!isRecord(parent) || !Object.hasOwn(parent, final)) return { data: { path, previous: null }, human: settingsTexts().absent(path) };
     const previous = parent[final];
     delete parent[final];
     refuseSwitchChange(brain!.config, next);
@@ -147,7 +148,7 @@ export const configUnsetCommand: Command = {
     return {
       data: { path, previous: previous ?? null, ...(files === undefined ? {} : { files }) },
       warnings,
-      human: `${path}: ${JSON.stringify(previous)} → removed\n${files === undefined ? "" : `AGENTS.md: ${files[0]!.action}\n`}`,
+      human: settingsTexts().removed(path, JSON.stringify(previous), files?.[0]!.action),
     };
   },
 };

@@ -1,6 +1,8 @@
 import { posix } from "node:path";
 import type { Note } from "./notes.ts";
 import { decodePath } from "./lint-links.ts";
+import { language, type Language } from "../text/language.ts";
+import { documentTexts } from "../text/remaining.ts";
 
 function repoFile(document: Note, get: (id: string) => Note | undefined): { repo: string; path: string } | null {
   const sources = document.attributes.sources;
@@ -9,7 +11,7 @@ function repoFile(document: Note, get: (id: string) => Note | undefined): { repo
   return typeof repo === "string" && typeof path === "string" ? { repo, path } : null;
 }
 
-export function wholeDocumentMarkdown(document: Note, notes: readonly Note[], get: (id: string) => Note | undefined): string {
+export function wholeDocumentMarkdown(document: Note, notes: readonly Note[], get: (id: string) => Note | undefined, space: Language = language()): string {
   const own = repoFile(document, get);
   const files = own === null ? [] : notes.flatMap((note) => {
     if (note.id === document.id || note.type !== "reference" || note.attributes.origin !== "whole") return [];
@@ -44,7 +46,7 @@ export function wholeDocumentMarkdown(document: Note, notes: readonly Note[], ge
     const marker = /^\s*(```|~~~)/.exec(line)?.[1];
     if (marker !== undefined) { fence = fence === null ? marker : fence === marker ? null : fence; return line; }
     return fence === null ? renderLine(line) : line;
-  }).join("\n").replace(/\^\[(inferred|ambiguous)\]/g, (_, kind) => kind === "inferred" ? " (AI inference)" : " (ambiguous)");
+  }).join("\n").replace(/\^\[(inferred|ambiguous)\]/g, (_, kind) => kind === "inferred" ? documentTexts.all[space].inferred : documentTexts.all[space].ambiguous);
 }
 
 function splitOnce(text: string, separator: string): [string, string | undefined] {

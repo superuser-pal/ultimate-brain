@@ -64,6 +64,20 @@ export const viewTexts = texts({
   more: (n) => `- ${n} más`,
 });
 
+export const areaPrintedTexts = texts({
+  read: (title: string, changed: boolean, since: string | undefined, changes: number, projects: number, lines: string) => `${title}: ${changed ? "changed" : "unchanged"} since ${since ?? "no read yet"} · ${changes} changes · ${projects} projects\n${lines}`,
+  unchanged: (title: string, date: string) => `${title}: unchanged, the read of ${date} stays\n`,
+}, {
+  read: (title, changed, since, changes, projects, lines) => `${title}: ${since === undefined ? "todavía sin lectura" : `${changed ? "con cambios" : "sin cambios"} desde el ${since}`} · ${numbered(changes, "cambio", "cambios")} · ${numbered(projects, "proyecto", "proyectos")}\n${lines}`,
+  unchanged: (title, date) => `${title}: sin cambios, se conserva la lectura del ${date}\n`,
+});
+
+export const viewsPrintedTexts = texts({
+  current: "Views are current.\n",
+}, {
+  current: "Las vistas están al día.\n",
+});
+
 export const areaReadTexts = texts({
   noSnapshot: "no live Notion snapshot: meetings to review, overdue tasks and task deadlines count nothing",
   title: (area: string) => `${area} — read`,

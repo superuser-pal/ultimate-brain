@@ -8,7 +8,7 @@ import type { Note } from "./notes.ts";
 import { formatDate } from "./time.ts";
 import type { LogEntry } from "./log.ts";
 import type { Workspace } from "./workspace.ts";
-import { propertyName, propertyValue, spaceLanguage } from "./space-names.ts";
+import { englishValue, propertyName, propertyValue, spaceLanguage } from "./space-names.ts";
 import { staysEnglish } from "../text/language.ts";
 import { spaceTexts } from "../text/space.ts";
 
@@ -56,7 +56,7 @@ export interface TrashWrite {
   database: string;
   page_id: string;
   action: "trash";
-  expect: { "Brain ID": string };
+  expect: Record<string, string>;
 }
 
 export type PageWrite = NotionWrite | TrashWrite;
@@ -96,7 +96,16 @@ export function notionValueProblem(database: string, property: string, value: un
   return staysEnglish("is not a notion_change property");
 }
 
-export function checkNotionChange(workspace: Workspace, item: Record<string, unknown>, pointer: string): { noChange: boolean } {
+export function valueInEnglish(workspace: Workspace, database: string, property: string, value: unknown): unknown {
+  return englishValue(spaceLanguage(workspace.config), database, LABELS[property as keyof typeof LABELS], value);
+}
+
+export function trashWrite(workspace: Workspace, id: string, p: Record<string, unknown>): TrashWrite {
+  const database = String(p.database);
+  return { proposal: id, database, page_id: String(p.page), action: "trash", expect: { [propertyName(spaceLanguage(workspace.config), database, "Brain ID")]: String(p.brain_id) } };
+}
+
+export function checkNotionChange(workspace: Workspace, item: Record<string, unknown>, pointer: string): { noChange: boolean; value_before: unknown; value_after: unknown } {
   const database = item.database;
   if (typeof database !== "string" || PROPERTIES[database] === undefined) invalid(`${pointer}/database`, staysEnglish("must be tasks, projects or areas"));
   const db = database as string;
@@ -111,9 +120,10 @@ export function checkNotionChange(workspace: Workspace, item: Record<string, unk
   }
   if (typeof item.page !== "string" || !PAGE.test(item.page)) invalid(`${pointer}/page`, staysEnglish("must be a Notion page id, dashed and lowercase"));
   if (typeof item.page_title !== "string" || item.page_title.trim() === "") invalid(`${pointer}/page_title`, staysEnglish("must be the row's Name"));
-  for (const key of ["value_before", "value_after"]) {
+  const values = { value_before: valueInEnglish(workspace, db, property, item.value_before), value_after: valueInEnglish(workspace, db, property, item.value_after) };
+  for (const key of ["value_before", "value_after"] as const) {
     if (!Object.hasOwn(item, key)) invalid(`${pointer}/${key}`, staysEnglish("is required"));
-    const problem = notionValueProblem(db, property, item[key], key === "value_after");
+    const problem = notionValueProblem(db, property, values[key], key === "value_after");
     if (problem !== undefined) invalid(`${pointer}/${key}`, problem);
   }
   if (db !== "tasks") {
@@ -124,7 +134,7 @@ export function checkNotionChange(workspace: Workspace, item: Record<string, unk
     if (target.attributes.notion !== undefined && target.attributes.notion !== item.page) invalid(`${pointer}/page`, staysEnglish(`is not ${target.id}'s page (${String(target.attributes.notion)})`));
   }
   checkArea(workspace, item, pointer);
-  return { noChange: isDeepStrictEqual(item.value_before, item.value_after) };
+  return { ...values, noChange: isDeepStrictEqual(values.value_before, values.value_after) };
 }
 
 export function resolveSetField(workspace: Workspace, item: Record<string, unknown>, fields: Record<string, unknown>, pointer: string): { noChange: boolean } {

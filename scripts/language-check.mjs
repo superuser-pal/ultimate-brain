@@ -9,11 +9,13 @@ import { ROOT, command, fail, tryCommand } from "./common.mjs";
 const CONTRACT = "spec/language.md";
 const CATALOGS = "src/text";
 const NOT_CATALOGS = new Set(["language.ts", "words.ts", "dates.ts"]);
+const LEFT_IN_ENGLISH = "scripts/language-english.json";
 const HELP = new Set(["usage", "summary"]);
+const CODE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
 
 const USAGE = `Usage: node --experimental-strip-types scripts/language-check.mjs <command>
   moved [<commit>]   fail when an English text that left a converted file since the commit (absent: where the branch left main; "": nothing to compare) is in no catalog
-  hardcoded          fail when a file that uses a catalog holds a text of its own`;
+  hardcoded          fail when a file of src/ holds a text of its own, but for the files ${LEFT_IN_ENGLISH} names with a reason`;
 
 export function wordsIn(value, found = []) {
   if (typeof value === "function") return wordsIn(value("${}"), found);
@@ -70,13 +72,43 @@ function englishWordAt(words) {
 
 const LETTERS = /\p{L}{2,}/u;
 export function isSentence(shape) {
+  if (!/\s/.test(shape)) return false;
   const plain = shape.replace(/\$\{\}/g, " \u0000 ").replace(/\$\{([^{}]*)\}/g, " $1 ");
   const parts = plain.split(/\s+/).filter((part) => part === "\u0000" || LETTERS.test(part));
   if (parts.filter((part) => part !== "\u0000").length >= 2) return true;
   return /\p{L}{2,}[.,:;]? \$\{|\} \p{L}{2,}/u.test(shape);
 }
 
-function keptBy(node, { codes, names }) {
+const isProblem = (node) => {
+  if (!ts.isObjectLiteralExpression(node)) return false;
+  const named = new Set(node.properties.map((property) => property.name?.getText()));
+  return named.has("pointer") && named.has("message");
+};
+
+const agentError = (node, codes) => {
+  const code = ts.isNewExpression(node) ? node.arguments?.[0] : undefined;
+  return code !== undefined && ts.isStringLiteralLike(code) && CODE.test(code.text) ? !codes.has(code.text) : undefined;
+};
+
+function problemMakers(file, { codes }) {
+  const makers = new Map();
+  const others = new Set();
+  const makesOne = (node) => isProblem(node) || agentError(node, codes) === true || (ts.forEachChild(node, makesOne) ?? false);
+  const visit = (node) => {
+    const made = ts.isFunctionDeclaration(node) ? node : ts.isVariableDeclaration(node) && node.initializer !== undefined && ts.isArrowFunction(node.initializer) ? node.initializer : undefined;
+    if (made !== undefined && node.name !== undefined && ts.isIdentifier(node.name)) {
+      const at = made.parameters.findIndex(({ name }) => name.getText(file) === "message");
+      if (at !== -1 && made.body !== undefined && makesOne(made.body)) makers.set(node.name.text, at);
+      else others.add(node.name.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  for (const name of others) makers.delete(name);
+  return makers;
+}
+
+function keptBy(node, { codes, names }, makers) {
   const text = ts.isStringLiteralLike(node) ? node.text : undefined;
   if (text !== undefined && names.has(text)) return true;
   for (let at = node; at.parent !== undefined; at = at.parent) {
@@ -84,15 +116,13 @@ function keptBy(node, { codes, names }) {
     if (ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent) || ts.isLiteralTypeNode(parent)) return true;
     if (ts.isPropertyAssignment(parent) && parent.name === at) return true;
     if (ts.isPropertyAssignment(parent) && HELP.has(parent.name.getText())) return true;
-    if (ts.isObjectLiteralExpression(parent)) {
-      const named = new Set(parent.properties.map((property) => property.name?.getText()));
-      if (named.has("pointer") && named.has("message")) return true;
-    }
+    if (isProblem(parent)) return true;
+    if (ts.isCallExpression(parent) && ts.isIdentifier(parent.expression) && makers.has(parent.expression.text) && parent.arguments[makers.get(parent.expression.text)] === at) return true;
     if (ts.isCallExpression(parent) && parent.expression !== at && ts.isIdentifier(parent.expression) && parent.expression.text === "staysEnglish") return true;
     if (ts.isNewExpression(parent) && ts.isIdentifier(parent.expression)) {
       if (parent.expression.text === "Error") return true;
-      const code = parent.arguments?.[0];
-      if (parent.expression.text === "BrainError" && code !== undefined && ts.isStringLiteralLike(code)) return !codes.has(code.text);
+      const forAgent = agentError(parent, codes);
+      if (forAgent !== undefined) return forAgent;
     }
     if (ts.isFunctionLike(at) || ts.isStatement(at)) return false;
   }
@@ -101,11 +131,12 @@ function keptBy(node, { codes, names }) {
 
 export function textsOf(path, source, rules, wordAt) {
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const makers = problemMakers(file, rules);
   const found = [];
   const visit = (node) => {
     if (holdsText(node)) {
       const shape = shapeOf(node, wordAt);
-      if (isSentence(shape)) found.push({ shape, line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1, kept: keptBy(node, rules) });
+      if (isSentence(shape)) found.push({ shape, line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1, kept: keptBy(node, rules, makers) });
       insideOf(node);
       return;
     }
@@ -170,11 +201,29 @@ async function contextOf(root) {
   return { words, rules, wordAt: englishWordAt(words) };
 }
 
+export function leftInEnglish(root = ROOT) {
+  const path = join(root, LEFT_IN_ENGLISH);
+  if (!existsSync(path)) return { files: new Set(), problems: [] };
+  const problems = [];
+  const files = new Set();
+  const says = (value) => typeof value === "string" && value.trim() !== "";
+  for (const { file, why, waits_for: row } of JSON.parse(readFileSync(path, "utf8"))) {
+    if (says(why) === says(row)) problems.push(`${file}: needs one of why (English for good) and waits_for (a row's id)`);
+    else if (says(row) && !/^CC-\d+$/.test(row)) problems.push(`${file}: waits_for ${row} is no row's id`);
+    else if (files.has(file)) problems.push(`${file}: is listed twice`);
+    else if (!existsSync(join(root, file))) problems.push(`${file}: is no file`);
+    else files.add(file);
+  }
+  return { files, problems };
+}
+
 export async function hardcoded(root = ROOT) {
   const { rules, wordAt } = await contextOf(root);
+  const { files } = leftInEnglish(root);
   return sourcesAt(root).filter((path) => !path.startsWith(`${CATALOGS}/`)).flatMap((path) => {
     const source = readFileSync(join(root, path), "utf8");
-    return usesCatalog(source) ? textsOf(path, source, rules, wordAt).filter(({ kept }) => !kept).map(({ shape, line }) => ({ path, line, shape })) : [];
+    if (files.has(path) && !usesCatalog(source)) return [];
+    return textsOf(path, source, rules, wordAt).filter(({ kept }) => !kept).map(({ shape, line }) => ({ path, line, shape }));
   });
 }
 
@@ -204,9 +253,11 @@ async function main([mode, base, ...rest]) {
     return;
   }
   if (mode === "hardcoded") {
+    const { files, problems } = leftInEnglish();
     const found = await hardcoded();
-    if (found.length > 0) fail(`Texts outside the catalog, in files that use one (${CONTRACT} §8):\n${listed(found)}\nMove each to its catalog, or mark it with staysEnglish() when ${CONTRACT} §7 keeps it in English.`);
-    else process.stdout.write("language OK: no text outside a catalog in the converted files\n");
+    if (problems.length > 0) fail(`${LEFT_IN_ENGLISH} (${CONTRACT} §8):\n${problems.map((problem) => `  ${problem}`).join("\n")}`);
+    if (found.length > 0) fail(`Texts outside a catalog (${CONTRACT} §8):\n${listed(found)}\nMove each to its catalog, or mark it with staysEnglish() when ${CONTRACT} §7 keeps it in English.`);
+    if (problems.length === 0 && found.length === 0) process.stdout.write(`language OK: no text outside a catalog, ${files.size} files left in English by name\n`);
     return;
   }
   if (base === "") {

@@ -8,6 +8,8 @@ brain index [--check]
 
 Regenerates `index.md` exactly as schema §13 specifies (CX-04), and from 0.14.0 the structure block of the brain's `AGENTS.md` (§5.8.1, 0089). `--check` writes nothing and exits 1 if `index.md` or the structure block would change. A file whose frontmatter cannot be parsed is left out, with a warning `UNPARSEABLE` (lint reports it as an error); a duplicate ID keeps the first by path order, with a warning `DUPLICATE_ID`. Index never fails on content problems.
 
+**Language** (0.24.0, [language.md](../language.md)): what it prints and its warnings are in the brain's language. `index.md` itself, the structure block and each file's parse error stay English.
+
 `data` (the agent-facing index):
 ```json
 { "data": {

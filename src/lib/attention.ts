@@ -42,7 +42,7 @@ export interface AttentionInput {
   setupFinished: boolean;
   suppressionProblems: number;
   skills: Pick<StatusSkills, "state" | "drift" | "competing">;
-  skillsMessage: string | null;
+  skillsMessage: Said | null;
   version: VersionResult;
   schedule: ScheduleFacts;
   weeklyUnfinished: { week: string; started: string; mode: string } | null;
@@ -173,7 +173,7 @@ export function currentWarnings(input: AttentionInput): Array<{ key: string; mes
   }
   if (input.branchWarning !== null) add("off-working-branch", inThisLanguage(input.branchWarning));
   if (input.suppressionProblems > 0) add("suppressions-unreadable", said.suppressions(input.suppressionProblems));
-  if (["invalid", "incompatible", "missing"].includes(input.skills.state)) add("skills-invalid", input.skillsMessage ?? said.skills_invalid(skillStates[input.skills.state] ?? input.skills.state), [input.skills.state]);
+  if (["invalid", "incompatible", "missing"].includes(input.skills.state)) add("skills-invalid", input.skillsMessage !== null ? inThisLanguage(input.skillsMessage) : said.skills_invalid(skillStates[input.skills.state] ?? input.skills.state), [input.skills.state]);
   out.push(...backupWarnings(input));
   for (const job of JOB_NAMES) {
     const last = block.jobs[job].last;

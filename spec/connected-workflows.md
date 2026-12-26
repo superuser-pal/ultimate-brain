@@ -776,7 +776,7 @@ On the user's yes to the preview, `brain workflow adopt apply` takes the same in
 - **For each selected new key, an item:**
   - `title`; `scope` = `body`, or the title when the body is empty; `acceptance: []`;
   - `approved_at` = now: the yes to the preview approves the adopted scope;
-  - `status` = `meaning`; a `done` item gets `accepted: { at: now, statement: "Done before adoption" }`;
+  - `status` = `meaning`; a `done` item gets `accepted: { at: now, statement: "Done before adoption" }`, in the brain's language, as the text of `progress` below (0.24.0, [language.md](language.md));
   - `origin`, and `depends_on` resolved to `wi-` ids;
   - `progress`: `[{ at: now, text: "Adopted from <where> (<status> there)" }]`, in words a person reads (CC-130): `<where>` is `<ref> <key>` for `github` and `gitlab` (`acme/acme-api #17`), `Notion` for `notion`, and `<ref>` otherwise (the file path for `markdown`, the system's name for `other`); `<status>` is `raw_status` (`In review`, `Doing`), except for `markdown`, whose `raw_status` is a checkbox marker: there it is the item's status in words, `to do`, `in progress`, `waiting`, `in review`, `done` or `dropped`. So `Adopted from PLAN.md (in progress there)`, never a raw key or marker.
   - With origin `notion`, the item also gets `notion: { page: <key>, title, status: <the option>, read_at: now }`, and an `update_task` operation when the Brain ID is empty. Otherwise it gets a `create_task` operation.
