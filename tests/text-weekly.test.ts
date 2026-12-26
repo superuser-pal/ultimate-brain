@@ -22,6 +22,7 @@ const ENGLISH_GONE = [
   "- ${} with no Area still waiting for Ready since ${}.",
   "${} · [Show the change]()",
   "${} · ${}${} · [Show the change](${})",
+  "Partial: ${} check${|s} not done (budget); they come first next week.",
 ];
 
 const ROOT = join(import.meta.dirname, "..");
@@ -298,7 +299,7 @@ test("the files that write the weekly review take their texts from the catalog a
   for (const path of [...files, "src/commands/weekly.ts"]) assert.match(readFileSync(join(ROOT, path), "utf8"), /from "\.\.\/text\/weekly\.ts"/, path);
   const run = (mode: string) => execFileSync(process.execPath, ["--experimental-strip-types", "scripts/language-check.mjs", mode], { cwd: ROOT, encoding: "utf8" });
   assert.match(run("hardcoded"), /^language OK/);
-  assert.equal(ENGLISH_GONE.length, 4);
+  assert.equal(ENGLISH_GONE.length, 5);
 });
 
 test("the run says how to decide a row that holds only Actions, or only clean-up items (CC-702)", () => {

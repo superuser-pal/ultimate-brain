@@ -21,7 +21,7 @@ After `brain weekly record` and before `brain index`:
 
 A recommendation is words only. The weekly run decides nothing: it writes no proposal for it and applies nothing.
 
-**Publishing** (SKILL.md, "Publishing"): the Areas whose read was written go out with the week's row, under `settings.publish`: `brain sync render --ids <their ids> --plan <plan.json>` with the same pull's plan ([pull.md](pull.md)), written as brain-sync's Push says (the read, then the facts, into the area page's **Area brain brief** toggle), then `sync record`. Unattended with `publish: ask`, none is published: the next attended publish sends them.
+**Publishing** (SKILL.md, "Publishing"): the Areas whose read was written go out with the week's row, under `settings.publish`: `brain sync render --ids <their ids> --plan <plan.json>` with the same pull's plan ([pull.md](pull.md)), written with the row by the calls in [publish-calls.md](publish-calls.md) (the read, then the facts, into the area page's **Area brain brief** toggle), then `sync record`. Unattended with `publish: ask`, none is published: the next attended publish sends them.
 
 ## "Refresh this area's brief" (in a session)
 
