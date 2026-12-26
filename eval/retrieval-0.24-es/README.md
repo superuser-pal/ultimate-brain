@@ -76,5 +76,5 @@ A question with no function word is Spanish when one of its words is. The first 
 
 - **The cause was the plural:** the rule added both `-s` and `-es` to any word, and accepted `-cions`. No Spanish word that ends in a consonant takes a bare `-s`. With the right plural, `opinions`, `registrars` and `suspicions` are never accepted, while `opiniones` still is.
 - **The words themselves** are listed in `spec/cli/query.md` §5.13 step 1b. Left as Spanish: what only the old or very large lists have (`aviso`, `copia`, `correo`, `dinero`, `pagina`, `servidor`, `sitio`, `tienda`).
-- **A lone Spanish function word:** when none of them could decide alone, one more blind question was read as English and no result changed. `de`, `con`, `en` and the articles kept their weight, since these sets hold few of the short phrases that need them; 13 others lost it, at no cost here.
+- **A lone Spanish function word:** when none of them could decide alone, one more blind question was read as English and no result changed. `de`, `con`, `en` and the articles kept their weight, since these sets hold few of the short phrases that need them; 12 others lost it, at no cost here.
 - **Before and after:** of the 98 short English questions, 24 were read as Spanish and now none. Every Spanish set gives the same results.
