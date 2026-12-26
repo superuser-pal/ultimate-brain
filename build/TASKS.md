@@ -516,7 +516,7 @@ The coordinating session hands over the prototype and scripts. The prototype's s
 
 ### CC-708 · A search answers within 3 seconds on 10,000 notes · `done` (#876)
 **Release:** 0.24.0
-**Changelog:** A search of a brain with 10,000 notes answers within 3 seconds.
+**Changelog:** A search of a brain with 10,000 notes answers within 3 seconds on the Mac it was measured on, an Apple M4 Pro; Windows is not measured yet.
 **Live-only:** `speed.yml` ran on the candidate, on GitHub's macOS and Windows runners, and its numbers are in `eval/speed/RESULTS.md` with machine and load.
 **The limit (accepted by the author on 2026-12-24, 0181 §11):** 3 seconds for one cold search on 10,000 notes (`query --candidates`, `recall --search`, `recall --pack`), as the p95 of at least 10 runs on a quiet computer. "Cold" is a new process; the first search after a restart is slower and wasn't measured. On an M4 Pro a query took 7.9 seconds before and 1.7 in the trial; Windows isn't measured.
 **Output:** spec first.

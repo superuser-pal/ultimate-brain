@@ -144,7 +144,7 @@ node scripts/release.mjs 0.19.0-rc.1
 
 It publishes the candidate on npm's `next` tag, never `latest`, so no brain on `latest` gets it. `release.mjs` refuses a candidate on the same checks as a release ([step 5](#step-5)), but for rules 4 and 6, which count only the rows of the exact version: a candidate doesn't need every row `done`.
 
-**3. The run**, on that candidate (decision 0118 §4, §5; [the runner](../eval/e2e/README.md)). Five parts, in this order:
+**3. The run**, on that candidate (decision 0118 §4, §5; [the runner](../eval/e2e/README.md)). Six parts, in this order:
 
 *a. The release's migration on the test space, through the guard.* The releasing agent applies the release's Notion migration, the newest file in the candidate's `notion/migrations/`, to the one test space, as the migration says for a space with no brain: each agent step with its read-back, and its last step's Template version line. It asks no yes for these writes (0118 §6 step 3, §9). Every call goes through [the guard](../eval/guard/README.md), never through the agent's own Notion MCP:
 
@@ -211,6 +211,17 @@ node scripts/test-package.mjs 0.21.0-rc.1
 ```
 
 It is `npm run test:package`, which CI runs on every PR, on the candidate npm serves in place of a new pack. Among its checks, `brain upgrade` refuses and changes no byte when Git can't be read (its repository, its index, its `HEAD`, its settings, or Git isn't installed), and works in a linked worktree and in a folder without Git. It prints a line per case; a case the computer can't have is a `Not checked here` line with its reason. Exit 0 is a pass; a failure stops the release. Its last line names the package, the platform and the package's hash: put that line, from each platform, in the PR that closes the release ([below](#the-history)).
+
+*f. The speed of a search,* from 0.24.0 on: one search of 10,000 made-up notes answers within 3 seconds ([spec/retrieval.md](../spec/retrieval.md) §7.1). On the candidate's tag, on a quiet computer:
+
+```sh
+npm ci && npm run build
+node eval/speed/make-brain.mjs <new folder> 10000
+node eval/speed/search.mjs <new folder> --runs 10
+gh workflow run speed.yml --ref v0.24.0-rc.1
+```
+
+The last line measures GitHub's macOS and Windows runners. A person reads the 95th percentiles; no check does. A miss goes to the owner before the release. The numbers go in [RESULTS.md](../eval/speed/RESULTS.md), with the machine, the load and the Node version, in the PR that closes the release ([below](#the-history)).
 
 <a id="step-4"></a>
 
