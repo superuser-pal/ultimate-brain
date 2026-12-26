@@ -18,7 +18,7 @@ import { sourceFolder } from "./paths.ts";
 import { extractPassages, PASSAGE_REF, passageHash } from "./selection.ts";
 import { lineageOf } from "./eligibility.ts";
 import { isSessionDocument } from "./session-document.ts";
-import { reportLinks } from "./report-body.ts";
+import { linkMaps, reportLinksIn } from "./report-body.ts";
 import { reportFreshnessList } from "./report-freshness.ts";
 import { DISMISSALS_PATH, readDismissals } from "./assistant-dismissals.ts";
 import { STATE_PATH as WEEKLY_STATE_PATH, stateFileProblems } from "./weekly-state.ts";
@@ -135,6 +135,7 @@ function issuesOf(input: LintInput, asWritten: <T>(derive: () => T) => T): Issue
   let lineageContext: ReturnType<typeof contextFor> | undefined;
   let reportContext: ReturnType<typeof contextFor> | undefined;
   let viewNotes: Note[] | undefined;
+  const reportMaps = linkMaps(input.notes);
   const byId = new Map<string, Note>();
   const pathsById = new Map<string, string[]>();
   const byPath = new Map(input.notes.map((note) => [note.path, note]));
@@ -246,7 +247,8 @@ function issuesOf(input: LintInput, asWritten: <T>(derive: () => T) => T): Issue
       reportContext ??= contextFor(input.notes, loadSuppressions(input.root));
       const bodyStart = note.raw.split(/\r?\n/).length - note.body.split(/\r?\n/).length;
       note.body.split(/\r?\n/).forEach((text, index) => {
-        for (const id of reportLinks({ notes: input.notes }, text, true).linked) {
+        if (!text.includes("](")) return;
+        for (const id of reportLinksIn(reportMaps, text, true).linked) {
           const target = byId.get(id);
           const restriction = target === undefined ? undefined : restrictionOf(target, reportContext!);
           if (restriction !== undefined && (restriction.whole || restriction.lines.size > 0 || restriction.timeline.size > 0 || restriction.facts.size > 0)) warn("report-source-excluded", bodyStart + index + 1, `(source excluded): this line links ${id}, which rests on content you excluded; the next refresh leaves it out`);
@@ -412,7 +414,7 @@ function issuesOf(input: LintInput, asWritten: <T>(derive: () => T) => T): Issue
     add("warning", QUOTE_RULE, finding.path, bodyLineOffset(byPath.get(finding.path)!) + finding.bodyLine - 1, finding.id, citedTextMessage(finding));
   }
 
-  for (const entry of reportFreshnessList(input.notes, exists, loadSuppressions(input.root))) {
+  for (const entry of reportFreshnessList(input.notes, exists, loadSuppressions(input.root), reportMaps)) {
     const note = byId.get(entry.id)!;
     add("warning", entry.status === "stale" ? "report-stale" : "report-freshness-unknown", note.path, 1, note.id, entry.message);
   }

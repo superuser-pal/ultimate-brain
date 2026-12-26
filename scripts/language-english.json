@@ -25,6 +25,7 @@
   {"file": "src/lib/notes.ts", "why": "why a file can't be read as a note, which lint reports"},
   {"file": "src/lib/own-skills.ts", "why": "findings of brain lint, and reasons in errors for the agent"},
   {"file": "src/lib/parts.ts", "why": "problems with a range of parts, for the agent"},
+  {"file": "src/lib/plain-yaml.ts", "why": "the name of a mark inside the frontmatter reader"},
   {"file": "src/lib/problem-report.ts", "why": "the problem report, which the product's author reads"},
   {"file": "src/lib/pull-plan.ts", "why": "problems with a pull's input, for the agent"},
   {"file": "src/lib/pulled-keys.ts", "why": "the mark [key removed: …] in a source's text"},

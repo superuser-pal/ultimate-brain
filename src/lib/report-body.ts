@@ -36,25 +36,44 @@ export function hasReportShape(body: string, subject?: unknown): boolean {
   return body.startsWith("## ") && headings.length === wanted.length && LANGUAGES.some((language) => headings.every((heading, index) => heading === wanted[index]![language]));
 }
 
+export interface LinkMaps {
+  readonly byPage: ReadonlyMap<string, string>;
+  readonly byPath: ReadonlyMap<string, string>;
+}
+
+export function linkMaps(notes: readonly Note[]): LinkMaps {
+  let byPage: ReadonlyMap<string, string> | undefined;
+  let byPath: ReadonlyMap<string, string> | undefined;
+  return {
+    get byPage() { return byPage ??= new Map(notes.filter((note) => typeof note.attributes.notion === "string").map((note) => [String(note.attributes.notion).replaceAll("-", "").toLowerCase(), note.id])); },
+    get byPath() { return byPath ??= new Map(notes.map((note) => [note.path, note.id])); },
+  };
+}
+
 export function reportLinks(workspace: { notes: readonly Note[] }, body: string, resolveMentions = false): { linked: string[]; broken: string[] } {
-  const byPage = new Map(workspace.notes.filter((note) => typeof note.attributes.notion === "string").map((note) => [String(note.attributes.notion).replaceAll("-", "").toLowerCase(), note.id]));
-  const byPath = new Map(workspace.notes.map((note) => [note.path, note.id]));
+  return reportLinksIn(linkMaps(workspace.notes), body, resolveMentions);
+}
+
+export function reportLinksIn(maps: LinkMaps, body: string, resolveMentions = false): { linked: string[]; broken: string[] } {
   const linked = new Set<string>();
   const broken: string[] = [];
   for (const match of body.matchAll(/\]\(\s*<?([^)\s>]+)>?\s*\)/g)) {
     const target = match[1]!;
-    if (resolveMentions && /^notion-page:/i.test(target)) { const id = /^notion-page:([0-9a-f-]+)$/i.exec(target) === null ? undefined : byPage.get(target.slice("notion-page:".length).replaceAll("-", "").toLowerCase()); if (id === undefined) broken.push(target); else linked.add(id); continue; }
+    if (resolveMentions && /^notion-page:/i.test(target)) { const id = /^notion-page:([0-9a-f-]+)$/i.exec(target) === null ? undefined : maps.byPage.get(target.slice("notion-page:".length).replaceAll("-", "").toLowerCase()); if (id === undefined) broken.push(target); else linked.add(id); continue; }
     if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("#")) continue;
     let decoded = target.split(/[?#]/)[0]!;
     try { decoded = decodeURIComponent(decoded); } catch {}
-    const id = byPath.get(posix.normalize(posix.join("reports", decoded)));
+    const id = maps.byPath.get(posix.normalize(posix.join("reports", decoded)));
     if (id === undefined) broken.push(target); else linked.add(id);
   }
   return { linked: [...linked], broken };
 }
 
 export function viewLinks(notes: readonly Note[], view: Note, exists: (path: string) => boolean = () => false): { linked: string[]; gone: boolean } {
-  const byPath = new Map(notes.map((note) => [note.path, note.id]));
+  return viewLinksIn(linkMaps(notes), view, exists);
+}
+
+export function viewLinksIn(maps: LinkMaps, view: Note, exists: (path: string) => boolean): { linked: string[]; gone: boolean } {
   const linked = new Set<string>();
   let gone = false;
   for (const match of view.body.matchAll(/\]\(\s*<?([^)\s>]+)>?\s*\)/g)) {
@@ -63,7 +82,7 @@ export function viewLinks(notes: readonly Note[], view: Note, exists: (path: str
     let decoded = target.split(/[?#]/)[0]!;
     try { decoded = decodeURIComponent(decoded); } catch {}
     const path = posix.normalize(posix.join(posix.dirname(view.path), decoded));
-    const id = byPath.get(path);
+    const id = maps.byPath.get(path);
     if (id !== undefined) { linked.add(id); continue; }
     if (!/\.md$/i.test(path)) continue;
     if (path.startsWith("../") || path === ".." || posix.isAbsolute(path) || !exists(path)) gone = true;

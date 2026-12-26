@@ -404,7 +404,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Acceptance:** the built package holds both languages and its text files, by `test-extension.mjs` on macOS and Windows; the five tool titles are Spanish in a Spanish brain, and an English brain's tool list is unchanged. That Claude Desktop shows the Spanish name and description is not part of this: on 2026-12-24 no code that reads those files was found in version 19.56994.1 on macOS, which accepts the field.
 **What came out (2026-12-24):** the manifest page is unchanged since 2026-03-12, and the folder setting's title is still not in its list. It lists the tools' descriptions, so those are in the Spanish files too, in words for a person. **Claude Desktop 19.56994.1 on macOS accepts `localization`, but no code that reads the files was found in its own program:** until it does, the extension's own page can stay English there. The five titles don't depend on it: the server gives them in the brain's language.
 
-### CC-702 · Español closed: the whole product read in Spanish, and the check on the candidate · `todo`
+### CC-702 · Español closed: the whole product read in Spanish, and the check on the candidate · `in progress`
 **Release:** 0.24.0
 **Changelog:** development only: Español is checked as a whole, and from here on a change to a migration or a guide comes in both languages.
 **Live-only:** `r-spanish-words-1`, `r-spanish-words-2`, `r-spanish-row` and `r-scheduled-catch-up` on a Spanish brain, its schedule test included, pass in Claude Code, and each skill they ran kept its facts and exact words in both replies, or gets its fixed Spanish copy. Each skill that failed the check has its fixed copy, or the results show none did.
@@ -484,7 +484,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] Time and output tokens stay within 1.25 times today's (`spec/retrieval.md` §7), measured on a quiet machine.
 - [ ] No dependency is added; `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-707 · Notes are read faster, and `status` with them · `todo`
+### CC-707 · Notes are read faster, and `status` with them · `done` (#876)
 **Release:** 0.24.0
 **Changelog:** Searching, recalling and checking a brain with thousands of notes take much less time.
 **What was measured (2026-12-24, `main` 441437ab, an M4 Pro with other work running, a made-up brain of 10,000 notes).** Milliseconds, a new process each time. The last column is a prototype with the changes of this row and CC-708 together; this row alone was not measured.
@@ -514,14 +514,14 @@ The coordinating session hands over the prototype and scripts. The prototype's s
 - [ ] Two builds of the speed brain give the same notes.
 - [ ] No dependency is added; `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-708 · A search answers within 3 seconds on 10,000 notes · `todo`
+### CC-708 · A search answers within 3 seconds on 10,000 notes · `done` (#876)
 **Release:** 0.24.0
 **Changelog:** A search of a brain with 10,000 notes answers within 3 seconds.
 **Live-only:** `speed.yml` ran on the candidate, on GitHub's macOS and Windows runners, and its numbers are in `eval/speed/RESULTS.md` with machine and load.
 **The limit (accepted by the author on 2026-12-24, 0181 §11):** 3 seconds for one cold search on 10,000 notes (`query --candidates`, `recall --search`, `recall --pack`), as the p95 of at least 10 runs on a quiet computer. "Cold" is a new process; the first search after a restart is slower and wasn't measured. On an M4 Pro a query took 7.9 seconds before and 1.7 in the trial; Windows isn't measured.
 **Output:** spec first.
 1. **The limit** in `spec/retrieval.md` §7.1: what it covers, how it is measured, and that a person reads the clock once per release. `spec/memory.md` §7 keeps "No cache", with a line saying that the limit is met without one.
-2. **Three changes in `query.ts`,** on top of CC-706's search: no snippet is looked for when no words are given; only the question's words are counted, in either language, matched by CC-706's rules; text that is plain ASCII skips the folding of accents, only if it measures as a gain (the study found none).
+2. **Three changes in `query.ts`,** on top of CC-706's search: no snippet is looked for when no words are given; only the question's words are counted, in either language, matched by CC-706's rules; text that is plain ASCII skips the folding of accents, only if it measures as a gain (the study found none). **Measured on 2026-12-24: no gain, so it is left out** (`eval/speed/RESULTS.md`).
 3. **The numbers,** measured again with CC-706's Spanish stems, on a quiet computer, for an English and a Spanish question.
 
 **Windows gets its number in two steps.** GitHub runs a workflow by hand only once its file is on `main`, so after CC-707 merges, `speed.yml` runs on Windows, and again on the candidate. That number is the runner's, not a user's laptop's: until someone runs the script on a user's Windows computer, `RESULTS.md` and the release notes say that a typical one is unmeasured. A miss on Windows goes back to the author before the release and never changes the limit quietly, with the choice between a higher limit there and a cache, which would need its own decision.
@@ -534,7 +534,7 @@ The coordinating session hands over the prototype and scripts. The prototype's s
 - [ ] CC-707's test of the very next call passes, for a Spanish question too.
 - [ ] No cache and no dependency is added; `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-709 · The status line reads your notes once, and the check of reports maps them once · `todo`
+### CC-709 · The status line reads your notes once, and the check of reports maps them once · `done` (#876)
 **Release:** 0.24.0
 **Changelog:** The status line and the check of your notes take less time on a large brain.
 **Output:** what CC-707 leaves because other rows own the files. `status-line` scans the whole brain twice, in `brain-attention.ts` and again in `src/commands/status-line.ts` (CC-689's): it opens the notes once and passes them on. `reportLinks` in `report-body.ts` (CC-693's) rebuilds its two maps on every call: `lint` gets them built once per run. Spec first: `spec/cli/status-line.md` §5.42 says that the notes are read once. `status` gets no time limit.
