@@ -59,7 +59,7 @@ export interface RunCost {
 }
 
 export const RUN_COSTS: readonly RunCost[] = [
-  { job: "weekly-review", model: "claude-sonnet-5-5", per_run_usd: 1.86, measured: "0.21.0" },
+  { job: "weekly-review", model: "claude-sonnet-5-5", per_run_usd: 1.93, measured: "0.24.0" },
 ];
 
 export function belowKnownCost(job: Job, model: string | null, limit: number, table: readonly RunCost[] = RUN_COSTS): RunCost | null {

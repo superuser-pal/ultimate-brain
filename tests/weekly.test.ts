@@ -10,7 +10,8 @@ import { recordRefusals } from "../src/lib/skill-refusals.ts";
 import { area, areaRow, meeting, note, project, projectRow, snapshot, task, world, type NoteSpec } from "./assistant-world.ts";
 import { runProblemLine, withRunSlot } from "../src/lib/run-slot.ts";
 import { brain } from "./pull-fixture.ts";
-import { bodies, configure, decide, homeOf, plan, prepare, proposalFiles, readText, record, runWeek, select, tree, weeklyLines, withDatabases, type Judge } from "./weekly-world.ts";
+import { weeklyTexts } from "../src/text/weekly.ts";
+import { bodies, configure, decide, handedOver, homeOf, plan, prepare, proposalFiles, prose, readText, record, runWeek, select, tree, weeklyLines, withDatabases, type Judge } from "./weekly-world.ts";
 
 const NOW = "2026-11-09T08:00:00Z";
 const NEXT = "2026-11-16T08:00:00Z";
@@ -276,7 +277,9 @@ test("partial: clusters beyond the budget are omitted honestly, the limits hold,
   assert.deepEqual(selection.omitted.clusters, [left]);
   const fm = await frontmatter(root, REPORT);
   assert.deepEqual([fm.coverage, fm.omitted.clusters], ["partial", 1]);
-  assert.match(await readText(root, REPORT), /Partial: /);
+  assert.deepEqual(selection.omitted.why, { cap: 1, time: 0, money: 0 });
+  assert.equal(week1.record!.json.data.partial, "Partial: 1 check not done (over the run's limit of 1); they come first next week.");
+  assert.ok((await readText(root, REPORT)).includes(week1.record!.json.data.partial));
   assert.ok(selection.counts.actions <= 5 && selection.counts.doubtful <= 10 && selection.counts.targets <= 5);
   assert.deepEqual((await state(root)).carry.clusters, [left]);
 
@@ -598,7 +601,8 @@ test("the hand-off files: plan prints a summary and saves the plan beside the sn
   const status = (await brain(["status", "--brain", root, "--json"], homeOf(root))).json.data;
   assert.equal(summary.file, status.weekly_snapshot.replace(/\.json$/, ".plan.json"));
 
-  const judged = { clusters: [`overtaken:${LENA}`], findings: [], corrections: [] };
+  const quotes = await handedOver(root, planned.json.data.clusters);
+  const judged = { clusters: [`overtaken:${LENA}`], quotes, findings: [], corrections: [] };
   const stale = await select(root, { input_hash: `sha256:${"0".repeat(64)}`, judged }, NOW);
   assert.equal(stale.json.error.code, "INPUT_INVALID");
   assert.match(stale.json.error.message, /another plan/);
@@ -620,7 +624,8 @@ test("the hand-off files: plan prints a summary and saves the plan beside the sn
   assert.equal(week.record!.code, 0, week.record!.stdout);
   await assert.rejects(readFile(summary.file), "record removes the plan file");
   await assert.rejects(readFile(selectionFile), "and the selection file");
-  assert.equal((await tree(root)).some((line) => line.includes(".plan.json") || line.includes(".selection.json")), false, "never in the brain");
+  await assert.rejects(readFile(selectionFile.replace(".selection.", ".evidence.")), "and the evidence file");
+  assert.equal((await tree(root)).some((line) => /\.(?:plan|selection|evidence)\.json/.test(line)), false, "never in the brain");
 
   const quiet = await plan(root, busySnapshot("2026-11-09T09:00:00Z"), "2026-11-09T09:00:00Z");
   assert.deepEqual([quiet.json.data.quiet, quiet.json.data.file], [true, null]);
@@ -650,4 +655,49 @@ test("weekly record keeps the checked marks of drafts in the state (CC-666, upke
   const week = await runWeek(root, busySnapshot(), NOW, { judge });
   assert.equal(week.record!.code, 0, week.record!.stdout);
   assert.deepEqual((await state(root)).checked, { [LENA]: mark });
+});
+
+const later = (seconds: number): string => new Date(Date.parse(NOW) + seconds * 1000).toISOString();
+async function selectInScheduledRun(root: string, input: unknown, now: string): Promise<any> {
+  const path = join(homeOf(root), "scheduled-judged.json");
+  await writeFile(path, JSON.stringify(input));
+  const out: string[] = [];
+  await runCli(["weekly", "select", "--brain", root, "--input", path, "--now", now, "--json"], { io: { stdout: { write: (value) => out.push(String(value)) }, stderr: { write: () => undefined } }, env: { UB_RUN_JOB: "weekly-review" }, homeDirectory: homeOf(root) });
+  return JSON.parse(out.join(""));
+}
+
+test("a run judges up to its limit: select refuses to stop at 100 seconds, and names what is left (CC-716)", async (context) => {
+  const root = await busy(context);
+  const planned = (await plan(root, busySnapshot(), NOW)).json.data;
+  assert.ok(planned.clusters.length > 0);
+  const none = { input_hash: planned.input_hash, judged: { clusters: [], findings: [], corrections: [] } };
+  const early = await select(root, none, later(100));
+  assert.equal(early.json.error.code, "INPUT_INVALID");
+  assert.match(early.json.error.message, /must be judged before you select \(100 of 600 seconds used since the plan\)/);
+  assert.ok(early.json.error.message.includes(planned.clusters[0].key));
+  const recorded = await record(root, { input_hash: planned.input_hash, proposals: [], ...prose(planned), cleaned: [], mode: "unattended", publish: false, failures: [], notes_read: 0, seconds: 100 }, later(100));
+  assert.match(recorded.json.error.message, /no saved selection/, "nothing was saved to go on with");
+  const timed = await select(root, none, later(600));
+  assert.deepEqual(timed.json.data.omitted.why, { cap: 0, time: planned.clusters.length, money: 0 });
+  const all = await select(root, { ...none, judged: { ...none.judged, clusters: planned.clusters.map((cluster: any) => cluster.key), quotes: await handedOver(root, planned.clusters) } }, later(100));
+  assert.deepEqual([all.json.data.coverage, all.json.data.omitted.why], ["complete", { cap: 0, time: 0, money: 0 }]);
+});
+
+test("money stops the judging only in a scheduled run, from three quarters of the user's limit (CC-716)", async (context) => {
+  const root = await busy(context);
+  await configure(root, (config) => { config.settings = { ...config.settings, weekly: { max_usd: 4 } }; });
+  const planned = (await plan(root, busySnapshot(), NOW)).json.data;
+  const spent = (spent_usd: number) => ({ input_hash: planned.input_hash, judged: { clusters: [], findings: [], corrections: [], spent_usd } });
+  assert.match((await select(root, spent(3.5), later(100))).json.error.message, /only for a scheduled weekly review/);
+  assert.match((await selectInScheduledRun(root, spent(2.99), later(100))).error.message, /2\.99 USD isn't near the limit of 4/);
+  assert.deepEqual((await selectInScheduledRun(root, spent(3), later(100))).data.omitted.why, { cap: 0, time: 0, money: planned.clusters.length });
+});
+
+test("the Partial line names each true cause, in both languages (CC-716)", async () => {
+  const limit = { max_judged: 3, minutes: 10 };
+  const both = { cap: 22, time: 2, money: 0 };
+  assert.equal(weeklyTexts.all.en.header.partial(24, both, limit), "Partial: 24 checks not done (22 over the run's limit of 3, 2 because its 10-minute limit had passed); they come first next week.");
+  assert.equal(weeklyTexts.all.es.header.partial(24, both, limit), "Parcial: quedaron 24 comprobaciones sin hacer (22 por encima del límite de 3 por revisión, 2 porque se acabó su límite de 10 min); irán primero la próxima semana.");
+  assert.equal(weeklyTexts.all.en.header.partial(1, { cap: 0, time: 0, money: 1 }, limit), "Partial: 1 check not done (because its spending limit was near); they come first next week.");
+  assert.equal(weeklyTexts.all.es.header.partial(1, { cap: 0, time: 0, money: 1 }, limit), "Parcial: quedó 1 comprobación sin hacer (porque su límite de gasto estaba cerca); irán primero la próxima semana.");
 });

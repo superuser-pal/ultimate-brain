@@ -165,7 +165,8 @@ function expectations(input: AdditionsInput): Expectation[] {
 function databases(input: AdditionsInput): DatabaseNotice[] {
   if (input.snapshot.notion !== "live" || input.snapshot.databases === undefined) return [];
   const notion = isRecord(input.config.notion) && isRecord(input.config.notion.databases) ? Object.values(input.config.notion.databases) : [];
-  const product = new Set(notion.map(pageKey));
+  const tasks = isRecord(input.config.notion) && isRecord(input.config.notion.tasks) ? [input.config.notion.tasks.database] : [];
+  const product = new Set([...notion, ...tasks].map(pageKey).filter((key) => key !== ""));
   const registry = Array.isArray(input.config.databases) ? input.config.databases.filter(isRecord).filter((entry) => entry.app === "notion" && typeof entry.id === "string") : [];
   const registered = new Map(registry.map((entry) => [pageKey(entry.id), entry]));
   const places = new Set([

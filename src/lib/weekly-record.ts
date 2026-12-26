@@ -286,6 +286,11 @@ function refusalLine(refusals: readonly SkillRefusal[]): string[] {
   return [say.refusals(named, refusals[0]!.skill)];
 }
 
+export function partialLine({ plan, selection: { omitted } }: Pick<RecordInput, "plan" | "selection">): string | null {
+  const left = omitted.clusters.length + omitted.correction_targets;
+  return left === 0 ? null : weeklyTexts().header.partial(left, omitted.why, plan.budget);
+}
+
 export function renderBody(input: RecordInput, row: Row, waiting: number, byPath: ReadonlyMap<string, Note>, runLine: string | null = null, unmatched: string | null = null, keyLayer: string | null = null, statusName: (status: "New" | "Ready") => string = (status) => status): Rendered {
   const { header: head, week: say } = weeklyTexts();
   const bold = (word: keyof typeof WEEKLY) => `**${said(WEEKLY[word])}**`;
@@ -297,14 +302,13 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
   const total = plan.changes.length;
   const notShown = plan.changes.filter((change) => !change.bullet);
   const byLabel = LABELS.map((label) => [label, notShown.filter((change) => change.kind === label).length] as const).filter(([, n]) => n > 0);
-  const partial = selection.omitted.clusters.length + selection.omitted.correction_targets;
-  const partialLine = partial > 0 ? head.partial(partial) : "";
+  const partial = partialLine(input);
   const line2 = [
     plan.window.days > 14 ? head.days(plan.window.days) : "",
     head.covered(total, plan.inputs.meetings, plan.inputs.sources),
     notShown.length > 0 ? head.not_shown(notShown.length, byLabel.map(([label, n]) => head.kinds[label](n)).join(", ")) : "",
     selection.earlier_open > 0 ? head.earlier(selection.earlier_open) : "",
-    partialLine,
+    partial ?? "",
   ].filter((part) => part !== "").join(" ");
 
   const taskUrls = new Set([...plan.changes.map((change) => change.url), ...Object.values(plan.task_analysis).flat().map((subject) => subject.url), ...plan.done.map((entry) => entry.url)].filter((url): url is string => url !== null));
@@ -372,7 +376,7 @@ export function renderBody(input: RecordInput, row: Row, waiting: number, byPath
     bold("focus_first"), ...focus, "",
     waitingLine,
     ...(clarify > 0 ? [say.clarify(clarify)] : []),
-    ...(partialLine !== "" ? [partialLine] : []),
+    ...(partial === null ? [] : [partial]),
     ...(unmatched === null ? [] : [unmatched]),
     ...refusalLine(plan.skill_refusals ?? []),
   ];
