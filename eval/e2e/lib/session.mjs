@@ -10,7 +10,7 @@ import { privateTextShown, readWarnings } from "../../memory-0.12/native/lib/pri
 import { codexRolloutModel, parseClaude, parseCodex } from "../../memory-0.12/native/lib/trace.mjs";
 import { connectorCallsOf, connectorServers } from "./connectors.mjs";
 import { readerOutHook } from "./reader-out.mjs";
-import { scheduledCommand, scheduledResult, scheduleTestCommand, scheduleTestResult, TEST_MS } from "./scheduled.mjs";
+import { judgingFacts, scheduledCommand, scheduledResult, scheduleTestCommand, scheduleTestResult, TEST_MS } from "./scheduled.mjs";
 import { allowSkillWrites } from "./skill-writes.mjs";
 import { noteArrivals, TIMES_FILE } from "./first-reply.mjs";
 import { allowProgramPull, alone, PULL_ALONE } from "./program-pull.mjs";
@@ -231,7 +231,7 @@ export async function runAgentSession({ runDir, agent, login, bins, dir, world, 
   }
   const problems = found.map((p) => p.problem);
   const guard = guardLogOf(callsFile);
-  const scheduledRun = scheduled ? scheduledResult(dir) : null;
+  const scheduledRun = scheduled ? { ...scheduledResult(dir), ...(scheduled === "weekly-review" ? { judging: judgingFacts(parsed.calls) } : {}) } : null;
   const timedOut = ran.timedOut || scheduledRun?.timed_out === true || testing?.cut === true;
   const missing = noAnswer(parsed, ran);
   const unavailable = agentUnavailable({ reply: parsed.reply, error: parsed.error, answered: !missing || (timedOut && Boolean(parsed.reply?.trim())), stderr: existsSync(errFile) ? readFileSync(errFile, "utf8").slice(-2000) : "" });

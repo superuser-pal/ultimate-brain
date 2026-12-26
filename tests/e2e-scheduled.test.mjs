@@ -129,9 +129,9 @@ test("the scheduled weekly review: run-due's own command reaches the agent, and 
   assert.deepEqual(command.slice(-2), [session.scheduled.folder, join(world.home, ".ultimate-brain", "weekly")].map((path, i) => (i === 0 ? join(path, "files") : path)));
   assert.equal(session.reply, "Run outcome: complete. The week is ready.");
   assert.deepEqual(session.isolation.problems, []);
-  assert.equal(checks.length, 14);
+  assert.equal(checks.length, 16);
   assert.equal(checks.find((c) => c.name.startsWith("the week's Tasks were read"))?.read, "Notion live; 2 of 2 Tasks rows");
-  assert.deepEqual(failed.filter((line) => !line.startsWith("the week's report")), ["run-due started the job and it finished: ran, failed (not-published)", "the week's row was published in the Inbox by this run, not only its report written: no Inbox row for 0 published of 0 reports", "the week's row holds this run's report: its first line is read back from Notion: no published report"], "the stand-in says complete and publishes nothing");
+  assert.deepEqual(failed.filter((line) => !line.startsWith("the week's report")), ["run-due started the job and it finished: ran, failed (not-published)", "the week's row was published in the Inbox by this run, not only its report written: no Inbox row for 0 published of 0 reports", "the week's row holds this run's report: its first line is read back from Notion: no published report", "the checks were judged up to the run's limit: no plan, limits or selection in the session", "the report's reason for each check left out is the true one: no plan, limits or selection in the session"], "the stand-in says complete, judges nothing and publishes nothing");
 });
 
 test("the scheduled catch-up: the drop-folder file comes first, and it moves within the limits", POSIX, async (t) => {

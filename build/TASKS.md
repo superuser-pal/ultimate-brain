@@ -213,6 +213,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - **The user sets the limit.** The one question of "schedule my brain" names the weekly review's limit with the proposed amount (6 USD, or 16 on Opus) and takes another. The brain keeps the answer, and the user can change it later by saying so. An amount the brain already holds stays.
 - **The run aims to spend little.** The program makes the weekly snapshot from the replies it saved, so the agent types no row again, and the replies don't stay in the context that every later turn reads. How is this task's to measure and choose: for example, a reading step of its own that hands over only its result.
 - **What must happen comes before what can be shorter.** Only the judging gets shorter when money or time is short. The report, the row and its publication always come.
+- **The judging runs up to its limit.** The second live test judged none of the 3 checks it was allowed and blamed the budget. `brain weekly select` now refuses to go on while checks fit the limit, unless the time is up or three quarters of the money are spent, and works out why each one was left out. The Area reads have a limit of their own, 12, so the checks can't use up their room.
 - **`run-due` finds the outcome line when text follows it** (`src/lib/agent-start.ts`). With two such lines, the last one counts.
 
 **Acceptance:**
@@ -225,6 +226,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] A run whose last message goes on after `Run outcome: complete.` is recorded as complete; one with no such line still fails with `no-outcome`; one that names it inside a sentence doesn't count.
 - [ ] The daily catch-up's prompt and limit are as they were.
 - [ ] `r-scheduled-weekly` checks that the week's row was published, not only that the report exists, and gives the run's cost.
+- [ ] A run judges up to its limit. `r-scheduled-weekly` fails when it judged nothing it could have, and when the report's reason for a check left out isn't the true one; both saved live runs fail it.
 
 ### CC-717 · "Take that email out" also asks whether to switch the app off · `done` (#854)
 **Release:** 0.24.0

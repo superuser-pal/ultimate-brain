@@ -162,6 +162,47 @@ export function typedRowsCheck(check, { calls = [] }) {
   return check("no Notion row is typed out by the agent: the program makes the snapshot and the pull", typed.length === 0, typed.length === 0 ? "none" : typed.map((call) => call.input.file_path.split(/[\\/]/).at(-1)).join(", "));
 }
 
+const WEEKLY_LIMITS = /"weekly":\s*\{\s*"minutes":\s*(\d+),\s*"max_judged":\s*(\d+),\s*"max_usd":\s*([\d.]+)/;
+const commandText = (call) => String(call.input?.command ?? "");
+const dataOf = (output) => { try { return JSON.parse(String(output)).data ?? null; } catch { return null; } };
+
+export function judgingFacts(calls) {
+  const limits = calls.map((call) => WEEKLY_LIMITS.exec(String(call.output ?? ""))).find(Boolean);
+  const plan = calls.filter((call) => /\bbrain weekly plan\b/.test(commandText(call)) && !call.error).map((call) => dataOf(call.output)?.counts).findLast(Boolean);
+  const at = calls.findLastIndex((call) => /\bbrain weekly select\b/.test(commandText(call)) && Array.isArray(dataOf(call.output)?.omitted?.clusters));
+  if (!limits || !plan || at < 0) return null;
+  const { omitted } = dataOf(calls[at].output);
+  const file = calls.slice(0, at).findLast((call) => call.tool === "Write" && /\.judged\.json$/.test(call.input?.file_path ?? ""));
+  let corrections = 0;
+  try { corrections = JSON.parse(file.input.content).judged.corrections.length; } catch {}
+  return {
+    minutes: Number(limits[1]), max_judged: Number(limits[2]), max_usd: Number(limits[3]),
+    judged: plan.clusters + plan.clusters_left - omitted.clusters.length + corrections, omitted: omitted.clusters.length + omitted.correction_targets,
+    reads: calls.slice(0, at).filter((call) => /\bbrain query\b.*--read\b/.test(commandText(call)) && !call.error).length,
+  };
+}
+
+const CAUSES = { cap: /limit of \d+|límite de \d+ por/, time: /minute limit|límite de \d+ min/, money: /spending limit|límite de gasto/ };
+const NEAR = 3 / 4;
+
+export function judgingChecks(check, { scheduled = null, reply = "", ms = null, usage = null }, dir = null) {
+  const facts = scheduled?.judging ?? (dir === null ? null : judgingFacts(parseClaude(readFileSync(join(dir, "trace.jsonl"), "utf8")).calls));
+  const did = "the checks were judged up to the run's limit";
+  const why = "the report's reason for each check left out is the true one";
+  if (facts === null) return [check(did, false, "no plan, limits or selection in the session"), check(why, false, "no plan, limits or selection in the session")];
+  const { judged, omitted, max_judged: cap, minutes, max_usd: limit, reads } = facts;
+  const room = Math.min(omitted, Math.max(0, cap - judged));
+  const cost = usage?.cost_usd ?? 0;
+  const could = { cap: omitted > room, time: (ms ?? 0) >= minutes * 60_000, money: cost >= limit * NEAR };
+  const line = String(reply).split("\n").find((text) => /^(?:Partial|Parcial): /.test(text)) ?? "";
+  const named = Object.keys(CAUSES).filter((cause) => CAUSES[cause].test(line));
+  const explained = omitted === 0 ? line === "" : named.length > 0 && named.every((cause) => could[cause]) && (room === 0 || named.some((cause) => cause !== "cap")) && (omitted === room || named.includes("cap"));
+  return [
+    check(did, (judged > 0 && reads > 0 || omitted === 0) && (room === 0 || could.time || could.money), `${judged} judged and ${omitted} left out, limit ${cap}, ${reads} reads of notes, ${Math.round((ms ?? 0) / 1000)} of ${minutes * 60} seconds, ${cost.toFixed(2)} of ${limit} USD`),
+    check(why, explained, line || "no such line"),
+  ];
+}
+
 const COST_BEFORE = 2.82;
 export function weeklyCostCheck(check, { usage = null, ms = null }) {
   const usd = usage?.cost_usd ?? null;
