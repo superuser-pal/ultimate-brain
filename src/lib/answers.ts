@@ -11,7 +11,8 @@ import { checkLayer, type LayerCheck } from "./key-layer-checks.ts";
 import { keyRules, selectKeyLayer, type KeyLayer, type KeyRule } from "./key-layer.ts";
 import { readMyRules } from "./my-rules.ts";
 import { scanNotes, type Note } from "./notes.ts";
-import { queryContext, queryTerms, readNotes, searchCandidates, type QueryCandidate, type QueryContext, type QueryType, type ReadNote, type Unresolved } from "./query.ts";
+import { languageOf } from "./spanish.ts";
+import { queryContext, readNotes, searchCandidates, type QueryCandidate, type QueryContext, type QueryType, type ReadNote, type Unresolved } from "./query.ts";
 import { localNotes, restsOnLocal, type LocalNotes } from "./reach.ts";
 import { NO_CALLER, buildPack, listMemories, readCaller, readWork, searchMemories, shownMemories, trackLists, type ListedMemory, type Pack, type PackMemory, type RecallCaller, type Search, type TrackList } from "./recall.ts";
 import { leftOutCounts } from "./scan-warnings.ts";
@@ -48,9 +49,10 @@ export async function findCandidates(brain: Brain, caller: AnswerCaller, args: {
   const opened = await openWithRule(brain, caller, false);
   const { warnings, unread, context } = opened;
   const { notes, rule } = args.toCarry === true ? withoutLocal(opened) : opened;
-  const tokens = queryTerms(args.question);
+  const language = languageOf(args.question);
+  const tokens = language.terms(args.question);
   const carry = args.toCarry === true ? carriersFrom(brain, opened) : null;
-  const found = searchCandidates(notes, tokens, args.types, context, rule.eligible, carry === null ? undefined : { first: args.limit, carry: carry.lines });
+  const found = searchCandidates(notes, tokens, args.types, context, rule.eligible, carry === null ? undefined : { first: args.limit, carry: carry.lines }, language);
   const byId = new Map(notes.map((note) => [note.id, note]));
   const worded = <Named extends { id: string; title: string | null }>(named: Named): Named =>
     carry === null || named.title === null ? named : { ...named, title: carry.line(named.title, byId.get(named.id)!.path) };
