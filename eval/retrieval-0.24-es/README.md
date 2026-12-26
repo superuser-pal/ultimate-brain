@@ -69,3 +69,12 @@ Chosen on the 20 `dev` questions, with the mirrored `dev` cases, the kinds of wo
 | The `we` form of a verb cut to its root | no change; two originals lost | no |
 
 When only the client's name matches, all its notes score almost the same and the answer is anywhere among them. Only a word in common changes that.
+
+## Which Spanish words English also has (2026-12-26)
+
+A question with no function word is Spanish when one of its words is. The first list of exceptions was written by eye, and the review of #874 found `client opinions` and `domain registrar` read as Spanish. So every form the rule accepts (433: the words of the groups and the months with the plurals it made then, and every dictionary word in `-cion` or `-miento`) was compared once with English: Hunspell's US and UK dictionaries with their inflections, macOS's `words` with generated plurals and verb forms, and a list of 370,000 words. The lists are not in this repository.
+
+- **The cause was the plural:** the rule added both `-s` and `-es` to any word, and accepted `-cions`. No Spanish word that ends in a consonant takes a bare `-s`. With the right plural, `opinions`, `registrars` and `suspicions` are never accepted, while `opiniones` still is.
+- **The words themselves** are listed in `spec/cli/query.md` §5.13 step 1b. Left as Spanish: what only the old or very large lists have (`aviso`, `copia`, `correo`, `dinero`, `pagina`, `servidor`, `sitio`, `tienda`).
+- **A lone Spanish function word:** when none of them could decide alone, one more blind question was read as English and no result changed. `de`, `con`, `en` and the articles kept their weight, since these sets hold few of the short phrases that need them; 12 others lost it, at no cost here.
+- **Before and after:** of the 98 short English questions, 24 were read as Spanish and now none. Every Spanish set gives the same results.
