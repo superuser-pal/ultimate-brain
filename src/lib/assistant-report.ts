@@ -1,64 +1,53 @@
-import { count, dayMonthYear, SIGNAL_LABELS, type FindingsResult, type SkippedSignal } from "./assistant-findings.ts";
+import { dayMonthYear, signalLabel, type FindingsResult, type SkippedSignal } from "./assistant-findings.ts";
 import type { Note } from "./notes.ts";
-
-const CATEGORY_LABELS: Record<string, string> = { overdue: "Overdue", stalled: "Stalled", "no next step": "No next step", structure: "Structure" };
-const ANSWER = "Answer with \"yes 1, 2b\", a change (\"1: due Friday\"), \"skip 4 because …\", or \"propose 5\" to decide it later; \"done\" to finish.";
+import { assistantTexts } from "../text/weekly.ts";
 
 export function reportText(result: FindingsResult, asOf: string, scope: Note | null): string {
-  const scopeText = scope === null ? "whole brain" : `${String(scope.attributes.title ?? scope.id)} (${scope.type})`;
-  const lines = [`Ultimate Assistant · ${scopeText} · ${dayMonthYear(asOf)}`, secondLine(result)];
+  const say = assistantTexts();
+  const scopeText = scope === null ? say.whole_brain : say.scope(String(scope.attributes.title ?? scope.id), scope.type);
+  const lines = [say.heading(scopeText, dayMonthYear(asOf)), secondLine(result)];
   lines.push("");
   if (result.total === 0) {
-    lines.push("Nothing needs you.");
-    if (result.dismissed > 0) lines.push(`${result.dismissed} skipped for now.`);
+    lines.push(say.nothing);
+    if (result.dismissed > 0) lines.push(say.skipped(result.dismissed));
     return `${lines.join("\n")}\n`;
   }
   for (const finding of result.findings) {
-    lines.push(`${finding.rank}. ${CATEGORY_LABELS[finding.category]} · ${finding.text.subject} · ${finding.text.evidence}`);
-    lines.push(finding.recommendations.length === 0
-      ? "   no change I can make here: skip it, or say what to do"
-      : `   ${finding.recommendations.map((recommendation) => `${recommendation.letter}) ${recommendation.label}`).join("  ")}`);
+    lines.push(`${finding.rank}. ${say.category[finding.category]} · ${finding.text.subject} · ${finding.text.evidence}`);
+    lines.push(finding.recommendations.length === 0 ? say.no_change : `   ${finding.recommendations.map((recommendation) => `${recommendation.letter}) ${recommendation.label}`).join("  ")}`);
   }
   lines.push("");
   const more = result.total - result.findings.length;
-  if (more > 0) lines.push(`${more} more. Say "more", or name an Area, Domain or Project.`);
-  if (result.dismissed > 0) lines.push(`${result.dismissed} skipped for now.`);
-  lines.push(ANSWER);
+  if (more > 0) lines.push(say.more(more));
+  if (result.dismissed > 0) lines.push(say.skipped(result.dismissed));
+  lines.push(say.answer);
   return `${lines.join("\n")}\n`;
 }
 
 function secondLine(result: FindingsResult): string {
+  const say = assistantTexts();
   let line: string;
   if (result.mode === "live") {
     const read = result.read;
-    const parts = [...(result.tasksOn ? [count(read.tasks, "task")] : []), count(read.projects, "project"), count(read.areas, "area")];
-    line = `Notion read live: ${parts.join(", ")}.`;
-    const missing = [[read.projects_not_in_brain, "project"], [read.areas_not_in_brain, "area"]] as const;
-    const left = missing.filter(([n]) => n > 0);
-    if (left.length > 0) {
-      const verb = left.length === 1 && left[0]![0] === 1 ? "isn't" : "aren't";
-      line += ` ${left.map(([n, noun]) => count(n, noun)).join(" and ")} ${verb} in the brain yet: run a sync.`;
-    }
+    line = say.live(result.tasksOn ? read.tasks : null, read.projects, read.areas);
+    if (read.projects_not_in_brain + read.areas_not_in_brain > 0) line += say.missing(read.projects_not_in_brain, read.areas_not_in_brain);
   } else {
-    line = result.statuses_as_of === null
-      ? "Notion not read: brain only; tasks not checked."
-      : `Notion not read: brain only. Statuses as of ${dayMonthYear(result.statuses_as_of)}; tasks not checked.`;
+    line = result.statuses_as_of === null ? say.brain_only : say.brain_only_since(dayMonthYear(result.statuses_as_of));
   }
   const sentences = skippedSentences(result.skipped_signals);
-  for (const repo of result.repos_failed) sentences.push(`Repo ${repo.name} not read: ${repo.error}.`);
+  for (const repo of result.repos_failed) sentences.push(say.repo_failed(repo.name, repo.error));
   return [line, ...sentences].join(" ");
 }
 
 function skippedSentences(skipped: readonly SkippedSignal[]): string[] {
+  const say = assistantTexts();
   const sentences: string[] = [];
   const off = skipped.filter((entry) => entry.reason === "MODULE_OFF");
-  if (off.some((entry) => entry.signal !== "area_no_domain")) sentences.push("Tasks module off: tasks not checked.");
-  if (off.some((entry) => entry.signal === "area_no_domain")) sentences.push("Domains module off: Areas without a Domain not checked.");
+  if (off.some((entry) => entry.signal !== "area_no_domain")) sentences.push(say.tasks_off);
+  if (off.some((entry) => entry.signal === "area_no_domain")) sentences.push(say.domains_off);
   for (const property of ["status", "due", "project"] as const) {
-    const labels = skipped.filter((entry) => entry.reason === "NOT_MAPPED" && entry.property === property).map((entry) => SIGNAL_LABELS[entry.signal]);
-    if (labels.length === 0) continue;
-    const joined = labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
-    sentences.push(`Tasks has no ${property} mapped: ${joined} not checked.`);
+    const labels = skipped.filter((entry) => entry.reason === "NOT_MAPPED" && entry.property === property).map((entry) => signalLabel(entry.signal));
+    if (labels.length > 0) sentences.push(say.not_mapped(property, labels));
   }
   return sentences;
 }

@@ -1,4 +1,5 @@
 import type { Job } from "./schedule.ts";
+import { weeklyTexts } from "../text/weekly.ts";
 
 const UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const JOB_OF_OP: Record<string, Job> = { "catch-up": "catch-up", weekly: "weekly-review" };
@@ -32,5 +33,5 @@ export function runProblemLine(warnings: ReadonlyArray<{ key: string; message: s
     .map((message) => message.charAt(0).toLowerCase() + message.slice(1));
   if (parts.length === 0) return null;
   const more = parts.length - PARTS;
-  return `Scheduled runs: ${parts.slice(0, PARTS).join("; ")}${more > 0 ? `; and ${more} more` : ""}.`;
+  return weeklyTexts().header.runs(parts.slice(0, PARTS).join("; "), more);
 }
