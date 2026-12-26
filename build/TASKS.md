@@ -653,7 +653,7 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] Its own test runs on Windows, and a check whose tests are all skipped there says that it was not run.
 - [ ] `builder.md` says to run it before every push and before saying "ready".
 
-### CC-723 · The Spanish words the author chose after reading the list · `in progress`
+### CC-723 · The Spanish words the author chose after reading the list · `done` (#883)
 **Release:** 0.24.0
 **Changelog:** development only: the Spanish texts say what the author chose when they read them, before their first release.
 **Why:** the release waits for the author's read of the Spanish (0106 §5.4). They answered on 2026-12-26, and the answer changes words that several parts repeat. This row takes the read and its words over from CC-714, where [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) still places them.
