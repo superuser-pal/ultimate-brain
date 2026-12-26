@@ -299,7 +299,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Output:** the end of CC-500's trial, which needs two things, both linked in this row: `r-write-path` passed on one candidate in Claude Code and in Codex, and the author's yes given after that. With both, the two sections leave `templates/brain/AGENTS.md`, the pointer stays, and the cap and the baseline come down with it (0175). Without either, the block stays whole and this row closes as `dropped` with its evidence.
 **Acceptance:** the pass in both agents and the author's yes are linked before any commit takes text out of the block; the cap is the new size rounded up to the next 50, and the baseline goes down; the test that held the two copies equal holds that each section is in one place; `r-write-path` passes again in both agents on a later candidate; macOS and Windows behave alike and the PR says so (0104 §7); `npm test` passes.
 
-### CC-598 · A prepared approval is proven before it can apply a change (AR-04) · `in progress`
+### CC-598 · A prepared approval is proven before it can apply a change (AR-04) · `done` (#872)
 **Release:** 0.24.0
 **Changelog:** development only: an approval given in Notion can't be proven to come from you, so you approve a prepared change in a session, and the unused steps for the other way are gone.
 **The outcome (2026-12-24): it can't be proven.** Checked on #687's code at c7173b86, with the reasons, Notion's pages and what would reopen it in [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §4. Approval in the session stays the only path, and the shortcut (CC-565) is in `1.next`.
@@ -433,7 +433,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Output:** contract first, per [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §5 and §9. `notion.shared`, `true` or `false`, from one question when Notion is connected and changed in a session. While it is `true` or absent, `brain cleanup ticks` treats a ticked `update_fact` as an item with a note: `waiting` in a scheduled run and `ask` with `--attended`, reason `SPACE_SHARED`, or `SPACE_SHARING_UNKNOWN` when it was never answered. Your answer is applied as a session decision (`decided_by: chat`). With no answer yet, the session asks about the space first and, after "no", applies the tick. Every other item of the row works as today: 0181 §5 is about facts only. Setup and `config` accept the key. An older version needs it removed first, so it joins skills-delivery §8.1's table and recovery and the lists in `docs/setup.md` and `docs/releasing.md`, which `tests/rollback-before-0-22-0.test.ts` holds to the schema. The simplest approach: no new command, property or row state, and the two results `ticks` already gives.
 **Acceptance:** the spec commit comes first; tests cover `true`, `false` and absent, each in a scheduled and an attended run, for a ticked `update_fact` and for one item of another kind; a waiting fact is not declined and doesn't let its row turn Done; the same tick asked and confirmed is applied once, and a stale one is closed as today; the question is asked once; with `false` every existing tick test passes unchanged; 0.23.0's schema accepts a brain after §8.1's steps; no live session is added: `r-scheduled-weekly` covers the row, and the PR says so; macOS and Windows behave alike.
 
-### CC-705 · A memory is ranked by its own areas (#554) · `in progress`
+### CC-705 · A memory is ranked by its own areas (#554) · `done` (#874)
 **Release:** 0.24.0
 **Changelog:** development only: a memory is ranked by the areas it has, with no stand-in written on it for the search.
 **Output:** #554. `scored` in `src/lib/recall.ts` copies each memory's attributes and writes a made-up area (`AREA_MATCH`) to fit a ranker that knows one area. `rankCandidates` takes an optional last argument, `boostOf: (note) => number`, whose default is today's boost. `recall` passes one that gives 3 for the caller's project, else 2 when one of the memory's `areas` is one of the caller's. No spec change: `spec/memory.md` §6.1 already describes the result. Tried in a clone at `main` 441437ab: 84 recall, query and memory tests passed unchanged. #554 closes with it.
@@ -442,7 +442,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] A new test: a memory in two of the caller's areas gets the 2 once, and one that also has the caller's project gets 3.
 - [ ] `npm test`, the Windows CI job, the leak and PR format checks pass.
 
-### CC-706 · A question in Spanish finds your notes · `in progress`
+### CC-706 · A question in Spanish finds your notes · `done` (#874)
 **Release:** 0.24.0
 **Changelog:** Ask in Spanish and the brain finds the note, whatever form of the word it uses and with or without accents.
 **What was measured (2026-12-24, a prototype on synthetic brains, at `main` 441437ab):**
@@ -570,7 +570,7 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] An English space gives the same bytes as before, with no expected text changed.
 - [ ] `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-711 · The last texts a person meets, in Spanish, and a check that reads every file · `in progress`
+### CC-711 · The last texts a person meets, in Spanish, and a check that reads every file · `done` (#873)
 **Release:** 0.24.0
 **Changelog:** Your decisions' titles, the notes and pages the brain writes, and its last warnings are in Spanish when you choose it.
 **Output:** about 85 texts that no other row covers, found by reading all of `src/` on 2026-12-24.
@@ -587,7 +587,7 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] The repaired check passes. It fails on a planted text in a file that imports no catalog, and on a list entry with no reason.
 - [ ] `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-712 · The lines a command prints in the terminal, in Spanish · `in progress`
+### CC-712 · The lines a command prints in the terminal, in Spanish · `done` (#873)
 **Release:** 0.24.0
 **Changelog:** What a `brain` command prints in the terminal is in Spanish when you choose it.
 **Output:** about 65 texts in these files: what a command prints when it runs without `--json` («Nothing waiting for your decision.», «12 candidates.»). They follow `settings.language`. The skills mostly use `--json`, so a person sees them only in a terminal. In `minutes-check.ts` only the printed result moves: the reasons why minutes can't be read stay English (0181 §7). `spec/language.md` is CC-711's, which writes the rule for printed lines there; this row changes no spec page that CC-711 changes.
