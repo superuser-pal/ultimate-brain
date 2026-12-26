@@ -5,6 +5,7 @@ import { isRecord, type InputProblem } from "./input.ts";
 import { NOT_CAPTURES } from "./intake-controls.ts";
 import { compareCodePoints } from "./notes.ts";
 import { formatTimestamp } from "./time.ts";
+import { readPattern, WHAT_CHANGED } from "../text/words.ts";
 
 export interface ReadyRow {
   database: "inbox" | "meetings";
@@ -25,7 +26,7 @@ export interface SnapshotInputs {
 }
 
 const READY: Record<ReadyRow["database"], ReadonlySet<unknown>> = { inbox: new Set(["Ready"]), meetings: new Set(["Ready", "Reviewed"]) };
-const FILE_LINE = /^File: (.+)$/;
+export const FILE_LINE = new RegExp(`^${readPattern(WHAT_CHANGED.file)}: (.+)$`);
 
 export const isReadyDatabase = (database: string): database is ReadyRow["database"] => database === "inbox" || database === "meetings";
 

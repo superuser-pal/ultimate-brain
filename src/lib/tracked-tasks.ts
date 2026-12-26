@@ -7,6 +7,7 @@ import { formatDate, normalizeTimestamp } from "./time.ts";
 import type { LogEntry } from "./log.ts";
 import type { Workspace } from "./workspace.ts";
 import { taskProperty } from "./notion-change.ts";
+import { taskStatusInEnglish } from "./space-names.ts";
 import { atomically, namedTitle, updatePending, type Withdrawn } from "./notion-corrections.ts";
 import { trackedTexts } from "../text/status.ts";
 
@@ -85,8 +86,9 @@ export function taskState(row: TaskRow, config: Record<string, unknown>): { stat
   const mapping = tasksConfig(config);
   const status = mapping.status === "" ? undefined : row.properties[mapping.status];
   if (typeof status !== "string" || status.trim() === "") return null;
-  if (fold(status) === fold(mapping.wontDo)) return { state: "dropped", status };
-  if (row.status_group === "complete" || ((row.status_group === undefined || row.status_group === null) && fold(status) === "done")) return { state: "done", status };
+  const english = taskStatusInEnglish(config, status);
+  if (fold(english) === fold(mapping.wontDo)) return { state: "dropped", status };
+  if (row.status_group === "complete" || ((row.status_group === undefined || row.status_group === null) && fold(english) === "done")) return { state: "done", status };
   return null;
 }
 

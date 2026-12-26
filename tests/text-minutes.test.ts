@@ -523,7 +523,7 @@ test("a transcript file with no name is a meeting in the language of the setting
   const modified = new Date(2026, 11, 3, 9);
   assert.deepEqual(LANGUAGES.map((language) => inLanguage(language, () => nameAndDate("2026-12-02.vtt", modified).name)), ["Meeting 2026-12-02", "Reunión 2026-12-02"]);
   assert.equal([...inLanguage("es", () => nameAndDate(`${"reunión ".repeat(40)}.txt`, modified).name)].length <= 120, true);
-  assert.deepEqual(LANGUAGES.map((language) => inLanguage(language, () => meetingRow("sha256:x", "A", "2026-12-02", "Hola.").body)), ["Transcript", "Transcripción"].map((title) => `<details><summary>${title}</summary>\n\nHola.\n\n</details>`));
+  assert.deepEqual(LANGUAGES.map((language) => meetingRow("sha256:x", "A", "2026-12-02", "Hola.", { notion: { language } }).body), ["Transcript", "Transcripción"].map((title) => `<details><summary>${title}</summary>\n\nHola.\n\n</details>`));
 });
 
 const promptOf = (path: string): string => /```text\n([\s\S]*?)\n```/.exec(read(path))![1]!;

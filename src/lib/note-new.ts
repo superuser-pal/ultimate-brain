@@ -11,12 +11,14 @@ import { citedTextFindings, QUOTE_RULE } from "./quote-check.ts";
 import { databasesOf } from "./databases.ts";
 import { isNoText, visibleText } from "./default-title.ts";
 import { KeyRemoval, withoutKeys, type RemovedKeys } from "./pulled-keys.ts";
+import { FILE_LINE } from "./ready-inputs.ts";
 import { requireSwitch, switchLabel } from "./switches.ts";
 import { answerNote, citeLabel, contextFor, requireSuppressions, titleWithheld } from "./suppressions.ts";
 import { formatDate, formatTimestamp } from "./time.ts";
 import type { Workspace } from "./workspace.ts";
 import { findingsTexts } from "../text/findings.ts";
 import { staysEnglish } from "../text/language.ts";
+import { readPattern, said, WHAT_CHANGED, wordRead, type Word } from "../text/words.ts";
 
 export interface NoteInput {
   type: string;
@@ -188,6 +190,7 @@ export function stageNotes(
     const lf = item.body.replace(/\r\n?/g, "\n");
     const body = lf === "" || lf.endsWith("\n") ? lf : `${lf}\n`;
     const attributes: Record<string, unknown> = { type: item.type, title: item.title, ...item.frontmatter };
+    if (item.type === "source" && Array.isArray(attributes.changes)) attributes.changes = changesInEnglish(withoutFileLine(attributes.changes));
     if (KNOWLEDGE_TYPES.has(item.type)) attributes.lifecycle = options.lifecycle ?? (NO_LIFECYCLE_PROPERTY.has(item.type) ? "reviewed" : "draft");
     if (item.type === "reference" && attributes.origin === "whole") {
       const source = String((attributes.sources as unknown[])[0]);
@@ -397,7 +400,17 @@ function documentProblems(workspace: Workspace, items: readonly NoteInput[], poi
 }
 
 export const CHECKABLE_KINDS = new Set(["document", "email", "chat", "note"]);
-export const CHANGE_LINE = /^(Dropped|Altered): [^\n]*\S[^\n]*$/;
+const CHANGES = { dropped: WHAT_CHANGED.dropped, altered: WHAT_CHANGED.altered };
+export const CHANGE_LINE = new RegExp(`^(${readPattern(CHANGES.dropped, CHANGES.altered)}): ([^\\n]*\\S[^\\n]*)$`);
+
+const changeLines = (lines: readonly string[], mark: (word: Word) => string): string[] => lines.map((line) => {
+  const [, given, text] = CHANGE_LINE.exec(line) ?? [];
+  const change = wordRead(CHANGES, given ?? "");
+  return change === undefined ? line : `${mark(CHANGES[change])}: ${text}`;
+});
+const withoutFileLine = <T>(lines: readonly T[]): readonly T[] => typeof lines[0] === "string" && FILE_LINE.test(lines[0]) ? lines.slice(1) : lines;
+export const changesInEnglish = (lines: readonly string[]): string[] => changeLines(lines, (word) => word.en);
+export const changesSaid = (lines: readonly string[]): string[] => changeLines(lines, said);
 
 function checkedSourceProblems(workspace: Workspace, items: readonly NoteInput[], pointerOf: (index: number) => string): InputProblem[] {
   const problems: InputProblem[] = [];
@@ -426,8 +439,8 @@ function checkedSourceProblems(workspace: Workspace, items: readonly NoteInput[]
     else if (typeof kind !== "string" || !CHECKABLE_KINDS.has(kind)) at("checked_from", staysEnglish(`${original} is a ${String(kind ?? "minutes")} source: only a document, email, chat or note is checked as a row (capture-and-review §12.1)`));
     else if (f.kind !== kind) at("kind", staysEnglish(`must be ${kind}, the kind of its original ${original}`));
     if (!key.startsWith("notion:")) at("source_key", staysEnglish("a checked row's source is keyed by its Inbox row: notion:<row page id>"));
-    if (!Array.isArray(f.changes) || f.changes.length === 0) at("changes", staysEnglish("must list what the change dropped or altered, one line each"));
-    else f.changes.forEach((line, position) => { if (typeof line !== "string" || !CHANGE_LINE.test(line)) at(`changes/${position}`, staysEnglish("must be one line starting Dropped: or Altered:, with text after it")); });
+    if (!Array.isArray(f.changes) || withoutFileLine(f.changes).length === 0) at("changes", staysEnglish("must list what the change dropped or altered, one line each"));
+    else f.changes.forEach((line, position, lines) => { if (position === 0 && withoutFileLine(lines) !== lines) return; if (typeof line !== "string" || !CHANGE_LINE.test(line)) at(`changes/${position}`, staysEnglish("must be one line starting Dropped: or Altered:, with text after it")); });
     if (f.only_keep !== undefined) at("only_keep", staysEnglish("is not allowed on a checked row's source: its Document, when asked, is a whole one (decision 0098 §4)"));
   });
   return problems;

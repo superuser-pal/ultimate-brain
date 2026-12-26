@@ -170,8 +170,10 @@ function packMemory(note: Note, carried?: (text: string, path: string) => string
   return { id: note.id, text: memoryText(note, carried), scope: String(a.scope), confidence: String(a.confidence), updated: String(a.updated ?? ""), path: withheld ? null : note.path, ...(withheld ? { cite: citeLabel(note) } : {}) };
 }
 
-export function memoryLine(memory: PackMemory): string {
-  const label = memory.confidence === "inferred" || memory.confidence === "unverified" ? ` (${memory.confidence})` : "";
+const UNSURE = { inferred: "inferred", unverified: "unverified" };
+
+export function memoryLine(memory: PackMemory, unsure: Readonly<Record<string, string>> = UNSURE): string {
+  const label = Object.hasOwn(unsure, memory.confidence) ? ` (${unsure[memory.confidence]})` : "";
   return `- ${memory.text}${label}`;
 }
 

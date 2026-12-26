@@ -15,6 +15,7 @@ import { appendLog, type LogEntry } from "../lib/log.ts";
 import { scanNotes, type Note } from "../lib/notes.ts";
 import { expandPath, folderKey, isAbsoluteOrHome, linkedRepos } from "../lib/repos.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
+import { sectionName } from "../lib/space-names.ts";
 import { formatTimestamp } from "../lib/time.ts";
 import { waitForIndex } from "../lib/workflow-store.ts";
 import { Workspace } from "../lib/workspace.ts";
@@ -229,7 +230,7 @@ export const factoryOverviewCommand: Command = {
     const asOf = formatTimestamp(now);
     const unchanged = entry.overview?.sha256 === sha256;
     const written = args.options.written as string | undefined;
-    if (written === undefined) return { data: { heading: "Overview", markdown, sha256, as_of: asOf, folder: read.folder, tasks: read.tasks, unchanged }, warnings, human: markdown };
+    if (written === undefined) return { data: { heading: sectionName(brain!.config, "factories", "Overview"), markdown, sha256, as_of: asOf, folder: read.folder, tasks: read.tasks, unchanged }, warnings, human: markdown };
 
     const hexOf = (hash: string) => hash.replace(/^sha256:/, "");
     if (hexOf(written) !== hexOf(sha256)) throw new BrainError("STALE_RECORD", `--written ${written} isn't this overview's hash (${sha256}): build it and write it again`);
