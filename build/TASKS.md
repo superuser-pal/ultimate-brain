@@ -482,7 +482,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] Time and output tokens stay within 1.25 times today's (`spec/retrieval.md` §7), measured on a quiet machine.
 - [ ] No dependency is added; `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-707 · Notes are read faster, and `status` with them · `in progress`
+### CC-707 · Notes are read faster, and `status` with them · `done` (#876)
 **Release:** 0.24.0
 **Changelog:** Searching, recalling and checking a brain with thousands of notes take much less time.
 **What was measured (2026-12-24, `main` 441437ab, an M4 Pro with other work running, a made-up brain of 10,000 notes).** Milliseconds, a new process each time. The last column is a prototype with the changes of this row and CC-708 together; this row alone was not measured.
@@ -512,7 +512,7 @@ The coordinating session hands over the prototype and scripts. The prototype's s
 - [ ] Two builds of the speed brain give the same notes.
 - [ ] No dependency is added; `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-708 · A search answers within 3 seconds on 10,000 notes · `in progress`
+### CC-708 · A search answers within 3 seconds on 10,000 notes · `done` (#876)
 **Release:** 0.24.0
 **Changelog:** A search of a brain with 10,000 notes answers within 3 seconds.
 **Live-only:** `speed.yml` ran on the candidate, on GitHub's macOS and Windows runners, and its numbers are in `eval/speed/RESULTS.md` with machine and load.
@@ -532,7 +532,7 @@ The coordinating session hands over the prototype and scripts. The prototype's s
 - [ ] CC-707's test of the very next call passes, for a Spanish question too.
 - [ ] No cache and no dependency is added; `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-709 · The status line reads your notes once, and the check of reports maps them once · `in progress`
+### CC-709 · The status line reads your notes once, and the check of reports maps them once · `done` (#876)
 **Release:** 0.24.0
 **Changelog:** The status line and the check of your notes take less time on a large brain.
 **Output:** what CC-707 leaves because other rows own the files. `status-line` scans the whole brain twice, in `brain-attention.ts` and again in `src/commands/status-line.ts` (CC-689's): it opens the notes once and passes them on. `reportLinks` in `report-body.ts` (CC-693's) rebuilds its two maps on every call: `lint` gets them built once per run. Spec first: `spec/cli/status-line.md` §5.42 says that the notes are read once. `status` gets no time limit.
