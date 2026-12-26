@@ -8,6 +8,11 @@ import { sendsTexts, spaceTexts } from "../src/text/space.ts";
 const { hardcoded, usesCatalog } = await import(new URL("../scripts/language-check.mjs", import.meta.url).href);
 
 const CONVERTED = ["src/commands/sync-sends.ts", "src/commands/sync.ts", "src/lib/notion-change.ts", "src/lib/notion-corrections.ts", "src/lib/notion-read.ts"];
+const ENGLISH_GONE = ["Submission ID"];
+
+test("the property of the approval that can't be proven is in no file of the Notion space (0181 §4)", () => {
+  for (const path of CONVERTED) for (const text of ENGLISH_GONE) assert.ok(!readFileSync(new URL(`../${path}`, import.meta.url), "utf8").includes(text), path);
+});
 
 test("the files of the Notion space take their texts from its catalog, and hold none of their own", async () => {
   for (const path of CONVERTED) assert.ok(usesCatalog(readFileSync(new URL(`../${path}`, import.meta.url), "utf8")), path);

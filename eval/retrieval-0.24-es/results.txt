@@ -1,0 +1,113 @@
+Spanish questions on the code of commit 2803d70f (CC-706), measured 2026-12-24.
+node eval/retrieval-0.24-es/score.mjs <out>
+
+| set | group | found | first | MRR |
+|---|---|---|---|---|
+| mirrored, Spanish brain | fact | 20/20 | 16 | 0.85 |
+| mirrored, Spanish brain | paraphrase | 20/20 | 12 | 0.73 |
+| mirrored, Spanish brain | clarify | 19/20 |  |  |
+| mirrored, Spanish brain | **all** | 59/60 | 28 | 0.53 |
+| mirrored, Spanish brain | dev | 42/42 | 22 | 0.56 |
+| mirrored, Spanish brain | held | 17/18 | 6 | 0.44 |
+| mirrored, mixed brain | fact | 20/20 | 16 | 0.85 |
+| mirrored, mixed brain | paraphrase | 20/20 | 12 | 0.73 |
+| mirrored, mixed brain | clarify | 19/20 |  |  |
+| mirrored, mixed brain | **all** | 59/60 | 28 | 0.53 |
+| mirrored, mixed brain | dev | 42/42 | 22 | 0.57 |
+| mirrored, mixed brain | held | 17/18 | 6 | 0.43 |
+| mirrored, English brain | fact | 20/20 | 16 | 0.85 |
+| mirrored, English brain | paraphrase | 12/20 | 8 | 0.50 |
+| mirrored, English brain | clarify | 17/20 |  |  |
+| mirrored, English brain | **all** | 49/60 | 24 | 0.45 |
+| mirrored, English brain | dev | 37/42 | 20 | 0.53 |
+| mirrored, English brain | held | 12/18 | 4 | 0.27 |
+| kinds of work | meeting | 3/3 | 3 | 1.00 |
+| kinds of work | client-update | 3/3 | 2 | 0.83 |
+| kinds of work | what-changed | 3/3 | 1 | 0.58 |
+| kinds of work | **all** | 9/9 | 6 | 0.81 |
+| distant synonyms | synonyms | 23/30 | 9 | 0.41 |
+| distant synonyms | dev | 17/20 | 8 | 0.52 |
+| distant synonyms | held | 6/10 | 1 | 0.18 |
+| distant synonyms, second try alone | synonyms | 29/30 | 22 | 0.80 |
+| distant synonyms, second try alone | dev | 19/20 | 16 | 0.83 |
+| distant synonyms, second try alone | held | 10/10 | 6 | 0.73 |
+| distant synonyms, first or second try | synonyms | 29/30 | 13 | 0.57 |
+| distant synonyms, first or second try | dev | 19/20 | 10 | 0.62 |
+| distant synonyms, first or second try | held | 10/10 | 3 | 0.48 |
+| study's blind set, Spanish brain | forms | 8/8 | 7 | 0.94 |
+| study's blind set, Spanish brain | synonyms | 3/8 | 2 | 0.31 |
+| study's blind set, Spanish brain | accents | 7/8 | 6 | 0.81 |
+| study's blind set, Spanish brain | dates | 8/8 | 8 | 1.00 |
+| study's blind set, Spanish brain | short | 8/8 | 7 | 0.94 |
+| study's blind set, Spanish brain | **all** | 34/40 | 30 | 0.80 |
+| study's blind set, mixed brain | forms | 8/8 | 6 | 0.85 |
+| study's blind set, mixed brain | synonyms | 3/8 | 2 | 0.31 |
+| study's blind set, mixed brain | accents | 7/8 | 6 | 0.81 |
+| study's blind set, mixed brain | dates | 8/8 | 8 | 1.00 |
+| study's blind set, mixed brain | short | 8/8 | 7 | 0.94 |
+| study's blind set, mixed brain | **all** | 34/40 | 29 | 0.78 |
+| originals, Spanish | decision-by-topic | 10/10 | 10 | 1.00 |
+| originals, Spanish | paraphrase | 9/10 | 5 | 0.59 |
+| originals, Spanish | why | 10/10 | 10 | 1.00 |
+| originals, Spanish | fact-in-body | 10/10 | 10 | 1.00 |
+| originals, Spanish | person-role | 10/10 | 10 | 1.00 |
+| originals, Spanish | **all** | 49/50 | 45 | 0.92 |
+| memories, recall --search (first three) | rule | 8/8 | 8 | 1.00 |
+gate, fact: 20/20, at least 18: met
+gate, paraphrase: 20/20, at least 18: met
+
+node eval/retrieval-0.24-es/identity.mjs <out> --before <da6d5969>
+
+en brain, the eighty cases: 80 of 80 identical
+en brain, the originals: 50 of 50 identical
+en brain, gateway-0.21: 40 of 40 identical
+en brain, memory-0.12: 108 of 108 identical
+en brain, short English questions: 65 of 65 identical
+mixed brain, the eighty cases: 80 of 80 identical
+mixed brain, the originals: 50 of 50 identical
+mixed brain, gateway-0.21: 40 of 40 identical
+mixed brain, memory-0.12: 108 of 108 identical
+mixed brain, short English questions: 65 of 65 identical
+
+The new blind set (blind-new.mjs, written 2026-12-24 after the search of 2803d70f), scored once with each version.
+
+Before (da6d5969):
+| new blind set, Spanish brain | forms | 7/8 | 6 | 0.79 |
+| new blind set, Spanish brain | synonyms | 5/8 | 2 | 0.39 |
+| new blind set, Spanish brain | accents | 8/8 | 7 | 0.94 |
+| new blind set, Spanish brain | dates | 7/8 | 6 | 0.78 |
+| new blind set, Spanish brain | short | 8/8 | 5 | 0.71 |
+| new blind set, Spanish brain | **all** | 35/40 | 26 | 0.72 |
+| new blind set, mixed brain | forms | 7/8 | 4 | 0.67 |
+| new blind set, mixed brain | synonyms | 5/8 | 2 | 0.39 |
+| new blind set, mixed brain | accents | 8/8 | 7 | 0.94 |
+| new blind set, mixed brain | dates | 7/8 | 6 | 0.78 |
+| new blind set, mixed brain | short | 7/8 | 5 | 0.69 |
+| new blind set, mixed brain | **all** | 34/40 | 24 | 0.69 |
+
+After (2803d70f):
+| new blind set, Spanish brain | forms | 8/8 | 7 | 0.91 |
+| new blind set, Spanish brain | synonyms | 5/8 | 2 | 0.35 |
+| new blind set, Spanish brain | accents | 8/8 | 6 | 0.83 |
+| new blind set, Spanish brain | dates | 8/8 | 7 | 0.94 |
+| new blind set, Spanish brain | short | 8/8 | 6 | 0.81 |
+| new blind set, Spanish brain | **all** | 37/40 | 28 | 0.77 |
+| new blind set, mixed brain | forms | 8/8 | 7 | 0.91 |
+| new blind set, mixed brain | synonyms | 5/8 | 1 | 0.29 |
+| new blind set, mixed brain | accents | 8/8 | 6 | 0.83 |
+| new blind set, mixed brain | dates | 8/8 | 7 | 0.94 |
+| new blind set, mixed brain | short | 8/8 | 6 | 0.81 |
+| new blind set, mixed brain | **all** | 37/40 | 27 | 0.75 |
+
+After the review of #874, 2026-12-26, code of 6b4e3bde: every line of score.mjs is the same as at b1672937. English, identity.mjs against 0fc0a320 (the base of the pull request):
+
+en brain, the eighty cases: 80 of 80 identical
+en brain, the originals: 50 of 50 identical
+en brain, gateway-0.21: 40 of 40 identical
+en brain, memory-0.12: 108 of 108 identical
+en brain, short English questions: 98 of 98 identical
+mixed brain, the eighty cases: 80 of 80 identical
+mixed brain, the originals: 50 of 50 identical
+mixed brain, gateway-0.21: 40 of 40 identical
+mixed brain, memory-0.12: 108 of 108 identical
+mixed brain, short English questions: 98 of 98 identical

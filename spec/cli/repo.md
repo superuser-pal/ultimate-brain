@@ -8,7 +8,7 @@ brain repo changes <name>
 brain repo record <name> (--commit <sha> | --reset)
 ```
 
-**Language** ([language.md](../language.md)): what each command says to you is in the brain's language. A kit's problems, the text a starter writes in a new repo, its commit's subject and the heading `Repo tasks · <name>`, which a session looks for on the page, stay English.
+**Language** ([language.md](../language.md)): what each command says to you is in the brain's language. A kit's problems, the text a starter writes in a new repo, and its commit's subject stay English. The toggle of `repo tasks` follows the space instead (§5.29).
 
 A linked repo is a read-only source: these commands read it with Git (`git -C <path> …`) and write only `brain.json` `repos` (schema §12). The skill reads each file's text with `git -C <path> show <commit>:<repo_path>` and ingests it as a document (brain-ingest).
 

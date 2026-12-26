@@ -85,7 +85,7 @@ Step 2 shows one screen with every setting filled in. Change any of them later b
 
 12. **The schedule.** Asked in step 8, on a Mac and on Windows alike, as one question: every day at 07:30 a catch-up takes in what you've marked ready, and every Monday at 08:00 the weekly review is written, on this computer while it's on and you're logged in. Keep it, or say a change as you would to a person ("the weekly review on Fridays at 17:00"). "Show me the details" shows exactly what each run reads and writes. It is offered only after first value passes, so nothing runs on its own in a brain that hasn't proved it works.
     - **Use Claude Code for the schedule.** A scheduled run in Codex isn't ready yet. If you work in Codex, Claude Code can still run the schedule, when it is installed and signed in. A schedule you already set up with Codex is left as it is. From 0.22.0, a scheduled run in Codex doesn't start unless the brain has [your Notion token](#your-notion-token-for-the-workspaces-owner) on that computer: without it, it says "didn't start: a scheduled run in Codex reads Notion with your token", and nothing is left half done. Codex sessions you start yourself don't need it.
-    - **What runs.** Your computer's own scheduler (launchd on a Mac, Task Scheduler on Windows) starts `brain run-due` every 15 minutes. When a job is due, that starts Claude Code in your brain folder (`claude -p`) with the model setup pins: a Sonnet model, or another you name. The catch-up only takes in what you've marked ready. The weekly review writes the week's Inbox row and does only the mechanical clean-up on its own, each with an undo; you tick the rest in that row and set it Ready, and the next catch-up applies your ticks ([the weekly row](../notion/views-guide.md#the-weekly-row)).
+    - **What runs.** Your computer's own scheduler (launchd on a Mac, Task Scheduler on Windows) starts `brain run-due` every 15 minutes. When a job is due, that starts Claude Code in your brain folder (`claude -p`) with the model setup pins: a Sonnet model, or another you name. The catch-up only takes in what you've marked ready. The weekly review writes the week's Inbox row and does only the mechanical clean-up on its own, each with an undo; you tick the rest in that row and set it Ready, and the next catch-up applies your ticks ([the weekly row](../notion/views-guide.md#the-weekly-row)), except a changed fact [when someone else can edit your space](#when-someone-else-can-edit-your-notion-space).
     - **Before your yes,** your agent shows what each job reads, what it may write, what it never does, what it can cost and how to turn it off, with the lines of **My rules** it will follow. Say "what runs on its own?" to see it again.
     - **What your computer needs.** The same on a Mac and on Windows: your computer runs these while you're logged in; a run missed while it was asleep or off runs within about 15 minutes of when you're back.
 
@@ -408,6 +408,16 @@ When you bring in a document you didn't write, your agent shows what it takes fr
 A report remembers what the notes it cites said when it was written. When one of them changes its facts or its timeline, or a decision it cites is replaced, the report says so at the top, in Notion and when your agent opens it: "Stale: decision dec-7k2m9q4x was superseded. Refresh this report." A typo fixed in a note doesn't count. The report is still there to read; click **Refresh report** or tick **Refresh asked** to have it rewritten. A report written before this check existed says "Can't tell; refresh to track." until its first refresh.
 
 Ask your agent "report on Maria López" or "everything about Acme" for a report about a person or an organisation: who they are, what you agreed, what is open, what they said and when, your last contact, and what the brain doesn't know. It is made in the session, from your notes only, and goes to Documents like any report.
+
+### When someone else can edit your Notion space
+
+Setup asks you once: "Can anyone else edit your Notion space?" It matters for one thing. A tick in the weekly row doesn't prove who made it, so when others can edit your space, a ticked change to a fact waits for you.
+
+Example: someone ticks "Set Atlas's budget to 95,000" and sets the row Ready. Monday's scheduled run leaves the fact as it is. When you next say "catch up", your agent asks: "C3 was ticked: change Atlas's budget from 80,000 to 95,000?" Say yes and it is changed; say no and it isn't asked again. Everything else you tick works the same as before.
+
+- **Only you can edit it?** Then your ticks on facts are applied by the next run, scheduled or not.
+- **You haven't answered yet?** Your brain treats the space as shared until you do. After an upgrade, your agent asks the first time a ticked fact is waiting.
+- **It changed?** Tell your agent: "my assistant can edit my Notion space now", or "only I can edit it now".
 
 ### What else the weekly row tells you
 
@@ -854,6 +864,7 @@ Your brain's settings file, `brain.json`, can hold settings that an earlier vers
 |---|---|---|
 | 0.24.0 | `settings.language` | the language your brain speaks to you |
 | 0.24.0 | `notion.language` | the language your Notion space was made in |
+| 0.24.0 | `notion.shared` | whether anyone else can edit your Notion space |
 | 0.23.0 | `notion.tasks.properties.agent` | the Agent field of your tasks, for tasks for the brain |
 | 0.23.0 | `settings.schedule.catch_up.model`, `settings.schedule.weekly_review.model` | a scheduled job's own model |
 | 0.23.0 | `settings.unattended.max_usd` | the spending ceiling of the scheduled catch-up |
@@ -870,6 +881,7 @@ You don't need to look up which settings you have: each command below does nothi
 cd ~/brain
 brain config unset settings.language
 brain config unset notion.language
+brain config unset notion.shared
 brain config unset notion.tasks.properties.agent
 brain config unset settings.schedule.catch_up.model
 brain config unset settings.schedule.weekly_review.model
@@ -885,7 +897,7 @@ brain config unset settings.unattended.max_usd
 
 **4. Say "save my changes".** The changes go in one commit, and your backup gets it. Nothing earlier in your brain's history is changed.
 
-**5. Check:** `brain config get notion` lists no `language` and no `agent`, and for a version before 0.22.0 neither `token` nor `properties`. Your other settings stay as they were, and so does the saved sign-in for scheduled runs. If you keep the schedule, both jobs use its one model.
+**5. Check:** `brain config get notion` lists no `language`, no `shared` and no `agent`, and for a version before 0.22.0 neither `token` nor `properties`. Your other settings stay as they were, and so does the saved sign-in for scheduled runs. If you keep the schedule, both jobs use its one model.
 
 Then go back as [above](#going-back-to-an-earlier-version): undo the upgrade commit and install the older version.
 

@@ -10,6 +10,7 @@ import { withIndexedProposals } from "../lib/proposal-read.ts";
 import { leftOutPaths } from "../lib/scan-warnings.ts";
 import { planStructure, structureStale } from "../lib/structure.ts";
 import { contextFor, indexNotes, requireSuppressions } from "../lib/suppressions.ts";
+import { indexTexts } from "../text/remaining.ts";
 
 export const indexCommand: Command = {
   name: "index",
@@ -21,6 +22,7 @@ export const indexCommand: Command = {
   async run({ args, brain }) {
     const root = brain!.root;
     const check = args.options.check === true;
+    const say = indexTexts();
     const { notes, problems } = await scanNotes(root);
     const suppressions = requireSuppressions(root);
     const published = withIndexedProposals(indexNotes(notes, suppressions, { exists: (path) => existsSync(join(root, path)) }), notes, contextFor(notes, suppressions));
@@ -31,7 +33,7 @@ export const indexCommand: Command = {
       ...leftOutPaths(problems),
       ...built.duplicates.map((duplicate) => ({
         code: "DUPLICATE_ID",
-        message: `${duplicate.id} in ${duplicate.path} is also in ${duplicate.kept}; kept ${duplicate.kept}`,
+        message: say.duplicate(duplicate.id, duplicate.path, duplicate.kept),
         path: duplicate.path,
         id: duplicate.id,
       })),
@@ -49,16 +51,13 @@ export const indexCommand: Command = {
     const structureDiffers = structureStale(structure);
     if (!check && structureDiffers) await atomicWriteFile(root, "AGENTS.md", structure.after!);
     if (structure.warn) {
-      warnings.push({ code: "AGENTS_BLOCK_NOT_FOUND", message: "AGENTS.md is missing, a symbolic link, or its rules, style or structure markers are missing, out of order or duplicated; the structure block was not written. Run brain upgrade to restore it." });
+      warnings.push({ code: "AGENTS_BLOCK_NOT_FOUND", message: say.agents_markers });
     }
     const stale = check && (differs || structureDiffers);
 
-    const human = (check
-      ? differs ? "index.md is out of date (run brain index)\n" : "index.md is current\n"
-      : written ? `index.md updated (${built.entries.length} notes)\n` : "index.md already current\n")
-      + (check
-        ? structureDiffers ? "AGENTS.md structure block is out of date (run brain index)\n" : ""
-        : structureDiffers ? `AGENTS.md structure block ${structure.action}\n` : "");
+    const indexLine = check ? (differs ? say.stale : say.current) : written ? say.updated(built.entries.length) : say.already;
+    const structureLine = !structureDiffers ? "" : check ? say.structure_stale : say.structure(structure.action);
+    const human = `${indexLine}${structureLine}`;
 
     return {
       data: {

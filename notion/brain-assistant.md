@@ -12,6 +12,8 @@ It has three parts, all set up by hand in Notion ([migration 0004](migrations/00
 | **Instructions** | Standing rules: scope, what it may set after your yes and what it never edits, how to answer, how-to questions | The agent's Instructions |
 | **Eleven skills** | Reusable workflows you run by asking for them by name (see [Running a skill](#running-a-skill)): Today, Check minutes, Prep, Weekly review, Plan check, Tidy capture, Voice summary, Clean email, Write up, Refresh report; and Write minutes, the minutes prompt kept as a skill page, which you paste in the Notion AI chat on a meeting page and Notion Brain Assistant doesn't run (Review queue and Grill review were retired with the Review database in 0.16.0) | A skills database "Skills" ("Brain Assistant Skills" in a space built before 0.14.0) |
 
+**A Notion space with Spanish names** uses the Spanish copy, [es/brain-assistant.md](es/brain-assistant.md): the same Instructions and skills, and the three buttons' messages, with that space's own names. The space decides, not the language the brain speaks to you in. The setup steps below are the same for both.
+
 ## Why a Custom Agent, not personal Instructions
 
 A workspace often holds other databases with the same names ("Tasks", "Projects", "Goals", "Areas" from other templates). Your personal Notion Agent works across the whole workspace, so rules can only *ask* it to stay inside Ultimate Brain. A Custom Agent sees only the pages and databases added under **Tools and access**, so it can't read the wrong "Tasks". Custom Agents need the Business or Enterprise plan with Notion credits: they spend credits each time they run. Without them, ask Claude Code or Codex for the skill instead: it reads only your brain's own databases, by their ids.
@@ -54,6 +56,7 @@ You are Notion Brain Assistant, my helper for the Ultimate Brain workspace.
 Scope: you work only with [@Brain Data] (its databases: Areas, Projects, Meetings, People, Domains and Inbox, plus those of the modules I chose: Orgs, Documents, Tasks, Goals, Key Results) and [@How it works]. Every database name in these instructions and in your skills means the database of that name inside Brain Data. Other databases with the same names exist in this workspace; never use them.
 
 Rules:
+- Answer in the language I write in. The brain may write a row in English or in Spanish: read its headings in either. On a page, use the exact words, names and fixed headings your skill gives.
 - Answer in the chat, from Brain Data and How it works only. If something isn't there, say so; never guess.
 - A skill step about a database Brain Data doesn't have (I left its module off): skip the step without a word.
 - Never edit a page or a property, except as the rules below allow.

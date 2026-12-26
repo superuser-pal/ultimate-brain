@@ -4,6 +4,8 @@ import { scanNotes } from "../lib/notes.ts";
 import { reflectCandidates } from "../lib/reflect.ts";
 import { leftOutCounts } from "../lib/scan-warnings.ts";
 import { requireSuppressions } from "../lib/suppressions.ts";
+import { staysEnglish } from "../text/language.ts";
+import { printedTexts } from "../text/printed.ts";
 
 export const reflectCommand: Command = {
   name: "reflect",
@@ -14,14 +16,14 @@ export const reflectCommand: Command = {
   async run({ args, brain, now }) {
     if (args.options.candidates !== true) throw new BrainError("USAGE", "brain reflect requires --candidates; use the brain-reflect skill to tidy the brain");
     if (args.positionals.length > 0) throw new BrainError("USAGE", `Unexpected argument: ${args.positionals[0]}`);
-    const limit = integer(args.options.limit as string | undefined, 30, 1, 100, "--limit must be an integer from 1 to 100");
-    const offset = integer(args.options.offset as string | undefined, 0, 0, Number.MAX_SAFE_INTEGER, "--offset must be an integer of at least 0");
+    const limit = integer(args.options.limit as string | undefined, 30, 1, 100, staysEnglish("--limit must be an integer from 1 to 100"));
+    const offset = integer(args.options.offset as string | undefined, 0, 0, Number.MAX_SAFE_INTEGER, staysEnglish("--offset must be an integer of at least 0"));
     const scanned = await scanNotes(brain!.root);
     const data = reflectCandidates(scanned.notes, requireSuppressions(brain!.root), now, limit, offset);
     return {
       data,
       warnings: leftOutCounts(scanned.problems),
-      human: `${data.total} cluster${data.total === 1 ? "" : "s"}${data.held === 0 ? "" : `, ${data.held} held`}.\n`,
+      human: printedTexts().reflect.clusters(data.total, data.held),
     };
   },
 };

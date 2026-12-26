@@ -18,7 +18,7 @@ import { sourceFolder } from "./paths.ts";
 import { extractPassages, PASSAGE_REF, passageHash } from "./selection.ts";
 import { lineageOf } from "./eligibility.ts";
 import { isSessionDocument } from "./session-document.ts";
-import { reportLinks } from "./report-body.ts";
+import { linkMaps, reportLinksIn } from "./report-body.ts";
 import { reportFreshnessList } from "./report-freshness.ts";
 import { DISMISSALS_PATH, readDismissals } from "./assistant-dismissals.ts";
 import { STATE_PATH as WEEKLY_STATE_PATH, stateFileProblems } from "./weekly-state.ts";
@@ -33,6 +33,7 @@ import { listReadableWorkflows, workflowRecordProblems } from "./workflow-store.
 import { decodePath, linkTargets } from "./lint-links.ts";
 import { citedTextFindings, citedTextMessage, QUOTE_RULE } from "./quote-check.ts";
 import { fingerprintProblem, heldFingerprints, holdsWholeText, mergeFingerprint, nearDuplicatePairs, reflectedNotes } from "./reflect.ts";
+import { inLanguage, language } from "../text/language.ts";
 
 export type Severity = "error" | "warning" | "info";
 
@@ -102,6 +103,11 @@ const FIRST_WITH_AGREED = "0.20.0-0";
 export const AGENTS_MD_WARN_BYTES = 28 * 1024;
 
 export function lintBrain(input: LintInput): Issue[] {
+  const spoken = language();
+  return inLanguage("en", () => issuesOf(input, (derive) => inLanguage(spoken, derive)));
+}
+
+function issuesOf(input: LintInput, asWritten: <T>(derive: () => T) => T): Issue[] {
   const schemas = loadSchemas();
   const issues: Issue[] = [];
   const add = (severity: Severity, rule: string, path: string, line: number, id: string | null, message: string) =>
@@ -129,6 +135,7 @@ export function lintBrain(input: LintInput): Issue[] {
   let lineageContext: ReturnType<typeof contextFor> | undefined;
   let reportContext: ReturnType<typeof contextFor> | undefined;
   let viewNotes: Note[] | undefined;
+  const reportMaps = linkMaps(input.notes);
   const byId = new Map<string, Note>();
   const pathsById = new Map<string, string[]>();
   const byPath = new Map(input.notes.map((note) => [note.path, note]));
@@ -229,7 +236,7 @@ export function lintBrain(input: LintInput): Issue[] {
       if (project?.type === (a.view_kind === "area_brief" ? "area" : "project") && range !== undefined) {
         viewNotes ??= eligibleNotes(input.notes, loadSuppressions(input.root));
         const config = typeof input.brainConfig === "object" && input.brainConfig !== null ? input.brainConfig as Record<string, unknown> : {};
-        const derived = deriveView(project, a.view_kind as ViewKind, viewNotes, { documents: typeIsOn(config, "reference"), space: spaceLanguage(config) });
+        const derived = asWritten(() => deriveView(project, a.view_kind as ViewKind, viewNotes!, { documents: typeIsOn(config, "reference"), space: spaceLanguage(config) }));
         const generatedFrom = Array.isArray(a.generated_from) ? a.generated_from : [];
         if (note.body.slice(range.start, range.end) !== derived.generatedBlock || !sameStringList(generatedFrom, derived.generatedFrom)) {
           warn("view-stale", 1, "generated block is out of date; run brain views");
@@ -240,7 +247,8 @@ export function lintBrain(input: LintInput): Issue[] {
       reportContext ??= contextFor(input.notes, loadSuppressions(input.root));
       const bodyStart = note.raw.split(/\r?\n/).length - note.body.split(/\r?\n/).length;
       note.body.split(/\r?\n/).forEach((text, index) => {
-        for (const id of reportLinks({ notes: input.notes }, text, true).linked) {
+        if (!text.includes("](")) return;
+        for (const id of reportLinksIn(reportMaps, text, true).linked) {
           const target = byId.get(id);
           const restriction = target === undefined ? undefined : restrictionOf(target, reportContext!);
           if (restriction !== undefined && (restriction.whole || restriction.lines.size > 0 || restriction.timeline.size > 0 || restriction.facts.size > 0)) warn("report-source-excluded", bodyStart + index + 1, `(source excluded): this line links ${id}, which rests on content you excluded; the next refresh leaves it out`);
@@ -406,7 +414,7 @@ export function lintBrain(input: LintInput): Issue[] {
     add("warning", QUOTE_RULE, finding.path, bodyLineOffset(byPath.get(finding.path)!) + finding.bodyLine - 1, finding.id, citedTextMessage(finding));
   }
 
-  for (const entry of reportFreshnessList(input.notes, exists, loadSuppressions(input.root))) {
+  for (const entry of reportFreshnessList(input.notes, exists, loadSuppressions(input.root), reportMaps)) {
     const note = byId.get(entry.id)!;
     add("warning", entry.status === "stale" ? "report-stale" : "report-freshness-unknown", note.path, 1, note.id, entry.message);
   }

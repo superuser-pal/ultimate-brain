@@ -210,8 +210,9 @@ function processStdin(): InputSource {
 async function itemsOf(context: CommandContext, brain: Brain): Promise<string[]> {
   const env = context.environment.env ?? process.env;
   const root = brain.root;
+  const workspace = await Workspace.open(brain);
   const { attention, input } = await collectAttention({
-    root, config: brain.config, env, home: context.environment.homeDirectory ?? homedir(), now: context.now, store: noStore(),
+    root, config: brain.config, env, home: context.environment.homeDirectory ?? homedir(), now: context.now, store: noStore(), notes: workspace.notes,
     ...(context.environment.hostname === undefined ? {} : { host: context.environment.hostname }),
   });
   const said = statusLineTexts();
@@ -228,7 +229,6 @@ async function itemsOf(context: CommandContext, brain: Brain): Promise<string[]>
       if (match !== null) runs.push(words(match[1] ?? ""));
     }
   }
-  const workspace = await Workspace.open(brain);
   const waiting = waitingProposals(workspace, undefined).counts.waiting;
   const decisions = waiting === 0 ? [] : [said.decisions(waiting)];
   const week = await weekToTick(root, workspace);

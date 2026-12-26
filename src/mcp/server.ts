@@ -6,6 +6,7 @@ import { formatTimestamp } from "../lib/time.ts";
 import { callTool } from "./calls.ts";
 import { answerLine, type Answered, type Server } from "./protocol.ts";
 import { refusalFor } from "./refusals.ts";
+import { titlesFor } from "./titles.ts";
 import type { Tool } from "./tools.ts";
 
 const log = (line: string): void => { process.stderr.write(`${line}\n`); };
@@ -23,7 +24,7 @@ export function startServer(brainFolder: string, kinds: readonly Partial<Searcha
     log(`${formatTimestamp(new Date())} ${tool.name} ${"refusal" in answered ? answered.refusal.code : "ok"} ${Date.now() - began} ms`);
     return answered;
   };
-  serve({ version: installedProduct().version, call });
+  serve({ version: installedProduct().version, titles: () => titlesFor(brainFolder), call });
 }
 
 function serve(server: Server): void {

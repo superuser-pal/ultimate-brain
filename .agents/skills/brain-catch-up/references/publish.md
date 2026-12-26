@@ -18,7 +18,7 @@ Detail for the catch-up's step 4: the publish sub-agent's brief (CC-267), the pa
 
 ## Step 4.1.1b: Repo task rollups
 
-1b. **Repo task rollups:** write each rollup of step 1.7 on its target page, as the brain-repos skill, "The rollup (tracked-in-repo)", step 2 says (the `Repo tasks · <name>` toggle, replaced or appended, by brain-sync references/writes.md "Writing a block"; never read back). A target with no `notion` page yet gets none: name it under Check. Count them on the Done line ("2 repo task lists updated").
+1b. **Repo task rollups:** write each rollup of step 1.7 on its target page, as the brain-repos skill, "The rollup (tracked-in-repo)", step 2 says (the `Repo tasks · <name>` or `Tareas del repo · <name>` toggle, replaced or appended, by brain-sync references/writes.md "Writing a block"; never read back). A target with no `notion` page yet gets none: name it under Check. Count them on the Done line ("2 repo task lists updated").
 
 ## Step 4.1.2: Tasks
 

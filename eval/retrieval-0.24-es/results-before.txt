@@ -1,0 +1,57 @@
+Spanish questions on the code before CC-706's search: commit da6d5969 (CC-705), measured 2026-12-24.
+node eval/retrieval-0.24-es/score.mjs <out> --checkout <da6d5969>
+
+| set | group | found | first | MRR |
+|---|---|---|---|---|
+| mirrored, Spanish brain | fact | 20/20 | 14 | 0.77 |
+| mirrored, Spanish brain | paraphrase | 15/20 | 4 | 0.32 |
+| mirrored, Spanish brain | clarify | 12/20 |  |  |
+| mirrored, Spanish brain | **all** | 47/60 | 18 | 0.36 |
+| mirrored, Spanish brain | dev | 34/42 | 11 | 0.32 |
+| mirrored, Spanish brain | held | 13/18 | 7 | 0.46 |
+| mirrored, mixed brain | fact | 19/20 | 15 | 0.80 |
+| mirrored, mixed brain | paraphrase | 14/20 | 4 | 0.31 |
+| mirrored, mixed brain | clarify | 12/20 |  |  |
+| mirrored, mixed brain | **all** | 45/60 | 19 | 0.37 |
+| mirrored, mixed brain | dev | 32/42 | 12 | 0.33 |
+| mirrored, mixed brain | held | 13/18 | 7 | 0.46 |
+| mirrored, English brain | fact | 12/20 | 7 | 0.40 |
+| mirrored, English brain | paraphrase | 10/20 | 3 | 0.22 |
+| mirrored, English brain | clarify | 2/20 |  |  |
+| mirrored, English brain | **all** | 24/60 | 10 | 0.21 |
+| mirrored, English brain | dev | 19/42 | 8 | 0.23 |
+| mirrored, English brain | held | 5/18 | 2 | 0.14 |
+| kinds of work | meeting | 3/3 | 3 | 1.00 |
+| kinds of work | client-update | 3/3 | 2 | 0.75 |
+| kinds of work | what-changed | 2/3 | 1 | 0.44 |
+| kinds of work | **all** | 8/9 | 6 | 0.73 |
+| distant synonyms | synonyms | 10/30 | 3 | 0.16 |
+| distant synonyms | dev | 7/20 | 1 | 0.12 |
+| distant synonyms | held | 3/10 | 2 | 0.25 |
+| distant synonyms, second try alone | synonyms | 29/30 | 20 | 0.74 |
+| distant synonyms, second try alone | dev | 20/20 | 14 | 0.77 |
+| distant synonyms, second try alone | held | 9/10 | 6 | 0.70 |
+| distant synonyms, first or second try | synonyms | 30/30 | 17 | 0.68 |
+| distant synonyms, first or second try | dev | 20/20 | 11 | 0.65 |
+| distant synonyms, first or second try | held | 10/10 | 6 | 0.75 |
+| study's blind set, Spanish brain | forms | 7/8 | 5 | 0.67 |
+| study's blind set, Spanish brain | synonyms | 4/8 | 2 | 0.34 |
+| study's blind set, Spanish brain | accents | 7/8 | 6 | 0.81 |
+| study's blind set, Spanish brain | dates | 8/8 | 7 | 0.92 |
+| study's blind set, Spanish brain | short | 8/8 | 6 | 0.83 |
+| study's blind set, Spanish brain | **all** | 34/40 | 26 | 0.71 |
+| study's blind set, mixed brain | forms | 7/8 | 4 | 0.61 |
+| study's blind set, mixed brain | synonyms | 3/8 | 2 | 0.31 |
+| study's blind set, mixed brain | accents | 8/8 | 7 | 0.94 |
+| study's blind set, mixed brain | dates | 8/8 | 6 | 0.83 |
+| study's blind set, mixed brain | short | 8/8 | 5 | 0.77 |
+| study's blind set, mixed brain | **all** | 34/40 | 24 | 0.69 |
+| originals, Spanish | decision-by-topic | 10/10 | 10 | 1.00 |
+| originals, Spanish | paraphrase | 4/10 | 1 | 0.14 |
+| originals, Spanish | why | 10/10 | 10 | 1.00 |
+| originals, Spanish | fact-in-body | 0/10 | 0 | 0.00 |
+| originals, Spanish | person-role | 10/10 | 10 | 1.00 |
+| originals, Spanish | **all** | 34/50 | 31 | 0.63 |
+| memories, recall --search (first three) | rule | 8/8 | 8 | 1.00 |
+gate, fact: 20/20, at least 18: met
+gate, paraphrase: 15/20, at least 18: NOT MET

@@ -301,7 +301,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Output:** the end of CC-500's trial, which needs two things, both linked in this row: `r-write-path` passed on one candidate in Claude Code and in Codex, and the author's yes given after that. With both, the two sections leave `templates/brain/AGENTS.md`, the pointer stays, and the cap and the baseline come down with it (0175). Without either, the block stays whole and this row closes as `dropped` with its evidence.
 **Acceptance:** the pass in both agents and the author's yes are linked before any commit takes text out of the block; the cap is the new size rounded up to the next 50, and the baseline goes down; the test that held the two copies equal holds that each section is in one place; `r-write-path` passes again in both agents on a later candidate; macOS and Windows behave alike and the PR says so (0104 §7); `npm test` passes.
 
-### CC-598 · A prepared approval is proven before it can apply a change (AR-04) · `todo`
+### CC-598 · A prepared approval is proven before it can apply a change (AR-04) · `done` (#872)
 **Release:** 0.24.0
 **Changelog:** development only: an approval given in Notion can't be proven to come from you, so you approve a prepared change in a session, and the unused steps for the other way are gone.
 **The outcome (2026-12-24): it can't be proven.** Checked on #687's code at c7173b86, with the reasons, Notion's pages and what would reopen it in [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §4. Approval in the session stays the only path, and the shortcut (CC-565) is in `1.next`.
@@ -374,7 +374,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Output:** the 178 texts (840 words) of these files, and the line about scheduled runs in Your week (`run-slot.ts`), which that count leaves out. Since #848 the report's header and the assistant's second line say «Notion not read: brain only» (`weekly-record.ts`, `assistant-report.ts`); no code reads either back. The to-do labels (`A1`, `C2`, `U1`) are never translated. The row's headings, the report's words (`Decided`, `Changed`, …), its months and `Your note:` are read in both languages.
 **Acceptance:** with no language set, every existing test passes and no expected text changes; the English-unchanged check finds each moved text byte for byte; the files are listed in the task's hardcoded-text test, which passes; a text with a length limit fits it in Spanish; no Spanish outside `src/text/`; a row written in one language, ticked and with a note, is applied with the setting in the other; a weekly line stays within 200 characters and the report within 450 words.
 
-### CC-697 · Scheduled runs in Spanish · `todo`
+### CC-697 · Scheduled runs in Spanish · `done` (#869)
 **Release:** 0.24.0
 **Changelog:** Scheduling, and what a scheduled run says, are in Spanish when you choose it.
 **Output:** the 148 texts (1,466 words) of these files, and the two warnings of `brain log` in a scheduled catch-up (`inputs-log.ts`), which that count leaves out. The log stays English, and `run-retry.ts` reads it: «Notion unreachable», «Notion login» and, since #848, «Notion read», which gets no second try. #848 also changed one text of `run-reply.ts`, and `schedule.ts` takes `UB_LAUNCHCTL` for an emulated schedule: a variable, with no text of its own.
@@ -386,25 +386,26 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **Output:** setup's screens and first questions get one reviewed Spanish copy in `references/es.md`, opened only in Spanish (99 texts, 2,643 words). The language item of the settings screen asks once: "Español" writes `settings.language` and the `Language:` line; another language changes the notes only, as today. The setting chooses the template link, from `notion/TEMPLATE.md`. `notion.language` is written before the ids, from the space itself, in Spanish only. A brain whose notes are in Spanish is offered Spanish replies once after the upgrade ([0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §7). Every other sentence of these skills follows CC-688's line.
 **Acceptance:** each screen of the English text has its Spanish one, by a test that compares their headings and codes; no `SKILL.md` passes its word budget without a named reason; the offer is made once, and a no is kept; a Spanish answer gives the Spanish template's link and an English one today's; an English setup reads the same files as before.
 
-### CC-699 · Notion Brain Assistant in Spanish · `todo`
+### CC-699 · Notion Brain Assistant in Spanish · `done` (#870)
 **Release:** 0.24.0
 **Changelog:** Notion Brain Assistant and its skills come in Spanish for a Spanish space.
 **Output:** a Spanish copy of its instructions, its ten skills and the three button messages (5,100 words), with the space's own names, and one line in both: answer in the language I write in. A button message names its skill, so both change together. `skills-pages-check.mjs` compares a space with the set of its language.
 **Acceptance:** the check says "11 same" for a Spanish set and for an English one; every property, option and skill it names is the manifest's Spanish label or the Skills page's name, by a test; the English text changes only by its new lines.
 
-### CC-700 · How it works and the Everyday Guide in Spanish · `todo`
+### CC-700 · How it works and the Everyday Guide in Spanish · `done` (#871)
 **Release:** 0.24.0
 **Changelog:** How it works and the Everyday Guide are in Spanish too.
 **Output:** both guides in Spanish (26,500 words), the file chosen by `settings.language`. They say how to change the language, that a space keeps its own, how to go back to an earlier version, and that a tick in Notion is trusted, not proven. `docs/guide.md` is corrected: the guides are written in `brain/`, no longer in the fork. Where the guide explains switching the replies to Spanish, it gives the one line of Notion Brain Assistant's Instructions that CC-699 added, to paste in an English space that exists: no migration of 0.24.0 carries it (0181 §7).
 **Acceptance:** the same headings in the same order in both languages, by a test; each property, view and button named in Spanish is the manifest's; the README's and the setup page's links say that those pages are in English until 0.25.0. The line in both guides' text is the one in `notion/brain-assistant.md`, by a test.
 
-### CC-701 · The Claude Desktop extension in Spanish · `todo`
+### CC-701 · The Claude Desktop extension in Spanish · `done` (#875)
 **Release:** 0.24.0
-**Changelog:** The Claude Desktop extension shows its name, description and tools in Spanish.
+**Changelog:** The Claude Desktop extension's tools have Spanish titles; its name and description are in Spanish wherever Claude Desktop shows them.
 **Output:** the five tool titles, and the extension's name and description through its manifest's `localization` field ([MCPB manifest](https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md), read 2026-12-24). Claude Desktop picks the language of that part, not your setting, and the folder setting's title isn't in the field's list, so it stays English unless the page now says otherwise. What the tools say to the agent stays English.
-**Acceptance:** the built package holds both languages and its text files, by `test-extension.mjs` on macOS and Windows; an English brain's tool list is unchanged.
+**Acceptance:** the built package holds both languages and its text files, by `test-extension.mjs` on macOS and Windows; the five tool titles are Spanish in a Spanish brain, and an English brain's tool list is unchanged. That Claude Desktop shows the Spanish name and description is not part of this: on 2026-12-24 no code that reads those files was found in version 19.56994.1 on macOS, which accepts the field.
+**What came out (2026-12-24):** the manifest page is unchanged since 2026-03-12, and the folder setting's title is still not in its list. It lists the tools' descriptions, so those are in the Spanish files too, in words for a person. **Claude Desktop 19.56994.1 on macOS accepts `localization`, but no code that reads the files was found in its own program:** until it does, the extension's own page can stay English there. The five titles don't depend on it: the server gives them in the brain's language.
 
-### CC-702 · Español closed: the whole product read in Spanish, and the check on the candidate · `todo`
+### CC-702 · Español closed: the whole product read in Spanish, and the check on the candidate · `in progress`
 **Release:** 0.24.0
 **Changelog:** development only: Español is checked as a whole, and from here on a change to a migration or a guide comes in both languages.
 **Live-only:** `r-spanish-words-1`, `r-spanish-words-2`, `r-spanish-row` and `r-scheduled-catch-up` on a Spanish brain, its schedule test included, pass in Claude Code, and each skill they ran kept its facts and exact words in both replies, or gets its fixed Spanish copy. Each skill that failed the check has its fixed copy, or the results show none did.
@@ -423,19 +424,19 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **A skill varies too much** when one of its two replies loses or changes a fact, a number, a name, a command or an exact word, or asks a question that a yes would answer differently. That skill gets its own fixed Spanish copy, as setup has, in a row of this release.
 **Acceptance:** every message of the program that reaches a person is in both languages, by the made-up language's run; `tests/e2e-core.test.mjs` passes with the three sessions, the schedule test's and the retrieval test's minutes in the sum, at most 120, and the scheduled sessions first; `r-scheduled-catch-up` fails on a last line, a check line or a log key in Spanish; the judges fail on a planted wrong number, a missing exact word and a changed question; the reviewer's rule is in one place, with pointers; each of the eleven skill names in Spanish finds its skill from the session, as its English name does, and no skill names `Your note:` without «Tu nota:», both by a test.
 
-### CC-703 · The Spanish template's list: what the agent changes and what you do by hand · `todo`
+### CC-703 · The Spanish template's list: what the agent changes and what you do by hand · `done` (#870)
 **Release:** 0.24.0
 **Changelog:** development only: everything the Spanish Notion template says is written down, with who changes it.
 **Output:** [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §3. What `docs/names-es.md` part 4 lists and the manifest doesn't hold, in Spanish: the buttons with their confirmation, the pages and callouts, First things first, the navigation, the database templates' headings and checklists, the property descriptions, and the formulas whole, since an option's name inside a formula is plain text and Countdown changes shape with the plural. In two parts: **what the agent writes through the API**, in order, each with its read-back, and **what the author does by hand** (the names of the options in use, the buttons, the titles of the meeting-notes blocks, the section names of the layouts, and the publishing), with the Spanish text to paste and where. The agent renames the views and the tabs. Which is which is checked on Notion's current pages, not from memory. `notion/TEMPLATE.md` gains the steps of a second template and its upkeep at each migration.
 **Acceptance:** each text of `docs/names-es.md` part 4 is in the list once, with who changes it; each name in a formula is the manifest's Spanish label, by a test; each step the agent does names its read-back; the author's part is at most one page of steps per database or page.
 
-### CC-704 · In a space others can edit, a ticked change to a fact waits for your session · `todo`
+### CC-704 · In a space others can edit, a ticked change to a fact waits for your session · `done` (#868)
 **Release:** 0.24.0
 **Changelog:** When other people can edit your Notion space, a ticked change to a fact waits until you confirm it in a session.
 **Output:** contract first, per [0181](../decisions/0181-espanol-in-0-24-0-what-is-translated-and-what-waits.md) §5 and §9. `notion.shared`, `true` or `false`, from one question when Notion is connected and changed in a session. While it is `true` or absent, `brain cleanup ticks` treats a ticked `update_fact` as an item with a note: `waiting` in a scheduled run and `ask` with `--attended`, reason `SPACE_SHARED`, or `SPACE_SHARING_UNKNOWN` when it was never answered. Your answer is applied as a session decision (`decided_by: chat`). With no answer yet, the session asks about the space first and, after "no", applies the tick. Every other item of the row works as today: 0181 §5 is about facts only. Setup and `config` accept the key. An older version needs it removed first, so it joins skills-delivery §8.1's table and recovery and the lists in `docs/setup.md` and `docs/releasing.md`, which `tests/rollback-before-0-22-0.test.ts` holds to the schema. The simplest approach: no new command, property or row state, and the two results `ticks` already gives.
 **Acceptance:** the spec commit comes first; tests cover `true`, `false` and absent, each in a scheduled and an attended run, for a ticked `update_fact` and for one item of another kind; a waiting fact is not declined and doesn't let its row turn Done; the same tick asked and confirmed is applied once, and a stale one is closed as today; the question is asked once; with `false` every existing tick test passes unchanged; 0.23.0's schema accepts a brain after §8.1's steps; no live session is added: `r-scheduled-weekly` covers the row, and the PR says so; macOS and Windows behave alike.
 
-### CC-705 · A memory is ranked by its own areas (#554) · `todo`
+### CC-705 · A memory is ranked by its own areas (#554) · `done` (#874)
 **Release:** 0.24.0
 **Changelog:** development only: a memory is ranked by the areas it has, with no stand-in written on it for the search.
 **Output:** #554. `scored` in `src/lib/recall.ts` copies each memory's attributes and writes a made-up area (`AREA_MATCH`) to fit a ranker that knows one area. `rankCandidates` takes an optional last argument, `boostOf: (note) => number`, whose default is today's boost. `recall` passes one that gives 3 for the caller's project, else 2 when one of the memory's `areas` is one of the caller's. No spec change: `spec/memory.md` §6.1 already describes the result. Tried in a clone at `main` 441437ab: 84 recall, query and memory tests passed unchanged. #554 closes with it.
@@ -444,7 +445,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] A new test: a memory in two of the caller's areas gets the 2 once, and one that also has the caller's project gets 3.
 - [ ] `npm test`, the Windows CI job, the leak and PR format checks pass.
 
-### CC-706 · A question in Spanish finds your notes · `todo`
+### CC-706 · A question in Spanish finds your notes · `done` (#874)
 **Release:** 0.24.0
 **Changelog:** Ask in Spanish and the brain finds the note, whatever form of the word it uses and with or without accents.
 **What was measured (2026-12-24, a prototype on synthetic brains, at `main` 441437ab):**
@@ -459,18 +460,19 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 **The 90% is met on the mirrored cases only.** They were tuned on 42 of the 60, and one author wrote both the questions and the word groups. On the blind questions the prototype finds as many as today's code: 85%, though the right note comes first 29 times against 26. By style: word forms 8/8, dates 8/8, short 8/8, missing accents 7/8, **distant synonyms 3/8**. Final answers, the full suite and Windows were not run. English has no blind set to compare with.
 **Output:** spec first, in this order of commits.
 1. **The contract.** `spec/retrieval.md` §1, §5 and §6.2: the Spanish cases, their split, the gate and the blind set reported beside it; §4 C2: a second list of groups, the months outside its limit of 40. `spec/cli/query.md` §5.13: how the language is chosen, the stem, the stopwords, the groups in full. One line in `spec/cli/mcp.md`, whose search changes too.
-2. **The cases and today's results,** committed before the code: the English world and cases mirrored key by key (same ids, dates, amounts, callers and split), one case per CC-564 family with accents, a date in words and a superseded rule, and the 40 blind questions, which have been read and are now development cases. The coordinating session hands over the study's cases, generator and prototype.
-3. **Distant synonyms first,** on those development cases: they are where the prototype gains nothing. A word no short list should hold stays a miss, and the agent's second try with other words (`brain-query`) is the answer to it: measure that try too.
+2. **The cases and today's results,** committed before the code: the English world and cases mirrored key by key (same ids, dates, amounts, callers and split), one case per CC-564 family with accents, a date in words and a superseded rule, the 40 blind questions, reported and never tuned on, and 30 development questions with distant synonyms, written by an agent that saw neither the code nor the groups. The coordinating session hands over the study's cases, generator and prototype.
+3. **Distant synonyms first,** on the 30 development questions: they are where the prototype gains nothing. A word no short list should hold stays a miss, and the agent's second try with other words (`brain-query`) is the answer to it: measure that try too.
 4. **The search.** One new file and one optional parameter on `searchCandidates`; `src/lib/answers.ts` picks the language, so the server follows.
-   - **The question decides,** never the notes or a setting. Count its Spanish and English function words, with 2 more for Spanish when it has `¿` or `¡`; the higher count wins and a tie is English. With none, it is Spanish only if a word is in the Spanish side of the groups or ends in `-ción` or `-miento`. A capitalised article before a capitalised word is a name and isn't counted ("Los Angeles budget" stays English). Any other question runs today's code.
+   - **The question decides,** never the notes or a setting. Count its Spanish and English function words, with 2 more for Spanish when it has `¿` or `¡`; the higher count wins and a tie is English. With none, it is Spanish only if a word itself (not its stem: `costo` and `cost` share one, and the prototype read "Orrin hosting cost" as Spanish) is in the Spanish side of the groups or ends in `-ción` or `-miento`. A function word that is part of a name isn't counted ("Los Angeles budget", "Rio de Janeiro budget" and "LA budget" stay English). Any other question runs today's code.
    - **For a Spanish question, over every note:** an own stemmer of about 15 lines on folded text (plural, noun and verb endings, final vowel, then `ue` to `o` and `ie` to `e`, so `aprueba` meets `aprobó`); a longer stopword list on the question and on subject names, while notes keep their terms; the groups below; the 12 months with both names and their two digits (`julio, july, 07`); a stem under 5 letters matches only itself, so `año` doesn't match `another`.
    - **Accents and `ñ` stay folded,** since people leave them out on phones.
    - The search runs after the eligibility check, as today, and adds no cache.
    - `src/lib/spanish.ts` holds search words, not texts a person reads, so CC-688's check of hardcoded texts doesn't list it.
 5. **A new blind set,** written after the code is final by an agent that sees neither the code nor the groups. Nothing is changed on its result.
 
-**The 34 word groups,** for the author's read of the Spanish (CC-702): presupuesto, dinero, gasto = budget, money, spend; lanzamiento, lanzar, estrenar, publicar = launch, live; aprobar, autorizar, firmar = approve, sign; factura, recibo = invoice, bill; despliegue = version, release, deployment, deploy; copia, respaldo = backup, copies; conferencia, charla, ponencia = conference, talk; mensaje = sms, text; aplazar, retrasar, posponer, mover = postpone, move; diseño = designer, design; respuesta, contestar, responder = reply, answer, response; plazo, limite, vencimiento = deadline; alojamiento, hospedaje, servidor = hosting; equipo, personas, gente = team, people; coste, costo, precio = cost, price; reunion = meeting; contraseña, clave = password; correo = email, mail; contrato, acuerdo = contract, agreement; garantia = warranty; idioma, lengua, traduccion = language, translation; contacto, interlocutor = contact; entrega, reparto, envio = delivery; descartar, cancelar, anular = cancel, drop; movil, telefono, celular = mobile, phone; pago = payment; decidir, acordar = decision, decide, agree; riesgo = risk; descuento, rebaja = discount; guardar, almacenar = store, keep; opinar, opinion, comentario, gustar, parecer = feedback; recordatorio, aviso = reminder; autenticacion, sesion = login, authentication; tarifa = rate. `traduccion` leaves the group of `idioma`: together they caused one of the held misses. The groups matter most of all the parts: without them the mirrored cases fall to 54.
-**Out of 0.24.0** (the author, 2026-12-24: "leave english search out")**:** an English question that also finds Spanish notes ("What discount did Harlow get?" misses a note that says "descuento"). It finds 43 of 60 today and stays there, because allowing it would change English results. A Spanish question over English notes goes from 24 to 44 of 60.
+**The 40 word groups,** for the author's read of the Spanish (CC-702), as built, with at most 6 words per language: presupuesto, dinero, gasto, plata, importe, inversion = budget, money, spend; lanzamiento, estrenar, publicar, inaugurar = launch, live; aprobar, autorizar, firmar, validar = approve, sign; factura, recibo = invoice, bill; despliegue = version, release, deployment, deploy; copia, respaldo = backup, copies; conferencia, charla, ponencia = conference, talk; mensaje = sms, text; aplazar, retrasar, posponer, mover, demorar, atrasar = postpone, move, delay; diseño = designer, design; respuesta, contestar, responder, atender = reply, answer, response; plazo, limite, vencimiento = deadline; alojamiento, hospedaje, servidor, nube, infraestructura = hosting, server, cloud; equipo, personas, gente = team, people; coste, costo, precio, tarifa = cost, price, rate; reunion = meeting; contraseña, clave, sesion, autenticacion = password, login, authentication; correo = email, mail; contrato, convenio = contract, agreement; garantia = warranty, guarantee; idioma, lengua = language; traduccion = translation; contacto, interlocutor = contact; entrega, reparto, envio = delivery, shipping; descartar, cancelar, anular, suspender = cancel, drop; movil, telefono, celular = mobile, phone; pago, abonar, cobrar = payment, charge; decidir, acordar, acuerdo, pactar, elegir, escoger = decision, decide, agree, choose; riesgo = risk; descuento, rebaja = discount; guardar, almacenar, conservar = store, keep; opinar, opinion, comentario, gustar, parecer = feedback; recordatorio, aviso, alerta, notificacion = reminder, notification; sitio, pagina = web, website, site, portal; aplicacion = app, application; tienda, comercio = shop, ecommerce, commerce; desarrollador, programador = developer, programmer; registrar, inscribir, apuntar = register, signup; urgente, grave, emergencia = urgent, emergency; soporte, ayuda, mantenimiento, asistencia = support, maintenance. The groups matter most of all the parts: without the study's 34 the mirrored cases fell to 54.
+**Out of 0.24.0, by the author's answer of 2026-12-24 ("leave english search out"):** an English question that also finds Spanish notes ("What discount did Harlow get?" misses a note that says "descuento"). It finds 43 of 60 today and stays there, because allowing it would change English results. A Spanish question over English notes goes from 24 to 44 of 60.
+**What came out (2026-12-24, search at 2803d70f):** the gate is 20 of 20 and 20 of 20; the 60 mirrored cases go from 47 to 59; the new blind set from 35 to 37 of 40, its distant synonyms 5 of 8 both times; the study's blind set stays at 34 of 40, its distant synonyms from 4 to 3 of 8. What was tried and every number: `eval/retrieval-0.24-es/README.md`.
 **Not taken:** a stemmer package (one case of difference, for 3.5 MB or more; 0016), and a language per note or one list for both languages, which would change English results.
 **Acceptance:**
 - [ ] The contract is committed before the cases, and the cases with today's results before the code.
@@ -483,7 +485,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] Time and output tokens stay within 1.25 times today's (`spec/retrieval.md` §7), measured on a quiet machine.
 - [ ] No dependency is added; `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-707 · Notes are read faster, and `status` with them · `todo`
+### CC-707 · Notes are read faster, and `status` with them · `done` (#876)
 **Release:** 0.24.0
 **Changelog:** Searching, recalling and checking a brain with thousands of notes take much less time.
 **What was measured (2026-12-24, `main` 441437ab, an M4 Pro with other work running, a made-up brain of 10,000 notes).** Milliseconds, a new process each time. The last column is a prototype with the changes of this row and CC-708 together; this row alone was not measured.
@@ -513,14 +515,14 @@ The coordinating session hands over the prototype and scripts. The prototype's s
 - [ ] Two builds of the speed brain give the same notes.
 - [ ] No dependency is added; `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-708 · A search answers within 3 seconds on 10,000 notes · `todo`
+### CC-708 · A search answers within 3 seconds on 10,000 notes · `done` (#876)
 **Release:** 0.24.0
 **Changelog:** A search of a brain with 10,000 notes answers within 3 seconds.
 **Live-only:** `speed.yml` ran on the candidate, on GitHub's macOS and Windows runners, and its numbers are in `eval/speed/RESULTS.md` with machine and load.
 **The limit (accepted by the author on 2026-12-24, 0181 §11):** 3 seconds for one cold search on 10,000 notes (`query --candidates`, `recall --search`, `recall --pack`), as the p95 of at least 10 runs on a quiet computer. "Cold" is a new process; the first search after a restart is slower and wasn't measured. On an M4 Pro a query took 7.9 seconds before and 1.7 in the trial; Windows isn't measured.
 **Output:** spec first.
 1. **The limit** in `spec/retrieval.md` §7.1: what it covers, how it is measured, and that a person reads the clock once per release. `spec/memory.md` §7 keeps "No cache", with a line saying that the limit is met without one.
-2. **Three changes in `query.ts`,** on top of CC-706's search: no snippet is looked for when no words are given; only the question's words are counted, in either language, matched by CC-706's rules; text that is plain ASCII skips the folding of accents, only if it measures as a gain (the study found none).
+2. **Three changes in `query.ts`,** on top of CC-706's search: no snippet is looked for when no words are given; only the question's words are counted, in either language, matched by CC-706's rules; text that is plain ASCII skips the folding of accents, only if it measures as a gain (the study found none). **Measured on 2026-12-24: no gain, so it is left out** (`eval/speed/RESULTS.md`).
 3. **The numbers,** measured again with CC-706's Spanish stems, on a quiet computer, for an English and a Spanish question.
 
 **Windows gets its number in two steps.** GitHub runs a workflow by hand only once its file is on `main`, so after CC-707 merges, `speed.yml` runs on Windows, and again on the candidate. That number is the runner's, not a user's laptop's: until someone runs the script on a user's Windows computer, `RESULTS.md` and the release notes say that a typical one is unmeasured. A miss on Windows goes back to the author before the release and never changes the limit quietly, with the choice between a higher limit there and a cache, which would need its own decision.
@@ -533,7 +535,7 @@ The coordinating session hands over the prototype and scripts. The prototype's s
 - [ ] CC-707's test of the very next call passes, for a Spanish question too.
 - [ ] No cache and no dependency is added; `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-709 · The status line reads your notes once, and the check of reports maps them once · `todo`
+### CC-709 · The status line reads your notes once, and the check of reports maps them once · `done` (#876)
 **Release:** 0.24.0
 **Changelog:** The status line and the check of your notes take less time on a large brain.
 **Output:** what CC-707 leaves because other rows own the files. `status-line` scans the whole brain twice, in `brain-attention.ts` and again in `src/commands/status-line.ts` (CC-689's): it opens the notes once and passes them on. `reportLinks` in `report-body.ts` (CC-693's) rebuilds its two maps on every call: `lint` gets them built once per run. Spec first: `spec/cli/status-line.md` §5.42 says that the notes are read once. `status` gets no time limit.
@@ -571,7 +573,7 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] An English space gives the same bytes as before, with no expected text changed.
 - [ ] `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-711 · The last texts a person meets, in Spanish, and a check that reads every file · `todo`
+### CC-711 · The last texts a person meets, in Spanish, and a check that reads every file · `done` (#873)
 **Release:** 0.24.0
 **Changelog:** Your decisions' titles, the notes and pages the brain writes, and its last warnings are in Spanish when you choose it.
 **Output:** about 85 texts that no other row covers, found by reading all of `src/` on 2026-12-24.
@@ -588,7 +590,7 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] The repaired check passes. It fails on a planted text in a file that imports no catalog, and on a list entry with no reason.
 - [ ] `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
-### CC-712 · The lines a command prints in the terminal, in Spanish · `todo`
+### CC-712 · The lines a command prints in the terminal, in Spanish · `done` (#873)
 **Release:** 0.24.0
 **Changelog:** What a `brain` command prints in the terminal is in Spanish when you choose it.
 **Output:** about 65 texts in these files: what a command prints when it runs without `--json` («Nothing waiting for your decision.», «12 candidates.»). They follow `settings.language`. The skills mostly use `--json`, so a person sees them only in a terminal. In `minutes-check.ts` only the printed result moves: the reasons why minutes can't be read stay English (0181 §7). `spec/language.md` is CC-711's, which writes the rule for printed lines there; this row changes no spec page that CC-711 changes.

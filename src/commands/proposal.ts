@@ -5,15 +5,9 @@ import { parseSettleInput, settle } from "../lib/notion-change.ts";
 import { listProposals, PROPOSAL_STATUSES, stageBacklog, stageProposals, waitingProposals } from "../lib/proposals.ts";
 import { Workspace } from "../lib/workspace.ts";
 import { lintWarnings } from "../lib/warnings.ts";
+import { proposalPrintedTexts, writePrintedTexts } from "../text/findings.ts";
 
-const SKIP_TEXT: Record<string, string> = {
-  DUPLICATE_PENDING: "same as a pending proposal",
-  ALREADY_LINKED: "already linked",
-  NOTHING_TO_REVIEW: "nothing to review",
-  ALREADY_ANSWERED: "the question already has an answer",
-  NO_CHANGE: "no change",
-  SOURCE_EXCLUDED: "rests on content you excluded from the brain",
-};
+const skipReason = (reason: string): string => (proposalPrintedTexts().skip as Readonly<Record<string, string>>)[reason] ?? reason;
 
 export const proposalNewCommand: Command = {
   name: "proposal new",
@@ -40,13 +34,11 @@ export const proposalNewCommand: Command = {
         pairs: proposal.target === undefined ? [["kind", proposal.kind]] : [["kind", proposal.kind], ["target", proposal.target]],
       })), now);
     }
-    const human = created.map((proposal) => `${dryRun ? "would create" : "created"} ${proposal.path}\n`).join("")
-      + skipped.map((skip) => `skipped proposals[${skip.input_index}]: ${SKIP_TEXT[skip.reason] ?? skip.reason}${skip.existing === undefined ? "" : ` (${skip.existing})`}\n`).join("");
-    return { data: { created, skipped, dry_run: dryRun }, warnings, human: human || "Nothing to write.\n" };
+    const human = created.map((proposal) => writePrintedTexts().created(proposal.path, dryRun)).join("")
+      + skipped.map((skip) => writePrintedTexts().skipped("proposals", skip.input_index, `${skipReason(skip.reason)}${skip.existing === undefined ? "" : ` (${skip.existing})`}`)).join("");
+    return { data: { created, skipped, dry_run: dryRun }, warnings, human: human || writePrintedTexts().nothing };
   },
 };
-
-const HELD_TITLE = "held: rests on content you excluded from the brain";
 
 export const proposalListCommand: Command = {
   name: "proposal list",
@@ -60,8 +52,8 @@ export const proposalListCommand: Command = {
       if (args.options.status !== undefined) throw new BrainError("USAGE", "--waiting lists pending proposals: it takes no --status");
       const workspace = await Workspace.open(brain!);
       const data = waitingProposals(workspace, args.options.target as string | undefined);
-      const human = (data.waiting.length === 0 ? "Nothing waiting for your decision.\n" : data.waiting.map((proposal) => `${String(proposal.group)} ${String(proposal.id)} ${String(proposal.kind)} ${proposal.title === undefined ? HELD_TITLE : String(proposal.title)}\n`).join(""))
-        + (data.held.length === 0 ? "" : `${data.held.length} held: ${data.held.length === 1 ? "it rests" : "they rest"} on content you excluded from the brain\n`);
+      const human = (data.waiting.length === 0 ? proposalPrintedTexts().none_waiting : data.waiting.map((proposal) => `${String(proposal.group)} ${String(proposal.id)} ${String(proposal.kind)} ${proposal.title === undefined ? proposalPrintedTexts().held_title : String(proposal.title)}\n`).join(""))
+        + (data.held.length === 0 ? "" : proposalPrintedTexts().held(data.held.length));
       return { data, human };
     }
     const statuses = typeof args.options.status === "string" ? args.options.status.split(",").map((status) => status.trim()).filter((status) => status !== "") : [];
@@ -70,8 +62,8 @@ export const proposalListCommand: Command = {
     const workspace = await Workspace.open(brain!);
     const proposals = listProposals(workspace, statuses, args.options.target as string | undefined);
     const human = proposals.length === 0
-      ? "No proposals.\n"
-      : proposals.map((proposal) => `${String(proposal.id)} ${String(proposal.status)} ${String(proposal.kind)} ${proposal.title === undefined ? HELD_TITLE : String(proposal.title)}\n`).join("");
+      ? proposalPrintedTexts().none
+      : proposals.map((proposal) => `${String(proposal.id)} ${String(proposal.status)} ${String(proposal.kind)} ${proposal.title === undefined ? proposalPrintedTexts().held_title : String(proposal.title)}\n`).join("");
     return { data: { proposals }, human };
   },
 };
@@ -91,8 +83,8 @@ export const proposalBacklogCommand: Command = {
     if (!dryRun) {
       await workspace.commit(created.map((proposal) => ({ op: "proposal-new", id: proposal.id, title: proposal.title, pairs: [["kind", proposal.kind]] })), now);
     }
-    const human = created.map((proposal) => `${dryRun ? "would create" : "created"} ${proposal.path}\n`).join("");
-    return { data: { created, skipped: [], dry_run: dryRun }, warnings, human: human || "Nothing to write.\n" };
+    const human = created.map((proposal) => writePrintedTexts().created(proposal.path, dryRun)).join("");
+    return { data: { created, skipped: [], dry_run: dryRun }, warnings, human: human || writePrintedTexts().nothing };
   },
 };
 
@@ -122,6 +114,6 @@ export const proposalSettleCommand: Command = {
     const { settled, log } = settle(workspace, items, now);
     if (!dryRun) await workspace.commit(log, now);
     const human = settled.map((item) => `${item.result} ${item.proposal}${item.reason === undefined ? "" : ` (${item.reason})`}\n`).join("");
-    return { data: { settled, dry_run: dryRun }, exitCode: settled.some((item) => item.result === "failed") ? 1 : 0, human: human || "Nothing to settle.\n" };
+    return { data: { settled, dry_run: dryRun }, exitCode: settled.some((item) => item.result === "failed") ? 1 : 0, human: human || proposalPrintedTexts().nothing_to_settle };
   },
 };

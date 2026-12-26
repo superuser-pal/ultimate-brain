@@ -12,7 +12,7 @@ import {
 } from "../lib/run-log.ts";
 import { codexRunPrompt, makeRunFolder, removeRunFolder, runPrompt, type RunFolder } from "../lib/run-folder.ts";
 import { JOBS, JOB_NAMES, jobModel, platformOf, scheduleSetting, slotOf, type Job, type ScheduleObject, type Slot } from "../lib/schedule.ts";
-import { runScheduleTest, takeRequest, writeResult } from "../lib/schedule-test.ts";
+import { runScheduleTest, takeRequest, withEnglishWords, writeResult } from "../lib/schedule-test.ts";
 import { isRecord } from "../lib/input.ts";
 import { ownSkill } from "../lib/own-skills.ts";
 import { competingCopies } from "../lib/skills-competing.ts";
@@ -25,6 +25,8 @@ import { weeklySettings, weeklySnapshotPath } from "../lib/weekly-state.ts";
 import { checkEarlierLaunch, checkRun, keepPending, removeCheck } from "../lib/run-check.ts";
 import { saveYourChanges } from "../lib/save-first.ts";
 import { takeBaseline, type Baseline } from "../lib/write-list.ts";
+import { staysEnglish } from "../text/language.ts";
+import { runDueTexts } from "../text/schedule.ts";
 import { which } from "./schedule.ts";
 
 type Done = "nothing-scheduled" | "paused" | "locked" | "nothing-due" | "tested" | "ran";
@@ -36,13 +38,7 @@ interface RunDueData {
   run: Run | null;
 }
 
-const LINES: Record<Exclude<Done, "ran">, string> = {
-  "nothing-scheduled": "Nothing scheduled here.",
-  paused: "Paused.",
-  locked: "Another run is going.",
-  "nothing-due": "Nothing due.",
-  tested: "Tested the schedule.",
-};
+export const OUTCOME_IN_ENGLISH = staysEnglish("The program reads your last line, and what you give brain log: write the words Run outcome, complete, nothing, waiting and Not run, and each key and value of brain log, in English as the skill gives them, and only the sentence of the last line in the brain's language.");
 
 export const runDueCommand: Command = {
   name: "run-due",
@@ -58,11 +54,12 @@ export const runDueCommand: Command = {
 };
 
 function lineOf(data: RunDueData): string {
-  if (data.done !== "ran") return LINES[data.done];
+  const say = runDueTexts();
+  if (data.done !== "ran") return say.done[data.done];
   const run = data.run!;
-  const saved = run.saved === undefined ? "" : " Saved your changes first.";
-  const checked = run.check === "outside" ? ` It changed files it may not: ${(run.paths ?? []).join(", ")}.` : run.check === "unknown" ? " What it changed couldn't be checked." : "";
-  return `Ran the ${data.job} for ${data.slot}${run.retry === true ? " once more" : ""}: ${run.outcome}${run.reason === undefined ? "" : ` (${run.reason})`}.${saved}${checked}`;
+  const saved = run.saved === undefined ? "" : say.saved_first;
+  const checked = run.check === "outside" ? say.outside((run.paths ?? []).join(", ")) : run.check === "unknown" ? say.unchecked : "";
+  return say.ran({ job: data.job!, slot: data.slot!, again: run.retry === true, outcome: run.outcome, reason: run.reason, saved, checked });
 }
 
 interface Bound {
@@ -170,8 +167,6 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
   }
 }
 
-export const CODEX_NEEDS_TOKEN = "A scheduled run in Codex reads Notion with your token. Without it, schedule with Claude Code, or say catch up yourself.";
-
 async function markDied(root: string, lock: Lock, now: Date): Promise<void> {
   for (const run of (await readRunLog(root, lock.job)).runs) if (run.slot === lock.slot && run.outcome === "running") await removeFolder(run.id);
   await updateRunLog(root, lock.job, (log) => ({
@@ -252,7 +247,7 @@ async function preflight(context: CommandContext, setting: ScheduleObject, job: 
   const executable = await which(agentNames(setting.agent, platformOf(env) === "win32"), env.PATH);
   if (executable === null) return { outcome: "failed", reason: "agent-not-found" };
   if (setting.agent === "codex" && (await notionAccess(root, context.brain!.config as Record<string, unknown>, context.environment.secureStore, env)).path === "agent") {
-    return { outcome: "failed", reason: "notion-token", says: CODEX_NEEDS_TOKEN };
+    return { outcome: "failed", reason: "notion-token", says: runDueTexts().codex_needs_token };
   }
   let token: string | null = null;
   if (setting.agent === "claude" && setting.token !== undefined) {
@@ -277,7 +272,7 @@ async function launch(context: CommandContext, setting: ScheduleObject, job: Job
   const folder = await runFolder(runId, setting.agent === "claude" ? weekly : null);
   if (folder === null) return null;
   const command = agentCommand({
-    agent: setting.agent, executable, model: jobModel(setting, job), prompt: setting.agent === "claude" ? runPrompt(job, JOBS[job].prompt, folder) : codexRunPrompt(job, JOBS[job].prompt, folder.files), ...(budget === undefined ? {} : { budget }),
+    agent: setting.agent, executable, model: jobModel(setting, job), prompt: withEnglishWords(setting.agent === "claude" ? runPrompt(job, JOBS[job].prompt, folder) : codexRunPrompt(job, JOBS[job].prompt, folder.files), OUTCOME_IN_ENGLISH), ...(budget === undefined ? {} : { budget }),
     limits: folder.limits, folders: [folder.files, weekly],
   });
   try {
@@ -314,7 +309,7 @@ async function runFolder(runId: string, weekly: string | null): Promise<RunFolde
 
 async function removeFolder(runId: string): Promise<void> {
   const left = await removeRunFolder(runId);
-  if (left !== null) process.stderr.write(`The run's folder couldn't be removed: ${left}\n`);
+  if (left !== null) process.stderr.write(runDueTexts().folder_left(left));
 }
 
 async function recordPaused(root: string, bound: readonly Bound[], pause: Pause, now: Date): Promise<void> {

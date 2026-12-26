@@ -4,6 +4,8 @@ import { BrainError } from "../lib/errors.ts";
 import type { LogEntry } from "../lib/log.ts";
 import { formatTimestamp } from "../lib/time.ts";
 import { Workspace } from "../lib/workspace.ts";
+import { writePrintedTexts } from "../text/findings.ts";
+import { staysEnglish } from "../text/language.ts";
 
 export const mineCommand: Command = {
   name: "mine",
@@ -37,8 +39,8 @@ export const mineCommand: Command = {
     }
     const written = log.length === 0 ? null : await workspace.commit(log, now);
     return {
-      data: { marked, changed: written === null ? [] : [...written.changed, `log/${formatTimestamp(now).slice(0, 7)}.md`] },
-      human: marked.length === 0 ? "Nothing to mark.\n" : marked.map(({ id, fields }) => `marked ${id}: ${fields.join(", ")}\n`).join(""),
+      data: { marked, changed: written === null ? [] : [...written.changed, staysEnglish(`log/${formatTimestamp(now).slice(0, 7)}.md`)] },
+      human: marked.length === 0 ? writePrintedTexts().nothing_to_mark : marked.map(({ id, fields }) => writePrintedTexts().marked(id, fields.join(", "))).join(""),
     };
   },
 };
