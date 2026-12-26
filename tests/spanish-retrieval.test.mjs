@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { BLIND } from "../eval/retrieval-0.24-es/blind-study.mjs";
 import { CASES } from "../eval/retrieval-0.24-es/cases.mjs";
-import { auditCase, englishSet, pairedRatios, scoreCase } from "../eval/retrieval-0.24-es/lib.mjs";
+import { auditCase, englishSet, GATES, pairedRatios, scoreCase, searcher } from "../eval/retrieval-0.24-es/lib.mjs";
 import { spanishBase, spanishLayer, translated } from "../eval/retrieval-0.24-es/make-brain.mjs";
 import { SYNONYMS } from "../eval/retrieval-0.24-es/synonyms.mjs";
 
@@ -53,10 +53,17 @@ test("the paired ratios give their median and its interval, whatever the load of
 test("the gate: at least 18 of 20 facts and 18 of 20 paraphrases (retrieval.md §6.3)", { timeout: 300_000 }, async () => {
   const out = await mkdtemp(join(tmpdir(), "spanish-retrieval-"));
   try {
-    execFileSync("node", [join(EVAL, "make-brain.mjs"), out], { stdio: ["ignore", "ignore", "pipe"] });
-    const report = execFileSync("node", ["--experimental-strip-types", join(EVAL, "score.mjs"), out, "--strict"], { encoding: "utf8" });
-    assert.match(report, /gate, fact: \d+\/20, at least 18: met/);
-    assert.match(report, /gate, paraphrase: \d+\/20, at least 18: met/);
+    execFileSync("node", [join(EVAL, "make-brain.mjs"), out, "--gate"], { stdio: ["ignore", "ignore", "pipe"] });
+    const { search, notesOf } = await searcher(join(import.meta.dirname, ".."));
+    const notes = await notesOf(join(out, "es/brain"));
+    const ids = JSON.parse(await readFile(join(out, "es/ids.json"), "utf8"));
+    const byId = new Map(notes.map((note) => [note.id, note]));
+    assert.deepEqual([...CASES, ...SYNONYMS, ...BLIND].flatMap((c) => auditCase(c, byId, ids)), []);
+    const { callers } = englishSet();
+    for (const [kind, need] of Object.entries(GATES)) {
+      const missed = CASES.filter((c) => c.kind === kind).filter((c) => !scoreCase(c, search(notes, c.question, callers[c.caller]), ids).ok).map(({ id }) => id);
+      assert.ok(20 - missed.length >= need, `${kind}: missed ${missed.join(", ")}`);
+    }
   } finally {
     await rm(out, { recursive: true, force: true });
   }

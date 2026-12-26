@@ -6,7 +6,7 @@ The cases of [spec/retrieval.md](../../spec/retrieval.md) §5.6 and their gate (
 |---|---|
 | `world.mjs` | The Spanish texts of `eval/retrieval-0.13/world.mjs`, by the same keys: ids, dates, amounts and relations come from there |
 | `translations.mjs` | The Spanish of the texts inside the two English generators |
-| `make-brain.mjs` | Applies both to the English generators and builds `es`, `mixed` and `en`; it stops when an English text it translates is no longer there |
+| `make-brain.mjs` | Applies both to the English generators and builds `es`, `mixed` and `en`; it stops when an English text it translates is no longer there; `--gate` builds `es` alone, which is all the test of the gate needs |
 | `cases.mjs` | The 60 mirrored cases, with the split of the English ones |
 | `families.mjs` | Nine questions on kinds of work, and the memories with their eight questions |
 | `synonyms.mjs` | 30 questions with distant synonyms, 20 `dev` and 10 `held`, each with a second wording (`again`) |
