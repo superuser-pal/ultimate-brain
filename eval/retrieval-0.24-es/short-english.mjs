@@ -6,4 +6,8 @@ export const SHORT_ENGLISH = [
   "trucks en route", "a la carte menu", "per se", "de facto owner", "What did Peña decide?", "Peña and son invoice", "Café vouchers", "minutes from Monday in San Sebastian",
   "Harlow", "budget Harlow", "action items", "version notes", "text Maria", "email Lena", "deadline Kestrel", "guard rota", "equipment list", "limit per user",
   "What is the plan de pagos?", "What does presupuesto mean?", "launch Harlow shop", "Kestrel app payments", "Brightwater warranty", "design review", "postponed launch",
+  "client opinions", "school reunions", "domain registrar", "domain registrars", "first responders", "first responder training", "project interlocutor", "project interlocutors", "mass graves", "Harlow suspicions",
+  "coercions report", "clave rhythm", "claves and drums", "inversions list", "suspender clips", "pimiento cheese order", "pimientos supplier", "Asuncion office budget", "Concepcion invoice", "persona workshop",
+  "movers quote", "scions of industry", "sin tax", "hay delivery", "lo-fi mockups", "es module error", "y axis labels", "han dynasty exhibit", "son of a client", "Abril onboarding",
+  "Marzo invoices", "Julio's contract", "Agosto Ltd launch",
 ];
