@@ -624,7 +624,7 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] Its own test runs on Windows, and a check whose tests are all skipped there says that it was not run.
 - [ ] `builder.md` says to run it before every push and before saying "ready".
 
-### CC-721 · One command picks the tests a change can break · `in progress`
+### CC-721 · One command picks the tests a change can break · `done` (#882)
 **Release:** 0.24.0
 **Changelog:** Development only: `npm run touched` picks and runs the test files nearest to a change, and `npm run guards` also checks that every settings command printed in the guides and skills is one the program accepts.
 **Why:** builders of 0.24.0 run the tests of their change and one full suite after joining, and picked the files by name. They missed `tests/setup-spanish.test.ts`, which reads the guides, when four Spanish sentences moved between files of `brain/brain-catch-up/references/`; the test of a chain of imports from `src/commands/run-due.ts` to `src/lib/notion-token.ts`; and a test that passed only because an installed `brain` was on PATH. #871's review found a printed settings command that fails. The owner accepted this task on 2026-12-26.
