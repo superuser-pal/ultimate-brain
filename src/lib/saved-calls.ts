@@ -11,6 +11,7 @@ const ASKED_AT_MOST = 3;
 const WEEKLY_REPLY_TOKENS = "1000000";
 const ASKED = "asked.json";
 const SHOWN_WHOLE_ROWS = 2;
+const WRITES = /^API-(?:post-page|patch-page|patch-block-children|update-a-block|delete-a-block|update-page-markdown)$/;
 const SHORTENED = /^API-(?:query-data-source|post-search|retrieve-a-data-source|retrieve-a-database)$/;
 
 export interface NotionToolCall { tool: string; input: Record<string, unknown> }
@@ -23,16 +24,19 @@ export const callsOf = (replies: string): string => join(dirname(replies), "call
 const refused = (body: Record<string, unknown>): boolean => body.object === "error" || body.object === undefined;
 const notFound = (body: Record<string, unknown>): boolean => body.object === "error" && body.code === "object_not_found";
 
+export const isWrite = (tool: string): boolean => WRITES.test(tool);
+
 export function shortReply(tool: string, text: string, path: string, asked: boolean): string | null {
-  if (!asked && !SHORTENED.test(tool)) return null;
+  const write = isWrite(tool);
+  if (!asked && !write && !SHORTENED.test(tool)) return null;
   const body = objectIn(text);
   if (body === null || refused(body)) return null;
-  if (!asked && Array.isArray(body.results) && body.results.length <= SHOWN_WHOLE_ROWS && body.has_more !== true) return null;
+  if (!asked && !write && Array.isArray(body.results) && body.results.length <= SHOWN_WHOLE_ROWS && body.has_more !== true) return null;
   const facts = body.object === "list" && Array.isArray(body.results)
     ? { rows: body.results.length, has_more: body.has_more === true, next_cursor: body.next_cursor ?? null }
-    : { id: body.id, ...(Array.isArray(body.data_sources) ? { data_sources: body.data_sources.filter(isRecord).map((source) => source.id) } : {}) };
+    : { id: body.id, ...(Array.isArray(body.data_sources) ? { data_sources: body.data_sources.filter(isRecord).map((source) => source.id) } : {}), ...(body.truncated === true ? { truncated: true } : {}), ...(Array.isArray(body.unknown_block_ids) && body.unknown_block_ids.length > 0 ? { unknown_block_ids: body.unknown_block_ids } : {}) };
   const short = JSON.stringify({ object: body.object, ...facts, saved_whole_in: path });
-  return asked && short.length >= text.length ? null : short;
+  return (asked || write) && short.length >= text.length ? null : short;
 }
 
 export async function programAsked(replies: string, call: NotionToolCall, run: string): Promise<boolean> {

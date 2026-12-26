@@ -5,7 +5,7 @@ import type { Command, InputSource } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { isRecord } from "../lib/input.ts";
 import { REPLY_COMMAND } from "../lib/run-folder.ts";
-import { programAsked, recordCall, shortReply, type NotionToolCall } from "../lib/saved-calls.ts";
+import { isWrite, programAsked, recordCall, shortReply, type NotionToolCall } from "../lib/saved-calls.ts";
 
 export const REPLY_LIMIT_BYTES = 64 * 1024 * 1024;
 const READ_MS = 60_000;
@@ -119,7 +119,7 @@ function weeklyReply(tool: string, text: string, path: string, asked: boolean): 
   const short = shortReply(tool, text, path, asked);
   return {
     hookEventName: "PostToolUse",
-    additionalContext: `The product saved this reply whole as ${path}. brain weekly snapshot and brain sync pull read it there by themselves: don't copy it, and don't write it with the file tools.`,
+    additionalContext: short !== null && isWrite(tool) ? `Notion made this write, and the product saved its reply whole as ${path}. Nothing in this run needs more of it.` : `The product saved this reply whole as ${path}. brain weekly snapshot and brain sync pull read it there by themselves: don't copy it, and don't write it with the file tools.`,
     ...(short === null ? {} : { updatedToolOutput: [{ type: "text", text: short }] }),
   };
 }

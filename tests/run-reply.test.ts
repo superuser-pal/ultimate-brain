@@ -153,7 +153,7 @@ test("in a scheduled weekly review the hook keeps the call beside the reply and 
   if (process.platform !== "win32") assert.equal((await stat(record)).mode & 0o777, 0o600);
 });
 
-test("what the weekly's agent reads for its work stays whole: a list of two rows, a page, blocks, a body, a write and an error (CC-716)", async (context) => {
+test("what the weekly's agent reads for its work stays whole: a list of two rows, a page, blocks, a body and an error, of a write too (CC-716)", async (context) => {
   const { replies } = await runFolder(context);
   const rows = (count: number) => JSON.stringify({ object: "list", results: Array.from({ length: count }, (_, i) => ({ object: "page", id: `p${i}` })), has_more: false, next_cursor: null });
   const shown = async (tool: string, text: string) => {
@@ -161,10 +161,34 @@ test("what the weekly's agent reads for its work stays whole: a list of two rows
     assert.equal(saved.code, 0, saved.stderr);
     return JSON.parse(saved.stdout).hookSpecificOutput.updatedToolOutput;
   };
-  for (const [tool, text] of [["API-query-data-source", rows(2)], ["API-retrieve-a-page", '{"object":"page","id":"p1"}'], ["API-get-block-children", rows(30)], ["API-retrieve-page-markdown", "# Week"], ["API-patch-page", '{"object":"page","id":"p1"}'], ["API-query-data-source", '{"object":"error","status":400,"code":"validation_error"}']] as const) {
+  for (const [tool, text] of [["API-query-data-source", rows(2)], ["API-retrieve-a-page", '{"object":"page","id":"p1"}'], ["API-get-block-children", rows(30)], ["API-retrieve-page-markdown", "# Week"], ["API-patch-page", `{"object":"error","status":400,"code":"validation_error","message":"${"x".repeat(500)}"}`], ["API-patch-page", '{"object":"page","id":"p1"}'], ["API-query-data-source", '{"object":"error","status":400,"code":"validation_error"}']] as const) {
     assert.equal(await shown(tool, text), undefined, `${tool} ${text.slice(0, 40)}`);
   }
   assert.notEqual(await shown("API-query-data-source", rows(3)), undefined);
+});
+
+test("a write's long reply is one line with its id, and what Notion cut short is still said; another job's stays whole (CC-716)", async (context) => {
+  const { replies } = await runFolder(context);
+  const shown = async (tool: string, body: unknown, job = "weekly-review") => {
+    const saved = await reply(replies, hookInput({ tool_name: `mcp__notion__${tool}`, tool_response: [{ type: "text", text: JSON.stringify(body) }] }), { UB_RUN_JOB: job, UB_RUN_ID: "run-a1b2c3d4" });
+    assert.equal(saved.code, 0, saved.stderr);
+    const { updatedToolOutput, additionalContext } = JSON.parse(saved.stdout).hookSpecificOutput;
+    const short = updatedToolOutput === undefined ? null : JSON.parse(updatedToolOutput[0].text);
+    if (short !== null) {
+      assert.deepEqual(JSON.parse(await readFile(short.saved_whole_in, "utf8")), body);
+      assert.equal(additionalContext, `Notion made this write, and the product saved its reply whole as ${short.saved_whole_in}. Nothing in this run needs more of it.`);
+      delete short.saved_whole_in;
+    }
+    return short;
+  };
+  const filler = "x".repeat(2000);
+  assert.deepEqual(await shown("API-post-page", { object: "page", id: "p1", properties: { filler } }), { object: "page", id: "p1" });
+  assert.deepEqual(await shown("API-patch-page", { object: "page", id: "p2", properties: { filler } }), { object: "page", id: "p2" });
+  assert.deepEqual(await shown("API-patch-block-children", { object: "list", results: [{ object: "block", id: "b1", filler }, { object: "block", id: "b2" }], has_more: false, next_cursor: null }), { object: "list", rows: 2, has_more: false, next_cursor: null });
+  assert.deepEqual(await shown("API-delete-a-block", { object: "block", id: "b1", filler }), { object: "block", id: "b1" });
+  assert.deepEqual(await shown("API-update-page-markdown", { object: "page_markdown", id: "p3", markdown: filler, truncated: false, unknown_block_ids: [] }), { object: "page_markdown", id: "p3" });
+  assert.deepEqual(await shown("API-update-page-markdown", { object: "page_markdown", id: "p3", markdown: filler, truncated: true, unknown_block_ids: ["b9"] }), { object: "page_markdown", id: "p3", truncated: true, unknown_block_ids: ["b9"] });
+  assert.equal(await shown("API-patch-page", { object: "page", id: "p2", properties: { filler } }, "catch-up"), null);
 });
 
 test("a weekly reply whose call can't be kept is shown whole with the line it had, so nothing is lost (CC-716)", async (context) => {
