@@ -194,12 +194,12 @@ test("a claim that changed twice since the cursor is one check against the lates
 
 test("omitted correction targets make the run partial and stay queued", async (context) => {
   const root = await corrected(context);
-  const week = await runWeek(root, empty(NOW), NOW, { correct: (_claim, target) => (target.note === ROWAN ? "restatement" : null) });
+  const week = await runWeek(root, empty(NOW), NOW, { correct: (_claim, target) => (target.note === ROWAN ? "restatement" : null), selectAt: new Date(Date.parse(NOW) + 10 * 60_000).toISOString() });
   assert.equal(week.record!.code, 0, week.record!.stdout);
   const selection = week.select!.json.data;
-  assert.deepEqual([selection.coverage, selection.omitted.correction_targets], ["partial", 4]);
+  assert.deepEqual([selection.coverage, selection.omitted.correction_targets, selection.omitted.why], ["partial", 4, { cap: 0, time: 4, money: 0 }]);
   assert.deepEqual((await state(root)).corrections.open[0].targets, [APP, MIRA, HOSTING, PHASES].sort());
-  assert.match(await readText(root, "reports/2026-11-09-weekly-review.md"), /Partial: 4 checks not done \(budget\); they come first next week\./);
+  assert.match(await readText(root, "reports/2026-11-09-weekly-review.md"), /Partial: 4 checks not done \(because its 10-minute limit had passed\); they come first next week\./);
 });
 
 test("select refuses a restatement with no one-for-one fix, a target judged twice, and one already waiting for a decision", async (context) => {

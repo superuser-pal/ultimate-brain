@@ -6,21 +6,33 @@ import { keychainArgs, noStore, tokenItem, windowsScripts } from "../src/lib/sec
 
 const result = (answer: Partial<AgentResult>): AgentResult => ({ code: 0, stdout: "", stderr: "", timedOut: false, signIn: false, ...answer });
 
-test("readOutcome reads timeout, sign-in, the exit code, Not run, Run outcome, then no outcome, from the last line only", () => {
-  assert.deepEqual(readOutcome(result({ timedOut: true, signIn: true, stdout: "Run outcome: complete. Done." })), { outcome: "failed", reason: "timeout" });
-  assert.deepEqual(readOutcome(result({ signIn: true, stdout: "Run outcome: complete. Done." })), { outcome: "failed", reason: "sign-in" });
-  assert.deepEqual(readOutcome(result({ stdout: "work\nNot run: skill-missing.\n\n" })), { outcome: "not-run", reason: "skill-missing" });
-  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: waiting. Two rows need you." })), { outcome: "waiting", says: "Two rows need you." });
-  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: nothing. Nothing new." })), { outcome: "complete", nothing: true, says: "Nothing new." });
-  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: complete. Done.\nthen more", code: 0 })), { outcome: "failed", reason: "no-outcome" });
-  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: complete. Done.\nthen more", code: 2 })), { outcome: "failed", reason: "exit", exit: 2 });
-  for (const line of ["Run outcome: complete. Done.", "Run outcome: nothing. Nothing new.", "Run outcome: waiting. Which one?", "Not run: off-working-branch. Elsewhere."]) {
-    assert.deepEqual(readOutcome(result({ stdout: line, code: 1 })), { outcome: "failed", reason: "exit", exit: 1 }, line);
-    assert.deepEqual(readOutcome(result({ stdout: line, code: null })), { outcome: "failed", reason: "exit", exit: -1 }, line);
+test("readOutcome reads timeout, sign-in, the exit code, Not run, Run outcome, then no outcome, from the last line that is one", () => {
+  assert.deepEqual(readOutcome(result({ timedOut: true, signIn: true, stdout: "Run outcome: complete. Done." }), "catch-up"), { outcome: "failed", reason: "timeout" });
+  assert.deepEqual(readOutcome(result({ signIn: true, stdout: "Run outcome: complete. Done." }), "catch-up"), { outcome: "failed", reason: "sign-in" });
+  assert.deepEqual(readOutcome(result({ stdout: "work\nNot run: skill-missing.\n\n" }), "catch-up"), { outcome: "not-run", reason: "skill-missing" });
+  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: waiting. Two rows need you." }), "catch-up"), { outcome: "waiting", says: "Two rows need you." });
+  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: nothing. Nothing new." }), "catch-up"), { outcome: "complete", nothing: true, says: "Nothing new." });
+  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: complete. Done.\n\nThe week's row is in Notion.\n", code: 0 }), "catch-up"), { outcome: "complete", nothing: false, says: "Done." });
+  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: complete. First.\nmore\nRun outcome: waiting. Two rows need you.\nBye." }), "catch-up"), { outcome: "waiting", says: "Two rows need you." }, "the last of two counts");
+  for (const text of ["", "All done.", "I end with Run outcome: complete. as asked.", "The line `Run outcome: complete.` comes next.", "Run outcome: complete"]) {
+    assert.deepEqual(readOutcome(result({ stdout: text }), "catch-up"), { outcome: "failed", reason: "no-outcome" }, text);
   }
-  assert.deepEqual(readOutcome(result({ code: null })), { outcome: "failed", reason: "exit", exit: -1 });
-  const long = readOutcome(result({ stdout: `Run outcome: complete. ${"word ".repeat(80)}` }));
+  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: complete. Done.\nthen more", code: 2 }), "catch-up"), { outcome: "failed", reason: "exit", exit: 2 });
+  for (const line of ["Run outcome: complete. Done.", "Run outcome: nothing. Nothing new.", "Run outcome: waiting. Which one?", "Not run: off-working-branch. Elsewhere."]) {
+    assert.deepEqual(readOutcome(result({ stdout: line, code: 1 }), "catch-up"), { outcome: "failed", reason: "exit", exit: 1 }, line);
+    assert.deepEqual(readOutcome(result({ stdout: line, code: null }), "catch-up"), { outcome: "failed", reason: "exit", exit: -1 }, line);
+  }
+  assert.deepEqual(readOutcome(result({ code: null }), "catch-up"), { outcome: "failed", reason: "exit", exit: -1 });
+  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: incomplete. The report; not published: no plan." }), "weekly-review"), { outcome: "failed", reason: "not-published", says: "The report; not published: no plan." });
+  assert.deepEqual(readOutcome(result({ stdout: "Run outcome: incomplete. Half." }), "catch-up"), { outcome: "failed", reason: "no-outcome" }, "only the weekly review has that word");
+  const long = readOutcome(result({ stdout: `Run outcome: complete. ${"word ".repeat(80)}` }), "catch-up");
   assert.ok(long.says!.length <= 200 && long.says!.endsWith("…"));
+});
+
+test("a run its spending limit stopped is read from Claude Code's own line, never from a sentence that names it (CC-716)", () => {
+  assert.deepEqual(readOutcome(result({ stdout: "Error: Exceeded USD budget (6)\n", code: 1 }), "catch-up"), { outcome: "failed", reason: "spending-limit" });
+  assert.deepEqual(readOutcome(result({ stdout: "It said Error: Exceeded USD budget (6)", code: 1 }), "catch-up"), { outcome: "failed", reason: "exit", exit: 1 });
+  assert.deepEqual(readOutcome(result({ stdout: "Error: Exceeded USD budget (6)\nRun outcome: complete. Done.", code: 0 }), "catch-up"), { outcome: "complete", nothing: false, says: "Done." });
 });
 
 test("startAgent reads each agent's sign-in failure from its own words", async () => {
@@ -39,6 +51,8 @@ test("agentEnvironment adds the run's names, and the token only when there is on
   const inherited = { PATH: "/bin", CLAUDE_CODE_OAUTH_TOKEN: "inherited" };
   const without = agentEnvironment({ env: inherited, job: "weekly-review", slot: "2026-11-23T07:00:00Z", runId: "run-a1b2c3d4", folder: "/tmp/a run/files", token: null });
   assert.deepEqual(without, { PATH: "/bin", UB_RUN_FOLDER: "/tmp/a run/files", UB_RUN_JOB: "weekly-review", UB_RUN_SLOT: "2026-11-23T07:00:00Z", UB_RUN_ID: "run-a1b2c3d4" });
+  const weekly = agentEnvironment({ env: inherited, job: "weekly-review", slot: "2026-11-23T07:00:00Z", runId: "run-a1b2c3d4", folder: "/tmp/f", savedReplies: "/tmp/f/notion/replies", token: null });
+  assert.deepEqual([weekly.UB_RUN_REPLIES, weekly.MAX_MCP_OUTPUT_TOKENS], ["/tmp/f/notion/replies", "1000000"], "the hook gets a whole page of 100 rows (CC-716)");
   const withToken = agentEnvironment({ env: inherited, job: "catch-up", slot: "2026-11-23T07:00:00Z", runId: "run-a1b2c3d4", folder: "/tmp/a run/files", token: "from-the-store" });
   assert.equal(withToken.CLAUDE_CODE_OAUTH_TOKEN, "from-the-store");
   assert.equal(inherited.CLAUDE_CODE_OAUTH_TOKEN, "inherited", "the caller's environment is not changed");

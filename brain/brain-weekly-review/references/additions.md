@@ -2,13 +2,15 @@
 
 From 0.23.0 the week's row can also show **Loose ends**, two lines about goals, **Databases in your space**, **Knowledge upkeep** and **Memories to review**, and ask as an Action whether something expected has happened (spec/weekly-review.md §17 to §19). `plan` works them out and `record` writes them: you write none of them yourself.
 
-## The snapshot (step 2)
+## The snapshot, by hand
 
-Add these to the snapshot, asked for as snapshot.md says (`page_size` 15, only the properties named here). **Leave out a field you couldn't read whole:** left out means "not looked at", while `[]` says there is nothing.
+`brain weekly snapshot` makes all of this by itself (SKILL.md step 2). **Only when it answered `NOTION_TOKEN_NOT_IN_USE`** do you read Notion and write the snapshot, with the Write tool, to `weekly_snapshot`: Tasks, Projects and Areas, every row, and `meetings_to_review`, as ultimate-assistant references/snapshot.md says (its "Notion, live", "Linked repos" and "Notion unreachable"), and the fields below, asked for the same way (`page_size` 15, fewer after a reply not shown whole, only the properties named here). `as_of` is `date -u +%Y-%m-%dT%H:%M:%SZ` when the reads start. **A failed read** means the unreachable snapshot and one failure: `Notion unreachable` only when Notion gave no answer, `Notion login` when it refused the sign-in, `Notion read` when it answered and a database still couldn't be read. **Leave out a field you couldn't read whole:** left out means "not looked at", while `[]` says there is nothing.
+
+**`weekly_rows`,** the brain's Weekly rows: every Inbox row of Kind Weekly with a Brain ID, `[ { "page": "<page id>", "week": "<YYYY-Www>", "brain_status": "New" | "Ready" | "Done" } ]`, where `week` is the ISO week of the Monday its Name gives (`Week of 9 Nov 2026` is `2026-W46`). `plan` reads them to carry a row never set Ready into this week's.
 
 **In a Spanish space** (`notion.language` is `es`), the names here are the English ones: every query and write takes the space's own, from `names` in `brain sync properties` (for Tasks, the mapped ones).
 
-**One Inbox query** gives `inbox_captures` and step 2's `weekly_rows`: Name, Kind, Brain Status and Brain ID, filtered to the rows whose Brain Status is New or whose Kind is Weekly.
+**One Inbox query** gives `inbox_captures` and `weekly_rows`: Name, Kind, Brain Status and Brain ID, filtered to the rows whose Brain Status is New or whose Kind is Weekly.
 
 ```json
 {
@@ -20,7 +22,7 @@ Add these to the snapshot, asked for as snapshot.md says (`page_size` 15, only t
 ```
 
 - **`inbox_captures`:** every Inbox row still New but those of Kind Weekly or Ask, with its Brain Status and its created time. Never its text.
-- **`meetings_to_review`:** as step 2 reads them. One with no Area has `areas: []`.
+- **`meetings_to_review`:** as snapshot.md says. One with no Area has `areas: []`.
 - **`goals`** *(Planning on)*: every row of the Goals database (Name, Brain ID), with its Brain ID (`null` when empty) and last edited time.
 - **`databases`:** every database the connection can see, from `API-post-search` filtered to data sources, `page_size` 50, every page. `id` is the **database's** id (`parent.database_id` of the result), never the data source's. `parent` is the page it sits on: from `database_parent`, climbing a block to its page; `""` at the top of the space. Only ids, titles and places: read no row of any of them. A search that fails or stops halfway: leave the field out.
 - **`kind`** on each task: the mapped Kind (`Task`, `Question`, `Risk`), `null` when empty or not mapped. Its id joins the Tasks query's `filter_properties`.

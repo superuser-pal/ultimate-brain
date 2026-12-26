@@ -9,6 +9,9 @@ import { assertPlainPath } from "../lib/skills.ts";
 import { styleLines, withStyleBlock } from "../lib/style.ts";
 import { storedSwitches } from "../lib/switches.ts";
 import { settingsTexts } from "../text/remaining.ts";
+import { limitWarnings } from "./schedule.ts";
+
+const WEEKLY_LIMIT = "settings.weekly.max_usd";
 
 export const configGetCommand: Command = {
   name: "config get",
@@ -60,7 +63,7 @@ export const configSetCommand: Command = {
     const style = reachesStyleBlock(segments);
     if (style) await assertPlainPath(brain!.root, "AGENTS.md");
     await atomicWriteFile(brain!.root, "brain.json", `${JSON.stringify(next, null, 2)}\n`);
-    const warnings: Warning[] = [];
+    const warnings: Warning[] = path === WEEKLY_LIMIT ? limitWarnings(next) : [];
     const files = style ? [{ path: "AGENTS.md", action: await writeStyleBlock(brain!.root, next, warnings) }] : undefined;
     return {
       data: { path, previous: previous ?? null, value, ...(files === undefined ? {} : { files }) },

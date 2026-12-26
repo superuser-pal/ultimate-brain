@@ -264,6 +264,7 @@ test("databases you keep: an unknown one and one outside an Area are named, igno
   const root = await base(context);
   await configure(root, (config) => {
     config.notion.databases = { ...config.notion.databases, inbox: "d0000000-0000-4000-8000-000000000001" };
+    config.notion.tasks = { ...config.notion.tasks, database: "d0000000-0000-4000-8000-000000000005" };
     config.databases = [
       { name: "reading", title: "Reading list", app: "notion", id: "d0000000-0000-4000-8000-000000000003", state: "known", area: HEALTH },
       { name: "recipes", title: "Recipes", app: "notion", id: "d0000000-0000-4000-8000-000000000004", state: "ignored" },
@@ -274,6 +275,7 @@ test("databases you keep: an unknown one and one outside an Area are named, igno
     { id: "d0000000-0000-4000-8000-000000000002", title: "Contacts", parent: AREA_PAGE },
     { id: "d0000000-0000-4000-8000-000000000003", title: "Reading list", parent: "" },
     { id: "d0000000-0000-4000-8000-000000000004", title: "Recipes", parent: "" },
+    { id: "d0000000-0000-4000-8000-000000000005", title: "Tasks", parent: "" },
   ];
   const week = await runWeek(root, live({ databases }), NOW);
   assert.equal(week.record!.code, 0, week.record!.stdout);

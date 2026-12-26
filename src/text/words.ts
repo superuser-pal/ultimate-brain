@@ -217,6 +217,7 @@ export const PHRASES = {
   stop_the_weekly_review: word("stop the weekly review", `quita la ${WEEKLY_REVIEW} del horario`),
   let_skill_run: (skill: string) => word(`let my ${skill} run on schedule`, `deja que mi ${skill} se ejecute según el horario`),
   weekly_review: word("weekly review", WEEKLY_REVIEW),
+  change_weekly_limit: (amount: string) => word(`change my weekly limit to ${amount} dollars`, `cambia mi límite semanal a ${amount} dólares`),
   weekly_corrections: word("weekly review corrections", `correcciones de la ${WEEKLY_REVIEW}`),
   undo_clean_up: (item: string) => word(`undo clean-up ${item}`, `deshaz la ${CLEAN_UP} ${item}`),
   what_needs_my_decision: word("what needs my decision", "qué necesita mi decisión"),

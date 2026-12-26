@@ -31,16 +31,27 @@ import { computeClaims, nextCursor, titleChanges, type Claim } from "../lib/week
 import { refusalsSince } from "../lib/skill-refusals.ts";
 import { readDeliveryHistory } from "../lib/memory-deliveries.ts";
 import { computePlan, correctionCursor, titlesSince, windowOf, type PlanData } from "../lib/weekly-plan.ts";
-import { buildRow, localProblems, MAX_WORDS, movedBody, nextState, notionNames, recordProblems, renderBody, unmatchedLine, weeklyTitle, writtenIn, type RecordInput } from "../lib/weekly-record.ts";
+import { buildRow, localProblems, MAX_WORDS, movedBody, nextState, notionNames, partialLine, recordProblems, renderBody, unmatchedLine, weeklyTitle, writtenIn, type RecordInput } from "../lib/weekly-record.ts";
 import { waitingProposals } from "../lib/proposals.ts";
 import { findTidyItems } from "../lib/tidy.ts";
-import { computeSelection, selectProblems, type SelectInput, type Selection } from "../lib/weekly-select.ts";
-import { emptyState, handoffPaths, isoWeek, localDate, mondayOf, readState, serializeState, STATE_PATH } from "../lib/weekly-state.ts";
-import { optionShown, spaceLanguage } from "../lib/space-names.ts";
+import { computeSelection, limitProblems, selectProblems, type SelectInput, type Selection } from "../lib/weekly-select.ts";
+import { emptyState, handoffPaths, isoWeek, localDate, mondayOf, readState, serializeState, STATE_PATH, weeklySettings, weeklySnapshotPath } from "../lib/weekly-state.ts";
+import { optionShown, sendInEnglish, spaceLanguage } from "../lib/space-names.ts";
 import { Workspace } from "../lib/workspace.ts";
+import type { RepoEntry } from "../lib/assistant-findings.ts";
+import type { Brain } from "../lib/brain.ts";
+import { notionAccess, notionCall } from "../lib/notion-token.ts";
+import { NOTION_PACE, Reader } from "../lib/notion-read.ts";
+import { linkedRepos } from "../lib/repos.ts";
+import { firstReadAt, repliesOfRun, SavedReplies } from "../lib/saved-calls.ts";
+import { readWeekly } from "../lib/weekly-snapshot.ts";
+import { readForTheBrain } from "../lib/answers.ts";
+import type { ReadNote } from "../lib/query.ts";
+import { evidenceProblems, handOver, type HandedOver } from "../lib/weekly-evidence.ts";
 import { language, staysEnglish } from "../text/language.ts";
 import { weeklyTexts } from "../text/weekly.ts";
 import { readSnapshot } from "./assistant.ts";
+import { repoRollup } from "./repo.ts";
 
 function validated<T>(def: string, value: unknown): T {
   const validate = loadSchemas().weekly(def);
@@ -55,7 +66,7 @@ async function saveHandoff(path: string, value: unknown): Promise<void> {
   await rename(temporary, path);
 }
 
-async function readHandoff<T extends { input_hash: string }>(path: string, def: string, hash: string, what: string, again: string): Promise<T> {
+async function readHandoff<T extends { input_hash: string }>(path: string, def: string, hash: string | null, what: string, again: string): Promise<T> {
   let value: unknown;
   try {
     value = JSON.parse(await readFile(path, "utf8"));
@@ -64,9 +75,66 @@ async function readHandoff<T extends { input_hash: string }>(path: string, def: 
   }
   const validate = loadSchemas().weekly(def);
   if (!validate(value)) assertNoProblems([{ pointer: "/input_hash", message: `the saved ${what} at ${path} is damaged: ${again}` }]);
-  if ((value as T).input_hash !== hash) assertNoProblems([{ pointer: "/input_hash", message: `the saved ${what} is from another plan (${(value as T).input_hash}): ${again}` }]);
+  if (hash !== null && (value as T).input_hash !== hash) assertNoProblems([{ pointer: "/input_hash", message: `the saved ${what} is from another plan (${(value as T).input_hash}): ${again}` }]);
   return value as T;
 }
+
+const NO_ROLLUP: ReadonlySet<string> = new Set(["NO_KIT", "MODE_CONNECTED", "NO_TASKS"]);
+
+async function repoEntries(brain: Brain, given: unknown, now: Date, home: string | undefined): Promise<RepoEntry[]> {
+  const fetched = new Map((Array.isArray(given) ? given : []).filter(isRecord).map((entry) => [String(entry.name), entry as unknown as RepoEntry]));
+  const entries: RepoEntry[] = [];
+  for (const { name } of linkedRepos(brain.config)) {
+    const known = fetched.get(name);
+    if (known !== undefined) { entries.push(known); continue; }
+    try {
+      entries.push({ name, rollup: (await repoRollup(brain, name, undefined, now, home)).data });
+    } catch (error) {
+      if (!(error instanceof BrainError)) throw error;
+      if (!NO_ROLLUP.has(error.code)) entries.push({ name, error: error.code === "USAGE" ? staysEnglish("its issues weren't fetched") : error.message });
+    }
+  }
+  return entries;
+}
+
+export const weeklySnapshotCommand: Command = {
+  name: "weekly snapshot",
+  usage: "brain weekly snapshot [--repos <file|->] [--json]",
+  summary: "Make the weekly review's Notion snapshot: with the brain's token, or from the replies a scheduled run saved, naming the calls still to make. Writes only the snapshot file.",
+  options: { repos: "string" },
+  maxPositionals: 0,
+  needsBrain: true,
+  async run({ args, brain, environment, now }) {
+    const { root, config } = brain!;
+    const env = environment.env ?? process.env;
+    const access = await notionAccess(root, config, environment.secureStore, env);
+    const run = repliesOfRun(env);
+    const saved = access.path === "program" || run === null ? null : await SavedReplies.open(run.replies, run.run);
+    if (access.path !== "program" && saved === null) {
+      throw new BrainError("NOTION_TOKEN_NOT_IN_USE", weeklyTexts().command.no_read_here, { reason: access.reason });
+    }
+    const send = access.path === "program" ? (method: string, path: string, body?: unknown) => notionCall(root, access, method, path, body) : saved!.send;
+    const { notes } = await scanNotes(root);
+    const reader = new Reader(sendInEnglish(send, config), saved?.timing ?? environment.notionPace ?? NOTION_PACE);
+    const read = await readWeekly(reader, { config, notes, questions: reflectionNotes(notes, requireSuppressions(root)), local: localDate(now) });
+    const calls = saved === null || (read.failure !== null && read.failure.status !== null) ? [] : await saved.ask();
+    if (calls.length > 0) return { data: { calls, saved: saved!.saved }, human: weeklyTexts().command.calls_to_make(calls.length) };
+    const answered = saved !== null && saved.saved > 0;
+    const failure = read.failure === null ? null : { kind: answered && read.failure.kind === staysEnglish("Notion unreachable") ? staysEnglish("Notion read") : read.failure.kind, database: read.failure.database };
+    const given = args.options.repos === undefined ? undefined : await readJsonInput(args.options.repos as string, "weekly snapshot");
+    const as_of = saved === null ? formatTimestamp(now) : firstReadAt(saved, now);
+    const live = failure === null ? read.live : null;
+    const snapshot = { as_of, notion: live === null ? "unreachable" : "live", ...live, repos: await repoEntries(brain!, given, now, environment.homeDirectory) };
+    readSnapshot(snapshot, config);
+    const path = weeklySnapshotPath(root, environment.homeDirectory ?? homedir());
+    await saveHandoff(path, snapshot);
+    const rows = Object.fromEntries(Object.entries(live ?? {}).filter(([name]) => !name.endsWith("_statuses")).map(([name, list]) => [name, list.length]));
+    return {
+      data: { calls, snapshot: path, as_of, notion: snapshot.notion, rows, examples_left_out: read.examples_left_out, repeated: read.repeated, left_out: live === null ? [] : read.left_out, failure },
+      human: live === null ? weeklyTexts().command.snapshot_brain_only(path) : weeklyTexts().command.snapshot_written(path, live.tasks?.length ?? 0),
+    };
+  },
+};
 
 export const weeklyPlanCommand: Command = {
   name: "weekly plan",
@@ -94,6 +162,7 @@ export const weeklyPlanCommand: Command = {
     if (!data.quiet) {
       await saveHandoff(files.plan, data);
       await rm(files.selection, { force: true });
+      await rm(files.evidence, { force: true });
     }
     const summary = {
       week: data.week, as_of: data.as_of, local_date: data.local_date, notion: data.notion, window: data.window, report: data.report,
@@ -114,6 +183,38 @@ export const weeklyPlanCommand: Command = {
   },
 };
 
+async function readHandedOver(path: string): Promise<HandedOver | null> {
+  try {
+    const value: unknown = JSON.parse(await readFile(path, "utf8"));
+    return loadSchemas().weekly("handedOver")(value) ? value as HandedOver : null;
+  } catch {
+    return null;
+  }
+}
+
+function noteReader(brain: Brain, plan: PlanData): Promise<(id: string) => ReadNote> {
+  const ids = [...new Set([...plan.clusters.flatMap((cluster) => [cluster.notes, cluster.evidence].flat()).flatMap((note) => (isRecord(note) && typeof note.id === "string" ? [note.id] : [])), ...plan.corrections.flatMap((claim) => claim.targets.map((target) => target.note))])];
+  return readForTheBrain(brain, ids);
+}
+
+export const weeklyEvidenceCommand: Command = {
+  name: "weekly evidence",
+  usage: "brain weekly evidence [--json]",
+  summary: "Hand over the next checks to judge, up to the run's limit, each with the text of the notes it rests on. Run it again until left is 0. Writes nothing in the brain.",
+  options: {},
+  maxPositionals: 0,
+  needsBrain: true,
+  async run({ brain, environment }) {
+    const files = handoffPaths(brain!.root, environment.homeDirectory ?? homedir());
+    const plan = await readHandoff<PlanData>(files.plan, "plan", null, "plan", staysEnglish("run brain weekly plan again"));
+    const saved = await readHandedOver(files.evidence);
+    const before = saved?.input_hash === plan.input_hash ? saved : { input_hash: plan.input_hash, notes: [], checks: [] };
+    const { reply, after } = handOver(plan, before, await noteReader(brain!, plan));
+    await saveHandoff(files.evidence, after);
+    return { data: reply, human: weeklyTexts().command.evidence(reply.checks.length, reply.notes.length, reply.left) };
+  },
+};
+
 export const weeklySelectCommand: Command = {
   name: "weekly select",
   usage: "brain weekly select --input <file|-> [--json]",
@@ -121,7 +222,7 @@ export const weeklySelectCommand: Command = {
   options: { input: "string" },
   maxPositionals: 0,
   needsBrain: true,
-  async run({ args, brain, environment }) {
+  async run({ args, brain, environment, now }) {
     const raw = validated<Partial<SelectInput> & { input_hash?: string; judged: SelectInput["judged"] }>("selectInput", await readJsonInput(args.options.input as string | undefined, "weekly select"));
     const files = handoffPaths(brain!.root, environment.homeDirectory ?? homedir());
     const plan = raw.plan ?? await readHandoff<PlanData>(files.plan, "plan", raw.input_hash!, "plan", staysEnglish("run brain weekly plan again"));
@@ -129,7 +230,10 @@ export const weeklySelectCommand: Command = {
     const { notes } = await scanNotes(brain!.root);
     const byId = new Map(withShownProposals(notes, contextFor(notes, requireSuppressions(brain!.root))).map((note) => [note.id, note]));
     assertNoProblems(selectProblems(input, byId));
-    const data = computeSelection(input, byId, readState(brain!.root));
+    const limits = { now, max_usd: weeklySettings(brain!.config).max_usd, scheduled: (environment.env ?? process.env).UB_RUN_JOB === "weekly-review" };
+    if (input.judged.clusters.length + input.judged.corrections.length > 0) assertNoProblems(evidenceProblems(input, await readHandedOver(files.evidence), await noteReader(brain!, input.plan)));
+    assertNoProblems(limitProblems(input, limits));
+    const data = computeSelection(input, byId, readState(brain!.root), limits);
     await saveHandoff(files.selection, data);
     const part = (letter: string) => data.items.filter((item) => item.part === letter).length;
     return { data, human: weeklyTexts().command.selected(part("A"), part("C"), part("T"), data.queued.length, data.coverage) };
@@ -201,7 +305,7 @@ export const weeklyRecordCommand: Command = {
     const coverage = input.selection.coverage;
     const omitted = { clusters: input.selection.omitted.clusters.length, correction_targets: input.selection.omitted.correction_targets };
     const date = formatDate(now);
-    const counts = { ...input.selection.counts, cleaned: row.U.length };
+    const counts = { ...input.selection.counts, actions: row.A.length, doubtful: row.C.length, cleaned: row.U.length };
     const fields = {
       week: plan.week, window: { from: plan.window.from, to: plan.window.to }, coverage, omitted, counts,
       generated_from: linked, generated_at: formatTimestamp(now),
@@ -243,15 +347,16 @@ export const weeklyRecordCommand: Command = {
 
     const failures = input.failures.length > 0 ? [["failures", input.failures.join("; ")] as const] : [];
     const pairs = [
-      ["mode", input.mode], ["week", plan.week], ["coverage", coverage], ["actions", counts.actions], ["doubtful", counts.doubtful], ["cleaned", input.cleaned.length],
+      ["mode", input.mode], ["week", plan.week], ["coverage", coverage], ["actions", counts.actions], ["doubtful", counts.doubtful], ["cleaned", counts.cleaned],
       ["targets", counts.targets], ["queued", counts.queued], ["changes", plan.changes.length], ["failed", input.failures.length], ...failures,
       ["published", input.publish ? "yes" : "no"], ["notes_read", input.notes_read], ["seconds", input.seconds],
     ] as const;
     const result = await workspace.commit([{ op: "weekly", id: "-", title: "", pairs: withRunSlot("weekly", pairs, environment.env ?? process.env) }], now);
     await rm(files.plan, { force: true });
     await rm(files.selection, { force: true });
+    await rm(files.evidence, { force: true });
     return {
-      data: { id, path, week: plan.week, coverage, counts, changed: [...result.created, ...result.changed].sort(compareCodePoints), moved },
+      data: { id, path, week: plan.week, coverage, partial: partialLine(input), closing: weeklyTexts().closing(plan.week, { ...counts, waiting }), counts, changed: [...result.created, ...result.changed].sort(compareCodePoints), moved },
       human: weeklyTexts().command.recorded(existing === undefined, path, counts.actions, counts.doubtful, row.U.length, coverage),
     };
   },
@@ -415,4 +520,4 @@ export const weeklyCheckedCommand: Command = {
   },
 };
 
-export const WEEKLY_COMMANDS = [weeklyPlanCommand, weeklySelectCommand, weeklyRecordCommand, weeklyCorrectionsListCommand, weeklyCorrectionsDoneCommand, weeklyMarkCheckedCommand, weeklyCheckedCommand];
+export const WEEKLY_COMMANDS = [weeklySnapshotCommand, weeklyPlanCommand, weeklyEvidenceCommand, weeklySelectCommand, weeklyRecordCommand, weeklyCorrectionsListCommand, weeklyCorrectionsDoneCommand, weeklyMarkCheckedCommand, weeklyCheckedCommand];
