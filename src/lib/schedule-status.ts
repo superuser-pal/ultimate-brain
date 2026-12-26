@@ -8,6 +8,7 @@ import {
 } from "./schedule.ts";
 import { TOKEN_NAME, systemStore, tokenItem, type Presence, type SecureStore } from "./secure-store.ts";
 import { missedSlots, pauseNow, slotStamp, type Pause } from "./slots.ts";
+import { runDueTexts } from "../text/schedule.ts";
 
 export type LastRun =
   | (Omit<Run, "id"> & { where: "here" })
@@ -102,7 +103,7 @@ export async function scheduleFacts(root: string, config: Record<string, unknown
     let last: LastRun | null = null;
     if (localLast !== null && (gitLast === null || Date.parse(localLast.slot) >= Date.parse(gitLast.pairs.slot!))) {
       const { id: _id, ...rest } = localLast;
-      last = { ...rest, where: "here" };
+      last = { ...rest, ...(rest.reason === "notion-token" ? { says: runDueTexts().codex_needs_token } : {}), where: "here" };
     } else if (gitLast !== null) {
       last = { slot: gitLast.pairs.slot!, at: gitLast.timestamp, outcome: "complete", failed: Number(gitLast.pairs.failed ?? 0) || 0, where: "git" };
     }
