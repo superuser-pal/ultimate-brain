@@ -202,7 +202,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] Each item of issue #851 is in the acceptance of CC-716, CC-717 or CC-718.
 - [ ] `node scripts/task.mjs check`, the test of `eval/e2e/history.mjs` (`tests/e2e-short-check.test.mjs`), and the leak and PR format checks pass.
 
-### CC-716 · The scheduled weekly review finishes in a large Notion space, at a low cost · `in progress`
+### CC-716 · The scheduled weekly review finishes in a large Notion space, at a low cost · `done` (#880)
 **Release:** 0.24.0
 **Changelog:** A scheduled weekly review of a large Notion space goes on to the end and costs less: you set its spending limit when you schedule it, and it publishes its row to Notion within it.
 **Live-only:** on 0.24.0's first candidate, in Claude Code, on the reference brain with no saved Notion token: `r-scheduled-weekly` passes.
