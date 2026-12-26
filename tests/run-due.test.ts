@@ -1091,7 +1091,7 @@ test("a weekly review its limit stopped says so in plain words, with what was an
 });
 
 const MEASURED_RUN = [
-  "Partial: 23 checks not done (budget).",
+  "Partial: 23 checks not done (over the run's limit of 3); they come first next week.",
   "Failed: publication. `brain sync render` needs the pull's plan as a `plan.json` file. My shell can't write that file, and I did not type the plan out by hand, so nothing was published to Notion.",
   "Not backed up: `git push` failed because no remote is set. The work is committed locally. Say \"fix my backup\".",
   "Run outcome: complete. Weekly review 2026-W52: 4 actions and 2 clean-up items to tick, 3 area reads written, 2 decisions waiting in the session; not published: the next catch-up publishes it.",

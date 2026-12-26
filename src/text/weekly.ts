@@ -28,7 +28,10 @@ export const weeklyTexts = texts({
     },
     not_shown: (n: number, kinds: string) => `${n} not shown: ${kinds}.`,
     earlier: (n: number) => `${n} more item${n === 1 ? "" : "s"} wait from earlier weeks.`,
-    partial: (n: number) => `Partial: ${n} check${n === 1 ? "" : "s"} not done (budget); they come first next week.`,
+    partial: (n: number, why: { cap: number; time: number; money: number }, limit: { max_judged: number; minutes: number }) => {
+      const causes = [[why.cap, `over the run's limit of ${limit.max_judged}`], [why.time, `because its ${limit.minutes}-minute limit had passed`], [why.money, "because its spending limit was near"]].filter(([count]) => count !== 0);
+      return `Partial: ${n} check${n === 1 ? "" : "s"} not done (${causes.map(([count, cause]) => (causes.length === 1 ? cause : `${count} ${cause}`)).join(", ")}); they come first next week.`;
+    },
     runs: (parts: string, more: number) => `Scheduled runs: ${parts}${more > 0 ? `; and ${more} more` : ""}.`,
   },
   week: {
@@ -171,7 +174,10 @@ export const weeklyTexts = texts({
     },
     not_shown: (n, kinds) => `${n} sin mostrar: ${kinds}.`,
     earlier: (n) => `${n === 1 ? "Espera 1 elemento más" : `Esperan ${n} elementos más`} de semanas anteriores.`,
-    partial: (n) => `Parcial: ${n === 1 ? "quedó 1 comprobación" : `quedaron ${n} comprobaciones`} sin hacer (límite de tiempo); irán primero la próxima semana.`,
+    partial: (n, why, limit) => {
+      const causas = [[why.cap, `por encima del límite de ${limit.max_judged} por revisión`], [why.time, `porque se acabó su límite de ${limit.minutes} min`], [why.money, "porque su límite de gasto estaba cerca"]].filter(([count]) => count !== 0);
+      return `Parcial: ${n === 1 ? "quedó 1 comprobación" : `quedaron ${n} comprobaciones`} sin hacer (${causas.map(([count, causa]) => (causas.length === 1 ? causa : `${count} ${causa}`)).join(", ")}); irán primero la próxima semana.`;
+    },
     runs: (parts, more) => `Ejecuciones programadas: ${parts}${more > 0 ? `; y ${more} más` : ""}.`,
   },
   week: {

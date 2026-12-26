@@ -10,7 +10,9 @@ import { weeklyTexts } from "../text/weekly.ts";
 
 export interface JudgedFinding { cluster: string; kind: "contradiction" | "stale" | "promotion" | "duplicate" | "theme"; fingerprint: string; targets: string[]; evidence: string[]; subject: string; decide: string }
 export interface NextStep { key: string; task_title: string; why: string }
-export interface SelectInput { plan: PlanData; judged: { clusters: string[]; findings: JudgedFinding[]; corrections: Array<{ claim: string; note: string; verdict: string }>; next_steps?: NextStep[] } }
+export interface SelectInput { plan: PlanData; judged: { clusters: string[]; findings: JudgedFinding[]; corrections: Array<{ claim: string; note: string; verdict: string }>; next_steps?: NextStep[]; spent_usd?: number } }
+export interface LeftOutWhy { cap: number; time: number; money: number }
+export interface JudgingLimits { now: Date; max_usd: number; scheduled: boolean }
 export type Part = "A" | "C" | "T";
 export interface Item {
   n: number; part: Part; key: string; stream: "work" | "knowledge" | "correction" | "cleanup"; kind: string; category: string; subject: string; decide: string;
@@ -23,7 +25,7 @@ export interface Item {
 }
 export interface Selection {
   week: string; input_hash: string; items: Item[]; queued: Array<{ key: string; category: string; proposal?: string; carried_from?: string }>; counts: Counts; earlier_open: number;
-  omitted: { clusters: string[]; correction_targets: number }; coverage: "complete" | "partial";
+  omitted: { clusters: string[]; correction_targets: number; why: LeftOutWhy }; coverage: "complete" | "partial";
   corrections?: Array<{ claim: string; open: string[]; clarify: number }>;
 }
 
@@ -90,11 +92,43 @@ export function selectProblems(input: SelectInput, notes: ReadonlyMap<string, No
   return problems;
 }
 
+const MONEY_NEAR = 3 / 4;
+
+const timeIsUp = (plan: PlanData, { now }: JudgingLimits): boolean => now.getTime() - Date.parse(plan.as_of) >= plan.budget.minutes * 60_000;
+
+function withinCap({ plan, judged }: SelectInput): { left: string[]; room: number } {
+  const clusters = new Set(judged.clusters);
+  const targets = new Set(judged.corrections.map(({ claim, note }) => `${claim} ${note}`));
+  const left = [
+    ...plan.corrections.flatMap((claim) => claim.targets.filter((target) => target.pending === null).map((target) => `${claim.claim} ${target.note}`)).filter((key) => !targets.has(key)),
+    ...plan.clusters.map((cluster) => cluster.key).filter((key) => !clusters.has(key)),
+  ];
+  return { left, room: Math.min(left.length, Math.max(0, plan.budget.max_judged - clusters.size - targets.size)) };
+}
+
+export function limitProblems(input: SelectInput, limits: JudgingLimits): InputProblem[] {
+  const { plan, judged } = input;
+  const spent = judged.spent_usd;
+  if (spent !== undefined && !limits.scheduled) return [{ pointer: "/judged/spent_usd", message: "is only for a scheduled weekly review: no other run has a spending limit" }];
+  const near = limits.max_usd * MONEY_NEAR;
+  if (spent !== undefined && spent < near) return [{ pointer: "/judged/spent_usd", message: `${spent} USD isn't near the limit of ${limits.max_usd}: judging stops for money only from ${near} USD spent. Judge on, and leave spent_usd out` }];
+  const { left, room } = withinCap(input);
+  if (room === 0 || spent !== undefined || timeIsUp(plan, limits)) return [];
+  const used = Math.max(0, Math.round((limits.now.getTime() - Date.parse(plan.as_of)) / 1000));
+  return [{ pointer: "/judged", message: `${room} more within the limit of ${plan.budget.max_judged} must be judged before you select (${used} of ${plan.budget.minutes * 60} seconds used since the plan): ${left.slice(0, room).join(", ")}. Read and judge them, list them in judged, and select again` }];
+}
+
+function leftOutWhy(input: SelectInput, omitted: number, limits: JudgingLimits): LeftOutWhy {
+  const { room } = withinCap(input);
+  const time = timeIsUp(input.plan, limits);
+  return { cap: omitted - room, time: time ? room : 0, money: time ? 0 : room };
+}
+
 export function currentCounts(counts: Counts | OldCounts): Counts {
   return "actions" in counts ? { ...counts } : { actions: 0, doubtful: 0, cleaned: 0, targets: counts.targets, queued: counts.queued };
 }
 
-export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, Note>, state: WeeklyState | null): Selection {
+export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, Note>, state: WeeklyState | null, limits: JudgingLimits): Selection {
   const { plan, judged } = input;
   const pending = new Map(plan.pending.map((entry) => [entry.key, entry.proposal]));
   const rowOf = new Map(plan.pending.map((entry) => [entry.proposal, entry.weekly ?? null]));
@@ -274,7 +308,7 @@ export function computeSelection(input: SelectInput, notes: ReadonlyMap<string, 
   const omittedClusters = [...plan.clusters.filter((cluster) => !judgedSet.has(cluster.key)).map((cluster) => cluster.key), ...plan.clusters_left];
   return {
     week: plan.week, input_hash: plan.input_hash, items, queued, counts, earlier_open: plan.earlier_open,
-    omitted: { clusters: omittedClusters, correction_targets: omittedTargets },
+    omitted: { clusters: omittedClusters, correction_targets: omittedTargets, why: leftOutWhy(input, omittedClusters.length + omittedTargets, limits) },
     coverage: omittedClusters.length > 0 || omittedTargets > 0 ? "partial" : "complete",
     corrections: [...outcomes].map(([claim, outcome]) => ({ claim, open: [...new Set(outcome.open)].sort(compareCodePoints), clarify: outcome.clarify })),
   };

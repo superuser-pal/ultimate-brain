@@ -555,7 +555,7 @@
       "allOf": [{ "if": { "properties": { "quiet": { "const": true } } }, "then": { "properties": { "file": { "type": "null" } } }, "else": { "properties": { "file": { "type": "string" } } } }]
     },
     "selectInput": {
-      "description": "The input of brain weekly select (cli.md §5.34): the plan, by its input_hash (select reads the saved plan file, the scheduled run's way) or embedded as it came (tests, attended use), and what the skill judged. judged.clusters lists every cluster the skill judged, a finding drawn or not; a cluster of plan.clusters not listed there, and every key of plan.clusters_left, is omitted (weekly-review.md §10). Each finding's cluster must be a judged cluster of the plan (INPUT_INVALID).",
+      "description": "The input of brain weekly select (cli.md §5.34): the plan, by its input_hash (select reads the saved plan file, the scheduled run's way) or embedded as it came (tests, attended use), and what the skill judged. judged.clusters lists every cluster the skill judged, a finding drawn or not; a cluster of plan.clusters not listed there, and every key of plan.clusters_left, is omitted (weekly-review.md §10), and refused while max_judged has room and neither the time nor the money is near its limit. Each finding's cluster must be a judged cluster of the plan (INPUT_INVALID).",
       "type": "object",
       "required": ["judged"],
       "oneOf": [{ "required": ["plan"], "not": { "required": ["input_hash"] } }, { "required": ["input_hash"], "not": { "required": ["plan"] } }],
@@ -571,6 +571,7 @@
             "clusters": { "type": "array", "items": { "$ref": "#/$defs/clusterKey" }, "uniqueItems": true },
             "findings": { "type": "array", "items": { "$ref": "#/$defs/judgedFinding" } },
             "corrections": { "type": "array", "items": { "$ref": "#/$defs/correctionJudgment" } },
+            "spent_usd": { "description": "Only when a scheduled run stopped judging because its spending limit is near: what Claude Code says the run has spent (weekly-review.md §10). At least three quarters of settings.weekly.max_usd.", "type": "number", "exclusiveMinimum": 0 },
             "next_steps": {
               "description": "The next steps the skill wrote from a project's own notes and inputs (weekly-review.md §6.1), one per project_no_next_step finding of the plan it can word: the task's words and why (citing the notes). Only such a finding becomes an Action (a new_task); the others are Focus first only.",
               "type": "array",
@@ -679,9 +680,19 @@
         "earlier_open": { "$ref": "#/$defs/count" },
         "omitted": {
           "type": "object",
-          "required": ["clusters", "correction_targets"],
+          "required": ["clusters", "correction_targets", "why"],
           "additionalProperties": false,
-          "properties": { "clusters": { "type": "array", "items": { "$ref": "#/$defs/clusterKey" }, "uniqueItems": true }, "correction_targets": { "$ref": "#/$defs/count" } }
+          "properties": {
+            "clusters": { "type": "array", "items": { "$ref": "#/$defs/clusterKey" }, "uniqueItems": true },
+            "correction_targets": { "$ref": "#/$defs/count" },
+            "why": {
+              "description": "How many of them each cause left out (weekly-review.md §10): over max_judged, the time up, the spending limit near.",
+              "type": "object",
+              "required": ["cap", "time", "money"],
+              "additionalProperties": false,
+              "properties": { "cap": { "$ref": "#/$defs/count" }, "time": { "$ref": "#/$defs/count" }, "money": { "$ref": "#/$defs/count" } }
+            }
+          }
         },
         "coverage": { "enum": ["complete", "partial"] },
         "corrections": {

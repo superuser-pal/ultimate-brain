@@ -31,11 +31,11 @@ import { computeClaims, nextCursor, titleChanges, type Claim } from "../lib/week
 import { refusalsSince } from "../lib/skill-refusals.ts";
 import { readDeliveryHistory } from "../lib/memory-deliveries.ts";
 import { computePlan, correctionCursor, titlesSince, windowOf, type PlanData } from "../lib/weekly-plan.ts";
-import { buildRow, localProblems, MAX_WORDS, movedBody, nextState, notionNames, recordProblems, renderBody, unmatchedLine, weeklyTitle, writtenIn, type RecordInput } from "../lib/weekly-record.ts";
+import { buildRow, localProblems, MAX_WORDS, movedBody, nextState, notionNames, partialLine, recordProblems, renderBody, unmatchedLine, weeklyTitle, writtenIn, type RecordInput } from "../lib/weekly-record.ts";
 import { waitingProposals } from "../lib/proposals.ts";
 import { findTidyItems } from "../lib/tidy.ts";
-import { computeSelection, selectProblems, type SelectInput, type Selection } from "../lib/weekly-select.ts";
-import { emptyState, handoffPaths, isoWeek, localDate, mondayOf, readState, serializeState, STATE_PATH, weeklySnapshotPath } from "../lib/weekly-state.ts";
+import { computeSelection, limitProblems, selectProblems, type SelectInput, type Selection } from "../lib/weekly-select.ts";
+import { emptyState, handoffPaths, isoWeek, localDate, mondayOf, readState, serializeState, STATE_PATH, weeklySettings, weeklySnapshotPath } from "../lib/weekly-state.ts";
 import { optionShown, sendInEnglish, spaceLanguage } from "../lib/space-names.ts";
 import { Workspace } from "../lib/workspace.ts";
 import type { RepoEntry } from "../lib/assistant-findings.ts";
@@ -186,7 +186,7 @@ export const weeklySelectCommand: Command = {
   options: { input: "string" },
   maxPositionals: 0,
   needsBrain: true,
-  async run({ args, brain, environment }) {
+  async run({ args, brain, environment, now }) {
     const raw = validated<Partial<SelectInput> & { input_hash?: string; judged: SelectInput["judged"] }>("selectInput", await readJsonInput(args.options.input as string | undefined, "weekly select"));
     const files = handoffPaths(brain!.root, environment.homeDirectory ?? homedir());
     const plan = raw.plan ?? await readHandoff<PlanData>(files.plan, "plan", raw.input_hash!, "plan", staysEnglish("run brain weekly plan again"));
@@ -194,7 +194,9 @@ export const weeklySelectCommand: Command = {
     const { notes } = await scanNotes(brain!.root);
     const byId = new Map(withShownProposals(notes, contextFor(notes, requireSuppressions(brain!.root))).map((note) => [note.id, note]));
     assertNoProblems(selectProblems(input, byId));
-    const data = computeSelection(input, byId, readState(brain!.root));
+    const limits = { now, max_usd: weeklySettings(brain!.config).max_usd, scheduled: (environment.env ?? process.env).UB_RUN_JOB === "weekly-review" };
+    assertNoProblems(limitProblems(input, limits));
+    const data = computeSelection(input, byId, readState(brain!.root), limits);
     await saveHandoff(files.selection, data);
     const part = (letter: string) => data.items.filter((item) => item.part === letter).length;
     return { data, human: weeklyTexts().command.selected(part("A"), part("C"), part("T"), data.queued.length, data.coverage) };
@@ -316,7 +318,7 @@ export const weeklyRecordCommand: Command = {
     await rm(files.plan, { force: true });
     await rm(files.selection, { force: true });
     return {
-      data: { id, path, week: plan.week, coverage, counts, changed: [...result.created, ...result.changed].sort(compareCodePoints), moved },
+      data: { id, path, week: plan.week, coverage, partial: partialLine(input), counts, changed: [...result.created, ...result.changed].sort(compareCodePoints), moved },
       human: weeklyTexts().command.recorded(existing === undefined, path, counts.actions, counts.doubtful, row.U.length, coverage),
     };
   },

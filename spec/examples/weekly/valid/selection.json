@@ -70,7 +70,7 @@
   "earlier_open": 1,
   "omitted": {
     "clusters": [],
-    "correction_targets": 0
+    "correction_targets": 0, "why": { "cap": 0, "time": 0, "money": 0 }
   },
   "coverage": "complete"
 }

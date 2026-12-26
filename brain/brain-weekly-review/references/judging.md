@@ -1,8 +1,12 @@
 # Judging, and the prose
 
-Step 6 of a run (the correction targets, then the reflection clusters, within the budget, then the next steps) and the prose of Your week that step 9 writes (In short, the Highlights, Focus first). Everything here reads only what `plan` gave and what `brain query --read <id>,<id>,… --json` returns (at most 20 ids a call); count every note you read in `notes_read`.
+Step 6 of a run (the correction targets, then the reflection clusters, then the next steps) and the prose of Your week that step 9 writes (In short, the Highlights, Focus first). Everything here reads only what `plan` gave and what `brain query --read <id>,<id>,… --json` returns (at most 20 ids a call); count every note you read in `notes_read`.
 
-**The budget comes first.** Before each correction target and each cluster: when `date +%s` is `settings.weekly.minutes` × 60 past the run's start, or the targets and clusters judged reach `settings.weekly.max_judged`, stop judging and go to step 7 with what you have. Omitted targets and clusters are counted by the CLI and carried to next week; don't list them as judged.
+**When to stop.** Judge until the targets and clusters judged reach `settings.weekly.max_judged`, or none is left: read a cluster's notes, and list it as judged whether it gave a finding or not. Read the notes of several in one `brain query --read`. Stop before that for one of two reasons only:
+- **The time is up:** `settings.weekly.minutes` have passed since the plan (its `as_of`). `weekly select` measures it.
+- **The money is near its limit,** in a scheduled Claude Code run: what Claude Code says you have spent is at least three quarters of `settings.weekly.max_usd`. Give that amount as `"spent_usd"` in `judged`. Below it, money is no reason, whatever you expect the rest to cost.
+
+`weekly select` refuses a selection that stopped for anything else (`INPUT_INVALID`) and names what is left: judge it and select again. It also counts what was left out and why, for the report; list as judged only what you read.
 
 ## 1. The correction targets
 

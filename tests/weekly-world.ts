@@ -67,7 +67,7 @@ function proposalFor(item: any, planData: any, source: string): Record<string, u
 
 export interface Week { plan: CliRun; select?: CliRun; record?: CliRun; proposals: string[]; input?: any }
 
-export async function prepare(root: string, snap: any, now: string, options: { judge?: Judge; judgeOnly?: number; correct?: Correct; nextSteps?: Array<{ key: string; task_title: string; why: string }> } = {}): Promise<{ plan: CliRun; select?: CliRun; proposals: Array<{ key: string; proposal: string }> }> {
+export async function prepare(root: string, snap: any, now: string, options: { selectAt?: string; judge?: Judge; judgeOnly?: number; correct?: Correct; nextSteps?: Array<{ key: string; task_title: string; why: string }> } = {}): Promise<{ plan: CliRun; select?: CliRun; proposals: Array<{ key: string; proposal: string }> }> {
   const planned = await plan(root, snap, now);
   if (planned.code !== 0) throw new Error(`plan failed: ${planned.stdout}${planned.stderr}`);
   const planData = planned.json.data;
@@ -78,7 +78,7 @@ export async function prepare(root: string, snap: any, now: string, options: { j
   const corrections = planData.corrections.flatMap((claim: any) => claim.targets.filter((target: any) => target.pending === null)
     .map((target: any) => ({ claim: claim.claim, note: target.note, verdict: options.correct?.(claim, target) ?? null })).filter((judgment: any) => judgment.verdict !== null));
   const selectInput = { input_hash: planData.input_hash, judged: { clusters: judged.map((cluster: any) => cluster.key), findings: findings.map(strip), corrections, ...(options.nextSteps === undefined ? {} : { next_steps: options.nextSteps }) } };
-  const selected = await select(root, selectInput, now);
+  const selected = await select(root, selectInput, options.selectAt ?? now);
   if (selected.code !== 0) throw new Error(`select failed: ${selected.stdout}${selected.stderr}`);
   const proposals: Array<{ key: string; proposal: string }> = [];
   const source = `agent:brain-weekly-review/${now.replace(/[-:]/g, "")}`;
@@ -100,7 +100,7 @@ export async function prepare(root: string, snap: any, now: string, options: { j
   return { plan: planned, select: selected, proposals };
 }
 
-export async function runWeek(root: string, snap: any, now: string, options: { judge?: Judge; judgeOnly?: number; correct?: Correct; nextSteps?: Array<{ key: string; task_title: string; why: string }>; cleaned?: unknown[]; mode?: "attended" | "unattended"; publish?: boolean; prose?: (planData: any) => { in_short: string; highlights: string[]; focus_first: string[] } } = {}): Promise<Week> {
+export async function runWeek(root: string, snap: any, now: string, options: { selectAt?: string; judge?: Judge; judgeOnly?: number; correct?: Correct; nextSteps?: Array<{ key: string; task_title: string; why: string }>; cleaned?: unknown[]; mode?: "attended" | "unattended"; publish?: boolean; prose?: (planData: any) => { in_short: string; highlights: string[]; focus_first: string[] } } = {}): Promise<Week> {
   const prepared = await prepare(root, snap, now, options);
   if (prepared.select === undefined) return { plan: prepared.plan, proposals: [] };
   const planData = prepared.plan.json.data;
