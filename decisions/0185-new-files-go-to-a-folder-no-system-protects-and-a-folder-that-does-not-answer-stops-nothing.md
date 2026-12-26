@@ -13,7 +13,7 @@ Setup proposed `~/Documents/brain-dropbox/`. On macOS a program needs the user's
 1. **The default is `~/brain-dropbox/`, on every system.** One path in every guide, in no place that asks for a permission. A second brain gets `~/<brain folder>-dropbox/`. A brain with a `Drop folder:` line keeps its folder.
 2. **The move is offered, never made.** On a Mac with this brain's schedule installed and the folder in a protected place, `brain status` says so once, until the user moves it or lets it go. The user drags the files; the agent makes the new folder and changes the line. The program moves nothing.
 3. **The schedule's test reads the folder,** from where the schedule runs, with a time limit.
-4. **A folder that doesn't answer is a place that couldn't be read.** Every read of the drop folder, and the first read of a linked repo, is made by a separate process that is ended after 20 seconds of silence in a scheduled run, 60 in a session. The run goes on with the rest.
+4. **A folder that doesn't answer is a place that couldn't be read.** Every read of the drop folder, and the first read of a linked repo or a Factory's folder, is made by a separate process that is ended after 20 seconds of silence in a scheduled run, 60 in a session. The run goes on with the rest.
 5. **Full Disk Access for `node` is not offered.** It opens every file to every program Node runs, and an updated Node may lose it.
 
 ## Consequences

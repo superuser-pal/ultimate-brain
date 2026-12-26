@@ -24,9 +24,11 @@ export interface DropFolderFacts {
 
 export class FolderUnread extends Error {
   readonly why: Unread;
+  readonly code: string;
   constructor(why: Unread) {
     super(why);
     this.why = why;
+    this.code = why;
   }
 }
 
@@ -63,7 +65,7 @@ export async function queuedFiles(folder: string, leftOut: readonly string[], wa
   return (await ask(["list", folder, ...leftOut], waitMs, env)).filter((line) => typeof line.name === "string") as unknown as QueuedFile[];
 }
 
-export async function realDropFolder(folder: string, waitMs: number, env: NodeJS.ProcessEnv): Promise<string> {
+export async function realFolderWithin(folder: string, waitMs: number, env: NodeJS.ProcessEnv): Promise<string> {
   return String((await ask(["look", folder, "read"], waitMs, env)).find((line) => typeof line.real === "string")!.real);
 }
 

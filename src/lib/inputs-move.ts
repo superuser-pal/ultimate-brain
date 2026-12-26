@@ -2,7 +2,7 @@ import { lstat, mkdir, open, readdir, realpath, rename, stat, unlink } from "nod
 import { basename, dirname, extname, join, resolve } from "node:path";
 
 import { answerWait } from "./bounded.ts";
-import { FolderUnread, hashWithin, realDropFolder } from "./drop-folder.ts";
+import { FolderUnread, hashWithin, realFolderWithin } from "./drop-folder.ts";
 import { BrainError } from "./errors.ts";
 import type { Effects } from "./inputs-effects.ts";
 import { isSettled } from "./inputs-effects.ts";
@@ -112,7 +112,7 @@ export async function renameOntoClaim(from: string, claimed: string, renameFile:
 
 async function answeringFolder(folder: string, env: NodeJS.ProcessEnv): Promise<string | null> {
   try {
-    return await realDropFolder(folder, answerWait(env), env);
+    return await realFolderWithin(folder, answerWait(env), env);
   } catch (error) {
     const why = error instanceof FolderUnread ? error.why : "unreadable";
     if (why === "missing") return null;

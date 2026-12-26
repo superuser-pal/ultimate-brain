@@ -142,6 +142,20 @@ test("a linked repo that never answers is named, and status and the listing retu
   assert.equal((await cli(world, ["repo", "changes", "product"], env)).json.error.code, "FOLDER_NO_ANSWER");
 });
 
+test("a Factory's folder that never answers is named, and the command returns (CC-725)", async (context) => {
+  const world = await newWorld(context);
+  const folder = join(world.home, "launch");
+  await mkdir(folder);
+  const config = JSON.parse(await readFile(join(world.dir, "brain.json"), "utf8"));
+  config.modules = { ...config.modules, factories: true };
+  config.notion.databases.factories = "3aa1b2c3d4e5f60718293a4b5c6d7e8f";
+  config.factories = [{ id: "fac-7k2m9q4x", name: "launch", area: "area-2m7c4h8n", path: folder, projects: [] }];
+  await writeFile(join(world.dir, "brain.json"), JSON.stringify(config));
+  assert.equal((await cli(world, ["factory", "read", "launch"])).json.ok, true);
+  assert.equal((await cli(world, ["factory", "read", "launch"], { ...heldBack(world, folder), UB_RUN_JOB: "catch-up" })).json.error?.code, "FOLDER_NO_ANSWER");
+  await assertAllGone(world);
+});
+
 test("a reader that can't be stopped, or that leaves its output open, holds nobody up (CC-725)", async () => {
   const holder = "const c=require('child_process').spawn(process.execPath,['-e','setTimeout(()=>{},4000)'],{stdio:['ignore','inherit','inherit'],detached:true});c.unref();setInterval(()=>{},1e6)";
   const started = Date.now();

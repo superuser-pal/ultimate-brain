@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { agentCommand, startAgent, type AgentProcess, type AgentResult } from "./agent-start.ts";
 import { answerWait } from "./bounded.ts";
 import type { OutputWriter } from "./command.ts";
-import { FolderUnread, realDropFolder } from "./drop-folder.ts";
+import { FolderUnread, realFolderWithin } from "./drop-folder.ts";
 import { isRecord } from "./input.ts";
 import { notionAccess } from "./notion-access.ts";
 import { cutSays, lockIsLive, lockOf, lockText, newRunId } from "./run-log.ts";
@@ -230,7 +230,7 @@ async function checkFolder(root: string, home: string, env: NodeJS.ProcessEnv): 
   const folder = await dropFolder(root, home);
   if (folder === null) return { result: "passed", why: "not-set", says: null };
   try {
-    await realDropFolder(folder, answerWait(env, true), env);
+    await realFolderWithin(folder, answerWait(env, true), env);
     return { result: "passed", why: null, says: null };
   } catch (error) {
     return { result: "failed", why: error instanceof FolderUnread ? error.why : "unreadable", says: null };
