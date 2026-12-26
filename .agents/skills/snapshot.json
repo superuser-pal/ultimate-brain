@@ -63,8 +63,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "f363cb07972712cfef92f37029626e21440c0fe7a7e68e4944ad688c5982b8d0",
-          "bytes": 26659
+          "sha256": "da1179a449b625752cbd0d5b7228ad65bc297a443b281d74044b373ea99525e3",
+          "bytes": 26752
         },
         {
           "path": "references/closed-tasks.md",
@@ -98,13 +98,13 @@
         },
         {
           "path": "references/unattended.md",
-          "sha256": "6e21cc6029d6efb931fbea74daa8e43eb123cf12f5695054440bb0e7f3749295",
-          "bytes": 25619
+          "sha256": "bd83111c598accdb50f16c6b1d488a4bc9b427bce4a0a14c684886b3d7feb4ee",
+          "bytes": 25685
         },
         {
           "path": "references/weekly-ticks.md",
-          "sha256": "e5a16d5a97a700ea9f8f54724f50f1418dc221afac746eae14ec6223fe17c6e7",
-          "bytes": 9824
+          "sha256": "47f37b315ae3adaf806b548c2f7aff165208fc669f9cc2d11578ec9ffca7be3e",
+          "bytes": 12393
         }
       ]
     },
@@ -116,8 +116,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "722e8948fdeabbaa83914084aeedf7a436435f06de0c389f1fb4986d197dfb54",
-          "bytes": 21777
+          "sha256": "a78dbe583dd66ba96a8632babc20ccaaa7a1f7df828c7f9ab1041e7f4670ee3f",
+          "bytes": 22611
         },
         {
           "path": "references/databases.md",
@@ -446,8 +446,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "75565719ea76fe5e6d2be11d6b9b83bac64153fc195eb7edb93471158117eb1b",
-          "bytes": 16720
+          "sha256": "848f42e33ccb5213a72480baba10d332343f96a9aa46cc138d4c7571de14b398",
+          "bytes": 16797
         },
         {
           "path": "references/accepted-wording.md",
@@ -494,8 +494,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "fff15ef387031db68e4b94db86b9b12266ad221780f4414e832093d151d6a50e",
-          "bytes": 24432
+          "sha256": "b16f50fcca6480252dfbfaa96733173b7cf96a0734fce5a94e4cd687683b68c1",
+          "bytes": 24718
         },
         {
           "path": "references/additions.md",
