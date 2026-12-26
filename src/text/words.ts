@@ -150,6 +150,11 @@ export const NOTION_TEXT = {
   repo_tasks: word("Repo tasks", "Tareas del repo"),
 } as const satisfies Words;
 
+export const RUN_FAILURES = {
+  login: word("Notion login", "inicio de sesión en Notion"),
+  unreachable: word("Notion unreachable", "no se pudo conectar con Notion"),
+} as const satisfies Words;
+
 export const WHAT_CHANGED = {
   file: word("File", "Archivo"),
   dropped: word("Dropped", "Descartado"),

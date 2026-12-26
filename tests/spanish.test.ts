@@ -30,7 +30,15 @@ test("a short English question stays English, whatever Spanish word its stem loo
 
 test("a Spanish question is read as Spanish, with or without its marks and accents", () => {
   for (const question of ["presupuesto Harlow", "¿Cuál es el presupuesto?", "cual es el presupuesto", "PRESUPUESTO DE HARLOW", "facturas pendientes", "garantía", "reunión Harlow", "opinión Tamsin",
-    "Q3 presupuesto", "quien firma las facturas", "cuanto queda del budget de Harlow", "Cuándo Harlow lanza la web", "conversación Lena", "costos Orrin"]) assert.equal(languageOf(question), SPANISH, question);
+    "opiniones Tamsin", "reuniones Harlow", "horas de soporte", "notas de abril", "abril Harlow", "PRESUPUESTO ABRIL", "ABRIL", "hay novedades de Harlow", "Q3 presupuesto", "quien firma las facturas", "cuanto queda del budget de Harlow", "Cuándo Harlow lanza la web", "conversación Lena", "costos Orrin"]) assert.equal(languageOf(question), SPANISH, question);
+});
+
+test("a ¿ or a ¡ counts for two Spanish words, no more and no less", () => {
+  for (const [plain, marked] of [["Harlow", "¿Harlow?"], ["budget for Harlow", "¿budget for Harlow?"], ["Harlow", "¡Harlow!"]] as const) {
+    assert.equal(languageOf(plain), ENGLISH, plain);
+    assert.equal(languageOf(marked), SPANISH, marked);
+  }
+  assert.equal(languageOf("¿budget for the Harlow shop?"), ENGLISH);
 });
 
 test("a tie between the languages is English", () => {

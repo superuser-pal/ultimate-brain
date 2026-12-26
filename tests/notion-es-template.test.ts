@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { MODULE_DEFAULTS } from "../src/lib/modules.ts";
+import { checkNotionSpace } from "../src/lib/notion-check.ts";
 import { label, notionManifest, type ManifestDatabase } from "../src/lib/notion-manifest.ts";
 import { MINUTES, MINUTES_PREFIXES, NOTION_TEXT, PHRASES, REPORT, SCOPE, SELECTION, WEEKLY, type Word } from "../src/text/words.ts";
 
@@ -147,6 +149,62 @@ test("every formula of the manifest is whole, and each name in it is the manifes
     namesUsed(formula);
     for (const [, name, shown] of text.matchAll(/if\(empty\(prop\("([^"]+)"\)\), "([^"]*)"/g)) assert.equal(shown, name);
   }
+});
+
+const plain = (text: string): string => (text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/\p{L}+/gu) ?? []).filter((each) => each !== "n").map((each) => each.replace(/(?<=n)es$|s$/, "")).join(" ");
+
+test("the words a formula shows are the ones its table gives, and the Hoy skill reads the same word for overdue", () => {
+  const table = tables.find(({ step, head }) => step === "A5" && head[2] === "In")!;
+  const shownBy = ({ text }: Formula): string[] => [...text.replace(/prop\("[^"]+"\)(?: [!=]= "[^"]+")?/g, "").matchAll(/"([^"]*)"/g)].map(([, shown]) => shown!).filter((shown) => /\p{L}/u.test(shown) && shown !== "days");
+  const inPlace = (property: string) => table.rows.filter(([, , place]) => place === property).map(([, es]) => es!);
+  for (const formula of formulas) {
+    const given = inPlace(formula.property).flatMap((es) => es.split(" · ")).map(plain);
+    const properties = formula.database.properties.map((property) => plain(spanish(property)));
+    for (const shown of shownBy(formula)) {
+      const [start, end] = shown.includes(": ") ? shown.split(": ") : [shown, ""];
+      const known = (part: string) => plain(part) === "" || given.some((each) => ` ${each} `.includes(` ${plain(part)} `)) || properties.includes(plain(part));
+      assert.ok(known(start!) && known(end!), `${spanish(formula.database)} · ${formula.property}: ${shown}`);
+    }
+  }
+  for (const [, es, property] of table.rows) {
+    const shown = formulas.filter((formula) => formula.property === property).flatMap(shownBy).flatMap((each) => plain(each).split(" "));
+    for (const each of plain(es!).split(" ")) assert.ok(shown.includes(each), `${property}: ${es}, ${each}`);
+  }
+  const overdue = table.rows.find(([en]) => en === "🔴 Overdue")![1]!.replace("🔴 ", "");
+  assert.ok(read("notion/es/brain-assistant.md").includes(`Tiempo restante dice ${overdue}.`));
+});
+
+test("C4's throwaway brain reads all thirteen databases, and misses no property but the five its text names", () => {
+  const setup = LIST.split("\n### The throwaway brain of C4\n")[1]!.split("\n## ")[0]!;
+  const on = [...setup.matchAll(/`brain modules on ([a-z]+)`/g)].map(([, module]) => module!);
+  const template = JSON.parse(read("templates/brain/brain.json")) as { modules: Record<string, boolean>; notion: { tasks: Record<string, unknown> } };
+  const idOf = (key: string): string => `c4000000-0000-4000-8000-${String(live.findIndex((entry) => entry.key === key)).padStart(12, "0")}`;
+  const names = [...read("brain/brain-connect-notion/references/spanish-space.md").matchAll(/^ *\| `(properties\.)?([a-z_]+)` \| ([^|]+) \|/gm)].map(([, property, key, name]) => ({ property: property !== undefined, key: key!, name: name! }));
+  const config = {
+    modules: { ...MODULE_DEFAULTS, ...template.modules, ...Object.fromEntries(on.map((module) => [module, true])) },
+    notion: {
+      language: "es",
+      databases: Object.fromEntries(live.filter(({ key }) => key !== "tasks" && key !== "skills").map(({ key }) => [key, idOf(key)])),
+      tasks: {
+        ...template.notion.tasks, database: idOf("tasks"),
+        ...Object.fromEntries(names.filter((each) => !each.property).map(({ key, name }) => [key, name])),
+        properties: Object.fromEntries(names.filter((each) => each.property).map(({ key, name }) => [key, name])),
+      },
+    },
+  };
+  const kept = (entry: ManifestDatabase) => entry.properties.filter((property) => property.retired === undefined);
+  const copy = (without?: string) => ({
+    format: 1, language: "es", pages: [],
+    databases: live.map((entry) => ({ id: idOf(entry.key), title: spanish(entry), properties: kept(entry).filter((property) => `${entry.key}.${property.key}` !== without)
+      .map((property) => ({ name: spanish(property), type: property.type, ...(property.options === undefined ? {} : { options: property.options.map(spanish) }) })) })),
+  });
+  const whole = checkNotionSpace(copy(), config);
+  assert.equal(live.length, 13);
+  assert.deepEqual(whole.checked.databases, live.map(({ key }) => key));
+  assert.deepEqual(whole.drift, []);
+  const unread = live.flatMap((entry) => kept(entry).filter((property) => checkNotionSpace(copy(`${entry.key}.${property.key}`), config).drift.length === 0).map((property) => `${spanish(entry)}: ${spanish(property)}`));
+  const said = /by name and type: ([^.]+)\./.exec(setup)![1]!.split(", ");
+  assert.deepEqual(unread, said.map((name) => `Tareas: ${name}`));
 });
 
 test("a Spanish formula compares the same options, in the same order, as the English one of Prompt 4", () => {

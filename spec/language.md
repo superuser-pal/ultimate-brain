@@ -86,6 +86,7 @@ Every word that the program or a skill reads back is in `src/text/words.ts` and 
 | `REPORT`, `PERSON_REPORT`, `ORG_REPORT` | the headings of a report, in their order |
 | `CLEANUP_VERBS`, `CLEANUP_VERBS_DONE` | the first word of a clean-up title, and what it becomes when the item is done |
 | `NOTION_TEXT` | "Proposed revision", "Proposed refresh · based on Notion", "From the brain", the mark of an example row, "Done by the brain" before a comma and a date in a task's page, and "Repo tasks" before ` · ` and a repo's name |
+| `RUN_FAILURES` | the two failures of a scheduled run's log line that decide its retry: "Notion login" and "Notion unreachable". The log is English, so the skills' word list leaves them out; the Spanish is read when an agent wrote it all the same |
 | `WHAT_CHANGED` | the first word of each line of a checked row's What changed, before `: ` |
 | `NOTE_HEADINGS` | the two `## ` headings the brain adds to a note: "Split into", the whole heading, and "Merged from", before the other note's title |
 | `TEST_QUESTIONS` | the fixed parts of `test-questions.md`: its title, its line of what it is for and when it was written, and `Answer` and `Note` |
@@ -133,8 +134,9 @@ The skills hold one text, in English (0181 §6). In a Spanish brain `styleLines(
 | Stays English | Why |
 |---|---|
 | `--help`, `usage` and `summary` | read by the agent |
-| Errors for the agent: every code that isn't in the list below, and every `{ pointer, message }` problem | the agent says what happened in its own words |
+| Errors for the agent: every code that isn't in the list below, and every `{ pointer, message }` problem. One `INPUT_INVALID` is in your language: the one of `brain schedule token set` for a pasted value that is no token, which you read in your own terminal | the agent says what happened in its own words |
 | A reason that comes with a code: why a decision was closed, why an item was skipped, the notes of an adoption's preview | the same |
+| The status and the kind in each line of `brain proposal list`, and the kind in those of `brain inputs list` and `finish` | they name the item as `--json` and `--status` do. The words for what happened, in `apply`, `proposal settle` and `inputs close`, are in your language without `--json`, and codes with it |
 | The findings of `brain lint`, whatever they are about | the same; the same trouble in `brain status` or in a refusal is in your language |
 | `index.md`, the blocks of `AGENTS.md` other than the style line, `USAGE`, `Source:` in a note | read by the agent |
 | The files that `scripts/language-english.json` names with `why` | each has its reason there (§8) |
