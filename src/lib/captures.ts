@@ -14,7 +14,7 @@ import { formatTimestamp } from "./time.ts";
 
 export const CAPTURES_FOLDER = "claude-desktop";
 const MOVED_TO = ["processed", "skipped"];
-const CAPTURE_FILE = /^capture-.+\.md$/;
+export const CAPTURE_FILE = /^capture-.+\.md$/;
 const NO_HARD_LINKS = new Set(["ENOTSUP", "EOPNOTSUPP", "EPERM", "ENOSYS", "EXDEV", "EISDIR", "EINVAL"]);
 const ABANDONED_CLAIM_MS = 60_000;
 
@@ -47,16 +47,6 @@ async function savedNow(folder: string, name: string, capture: Capture, now: Dat
     const landed = await savedBefore(folder, name, capture);
     if (landed !== null) return landed;
     throw new BrainError("CAPTURE_NOT_SAVED", `The capture couldn't be written (${codeOf(error) || "unexpected error"})`);
-  }
-}
-
-export async function waitingCaptures(root: string, home?: string): Promise<string[] | null> {
-  const folder = await dropFolder(root, home);
-  if (folder === null) return [];
-  try {
-    return (await readdir(join(folder, CAPTURES_FOLDER))).filter((name) => CAPTURE_FILE.test(name)).sort();
-  } catch (error) {
-    return codeOf(error) === "ENOENT" ? [] : null;
   }
 }
 

@@ -69,13 +69,13 @@ export interface DropFolderProposal {
 
 const DEFAULT_DROP_FOLDER = "brain-dropbox";
 
-export async function setupStatus(root: string, config: Record<string, unknown>, notes: readonly Note[], home?: string, env: NodeJS.ProcessEnv = {}): Promise<SetupStatus> {
+export async function setupStatus(root: string, config: Record<string, unknown>, notes: readonly Note[], home?: string, env: NodeJS.ProcessEnv = {}, folder: { directory: boolean } | null = null): Promise<SetupStatus> {
   const rules = await myRules(root);
   const checks: SetupChecks = {
     git_identity: (await gitValue(root, ["config", "--get", "user.name"])) !== "" && (await gitValue(root, ["config", "--get", "user.email"])) !== "",
     remote: await ownRemote(root),
     databases: databasesConnected(config),
-    drop_folder: await dropFolderExists(rules, root, home),
+    drop_folder: folder?.directory === true,
     language: rules.some((line) => line.startsWith(ADDRESSES.language)),
     owner_person: ownerPerson(config, notes),
   };
@@ -205,11 +205,6 @@ export async function dropFolder(root: string, home?: string): Promise<string | 
   return dropFolderOf(await myRules(root), root, home);
 }
 
-async function dropFolderExists(rules: readonly string[], root: string, home?: string): Promise<boolean> {
-  const path = dropFolderOf(rules, root, home);
-  return path !== null && await isDirectory(path);
-}
-
 async function isDirectory(path: string): Promise<boolean> {
   try {
     return (await stat(path)).isDirectory();
@@ -236,14 +231,15 @@ async function dropFolderProposal(root: string, home: string, env: NodeJS.Proces
     const name = n === 0 ? DEFAULT_DROP_FOLDER : `${slug}${n === 1 ? "" : `-${n}`}-dropbox`;
     if (seen.has(name)) continue;
     seen.add(name);
-    const folder = await canonical(join(home, "Documents", name));
+    const folder = await canonical(join(home, name));
     if (n === 0) defaultReadBy = others.find((other) => other.folder === folder)?.brain ?? null;
     if (read.has(folder)) continue;
-    return { proposed: `~/Documents/${name}/`, exists: await isDirectory(folder), default_read_by: defaultReadBy, others };
+    return { proposed: `~/${name}/`, exists: await isDirectory(folder), default_read_by: defaultReadBy, others };
   }
 }
 
 async function otherBrains(root: string, home: string, env: NodeJS.ProcessEnv): Promise<OtherBrain[]> {
+  if ((env.UB_RUN_JOB ?? "") !== "") return [];
   const self = await canonical(root);
   const candidates = [await defaultBrain(home), ...await scheduledBrains(env, home)].filter((brain): brain is string => brain !== null);
   const found = new Map<string, OtherBrain>();

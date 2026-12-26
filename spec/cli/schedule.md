@@ -489,7 +489,7 @@ One command in place of two and a token copied between them: the user runs it in
 brain schedule test [--result] [--json]
 ```
 
-Starts the brain's agent **the way the schedule does and from where it does**, has it check four things with its own read-only tools, and answers in plain words: signed in, tools allowed, Notion reachable, backup reachable. It changes nothing in the brain, in Git or in Notion, and records no run. Setup and "schedule my brain" offer it at the end of every install.
+Starts the brain's agent **the way the schedule does and from where it does**, has it check four things with its own read-only tools, and answers in plain words: signed in, tools allowed, Notion reachable, backup reachable. From 0.24.0 the program itself checks a fifth: drop folder readable. It changes nothing in the brain, in Git or in Notion, and records no run. Setup and "schedule my brain" offer it at the end of every install.
 
 **Through the scheduler.** On macOS and Windows, with this brain's one entry installed on this computer (§5.21.1), the test runs in the entry's own context, started by launchd or Task Scheduler:
 1. The command writes the request `<home>/.ultimate-brain/schedule-test/<folder>-<hash>.request.json`, `{ "version": 1, "id": "test-<8 letters or digits>", "asked": <UTC> }`, readable by this user only, outside the brain, and removes that brain's earlier result.
@@ -501,6 +501,7 @@ No entry here on macOS or Windows → `SCHEDULE_NOT_INSTALLED`, exit 4: `The sch
 
 **The test**, in `run-due` (through the scheduler) or in the command (direct), the same steps:
 1. **Busy?** `_runs/lock` is there (a run is going) → `state` `busy`, `A scheduled run is going: test again when it ends.`; nothing is started.
+   **The drop folder** (0.24.0, CC-725, #878), before the agent and whatever comes of it: the program reads the folder of the `Drop folder:` line where the scheduled run does, with the 20 seconds of inputs.md §5.50.2, since a permission the terminal has isn't the schedule's. `folder` `passed`, or `failed` with `why` `no-answer`, `not-allowed`, `missing` or `unreadable` and `says` the sentence for the user, said again in the brain's language when the result is read. With no line it is `passed`, `why` `not-set`, and the human output leaves it out. A result written before 0.24.0 has no `folder` and is read as `unknown`.
 2. **The agent** as §5.21.3 step 6 finds it: not on `PATH` → `sign-in` `unknown` (`why` `agent-not-found`), the others `unknown`. With `codex`, `notionAccess` (§5.57.4) giving `agent` → `notion` `failed` (`why` `notion-token`): the job wouldn't start.
 3. **The sign-in.** With `claude` and `settings.schedule.token`, the item is read as `run-due` reads it; a read that fails → `sign-in` `failed` (`why` `secret-store`), the others `unknown`, and the agent isn't started.
 4. **The baseline** of §5.21.3 step 6.4, kept in memory only: nothing is written to `_runs/check.json`.
@@ -512,13 +513,13 @@ No entry here on macOS or Windows → `SCHEDULE_NOT_INSTALLED`, exit 4: `The sch
    - `sign-in` `passed` when at least one `Check` line came, since the agent answered; else `unknown` (`why` `exit`, `timeout` or `no-answer`).
 8. **What it changed**: the paths changed since the baseline (§5.21.5's definition), as `wrote`; `null` when Git can't be read. Any path, or `null`, means the test didn't pass, and the paths are named; the command changes none of them back.
 
-`passed` is `true` only when the four checks are `passed` and `wrote` is `[]`. **A check that couldn't be made is `unknown`, never `passed`.**
+`passed` is `true` only when the five checks are `passed` and `wrote` is `[]`. **A check that couldn't be made is `unknown`, never `passed`.**
 
 **`TEST_PROMPT`**, on one line: `test the schedule unattended. This is a read-only test: change nothing in the brain, in Git or in Notion, and save no file. 1. Run brain status --json, then git status --short, then read brain.json with the Read tool; if any of these is refused or blocked, the tools check failed. 2. Read one thing from Notion with your Notion tool, a search for the word Brain; if no Notion tool is there or the call fails, the notion check failed. 3. Run git ls-remote origin HEAD; if it fails or there is no origin, the backup check failed. End with exactly three lines: Check tools: <passed|failed|unknown>. <one sentence>, then Check notion: … and Check backup: …, in that order.` brain-catch-up's references/schedule-test.md says the same for the skill.
 
-**The result**, the file's content and `data`: `{ "version": 1, "id", "asked", "started", "ended", "context": "scheduler" | "direct", "state": "done" | "busy" | "waiting" | "not-started" | "none", "agent", "model", "checks": { "sign-in": { "result", "why", "says" }, "tools": …, "notion": …, "backup": … }, "wrote": [ <path>… ] | null, "passed" }`. `says` is the agent's sentence, at most 200 characters cut at a word with `…`, or the CLI's own; `why` a code or `null`. It holds no token, no prompt and no output beyond those sentences. `--result` with none → `state` `none`.
+**The result**, the file's content and `data`: `{ "version": 1, "id", "asked", "started", "ended", "context": "scheduler" | "direct", "state": "done" | "busy" | "waiting" | "not-started" | "none", "agent", "model", "checks": { "sign-in": { "result", "why", "says" }, "tools": …, "notion": …, "backup": …, "folder": … }, "wrote": [ <path>… ] | null, "passed" }`. `says` is the agent's sentence, at most 200 characters cut at a word with `…`, or the CLI's own; `why` a code or `null`. It holds no token, no prompt and no output beyond those sentences. `--result` with none → `state` `none`.
 
-**Human output**, one line a check, in plain words: `Signed in: yes.`, `Tools allowed: no. <sentence>`, `Notion reachable: couldn't be checked. <sentence>`, `Backup reachable: yes.`, then `Changed nothing.` or `It changed files it may not: <paths>.`, and the notice above when it ran directly.
+**Human output**, one line a check, in plain words: `Signed in: yes.`, `Tools allowed: no. <sentence>`, `Notion reachable: couldn't be checked. <sentence>`, `Backup reachable: yes.`, `Drop folder readable: yes.`, then `Changed nothing.` or `It changed files it may not: <paths>.`, and the notice above when it ran directly.
 
 Errors: `SCHEDULE_NOT_SET` (no schedule object, or no job with a slot), `SCHEDULE_NOT_INSTALLED`. Warning: `TEST_NOT_THROUGH_SCHEDULER`. **What only a live run shows** (CC-597): that `kickstart` and `Start-ScheduledTask` start the entry, the Keychain and Credential Manager read from it with nobody there, and the agent's answer in each agent.
 

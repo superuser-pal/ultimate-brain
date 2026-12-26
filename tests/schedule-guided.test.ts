@@ -150,7 +150,7 @@ test("the test run starts the agent the schedule's way, read-only, and writes no
   assert.equal(tested.code, 0, JSON.stringify(tested.json));
   const data = tested.json.data;
   assert.deepEqual([data.state, data.context, data.passed, data.wrote, data.model], ["done", "direct", true, [], SONNET]);
-  assert.deepEqual(Object.fromEntries(Object.entries(data.checks).map(([name, check]: [string, any]) => [name, check.result])), { "sign-in": "passed", tools: "passed", notion: "passed", backup: "passed" });
+  assert.deepEqual(Object.fromEntries(Object.entries(data.checks).map(([name, check]: [string, any]) => [name, check.result])), { "sign-in": "passed", tools: "passed", notion: "passed", backup: "passed", folder: "passed" });
   assert.deepEqual(tested.json.warnings.map((warning: any) => warning.code), ["TEST_NOT_THROUGH_SCHEDULER"], "an emulated scheduler is never fired: the test says it ran from here");
   const command = agent.spawned[0]!.command;
   assert.equal(command[2], `${TEST_PROMPT} ${ONE_COMMAND_A_CALL}`);
@@ -175,7 +175,7 @@ test("the test names a sign-in refused, a tool not allowed, Notion or the backup
   const results = (data: any) => Object.fromEntries(Object.entries(data.checks).map(([name, check]: [string, any]) => [name, `${check.result}${check.why === null ? "" : `:${check.why}`}`]));
 
   const refused = await run({ code: 1, stdout: "", stderr: "Not logged in · Please run /login\n" });
-  assert.deepEqual(results(refused), { "sign-in": "failed:refused", tools: "unknown:not-made", notion: "unknown:not-made", backup: "unknown:not-made" });
+  assert.deepEqual(results(refused), { "sign-in": "failed:refused", tools: "unknown:not-made", notion: "unknown:not-made", backup: "unknown:not-made", folder: "passed:not-set" });
   assert.equal(refused.passed, false);
   const token = await run({ code: 1, stdout: "Failed to authenticate. API Error: 401 OAuth access token is invalid.\n" });
   assert.deepEqual(results(token), results(refused), "a saved sign-in Claude no longer accepts (CC-719, #860)");

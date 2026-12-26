@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { ChildProcess } from "node:child_process";
 import fs from "node:fs";
-import fsPromises, { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import fsPromises, { appendFile, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -75,6 +75,8 @@ test("status-line prints nothing while it is off, and the waiting items, trust f
 test("status-line is fast by the work it does: a few git calls, no file read over and over, no connection and no wait", async (context) => {
   const { home } = await world(context);
   const dir = await realpath(await committedFixture(context, { message: "fixture", branch: "main", edit: (config) => { config.settings = { ...(config.settings ?? {}), status_line: { show: "on" } }; } }));
+  await mkdir(join(home, "drop"));
+  await appendFile(join(dir, "AGENTS.md"), "\nDrop folder: ~/drop\n");
   const processes: string[] = [];
   const waits: unknown[] = [];
   const connections: unknown[] = [];
@@ -88,7 +90,7 @@ test("status-line is fast by the work it does: a few git calls, no file read ove
   context.mock.method(Socket.prototype, "connect", refuse);
   context.mock.method(globalThis, "fetch", refuse);
   const later = globalThis.setTimeout;
-  context.mock.method(globalThis, "setTimeout", (...args: Parameters<typeof later>) => { waits.push(args[1]); return later(...args); });
+  context.mock.method(globalThis, "setTimeout", (call: () => void, ms?: number) => later(() => { waits.push(ms); call(); }, ms));
   const counted = (target: object, name: string) => {
     const original = (target as Record<string, (...args: unknown[]) => unknown>)[name]!;
     context.mock.method(target as Record<string, (...args: unknown[]) => unknown>, name, (...args: unknown[]) => {

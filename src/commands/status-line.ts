@@ -212,7 +212,7 @@ async function itemsOf(context: CommandContext, brain: Brain): Promise<string[]>
   const root = brain.root;
   const workspace = await Workspace.open(brain);
   const { attention, input } = await collectAttention({
-    root, config: brain.config, env, home: context.environment.homeDirectory ?? homedir(), now: context.now, store: noStore(), notes: workspace.notes,
+    root, config: brain.config, env, home: context.environment.homeDirectory ?? homedir(), now: context.now, store: noStore(), notes: workspace.notes, dropFolder: null,
     ...(context.environment.hostname === undefined ? {} : { host: context.environment.hostname }),
   });
   const said = statusLineTexts();

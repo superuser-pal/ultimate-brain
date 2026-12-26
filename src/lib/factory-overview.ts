@@ -3,8 +3,10 @@ import { readFile, realpath, stat } from "node:fs/promises";
 import { join, posix, sep } from "node:path";
 
 import { overviewTexts } from "../text/written.ts";
+import { answerWait } from "./bounded.ts";
 import type { Brain } from "./brain.ts";
 import type { Warning } from "./command.ts";
+import { FolderUnread, realFolderWithin } from "./drop-folder.ts";
 import { BrainError } from "./errors.ts";
 import { factoryPath, factoryWorkflow, type Factory } from "./factories.ts";
 import { assertNoProblems, isRecord, unknownKeys, type InputProblem } from "./input.ts";
@@ -12,7 +14,7 @@ import { FACTORY_PLAN, FACTORY_STATUS_MAP, FACTORY_TASK_SOURCE, hasFactoryPlan, 
 import { scanNotes } from "./notes.ts";
 import { blameAtHead, expandPath, fileAtHead, fileDirty, linkedRepos, modeAtHead, openRepo, type LinkedRepo } from "./repos.ts";
 import { checkIssueInput, checklistMap, countItems, countsLine, dedupe, formatAsOf, formatDay, parseIssues, parseMarkdownLines, percentOf, sourceLabel, statusMap, type Counts, type IssueInput, type MarkdownSource, type TaskItem } from "./repo-tasks.ts";
-import { isMissing, pathUnreadable } from "./unreadable.ts";
+import { folderNoAnswer, isMissing, pathUnreadable } from "./unreadable.ts";
 import { compare, Records, type Json } from "./workflow-store.ts";
 
 const TEXT_LIMIT = 20_000;
@@ -94,7 +96,9 @@ async function openFolder(brain: Brain, entry: Factory, home?: string): Promise<
   const repo: LinkedRepo | undefined = entry.repo === undefined ? undefined : linkedRepos(brain.config).find((candidate) => candidate.name === entry.repo);
   if (repo === undefined) {
     if (!directory) return null;
-    const top = await realpath(path);
+    const top = await realFolderWithin(path, answerWait(process.env), process.env).catch((error: unknown) => {
+      throw error instanceof FolderUnread && error.why === "no-answer" ? folderNoAnswer(stored) : pathUnreadable(stored, error);
+    });
     return { top, read: diskReader(top), named: entry.plan ?? [], kit: null, repo: false };
   }
   if (!directory) return null;

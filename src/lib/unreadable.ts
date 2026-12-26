@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import { BrainError } from "./errors.ts";
+import { findingsTexts } from "../text/findings.ts";
 import { staysEnglish } from "../text/language.ts";
 
 const firstLine = (text: string): string | undefined => text.split(/\r?\n/).map((line) => line.trim()).find((line) => line !== "");
@@ -28,6 +29,10 @@ export function gitUnreadable(path: string, error: unknown): BrainError {
 export function pathUnreadable(path: string, error: unknown): BrainError {
   const reason = reasonOf(error);
   return new BrainError("PATH_UNREADABLE", `${path} is there and can't be read (${reason})`, { path, reason });
+}
+
+export function folderNoAnswer(path: string): BrainError {
+  return new BrainError("FOLDER_NO_ANSWER", findingsTexts().files.no_answer(path), { path });
 }
 
 export function insideRepository(path: string): boolean {

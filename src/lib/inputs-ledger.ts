@@ -22,6 +22,7 @@ export const QUESTIONS = ["PRE_CHECK", "WHICH_PARTS", "NEW_VERSION", "SELECTION"
 export const STEPS = ["sync", "ticks", "minutes", "documents", "reports", "tasks", "publish", "overviews", "lint"] as const;
 export const PLACE_STATES = ["listed", "not-set", "refused", "failed"] as const;
 export const NOTION_REASONS = ["login", "unreachable", "not-listed"] as const;
+export const FOLDER_REASONS = ["no-answer", "not-allowed"] as const;
 const COUNTS = ["inputs", "left", "skipped", "open", "failed"] as const;
 
 export type InputKind = (typeof KINDS)[number];
@@ -34,7 +35,7 @@ export type Counts = Record<(typeof COUNTS)[number], number>;
 
 export interface PlaceState {
   state: (typeof PLACE_STATES)[number];
-  reason?: (typeof NOTION_REASONS)[number];
+  reason?: (typeof NOTION_REASONS | typeof FOLDER_REASONS)[number];
   left?: number;
 }
 
@@ -113,7 +114,7 @@ const isInput = recordOf(
 const isLedger = recordOf({
   id: idOf("led"), mode: oneOf(["attended", "unattended"]), only: orNull(listOf(isPlace)), slot: orNull(isTime),
   attempts: (value) => listOf(isTime)(value) && (value as unknown[]).length > 0, touched: isTime, snapshot: orNull(isHash),
-  places: mapOf(isPlace, recordOf({ state: oneOf(PLACE_STATES) }, { reason: oneOf(NOTION_REASONS), left: isCount })),
+  places: mapOf(isPlace, recordOf({ state: oneOf(PLACE_STATES) }, { reason: oneOf([...NOTION_REASONS, ...FOLDER_REASONS]), left: isCount })),
   inputs: mapOf(matches(/^inp-[0-9a-f]{12}$/), isInput),
   steps_failed: listOf(oneOf(STEPS)), finished: orNull(isTime), logged: (value) => typeof value === "boolean",
   counts: orNull(recordOf(Object.fromEntries(COUNTS.map((name) => [name, isCount])))),

@@ -547,7 +547,7 @@ export const scheduleTestCommand: Command = {
     const emulated = env.UB_LAUNCH_AGENTS_DIR !== undefined || env.UB_WINDOWS_TASKS_DIR !== undefined;
     if (platform === "other" || emulated) {
       const result = await runScheduleTest({
-        root, config: context.brain!.config, setting: object, env, request, context: "direct", clock: () => context.now, output: { write: () => undefined },
+        root, home: home(context), config: context.brain!.config, setting: object, env, request, context: "direct", clock: () => context.now, output: { write: () => undefined },
         executable: await which(agentNames(object.agent, platform === "win32"), env.PATH), store: storeOf(context),
         ...(context.environment.agentProcess === undefined ? {} : { process: context.environment.agentProcess }),
         ...(context.environment.hostname === undefined ? {} : { host: context.environment.hostname }),

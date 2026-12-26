@@ -51,7 +51,7 @@ const inputsList: Command = {
     const read = await readLedgers(root);
     const workspace = await Workspace.open(brain!);
     const snapshot = snapshotPath === undefined ? null : await requireCurrentSnapshot(workspace, await readJsonInput(snapshotPath, "inputs list", false));
-    const places = await listPlaces({ root, config, home: environment.homeDirectory, unattended, only: asked, files: named, snapshot, notionFailed, pulls });
+    const places = await listPlaces({ root, config, home: environment.homeDirectory, env, unattended, only: asked, files: named, snapshot, notionFailed, pulls });
     const effects = new Effects(workspace);
     const going = await goingNow(root, now, environment.hostname);
     const only = asked === null && named.length === 0 ? null : places.map((place) => place.name).sort(compareCodePoints);
@@ -182,9 +182,10 @@ const inputsMove: Command = {
     if (file === undefined || file.trim() === "") throw new BrainError("USAGE", "brain inputs move needs the file, as brain inputs list names it");
     const { root } = brain!;
     const home = environment.homeDirectory;
+    const env = environment.env ?? process.env;
     const { ledgers } = await readLedgers(root);
     const effects = new Effects(await Workspace.open(brain!));
-    const data = await moveFromQueue(file, { root, folder: await dropFolder(root, home), home, skipped: args.options.skipped === true, job: (environment.env ?? process.env).UB_RUN_JOB ?? "", ledgers, effects });
+    const data = await moveFromQueue(file, { root, folder: await dropFolder(root, home), home, env, skipped: args.options.skipped === true, job: env.UB_RUN_JOB ?? "", ledgers, effects });
     return { data, human: data.moved ? inputsPrintedTexts().moved(file, data.to) : inputsPrintedTexts().nothing_to_move(data.to) };
   },
 };

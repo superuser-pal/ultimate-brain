@@ -183,6 +183,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 | CC-717 | "Take that email out" also asks whether to switch the app off | `brain/brain-apply/references/forget.md`, `spec/cli/source-forget.md`; a test | at any time before CC-714, whose read may change `brain/` |
 | CC-718 | Two checks of the live test read what happened | `eval/e2e/lib/{guided-schedule,lifecycle}.mjs`, `eval/e2e/lib/scenarios/0170-r-guided-schedule.mjs`, `eval/e2e/rejudge.mjs`, `eval/e2e/README.md`, `eval/memory-0.12/native/lib/answer.mjs`; tests | before CC-702 |
 | CC-719 | A refused sign-in is named, and a scheduled run makes each command a call of its own | `spec/cli/schedule.md`, `src/lib/{agent-start,attention,schedule-test}.ts`, `src/text/schedule.ts` | after CC-716, whose files it changes; before 0.24.0's first candidate |
+| CC-725 | A scheduled catch-up never hangs on a folder macOS protects | decision 0185, `spec/`, `src/lib/{bounded,folder-child,drop-folder,inputs-places,inputs-move,repos,schedule-test}.ts`, `src/commands/status.ts`, `brain/brain-setup/`, `brain/brain-catch-up/references/` | after CC-719 and CC-723, whose files it shares; before 0.24.0's first candidate |
 | CC-720 | One command runs the checks that otherwise fail only in the full suite | `scripts/guards.mjs`, `package.json`, `.claude/agents/builder.md` | now, for the builders of 0.24.0 |
 | CC-723 | The Spanish words the author chose after reading the list | 0.24.0's section here; `src/text/`; `spec/language.md`, `spec/assistant.md` and `spec/capture-and-review.md` where a word is named; `notion/es/brain-assistant.md`; `brain/` (the two guides, setup's Spanish and five skills' phrases); `scripts/words-list.mjs`; `eval/e2e/`; tests | after CC-702, whose list was read, CC-716 and CC-719; before CC-714 |
 
@@ -652,6 +653,28 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] It takes at most about 20 seconds on the author's Mac, and needs no new dependency.
 - [ ] Its own test runs on Windows, and a check whose tests are all skipped there says that it was not run.
 - [ ] `builder.md` says to run it before every push and before saying "ready".
+
+### CC-725 · A scheduled catch-up never hangs on a folder macOS protects · `done` (#884)
+**Release:** 0.24.0
+**Changelog:** A scheduled run no longer stops for good at a folder macOS protects: it says which folder it couldn't read and goes on. New brains keep your files in `~/brain-dropbox/`, and a brain with its folder in Documents is offered the move.
+**Closes #878.** Built on CC-719, and after CC-723, which writes the Spanish name of the folder.
+**Found by:** a schedule in use on 0.23.0 with the default folder, `~/Documents/brain-dropbox/`: `brain inputs list` never returned at 07:00, and nothing was taken in. The author accepted the fix in 0.24.0 on 2026-12-26 ("yes"), with the three parts below.
+**Output:** spec first ([0185](../decisions/0185-new-files-go-to-a-folder-no-system-protects-and-a-folder-that-does-not-answer-stops-nothing.md); spec/setup.md §7, spec/cli/inputs.md §5.50.2, spec/cli/status.md §5.2, spec/cli/schedule.md §5.21.12).
+1. **The folder.** Setup proposes `~/brain-dropbox/`. A brain with its folder in a protected place and its schedule on this Mac is offered the move by `status`: the user drags the files, the agent changes the line, the program moves nothing.
+2. **The schedule's test** reads the folder itself, from where the schedule runs, with a time limit, and says when it can't.
+3. **A folder that doesn't answer** in 20 seconds is a place that couldn't be read, with the reason, and the run goes on. A separate process reads it, for the listing, the move to `processed/` and the `status` at a run's start. The first read of a linked repo or a Factory's folder has the same limit.
+**Not here: a brain folder that is itself in a protected place still hangs a scheduled run,** since `brain` can't start without reading it: such a brain has to be moved by hand. Nor an offer to move a linked repo.
+**Live-only:** on the candidate, on a Mac whose Node has no permission for Documents: a schedule with the drop folder in `~/Documents` whose test says that the folder didn't answer, whose catch-up ends by itself with the other places taken in, and which leaves no reader process behind once macOS's window is open. Then the same after "move my drop folder", with the fifth check passed and nothing taken in twice.
+**Acceptance:**
+- [ ] With a read that never returns, `inputs list`, `inputs move` and `status` each end by themselves in a scheduled run, and no reader is left; the other places are listed, and `inputs finish` names the folder with its reason.
+- [ ] The same for one file that stops answering, and for a linked repo.
+- [ ] A reader that can't be ended holds nobody up, and slow work that goes on isn't cut.
+- [ ] A new brain is proposed `~/brain-dropbox/`; a brain with a `Drop folder:` line keeps its folder.
+- [ ] Each protected place is known from the real path, links followed, on macOS only.
+- [ ] The offer shows only with a schedule on this computer, in English and in Spanish, and not again after `brain ack`.
+- [ ] After the folder moves, a file already taken in closes as a duplicate and a new one is listed.
+- [ ] The schedule's test fails and says so when the folder doesn't answer, isn't allowed or isn't there, and says nothing of a folder that isn't set.
+- [ ] `npm test` and the Windows CI job pass, with the leak and PR format checks.
 
 ### CC-723 · The Spanish words the author chose after reading the list · `done` (#883)
 **Release:** 0.24.0

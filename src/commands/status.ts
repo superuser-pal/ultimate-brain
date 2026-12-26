@@ -18,6 +18,7 @@ import { expandPath, linkedRepos, workTreeTop } from "../lib/repos.ts";
 import { unattendedRuns, weeklyRun } from "../lib/runs.ts";
 import { ATTEMPT_PATH, readState, weeklySettings, weeklySnapshotPath } from "../lib/weekly-state.ts";
 import { collectAttention } from "../lib/brain-attention.ts";
+import { dropFolderFacts } from "../lib/drop-folder.ts";
 import { scheduleFacts } from "../lib/schedule-status.ts";
 import { setupLine, setupStatus } from "../lib/setup.ts";
 import { effectiveStyle, type Style } from "../lib/style.ts";
@@ -87,7 +88,8 @@ export const statusCommand: Command = {
     const taskNote = noteOnTasks();
     const settings = readSettings(brain!.config);
     const lastLog = await findLastLogLine(brain!.root);
-    const repos = await Promise.all(linkedRepos(brain!.config).map(async (repo) => ({ name: repo.name, area: repo.area, commit: repo.commit, found: (await workTreeTop(expandPath(repo.path, environment.homeDirectory))) !== null })));
+    const linked = await Promise.all(linkedRepos(brain!.config).map(async (repo) => ({ name: repo.name, path: repo.path, area: repo.area, commit: repo.commit, found: (await workTreeTop(expandPath(repo.path, environment.homeDirectory))) !== null })));
+    const repos = linked.map(({ path, ...repo }) => repo);
     const loaded = loadSuppressions(brain!.root);
     const eligibility = contextFor(notes, loaded);
     const restrictions = notes.map((note) => restrictionOf(note, eligibility));
@@ -103,8 +105,9 @@ export const statusCommand: Command = {
     const env = environment.env ?? process.env;
     const home = environment.homeDirectory ?? homedir();
     const skills = statusSkills(brain!.root, installedProduct(), homeOf(environment.env));
+    const dropFolder = await dropFolderFacts(brain!.root, home, env);
     const facts = await scheduleFacts(brain!.root, brain!.config, env, home, now, environment.secureStore, environment.hostname);
-    const { attention: collected, input } = await collectAttention({ root: brain!.root, config: brain!.config, env, home, now, ...(environment.secureStore === undefined ? {} : { store: environment.secureStore }), ...(environment.hostname === undefined ? {} : { host: environment.hostname }), notes, tasksStatusNote: inLanguage("en", noteOnTasks), skills, branch: branchResult, schedule: facts });
+    const { attention: collected, input } = await collectAttention({ root: brain!.root, config: brain!.config, env, home, now, ...(environment.secureStore === undefined ? {} : { store: environment.secureStore }), ...(environment.hostname === undefined ? {} : { host: environment.hostname }), notes, tasksStatusNote: inLanguage("en", noteOnTasks), skills, branch: branchResult, schedule: facts, dropFolder, repos: linked });
     const attention = { ...collected, warnings: collected.warnings.map((item) => item.key === "tasks-status" && taskNote !== null ? { ...item, message: taskNote } : item) };
     const data = {
       schema_version: brain!.config.schema_version,
@@ -128,7 +131,8 @@ export const statusCommand: Command = {
       product: { path: installedProduct().root },
       weekly_snapshot: weeklySnapshotPath(brain!.root, environment.homeDirectory ?? homedir()),
       run_folder: (environment.env ?? process.env).UB_RUN_FOLDER || null,
-      setup: await setupStatus(brain!.root, brain!.config, notes, environment.homeDirectory, environment.env ?? process.env),
+      setup: await setupStatus(brain!.root, brain!.config, notes, environment.homeDirectory, env, dropFolder),
+      drop_folder: dropFolder === null ? null : { path: dropFolder.path, protected: dropFolder.protected, read: dropFolder.read },
       branch,
       packs: input.packs,
       key_layer: await keyLayerSummary(brain!, now),

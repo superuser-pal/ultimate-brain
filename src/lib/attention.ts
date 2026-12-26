@@ -3,6 +3,7 @@ import { hostname } from "node:os";
 
 import { saidPushReason, type BackupFacts, type BackupKey } from "./backup.ts";
 import { briefWarnings, type BriefNotWritten } from "./brief-failure.ts";
+import type { DropFolderFacts } from "./drop-folder.ts";
 import { isRecord } from "./input.ts";
 import type { Orphan } from "./kept-orphans.ts";
 import { leftOutWords, saidFailures } from "./inputs-counts.ts";
@@ -53,6 +54,7 @@ export interface AttentionInput {
   tasksStatusNote: string | null;
   packs: readonly PackStatus[];
   captures: readonly string[] | null;
+  dropFolder?: Pick<DropFolderFacts, "real" | "protected"> | null;
   orphanedTasks?: readonly Orphan[] | null;
   briefs?: readonly BriefNotWritten[];
   modules: Record<string, boolean>;
@@ -61,7 +63,7 @@ export interface AttentionInput {
 }
 
 const NEVER = /^(off-working-branch|suppressions-unreadable|skills-invalid|backup-push-failed|backup-unreadable|agent-sign-in|migration-open|run-problem:.*|run-missed:.*|run-review:.*)$/;
-const COMPUTER = /^(schedule-.*|secret-scan-hook|repo-not-found:.*|backup-.*|notion-token)$/;
+const COMPUTER = /^(schedule-.*|drop-folder-protected|secret-scan-hook|repo-not-found:.*|backup-.*|notion-token)$/;
 const FACTS_ONLY = /^(backup-ahead|brief-not-written:.*)$/;
 
 export const neverAcknowledged = (key: string): boolean => NEVER.test(key);
@@ -190,6 +192,8 @@ export function currentWarnings(input: AttentionInput): Array<{ key: string; mes
   if (scheduleSetting(input.config) === "on") add("schedule-not-recorded", said.not_recorded);
   if (input.schedule.offer === true) add("schedule-offer", said.offer);
   if (block.entry.old.length > 0) add("schedule-old-entries", said.old_entries, [...block.entry.old]);
+  const folder = input.dropFolder ?? null;
+  if (folder !== null && folder.protected !== null && block.entry.installed === true) add("drop-folder-protected", said.drop_folder_protected(said.protected_places[folder.protected]), [folder.real]);
   if (input.changedHook !== null) add("secret-scan-hook", said.changed_hook(input.changedHook.path), [input.changedHook.digest]);
   for (const repo of input.repos) if (!repo.found) add(`repo-not-found:${repo.name}`, said.repo_not_found(repo.name), [repo.path]);
   const { check } = input.version;

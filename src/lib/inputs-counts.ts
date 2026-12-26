@@ -43,7 +43,10 @@ const PLACE_WORDS: ReadonlyArray<readonly [RegExp, PlaceWord]> = [
   [/^notion:unreachable$/, "unreachable"],
   [/^notion(:not-listed)?$/, "not_listed"],
   [/^drop-folder$/, "drop_folder"],
-  [/^repo:/, "linked_repo"],
+  [/^drop-folder:no-answer$/, "drop_folder_no_answer"],
+  [/^drop-folder:not-allowed$/, "drop_folder_not_allowed"],
+  [/^repo:[^:]+$/, "linked_repo"],
+  [/^repo:[^:]+:no-answer$/, "linked_repo_no_answer"],
   [/^pull:/, "database"],
 ];
 

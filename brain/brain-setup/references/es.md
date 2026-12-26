@@ -132,7 +132,7 @@ La configuración de tu cerebro. Di «déjalo así» o cambia lo que quieras («
     Cada cambio que hace el cerebro se guarda con este nombre; sin él no se guarda nada.
  3. Copia de seguridad: un repositorio privado de GitHub, que creo por ti
     Una copia privada de tu cerebro en GitHub, para que no se pierda nada y puedas usarlo en otro equipo.
- 4. Carpeta para tus archivos: ~/Documents/brain-dropbox/ (creada)
+ 4. Carpeta para tus archivos: ~/brain-dropbox/ (creada)
     Lo que dejes aquí se lee la próxima vez que el cerebro se ponga al día: documentos, exportaciones, notas.
  5. Idioma: español
     El cerebro te habla y escribe sus notas en español, sea cual sea el idioma de la fuente.
@@ -176,12 +176,18 @@ Lo que queda después de esta pantalla:
 - "4. Drop folder:" →
 
 ```text
- 4. Carpeta para tus archivos: ~/Documents/client-brain-dropbox/ (creada; ~/Documents/brain-dropbox/ ya la lee tu cerebro de ~/GitHub/brain)
+ 4. Carpeta para tus archivos: ~/client-brain-dropbox/ (creada; ~/brain-dropbox/ ya la lee tu cerebro de ~/GitHub/brain)
     Lo que dejes aquí se lee la próxima vez que el cerebro se ponga al día: documentos, exportaciones, notas.
 ```
 
 - "(already there:" → (ya existe: sus archivos se leen la primera vez que el cerebro se ponga al día)
-- "~/Documents/brain-dropbox/ is read" → ~/Documents/brain-dropbox/ ya la lee tu cerebro de ~/GitHub/brain, así que cada uno se llevaría los archivos del otro. Elige otra carpeta.
+- "~/brain-dropbox/ is read" → ~/brain-dropbox/ ya la lee tu cerebro de ~/GitHub/brain, así que cada uno se llevaría los archivos del otro. Elige otra carpeta.
+
+### "Move my drop folder"
+
+- "Your drop folder is in Documents" → La carpeta para tus archivos está en Documentos, y macOS deja esperando ahí una ejecución programada hasta que alguien da un permiso. ¿La pasamos a ~/brain-dropbox/? Yo creo la carpeta y tú arrastras tus archivos.
+- "In Finder, open" → En el Finder, abre ~/Documents/brain-dropbox/, selecciona todo lo que tiene (también las carpetas) y arrástralo a ~/brain-dropbox/. Si el Finder pregunta por un archivo con el mismo nombre, elige «Conservar ambos». Después di «hecho».
+- "New files go in" → Los archivos nuevos van en ~/brain-dropbox/ a partir de ahora. Lo que tu cerebro ya procesó no se procesa otra vez: reconoce cada archivo por su contenido.
 
 ### Item 5: the language
 

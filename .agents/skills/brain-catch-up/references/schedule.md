@@ -66,7 +66,7 @@ With Codex there is no step: its sign-in is its own (`codex login`). Elsewhere (
 
 ## 4. The test run, then the end checklist
 
-**Run `brain schedule test --brain <brain> --json`** (it can take a few minutes: give the command a 10-minute limit). It starts the agent through the computer's scheduler, as a scheduled run starts, and checks four things with read-only tools: signed in, tools allowed, Notion reachable, backup reachable. It changes nothing. Offer it at the end of every install, and whenever the user says "test my schedule".
+**Run `brain schedule test --brain <brain> --json`** (it can take a few minutes: give the command a 10-minute limit). It starts the agent through the computer's scheduler, as a scheduled run starts, and checks five things: signed in, tools allowed, Notion reachable, backup reachable, drop folder readable. It changes nothing. Offer it at the end of every install, and whenever the user says "test my schedule".
 - `state` `waiting`: `Your computer hasn't answered the test yet. Say "test my schedule" in a few minutes.` (`brain schedule test --result` reads it later.)
 - `state` `busy`: a scheduled run is going; test again when it ends.
 - `state` `not-started`: the scheduler didn't start it: say its message, and offer "schedule my brain" again.
@@ -78,6 +78,7 @@ With Codex there is no step: its sign-in is its own (`codex login`). Elsewhere (
 - **Notion:** ✓ when `notion` passed; ✗ with what the test said (connect Notion: brain-connect-notion).
 - **The next run:** its day and time and job (`Tomorrow at 07:30: the daily catch-up`), from the slots and today's date; ✗ while paused (`paused until …`).
 - **The weekly limit,** with Claude Code: `Each weekly review: at most <n> USD. To change it, say "change my weekly limit to 4 dollars".` When the user didn't name an amount, add `You didn't choose one, so I set it.`
+- **The drop folder** (`folder`), when it didn't pass: ✗ with its `says`; "move my drop folder" is brain-setup references/settings.md. Never suggest Full Disk Access.
 - Only when not passed: **Tools** (✗: the trust step, or the tools list of section 2) and **Backup** (✗: say "fix my backup"). A changed file the test names (`wrote`) is ✗ too: say which, and check it in a session.
 
 A check that couldn't be made is never shown as done. The user leaves knowing what works and what is left.

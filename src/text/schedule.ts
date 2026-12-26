@@ -306,7 +306,7 @@ export const runChangesTexts = texts({
 });
 
 export const scheduleTestTexts = texts({
-  labels: { "sign-in": "Signed in", tools: "Tools allowed", notion: "Notion reachable", backup: "Backup reachable" },
+  labels: { "sign-in": "Signed in", tools: "Tools allowed", notion: "Notion reachable", backup: "Backup reachable", folder: "Drop folder readable" },
   results: { passed: "yes", failed: "no", unknown: "couldn't be checked" },
   why: {
     "agent-not-found": "The agent wasn't found on this computer.",
@@ -316,6 +316,12 @@ export const scheduleTestTexts = texts({
     timeout: "The test ran out of time.",
     exit: "The agent stopped with an error.",
   },
+  folder: {
+    "no-answer": 'Your drop folder didn\'t answer in time, so a scheduled run can\'t read it. On a Mac, Documents, Desktop, Downloads, iCloud Drive and other disks wait for a permission: say "move my drop folder".',
+    "not-allowed": 'Your computer doesn\'t let a scheduled run read your drop folder: say "move my drop folder".',
+    missing: 'Your drop folder isn\'t there: say "set my drop folder".',
+    unreadable: "Your drop folder couldn't be read.",
+  },
   none: "No schedule test has run on this computer yet.",
   busy: "A scheduled run is going: test again when it ends.",
   waiting: 'Your computer hasn\'t answered the test yet: say "test my schedule" again in a few minutes.',
@@ -324,7 +330,7 @@ export const scheduleTestTexts = texts({
   nothing: "Changed nothing.",
   outside: (paths: string) => `It changed files it may not: ${paths}.`,
 }, {
-  labels: { "sign-in": "Sesión iniciada", tools: "Herramientas permitidas", notion: "Conexión con Notion", backup: "Conexión con la copia de seguridad" },
+  labels: { "sign-in": "Sesión iniciada", tools: "Herramientas permitidas", notion: "Conexión con Notion", backup: "Conexión con la copia de seguridad", folder: "Acceso a la carpeta para tus archivos" },
   results: { passed: "sí", failed: "no", unknown: "no se pudo comprobar" },
   why: {
     "agent-not-found": "No se encontró el agente en tu equipo.",
@@ -333,6 +339,12 @@ export const scheduleTestTexts = texts({
     "run-folder": "La prueba no pudo crear su carpeta de trabajo en tu equipo.",
     timeout: "La prueba se quedó sin tiempo.",
     exit: "El agente se detuvo por un error.",
+  },
+  folder: {
+    "no-answer": `La carpeta para tus archivos no respondió a tiempo, así que una ejecución programada no puede leerla. En un Mac, Documentos, Escritorio, Descargas, iCloud Drive y otros discos esperan un permiso: di «${PHRASES.move_my_drop_folder.es}».`,
+    "not-allowed": `Tu equipo no deja que una ejecución programada lea la carpeta para tus archivos: di «${PHRASES.move_my_drop_folder.es}».`,
+    missing: `La carpeta para tus archivos no está: di «${PHRASES.set_my_drop_folder.es}».`,
+    unreadable: "No se pudo leer la carpeta para tus archivos.",
   },
   none: "Aún no se ha hecho ninguna prueba del horario en tu equipo.",
   busy: "Hay una ejecución programada en curso: repite la prueba cuando termine.",

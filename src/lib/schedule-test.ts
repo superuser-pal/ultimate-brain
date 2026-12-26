@@ -2,13 +2,16 @@ import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path";
 
 import { agentCommand, startAgent, type AgentProcess, type AgentResult } from "./agent-start.ts";
+import { answerWait } from "./bounded.ts";
 import type { OutputWriter } from "./command.ts";
+import { FolderUnread, realFolderWithin } from "./drop-folder.ts";
 import { isRecord } from "./input.ts";
 import { notionAccess } from "./notion-access.ts";
 import { cutSays, lockIsLive, lockOf, lockText, newRunId } from "./run-log.ts";
 import { makeRunFolder, removeRunFolder } from "./run-folder.ts";
 import { jobModel, type Agent, type ScheduleObject } from "./schedule.ts";
 import { tokenItem, type SecureStore } from "./secure-store.ts";
+import { dropFolder } from "./setup.ts";
 import { formatTimestamp } from "./time.ts";
 import { brainLabel } from "./weekly-state.ts";
 import { changedSince, takeBaseline } from "./write-list.ts";
@@ -25,7 +28,7 @@ export const REQUEST_FRESH_MS = 15 * 60_000;
 export const TEST_BUDGET_USD = 1;
 const READ_ONLY_DENY = ["Write", "Edit", "NotebookEdit"];
 
-export const CHECK_NAMES = ["sign-in", "tools", "notion", "backup"] as const;
+export const CHECK_NAMES = ["sign-in", "tools", "notion", "backup", "folder"] as const;
 export type CheckName = (typeof CHECK_NAMES)[number];
 export type CheckResult = "passed" | "failed" | "unknown";
 export type TestState = "done" | "busy" | "waiting" | "not-started" | "none";
@@ -62,7 +65,7 @@ export const withEnglishWords = (prompt: string, words: string): string => (lang
 const unknown = (why: string | null, says: string | null = null): Check => ({ result: "unknown", why, says });
 
 export function allUnknown(why: string | null): Record<CheckName, Check> {
-  return { "sign-in": unknown(why), tools: unknown(why), notion: unknown(why), backup: unknown(why) };
+  return { "sign-in": unknown(why), tools: unknown(why), notion: unknown(why), backup: unknown(why), folder: unknown(why) };
 }
 
 export function newTestId(): string {
@@ -119,20 +122,23 @@ export async function readResult(home: string, root: string): Promise<TestResult
   try {
     const value: unknown = JSON.parse(await readFile(resultPath(home, root), "utf8"));
     if (!isRecord(value) || value.version !== 1 || typeof value.id !== "string") return null;
-    return saidNow(value as unknown as TestResult);
+    const result = value as unknown as TestResult;
+    return saidNow({ ...result, checks: { ...allUnknown(null), ...result.checks } });
   } catch {
     return null;
   }
 }
 
 function saidNow(result: TestResult): TestResult {
-  const { "sign-in": signIn, notion } = result.checks;
+  const { "sign-in": signIn, notion, folder } = result.checks;
+  const folderSays = (scheduleTestTexts().folder as Readonly<Record<string, string>>)[folder.why ?? ""];
   return {
     ...result,
     checks: {
       ...result.checks,
       ...(signIn.why === "refused" ? { "sign-in": { ...signIn, says: signInStep(result.agent) } } : {}),
       ...(notion.why === "notion-token" ? { notion: { ...notion, says: scheduleTestTexts().why["notion-token"] } } : {}),
+      ...(folderSays === undefined ? {} : { folder: { ...folder, says: folderSays } }),
     },
   };
 }
@@ -143,6 +149,7 @@ export function emptyResult(request: TestRequest, context: TestContext, state: T
 
 export interface TestInput {
   root: string;
+  home: string;
   config: Record<string, unknown>;
   setting: ScheduleObject;
   env: NodeJS.ProcessEnv;
@@ -160,13 +167,18 @@ export async function runScheduleTest(input: TestInput): Promise<TestResult> {
   const { root, setting, request, context, clock } = input;
   const model = jobModel(setting, "catch-up");
   const base: TestResult = { ...emptyResult(request, context, "done"), started: formatTimestamp(clock()), agent: setting.agent, model };
-  const finish = (result: TestResult): TestResult => saidNow({ ...result, ended: formatTimestamp(clock()), passed: CHECK_NAMES.every((name) => result.checks[name].result === "passed") && result.wrote !== null && result.wrote.length === 0 });
+  let folderCheck = unknown(null);
+  const finish = (given: TestResult): TestResult => {
+    const result = { ...given, checks: { ...given.checks, folder: given.state === "busy" ? given.checks.folder : folderCheck } };
+    return saidNow({ ...result, ended: formatTimestamp(clock()), passed: CHECK_NAMES.every((name) => result.checks[name].result === "passed") && result.wrote !== null && result.wrote.length === 0 });
+  };
 
   const seen = await lockText(root);
   if (seen !== null) {
     const lock = lockOf(seen);
     if (lock === null || lockIsLive(lock, clock(), input.host)) return finish({ ...base, state: "busy", checks: allUnknown("busy") });
   }
+  folderCheck = await checkFolder(root, input.home, input.env);
   if (input.executable === null) return finish({ ...base, checks: allUnknown("agent-not-found") });
 
   const checks = allUnknown(null);
@@ -214,6 +226,17 @@ export async function runScheduleTest(input: TestInput): Promise<TestResult> {
   return finish({ ...base, checks: read, wrote });
 }
 
+async function checkFolder(root: string, home: string, env: NodeJS.ProcessEnv): Promise<Check> {
+  const folder = await dropFolder(root, home);
+  if (folder === null) return { result: "passed", why: "not-set", says: null };
+  try {
+    await realFolderWithin(folder, answerWait(env, true), env);
+    return { result: "passed", why: null, says: null };
+  } catch (error) {
+    return { result: "failed", why: error instanceof FolderUnread ? error.why : "unreadable", says: null };
+  }
+}
+
 export function readChecks(result: AgentResult): Record<CheckName, Check> {
   if (result.signIn) return { ...allUnknown("not-made"), "sign-in": { result: "failed", why: "refused", says: null } };
   const checks = allUnknown("no-answer");
@@ -233,7 +256,7 @@ export function testLines(result: TestResult): string[] {
   const say = scheduleTestTexts();
   if (result.state === "none" || result.state === "busy" || result.state === "waiting") return [say[result.state]];
   const reasons: Readonly<Record<string, string>> = say.why;
-  const lines = CHECK_NAMES.map((name) => {
+  const lines = CHECK_NAMES.filter((name) => result.checks[name].why !== "not-set").map((name) => {
     const check = result.checks[name];
     const why = check.says ?? (check.why === null ? null : reasons[check.why] ?? null);
     return `${say.labels[name]}: ${say.results[check.result]}.${why === null || check.result === "passed" ? "" : ` ${why}`}`;

@@ -198,6 +198,7 @@ export const PHRASES = {
   set_up_my_brain: word("set up my brain", "configura mi cerebro"),
   connect_notion: word("connect the brain to Notion", "conecta el cerebro con Notion"),
   set_my_drop_folder: word("set my drop folder", "elige la carpeta para mis archivos", ["elige mi carpeta de entrada"]),
+  move_my_drop_folder: word("move my drop folder", "mueve la carpeta para mis archivos"),
   talk_more_simply: word("talk to me more simply", "háblame más sencillo"),
   shorter_answers: word("shorter answers", "respuestas más cortas"),
   back_to_normal: word("go back to normal", "vuelve a lo normal"),

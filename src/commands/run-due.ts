@@ -83,7 +83,7 @@ async function runDue(context: CommandContext): Promise<RunDueData> {
   if (request !== null) {
     const env = context.environment.env ?? process.env;
     const result = await runScheduleTest({
-      root, config, setting, env, request, context: "scheduler", clock, output: process.stderr, host,
+      root, home, config, setting, env, request, context: "scheduler", clock, output: process.stderr, host,
       executable: await which(agentNames(setting.agent, platformOf(env) === "win32"), env.PATH),
       store: context.environment.secureStore ?? systemStore(platformOf(env), env),
       ...(context.environment.agentProcess === undefined ? {} : { process: context.environment.agentProcess }),
