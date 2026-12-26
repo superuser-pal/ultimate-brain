@@ -12,9 +12,10 @@ const SPANISH_STOPWORDS: ReadonlySet<string> = new Set([
 ]);
 
 const SPANISH_MARKS: ReadonlySet<string> = new Set(words("el la los las un una del al de que cual cuales cuando cuanto cuanta cuantos cuantas donde quien quienes como por para con en y se su sus nos nuestro nuestra nuestros nuestras es son fue fueron eran esta estan hay ha han hemos tiene tienen tenemos sobre desde hasta entre segun sin le lo este esto ese esa"));
+const AMBIGUOUS_MARKS: ReadonlySet<string> = new Set(words("sin hay ha han son lo es y se le nos ese"));
 const ENGLISH_MARKS: ReadonlySet<string> = new Set(words("the a an and are as at be been by can could did do does for from has have how if in into is it its my of on or our should that their then there these they this to until us was we were what when where which who why will with would you your about after any before not s"));
 const ENGLISH_PHRASES = /(?<!\p{L})(?:en route|en masse|en suite|per se|de facto|de luxe|al fresco|a la carte|a la mode)(?!\p{L})/giu;
-const ALSO_ENGLISH: ReadonlySet<string> = new Set(words("mayo julio reunion opinion clave personas mover movers grave inversion inversions suspender suspenders scion scions suspicion coercion"));
+const ALSO_ENGLISH: ReadonlySet<string> = new Set(words("mayo julio reunion opinion clave claves personas mover grave graves inversion suspender registrar responder interlocutor pimiento pimientos scion suspicion coercion asuncion concepcion"));
 
 type Bilingual = readonly [spanish: readonly string[], english: readonly string[]];
 
@@ -101,15 +102,17 @@ export const SPANISH: SearchLanguage = {
 };
 
 const SPANISH_WORDS: ReadonlySet<string> = new Set([...GROUPS, ...MONTHS].flatMap(([spanish]) => spanish.map(fold))
-  .flatMap((word) => [word, `${word}s`, `${word}es`]));
-
-const onlySpanish = (written: string): boolean => {
-  const word = fold(written);
-  if (word === written.toLowerCase() && ALSO_ENGLISH.has(word)) return false;
-  return SPANISH_WORDS.has(word) || /(?:cion|miento)(?:es|s)?$/.test(word);
-};
+  .flatMap((word) => [word, /[aeiou]$/.test(word) ? `${word}s` : `${word}es`]));
+const MONTH_NAMES: ReadonlySet<string> = new Set(MONTHS.flatMap(([spanish]) => spanish));
 
 const capitalised = (word: string | undefined): boolean => word !== undefined && /^\p{Lu}/u.test(word);
+
+const onlySpanish = (written: string, shouted: boolean): boolean => {
+  const word = fold(written);
+  if (MONTH_NAMES.has(word) && capitalised(written) && !shouted) return false;
+  if (word === written.toLowerCase() && ALSO_ENGLISH.has(word)) return false;
+  return SPANISH_WORDS.has(word) || /(?:cion(?:es)?|mientos?)$/.test(word);
+};
 
 function partOfName(written: readonly string[], at: number, shouted: boolean): boolean {
   const word = written[at]!;
@@ -124,8 +127,10 @@ export function languageOf(question: string): SearchLanguage {
   const written = question.normalize("NFC").replace(ENGLISH_PHRASES, " ").split(/[^\p{L}\p{N}]+/u).filter((word) => word !== "");
   const shouted = question === question.toUpperCase();
   const counted = written.filter((_, at) => !partOfName(written, at, shouted)).map(fold);
-  const spanish = counted.filter((word) => SPANISH_MARKS.has(word)).length + (/[¿¡]/.test(question) ? 2 : 0);
+  const marks = counted.filter((word) => SPANISH_MARKS.has(word));
+  const alone = marks.length === 1 && AMBIGUOUS_MARKS.has(marks[0]!);
+  const spanish = (alone ? 0 : marks.length) + (/[¿¡]/.test(question) ? 2 : 0);
   const english = counted.filter((word) => ENGLISH_MARKS.has(word)).length;
   if (spanish !== english) return spanish > english ? SPANISH : ENGLISH;
-  return spanish === 0 && written.some(onlySpanish) ? SPANISH : ENGLISH;
+  return spanish === 0 && written.some((word) => onlySpanish(word, shouted)) ? SPANISH : ENGLISH;
 }
