@@ -6,10 +6,12 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 
+import { answerWait, NoAnswer, runBounded } from "./bounded.ts";
 import { BrainError } from "./errors.ts";
 import { isRecord } from "./input.ts";
 import { formatTimestamp } from "./time.ts";
-import { gitUnreadable, insideRepository, isMissing, pathUnreadable } from "./unreadable.ts";
+import { staysEnglish } from "../text/language.ts";
+import { folderNoAnswer, gitUnreadable, insideRepository, isMissing, pathUnreadable } from "./unreadable.ts";
 
 const exec = promisify(execFile);
 
@@ -51,7 +53,9 @@ async function gitBytes(path: string, args: string[]): Promise<Buffer> {
 }
 
 async function readWorkTreeTop(path: string): Promise<string> {
-  return realpath((await git(path, ["rev-parse", "--show-toplevel"])).trim());
+  const { code, stdout, stderr } = await runBounded("git", ["-C", path, "rev-parse", "--show-toplevel"], answerWait(process.env));
+  if (code !== 0) throw Object.assign(new Error(staysEnglish(`git rev-parse ended with ${code}`)), { stderr });
+  return realpath(stdout.trim());
 }
 
 export async function workTreeTop(path: string): Promise<string | null> {
@@ -72,18 +76,21 @@ export function folderKey(path: string, home?: string): string {
 export async function openRepo(repo: LinkedRepo, home?: string): Promise<string> {
   const path = expandPath(repo.path, home);
   const notFound = new BrainError("REPO_NOT_FOUND", `${repo.path} is not the top of a Git working tree`);
+  let top: string | null = null;
+  let failure: unknown;
+  try {
+    top = await readWorkTreeTop(path);
+  } catch (error) {
+    if (error instanceof NoAnswer) throw folderNoAnswer(repo.path);
+    failure = error;
+  }
   let real: string;
   try {
     real = await realpath(path);
   } catch (error) {
     throw isMissing(error) ? notFound : pathUnreadable(repo.path, error);
   }
-  let top: string;
-  try {
-    top = await readWorkTreeTop(path);
-  } catch (error) {
-    throw insideRepository(real) ? gitUnreadable(repo.path, error) : notFound;
-  }
+  if (top === null) throw insideRepository(real) ? gitUnreadable(repo.path, failure) : notFound;
   if (real !== top) throw notFound;
   return top;
 }

@@ -5,7 +5,7 @@ import { attentionOf, fingerprinted, prerequisitesOf, type Attention, type Atten
 import { backupFacts } from "./backup.ts";
 import { branchCheck } from "./branch.ts";
 import { briefsNotWritten } from "./brief-failure.ts";
-import { waitingCaptures } from "./captures.ts";
+import { dropFolderFacts, type DropFolderFacts } from "./drop-folder.ts";
 import { BrainError } from "./errors.ts";
 import { orphanedTasks } from "./kept-orphans.ts";
 import { modulesOf } from "./modules.ts";
@@ -41,6 +41,8 @@ export interface AttentionContext {
   schedule?: ScheduleFacts;
   version?: VersionResult;
   notes?: readonly Note[];
+  dropFolder?: DropFolderFacts | null;
+  repos?: ReadonlyArray<{ name: string; path: string; found: boolean }>;
 }
 
 export interface Collected {
@@ -81,7 +83,8 @@ export async function collectAttention(context: AttentionContext): Promise<Colle
   const setupLines = await logLinesOf(root, "setup");
   const attempt = await weeklyAttempt(root);
   const unfinished = attempt !== null && now.getTime() - Date.parse(attempt.started) > 2 * 3_600_000 ? attempt : null;
-  const repos = await Promise.all(linkedRepos(config).map(async (repo) => ({ name: repo.name, path: repo.path, found: (await workTreeTop(expandPath(repo.path, home))) !== null })));
+  const dropFolder = context.dropFolder === undefined ? await dropFolderFacts(root, home, env) : context.dropFolder;
+  const repos = context.repos ?? await Promise.all(linkedRepos(config).map(async (repo) => ({ name: repo.name, path: repo.path, found: (await workTreeTop(expandPath(repo.path, home))) !== null })));
   const notes = context.notes ?? (await scanNotes(root)).notes;
   const noteIds = new Set(notes.map((note) => note.id));
   const input: AttentionInput = {
@@ -101,7 +104,8 @@ export async function collectAttention(context: AttentionContext): Promise<Colle
     repos,
     tasksStatusNote: context.tasksStatusNote ?? null,
     packs: await packsOf({ root, config }, now),
-    captures: await waitingCaptures(root, home),
+    captures: dropFolder === null ? [] : dropFolder.captures,
+    dropFolder,
     orphanedTasks: modulesOf(config).tasks ? await orphanedTasks(root, async (id) => noteIds.has(id), now) : [],
     modules: modulesOf(config) as unknown as Record<string, boolean>,
     prerequisites: prerequisitesOf(setupLines),

@@ -1,13 +1,15 @@
 import { lstat, mkdir, open, readdir, realpath, rename, stat, unlink } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 
+import { answerWait } from "./bounded.ts";
+import { FolderUnread, hashWithin, realDropFolder } from "./drop-folder.ts";
 import { BrainError } from "./errors.ts";
 import type { Effects } from "./inputs-effects.ts";
 import { isSettled } from "./inputs-effects.ts";
 import { inputId, lastTouched, writeWhenFree, type Ledger } from "./inputs-ledger.ts";
-import { hashFile } from "./inputs-places.ts";
 import { expandPath } from "./repos.ts";
 import { logLinesOf } from "./runs.ts";
+import { folderNoAnswer } from "./unreadable.ts";
 import { findingsTexts } from "../text/findings.ts";
 import { staysEnglish } from "../text/language.ts";
 
@@ -21,6 +23,7 @@ export interface MoveRequest {
   root: string;
   folder: string | null;
   home?: string;
+  env: NodeJS.ProcessEnv;
   skipped: boolean;
   job: string;
   ledgers: readonly Ledger[];
@@ -107,8 +110,18 @@ export async function renameOntoClaim(from: string, claimed: string, renameFile:
   }
 }
 
+async function answeringFolder(folder: string, env: NodeJS.ProcessEnv): Promise<string | null> {
+  try {
+    return await realDropFolder(folder, answerWait(env), env);
+  } catch (error) {
+    const why = error instanceof FolderUnread ? error.why : "unreadable";
+    if (why === "missing") return null;
+    throw why === "no-answer" ? folderNoAnswer(folder) : new BrainError("INPUT_UNREADABLE", `Cannot read ${folder}`);
+  }
+}
+
 export async function moveFromQueue(given: string, request: MoveRequest): Promise<Moved> {
-  const folder = request.folder === null ? null : await realFolder(request.folder);
+  const folder = request.folder === null ? null : await answeringFolder(request.folder, request.env);
   if (folder === null) throw new BrainError("INPUT_UNREADABLE", "This brain's drop folder isn't set, or isn't there: nothing was moved");
   const asked = resolve(folder, expandPath(given, request.home));
   const name = basename(asked);
@@ -148,7 +161,8 @@ export async function moveFromQueue(given: string, request: MoveRequest): Promis
 }
 
 async function requireTakenIn(given: string, file: string, request: MoveRequest): Promise<void> {
-  const key = await hashFile(file).then((hash) => `file:sha256:${hash}`, () => {
+  const key = await hashWithin(file, answerWait(request.env), request.env).then((hash) => `file:sha256:${hash}`, (error: unknown) => {
+    if (error instanceof FolderUnread && error.why === "no-answer") throw folderNoAnswer(given);
     throw new BrainError("INPUT_UNREADABLE", `Cannot read ${given}: nothing was moved`);
   });
   const missing = await missingFor(key, request);

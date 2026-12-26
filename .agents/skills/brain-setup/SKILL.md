@@ -95,7 +95,7 @@ Notion AI is optional. Step 1 asks two questions ([references/prerequisites.md](
 - **"Set up my Notion token":** step 4c, whatever was recorded.
 - **"Check the minutes prompt again"** or **"check Notion Brain Assistant again":** run that check (references/notion.md) and log it again, whatever was recorded.
 - **"Ask me the setup questions again"** (or the user says their plan or their meetings changed): "The two answers", above.
-- **"Back up: remind me"**, **"change my drop folder":** the settings screen's item, applied alone (references/settings.md, "Changing one setting later"). **"Turn off gh"** or **"turn off markitdown"**: early access needs it (references/settings.md, items 10 and 11); nothing is written.
+- **"Back up: remind me"**, **"change my drop folder":** the settings item, applied alone (references/settings.md, "Changing one setting later"); **"move my drop folder"**: its section there. **"Turn off gh"** or **"turn off markitdown"**: early access needs it (references/settings.md, items 10 and 11); nothing is written.
 - **"Fix my backup"**, **"save my changes"**, **"show my brain's warnings"**, **"I know"**, **"skip it"**: [references/backup.md](references/backup.md). No `setup` line.
 - **"Show my brain in the status line"**, **"remove it"**: references/settings.md, "Item 14".
 - **"Upgrade my brain"**, a refused commit of a skill, or **your own version of a skill:** [references/own-skills.md](references/own-skills.md). After an upgrade, Spanish replies as above.

@@ -1,14 +1,15 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { access, readdir, stat } from "node:fs/promises";
+import { access, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
+import { answerWait } from "./bounded.ts";
 import { PULL_APPS } from "./connected.ts";
 import type { CurrentSnapshot } from "./current-snapshot.ts";
+import { FolderUnread, queuedFiles } from "./drop-folder.ts";
 import { BrainError } from "./errors.ts";
 import { assertNoProblems, isRecord, readJsonInput, type InputProblem } from "./input.ts";
 import { isInputKey, isPlace, type InputKind, type ListedFacts, type PlaceState } from "./inputs-ledger.ts";
-import { extensionOf } from "./minutes-row.ts";
 import { databaseId } from "./modules.ts";
 import type { ReadyRow, SnapshotInputs } from "./ready-inputs.ts";
 import { changesToIngest } from "./repo-changes.ts";
@@ -45,6 +46,7 @@ export interface PlacesRequest {
   root: string;
   config: Record<string, unknown>;
   home?: string;
+  env: NodeJS.ProcessEnv;
   unattended: boolean;
   only: readonly string[] | null;
   files: readonly string[];
@@ -54,7 +56,7 @@ export interface PlacesRequest {
 }
 
 const FRESH_MS = 2 * 60_000;
-const CAPTIONS = new Set([".vtt", ".srt"]);
+const CAPTIONS = [".vtt", ".srt"];
 const HEX_ID = /^[0-9a-f]{32}$/;
 
 export function pageKey(page: string): string {
@@ -161,25 +163,18 @@ async function fileInput(path: string, name: FileName): Promise<ListedInput | nu
   return { key: `file:sha256:${await hashFile(path)}`, kind: "file", place: name.place, at: formatTimestamp(info.mtime), facts: {}, files: [name] };
 }
 
-const isGone = (error: unknown): boolean => (error as NodeJS.ErrnoException).code === "ENOENT";
-
-async function dropFolderPlace({ root, home }: PlacesRequest): Promise<ListedPlace> {
+async function dropFolderPlace({ root, home, env, unattended }: PlacesRequest): Promise<ListedPlace> {
   const folder = await dropFolder(root, home);
   if (folder === null) return place("drop-folder", "not-set");
-  const inputs: ListedInput[] = [];
   try {
-    for (const name of (await readdir(folder)).sort()) {
-      if (name.startsWith(".") || CAPTIONS.has(extensionOf(name))) continue;
-      const input = await fileInput(join(folder, name), { place: "drop-folder", path: name }).catch((error: unknown) => {
-        if (isGone(error)) return null;
-        throw error;
-      });
-      if (input !== null) inputs.push(input);
-    }
-  } catch {
-    return place("drop-folder", "failed");
+    const files = await queuedFiles(folder, CAPTIONS, answerWait(env, unattended), env);
+    return place("drop-folder", "listed", files.map(({ name, hash, modified }) => ({
+      key: `file:sha256:${hash}`, kind: "file", place: "drop-folder", at: formatTimestamp(new Date(modified)), facts: {}, files: [{ place: "drop-folder", path: name }],
+    })));
+  } catch (error) {
+    const why = error instanceof FolderUnread ? error.why : "unreadable";
+    return place("drop-folder", "failed", [], why === "no-answer" || why === "not-allowed" ? { reason: why } : {});
   }
-  return place("drop-folder", "listed", inputs);
 }
 
 async function isOnThisComputer(repo: LinkedRepo, home?: string): Promise<boolean> {
@@ -193,12 +188,12 @@ async function isOnThisComputer(repo: LinkedRepo, home?: string): Promise<boolea
 
 async function repoPlace(name: string, { config, home }: PlacesRequest): Promise<ListedPlace> {
   const repo = linkedRepos(config).find((entry) => `repo:${entry.name}` === name)!;
-  if (!(await isOnThisComputer(repo, home))) return place(name, "not-set");
   try {
     const { files } = await changesToIngest(repo, home);
     return place(name, "listed", files.map((file) => ({ key: `file:sha256:${file.sha256}`, kind: "repo-file", place: name, at: file.committed_at, facts: {}, files: [{ place: name, path: file.path }] })));
-  } catch {
-    return place(name, "failed");
+  } catch (error) {
+    if (error instanceof BrainError && error.code === "FOLDER_NO_ANSWER") return place(name, "failed", [], { reason: "no-answer" });
+    return place(name, await isOnThisComputer(repo, home) ? "failed" : "not-set");
   }
 }
 

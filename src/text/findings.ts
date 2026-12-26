@@ -305,6 +305,7 @@ export const findingsTexts = texts({
   files: {
     index_locked: "Git's index is locked by another writer: try again in a moment",
     ledger_changed: "The run ledger changed while this command ran: run the command again",
+    no_answer: (path: string) => `${path} didn't answer in time, so it wasn't read. Your computer may be waiting for a permission, or the disk or cloud folder isn't reachable`,
     not_moved: (file: string) => `${file} couldn't be moved: another program may hold it open. It is still where it was; run the command again`,
   },
   summary: {
@@ -512,6 +513,7 @@ export const findingsTexts = texts({
   files: {
     index_locked: "Otro programa está usando el índice de Git: prueba de nuevo en un momento",
     ledger_changed: "El registro de la ejecución cambió mientras el comando trabajaba: ejecútalo otra vez",
+    no_answer: (path) => `${path} no respondió a tiempo, así que no se leyó. Puede que tu equipo espere un permiso, o que no se llegue al disco o a la carpeta en la nube`,
     not_moved: (file) => `No se pudo mover ${file}: puede que otro programa lo tenga abierto. Sigue donde estaba; ejecuta el comando otra vez`,
   },
   summary: {

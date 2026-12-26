@@ -169,7 +169,7 @@ test("status on a fresh brain: no check passes, nothing recorded, template versi
     next: "git_identity",
     finished: false,
     report: null,
-    drop_folder: { proposed: "~/Documents/brain-dropbox/", exists: false, default_read_by: null, others: [] },
+    drop_folder: { proposed: "~/brain-dropbox/", exists: false, default_read_by: null, others: [] },
   });
   assert.equal(human.split("\n")[0], `Setup: 0 of 9 done · next: set your Git identity · ${SET_UP}`);
   assert.equal(human.split("\n")[1], "Owner: Test Owner");
@@ -420,39 +420,39 @@ async function scheduleBrain(home: string, label: string, brainFolder: string): 
 test("a first brain is proposed the default drop folder, existing or not, when no other brain reads it (CC-259)", async (context) => {
   const { home, target } = await freshBrain(context);
   await setDefaultBrain(home, target);
-  await appendRules(target, "Drop folder: ~/Documents/brain-dropbox/");
-  assert.deepEqual((await status(target, home)).data.setup.drop_folder, { proposed: "~/Documents/brain-dropbox/", exists: false, default_read_by: null, others: [] });
-  await mkdir(join(home, "Documents", "brain-dropbox"), { recursive: true });
-  assert.deepEqual((await status(target, home)).data.setup.drop_folder, { proposed: "~/Documents/brain-dropbox/", exists: true, default_read_by: null, others: [] });
+  await appendRules(target, "Drop folder: ~/brain-dropbox/");
+  assert.deepEqual((await status(target, home)).data.setup.drop_folder, { proposed: "~/brain-dropbox/", exists: false, default_read_by: null, others: [] });
+  await mkdir(join(home, "brain-dropbox"), { recursive: true });
+  assert.deepEqual((await status(target, home)).data.setup.drop_folder, { proposed: "~/brain-dropbox/", exists: true, default_read_by: null, others: [] });
 });
 
 test("a second brain on the machine is proposed a drop folder named after it, never one the default brain reads (CC-259)", async (context) => {
   const { home, target: first } = await freshBrain(context);
-  await mkdir(join(home, "Documents", "brain-dropbox"), { recursive: true });
-  await appendRules(first, "Drop folder: `~/Documents/brain-dropbox/`");
+  await mkdir(join(home, "brain-dropbox"), { recursive: true });
+  await appendRules(first, "Drop folder: `~/brain-dropbox/`");
   await setDefaultBrain(home, "~/brain");
   const second = await secondBrain(home, "Client Brain");
-  const others = [{ brain: first, folder: join(home, "Documents", "brain-dropbox") }];
-  assert.deepEqual((await status(second, home)).data.setup.drop_folder, { proposed: "~/Documents/client-brain-dropbox/", exists: false, default_read_by: first, others });
-  assert.deepEqual((await status(first, home)).data.setup.drop_folder, { proposed: "~/Documents/brain-dropbox/", exists: true, default_read_by: null, others: [] });
+  const others = [{ brain: first, folder: join(home, "brain-dropbox") }];
+  assert.deepEqual((await status(second, home)).data.setup.drop_folder, { proposed: "~/client-brain-dropbox/", exists: false, default_read_by: first, others });
+  assert.deepEqual((await status(first, home)).data.setup.drop_folder, { proposed: "~/brain-dropbox/", exists: true, default_read_by: null, others: [] });
 });
 
 test("a scheduled brain counts too, and a folder named after the new brain that another brain reads is skipped with -2 (CC-259)", async (context) => {
   const { home, target: first } = await freshBrain(context);
-  await appendRules(first, "Drop folder: ~/Documents/brain-dropbox/");
+  await appendRules(first, "Drop folder: ~/brain-dropbox/");
   await scheduleBrain(home, "brain-1a2b3c4d", first);
   const third = await secondBrain(home, "other");
-  await appendRules(third, `Drop folder: ${join(home, "Documents", "client-brain-dropbox")}`);
+  await appendRules(third, `Drop folder: ${join(home, "client-brain-dropbox")}`);
   await scheduleBrain(home, "other-5e6f7a8b", third);
   const parent = join(home, "work");
   await mkdir(parent);
   const named = await secondBrain(parent, "brain");
   const result = (await status(named, home)).data.setup.drop_folder;
-  assert.equal(result.proposed, "~/Documents/brain-2-dropbox/");
+  assert.equal(result.proposed, "~/brain-2-dropbox/");
   assert.equal(result.default_read_by, first);
   assert.deepEqual(result.others.map((other: { brain: string }) => other.brain), [first, third].sort());
   const client = await secondBrain(home, "client-brain");
-  assert.equal((await status(client, home)).data.setup.drop_folder.proposed, "~/Documents/client-brain-2-dropbox/");
+  assert.equal((await status(client, home)).data.setup.drop_folder.proposed, "~/client-brain-2-dropbox/");
 });
 
 test("an unreadable default brain, an invalid config or plist, and a brain without a Drop folder line add no other brain (CC-259)", async (context) => {
@@ -465,19 +465,19 @@ test("an unreadable default brain, an invalid config or plist, and a brain witho
   const quiet = await secondBrain(home, "quiet");
   await scheduleBrain(home, "quiet-22222222", quiet);
   const result = await status(target, home);
-  assert.deepEqual(result.data.setup.drop_folder, { proposed: "~/Documents/brain-dropbox/", exists: false, default_read_by: null, others: [] });
+  assert.deepEqual(result.data.setup.drop_folder, { proposed: "~/brain-dropbox/", exists: false, default_read_by: null, others: [] });
 });
 
 test("a brain scheduled on Windows counts too: the Description of each task's local copy (CC-369, cli.md §5.2)", async (context) => {
   const { home, target: first } = await freshBrain(context);
-  await appendRules(first, "Drop folder: ~/Documents/brain-dropbox/");
+  await appendRules(first, "Drop folder: ~/brain-dropbox/");
   const tasks = join(home, "AppData", "Local", "ultimate-brain", "tasks");
   await mkdir(tasks, { recursive: true });
   const entry = JSON.stringify({ brain: first, job: "catch-up", times: ["07:30"], days: null, agent: "codex", model: "gpt-5.2-codex", prompt: "catch up unattended" }).replaceAll("&", "&amp;").replaceAll('"', "&quot;");
   await writeFile(join(tasks, "eu.ultimate-brain.brain-1a2b3c4d.catch-up.xml"), `<?xml version="1.0" encoding="UTF-16"?>\n<Task>\n  <RegistrationInfo>\n    <Description>ultimate-brain:${entry}</Description>\n  </RegistrationInfo>\n</Task>\n`);
   const second = await secondBrain(home, "client");
   const result = (await status(second, home)).data.setup.drop_folder;
-  assert.deepEqual([result.proposed, result.default_read_by, result.others], ["~/Documents/client-dropbox/", first, [{ brain: first, folder: join(home, "Documents", "brain-dropbox") }]]);
+  assert.deepEqual([result.proposed, result.default_read_by, result.others], ["~/client-dropbox/", first, [{ brain: first, folder: join(home, "brain-dropbox") }]]);
 });
 
 test("a schedule declined because Windows had none before 0.17.0 is not recorded, so setup offers it again (CC-369, cli.md §5.2)", async (context) => {

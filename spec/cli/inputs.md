@@ -59,7 +59,9 @@ The program, not the agent, lists what a run has to take in, and each input is c
 | `refused` | a pull whose tag check refused it, by its plan or by the rule's `check` | no: nothing may be read, and the report names it |
 | `failed` | anything else: `--notion-failed`, no snapshot given, a snapshot whose `inputs` don't cover a configured database, a drop folder that is set and can't be read, a `repo changes` that stops with an error (Git can't be read included), an expected pull with no plan | **yes**, with zero inputs too |
 
-`notion` `failed` has a `reason`: `login`, `unreachable` (both from `--notion-failed`, which is only for a run that tried Notion and got a login error or no answer) or `not-listed` (a snapshot whose `inputs` don't cover a configured database, or none for any other reason, such as a pull not made yet or a reply that couldn't be saved). A `listed` pull keeps its plan's `left`, the items beyond its own budget. The inputs an earlier attempt listed from a place that is now `failed` stay as they were.
+`notion` `failed` has a `reason`: `login`, `unreachable` (both from `--notion-failed`, which is only for a run that tried Notion and got a login error or no answer) or `not-listed` (a snapshot whose `inputs` don't cover a configured database, or none for any other reason, such as a pull not made yet or a reply that couldn't be saved). **The drop folder and a linked repo** have one too (0.24.0, CC-725, [0185](../../decisions/0185-new-files-go-to-a-folder-no-system-protects-and-a-folder-that-does-not-answer-stops-nothing.md)): `no-answer`, the folder said nothing for 20 seconds in a scheduled run or 60 in a session, and, for the drop folder, `not-allowed`, the computer refused the read. `failed_places` gives it after the name (`drop-folder:no-answer`), and any other failure of theirs has no reason. A `listed` pull keeps its plan's `left`, the items beyond its own budget. The inputs an earlier attempt listed from a place that is now `failed` stay as they were.
+
+**A read that never returns** (0.24.0, CC-725, #878). macOS holds a read of a protected folder until someone answers its window, and a disk or a cloud folder that is gone can hold one for good. A process can't end while its own read is held, so `brain` doesn't read the drop folder itself: a separate process does, and `brain` reads its answer. The limit is on silence, not on the whole read: a long file that is still being read isn't cut. Past it, that process is ended, `brain` waits for nothing more of it, and the place is `failed`. For a linked repo, the first Git call is the one with the limit (§5.29's `FOLDER_NO_ANSWER`). `UB_FOLDER_WAIT_MS` sets another limit, for tests.
 
 #### 5.50.3 `inputs list`
 
@@ -138,7 +140,7 @@ Each input is in one row only, except a failed one, which is in `inputs` and `fa
 
 **The two cases of CC-420.** A conflicted row that only asks for something (Document asked on a row already taken in, `NOTION_ID_MISMATCH`) and a report with a What to fix are requests, not inputs, so **neither is in `skipped`**: a run that held only those two has `skipped=0`. Both are still named under Needs you, and make the Catch-up row (§6.1). A conflicted row that is also Ready is an input, blocked by `ROW_CONFLICTED`, and counts once.
 
-**`failures`** is the reasons of `failed`, in this order, without repeats: `Notion login`, `Notion unreachable` or `Notion not listed`; `drop folder`; `linked repo`; `database`; `<n> not read`; `<n> not taken in`; then the steps. **The steps** of `--failed` are a closed list: `sync`, `ticks`, `minutes`, `documents`, `reports`, `tasks`, `publish`, `overviews`, `lint`. Each call of `finish` gives them all; they replace the ones before.
+**`failures`** is the reasons of `failed`, in this order, without repeats: `Notion login`, `Notion unreachable` or `Notion not listed`; `drop folder`, `drop folder (no answer)` or `drop folder (not allowed)`; `linked repo`; `linked repo (no answer)`; `database`; `<n> not read`; `<n> not taken in`; then the steps. **The steps** of `--failed` are a closed list: `sync`, `ticks`, `minutes`, `documents`, `reports`, `tasks`, `publish`, `overviews`, `lint`. Each call of `finish` gives them all; they replace the ones before.
 
 `data` = `{ "run", "complete", "counts": { "inputs", "left", "skipped", "open", "failed" }, "failures": [ … ], "open": [ … ], "failed_places": [ … ] }`.
 
@@ -177,6 +179,7 @@ Moves **one file** of the drop folder to the folder's `processed/`, once the bra
 | Refused when | Code |
 |---|---|
 | there is no `Drop folder:` line, or its folder isn't there | `INPUT_UNREADABLE` |
+| the folder, or the file, doesn't answer in time (§5.50.2; 0.24.0) | `FOLDER_NO_ANSWER` |
 | the file isn't at the top level of the drop folder, of its `meetings/` or of its `claude-desktop/`, with links resolved: a path outside the folder, or another subfolder, which the brain never reads | `OUTSIDE_ROOT` |
 | a scheduled job runs, and the file is in `claude-desktop/` or `--skipped` is given: both follow your answer, and nobody is there | `NOT_IN_A_JOB`, `details` `{ "command", "job" }` |
 | it isn't there, and the place it would go to has no file of its name | `INPUT_UNREADABLE` |

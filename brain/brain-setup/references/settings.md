@@ -11,7 +11,7 @@ What the user reads calls the remote **the backup** and uses no Git word (decisi
 | 1 | Brain folder | the folder of this brain (shown, not changed here) | shown |
 | 2 | Git identity | the current `user.name` and `user.email` in the brain folder; else the owner name from `brain.json` and an empty email, which the user must fill. Scope: all your repositories (global), or this repository only | required |
 | 3 | Backup | the current `origin` when there is one; else a new private GitHub repository named after the brain folder, created with `gh` (step 1 checked it is signed in) | required |
-| 4 | Drop folder | the current `Drop folder:` line; else `brain status`'s `setup.drop_folder.proposed`, created: `~/Documents/brain-dropbox/`, or a folder named after this brain when another brain on the machine reads that one ("Item 4" below) | required |
+| 4 | Drop folder | the current `Drop folder:` line; else `brain status`'s `setup.drop_folder.proposed`, created: `~/brain-dropbox/`, or a folder named after this brain when another brain on the machine reads that one ("Item 4" below) | required |
 | 5 | Language notes are written in | the current `Language:` line; else the language the user writes to you in ("Item 5" below) | required |
 | 6 | Modules | the brain's current `modules` (a new brain: Orgs, Documents, Reports, Tasks on; Planning off); Domains is decided by seeding | shown |
 | 7 | Publish | `settings.publish` (default `ask`) | shown |
@@ -34,7 +34,7 @@ Your brain's settings. Say "keep these", or change any line ("drop folder ~/Inbo
     Every change the brain makes is a commit with this name; without it nothing is saved.
  3. Backup: a private GitHub repository, created for you
     A private copy of your brain on GitHub, so nothing is lost and another machine can use it.
- 4. Drop folder: ~/Documents/brain-dropbox/ (created)
+ 4. Drop folder: ~/brain-dropbox/ (created)
     Files you drop here are read by the next catch-up: documents, exports, notes.
  5. Language of your notes: English
     The brain writes its notes in this language, whatever the language of the source.
@@ -79,18 +79,30 @@ Still to do after this screen:
 
 Two brains reading one drop folder take each other's files, so never propose a folder another brain on this machine reads (spec/setup.md §7 item 4). Read `brain status`'s `setup.drop_folder`:
 
-- **`proposed`** is the folder to show when the brain has no `Drop folder:` line. Show it as it is; never fall back to `~/Documents/brain-dropbox/` yourself.
-- **`default_read_by` set:** another brain reads `~/Documents/brain-dropbox/`, so `proposed` is named after this brain. Say why on the item's line, with the other brain's folder (`~` for the home folder):
+- **`proposed`** is the folder to show when the brain has no `Drop folder:` line. Show it as it is; never fall back to `~/brain-dropbox/` yourself.
+- **`default_read_by` set:** another brain reads `~/brain-dropbox/`, so `proposed` is named after this brain. Say why on the item's line, with the other brain's folder (`~` for the home folder):
 
   ```text
-   4. Drop folder: ~/Documents/client-brain-dropbox/ (created; ~/Documents/brain-dropbox/ is read by your brain at ~/GitHub/brain)
+   4. Drop folder: ~/client-brain-dropbox/ (created; ~/brain-dropbox/ is read by your brain at ~/GitHub/brain)
       Files you drop here are read by the next catch-up: documents, exports, notes.
   ```
 
 - **`exists` true:** the folder is already there. Show `(already there: its files are read by the first catch-up)` instead of `(created)`.
-- **A change to a folder another brain reads** (a `folder` in `others`, compared after expanding `~`): don't apply it. Say "~/Documents/brain-dropbox/ is read by your brain at ~/GitHub/brain, so both brains would take each other's files. Choose another folder." and show the screen again with `proposed`. The same holds for "change my drop folder" later.
+- **A change to a folder another brain reads** (a `folder` in `others`, compared after expanding `~`): don't apply it. Say "~/brain-dropbox/ is read by your brain at ~/GitHub/brain, so both brains would take each other's files. Choose another folder." and show the screen again with `proposed`. The same holds for "change my drop folder" later.
 
 The brains this machine knows are the default brain and each brain with a scheduled job; `others` lists them. A brain known neither way can't be seen, which is why an existing folder is always named on the screen.
+
+## "Move my drop folder" (decision 0185)
+
+Said by the warning `drop-folder-protected`, or by the schedule's test when it can't read the folder. On a Mac, Documents, Desktop, Downloads, iCloud Drive and other disks need a permission, and in a scheduled run nobody is there to give it. **You never move, copy or delete a file here:** the user drags them.
+
+1. **The new folder** is `brain status`'s `setup.drop_folder.proposed`. When `exists` is true and it holds anything, propose another new name in the home folder. Ask once: "Your drop folder is in Documents, and macOS holds a scheduled run there until someone gives a permission. Move it to ~/brain-dropbox/? I make the folder, and you drag your files into it." A no: `brain ack drop-folder-protected`, commit `brain.json`, and it isn't offered again.
+2. **After the yes,** `mkdir -p` the new folder, then say: "In Finder, open ~/Documents/brain-dropbox/, select everything in it (the folders too) and drag it into ~/brain-dropbox/. If Finder asks about a file with the same name, choose Keep Both. Then say "done"." Until then the brain reads the old folder, so nothing is lost if the user stops here.
+3. **On "done",** list the names left in the old folder, hidden ones aside. Any left: name them, and ask whether to wait or leave them there; the brain won't read them there.
+4. **Change the `Drop folder:` line** ("The `AGENTS.md` lines" below), commit `setup: drop folder`, and check that `checks.drop_folder` passes and `drop_folder.protected` is `null`. Say: "New files go in ~/brain-dropbox/ from now on. What your brain already took in isn't taken in again: it knows each file by its contents."
+5. With a schedule on this computer, run its test (brain-catch-up references/schedule.md section 4).
+
+Never tell the user to give `node`, or the agent, Full Disk Access: it opens every file on the computer to it, and an update of Node may undo it.
 
 ## Item 5: the language
 
