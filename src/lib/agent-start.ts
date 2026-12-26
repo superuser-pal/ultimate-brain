@@ -11,8 +11,10 @@ const ONLY_WEEKLY = /^Run outcome: incomplete\./;
 const SPENDING_LIMIT = /^Error: Exceeded USD budget\b/m;
 export const AGENT_LIMIT_MS = 2 * 3_600_000;
 const TAIL = 256 * 1024;
-const CLAUDE_SIGN_IN = /Not logged in|Login expired|Login reached its time limit/;
-const CODEX_SIGN_IN = /^(?=.*401 Unauthorized)(?=.*\b(?:api\.openai\.com|chatgpt\.com)\b).*$/m;
+const CLAUDE_SIGN_IN = /^(?:Not logged in|(?:Anthropic profile )?[Ll]ogin expired|Login reached its time limit|OAuth token revoked|Your account does not have access to Claude\. Please login again|Failed to authenticate: |(?:Failed to authenticate\. |Please run \/login · )?API Error: 401\b)/;
+const CODEX_ERROR = /^(?:ERROR|Error)\b[^:]*: /;
+const CODEX_SIGN_IN = /^(?=.*401 Unauthorized)(?=.*\b(?:api\.openai\.com|chatgpt\.com)\b)|Your (?:access token|authentication session) could not be refreshed/;
+export const ONE_COMMAND_A_CALL = "Run each command in a call of its own, exactly as written, with nothing added before or after it, such as cd or echo.";
 
 export interface AgentCommandInput {
   agent: Agent;
@@ -26,16 +28,17 @@ export interface AgentCommandInput {
 }
 
 export function agentCommand(input: AgentCommandInput): string[] {
+  const prompt = `${input.prompt}${input.prompt.endsWith(".") ? "" : "."} ${ONE_COMMAND_A_CALL}`;
   if (input.agent === "claude") {
     return [
-      input.executable, "-p", input.prompt, "--model", input.model, ...(input.budget === undefined ? [] : ["--max-budget-usd", String(input.budget)]),
+      input.executable, "-p", prompt, "--model", input.model, ...(input.budget === undefined ? [] : ["--max-budget-usd", String(input.budget)]),
       "--permission-mode", "dontAsk", "--settings", input.limits, ...(input.deny === undefined ? [] : ["--disallowedTools", ...input.deny]), "--add-dir", ...input.folders,
     ];
   }
   return [
     input.executable, "exec", "--model", input.model, "--sandbox", "workspace-write",
     "-c", "approval_policy=never", "-c", "sandbox_workspace_write.network_access=true", "-c", "shell_environment_policy.inherit=all",
-    input.prompt,
+    prompt,
   ];
 }
 
@@ -98,8 +101,17 @@ export function startAgent(run: AgentRun): Promise<AgentResult> {
 
 async function withSignIn(agent: Agent, ended: ReturnType<AgentProcess["run"]>): Promise<AgentResult> {
   const result = await ended;
-  const signIn = agent === "claude" ? CLAUDE_SIGN_IN.test(result.stderr) || CLAUDE_SIGN_IN.test(result.stdout) : CODEX_SIGN_IN.test(result.stderr);
-  return { ...result, signIn };
+  return { ...result, signIn: result.code !== 0 && (agent === "claude" ? claudeRefused(result) : codexRefused(result)) };
+}
+
+const linesOf = (text: string): string[] => text.split(/\r?\n/).map((line) => line.trimEnd()).filter((line) => line !== "");
+
+function claudeRefused({ stdout, stderr }: { stdout: string; stderr: string }): boolean {
+  return [...linesOf(stderr), linesOf(stdout).at(-1) ?? ""].some((line) => CLAUDE_SIGN_IN.test(line));
+}
+
+function codexRefused({ stderr }: { stderr: string }): boolean {
+  return CODEX_SIGN_IN.test(linesOf(stderr).filter((line) => CODEX_ERROR.test(line)).at(-1) ?? "");
 }
 
 export interface ReadOutcome {

@@ -7,7 +7,7 @@ import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
 
 import { runCli } from "../src/cli.ts";
-import type { AgentProcess, AgentSpawn } from "../src/lib/agent-start.ts";
+import { ONE_COMMAND_A_CALL, type AgentProcess, type AgentSpawn } from "../src/lib/agent-start.ts";
 import type { SchedulerProcess, SetupTokenProcess } from "../src/lib/command.ts";
 import { RUN_COSTS, belowKnownCost, jobCost, runsPerMonth } from "../src/lib/job-table.ts";
 import { requestPath, resultPath, TEST_PROMPT, testLines } from "../src/lib/schedule-test.ts";
@@ -153,7 +153,7 @@ test("the test run starts the agent the schedule's way, read-only, and writes no
   assert.deepEqual(Object.fromEntries(Object.entries(data.checks).map(([name, check]: [string, any]) => [name, check.result])), { "sign-in": "passed", tools: "passed", notion: "passed", backup: "passed" });
   assert.deepEqual(tested.json.warnings.map((warning: any) => warning.code), ["TEST_NOT_THROUGH_SCHEDULER"], "an emulated scheduler is never fired: the test says it ran from here");
   const command = agent.spawned[0]!.command;
-  assert.equal(command[2], TEST_PROMPT);
+  assert.equal(command[2], `${TEST_PROMPT} ${ONE_COMMAND_A_CALL}`);
   assert.ok(TEST_PROMPT.includes("change nothing in the brain, in Git or in Notion"));
   const at = (flag: string) => command.indexOf(flag);
   assert.deepEqual(command.slice(at("--disallowedTools"), at("--add-dir")), ["--disallowedTools", "Write", "Edit", "NotebookEdit"], "its file tools can't write at all");
@@ -177,6 +177,9 @@ test("the test names a sign-in refused, a tool not allowed, Notion or the backup
   const refused = await run({ code: 1, stdout: "", stderr: "Not logged in · Please run /login\n" });
   assert.deepEqual(results(refused), { "sign-in": "failed:refused", tools: "unknown:not-made", notion: "unknown:not-made", backup: "unknown:not-made" });
   assert.equal(refused.passed, false);
+  const token = await run({ code: 1, stdout: "Failed to authenticate. API Error: 401 OAuth access token is invalid.\n" });
+  assert.deepEqual(results(token), results(refused), "a saved sign-in Claude no longer accepts (CC-719, #860)");
+  assert.equal(testLines(token)[0], "Signed in: no. Scheduled runs can't sign in to Claude Code: in a terminal, in your brain's folder, run brain schedule sign-in.");
 
   const tool = await run({ stdout: "Check tools: failed. git status was refused.\nCheck notion: passed. It answered.\nCheck backup: passed. It answered.\n" });
   assert.deepEqual([tool.checks.tools.result, tool.checks.tools.says, tool.checks["sign-in"].result, tool.passed], ["failed", "git status was refused.", "passed", false]);

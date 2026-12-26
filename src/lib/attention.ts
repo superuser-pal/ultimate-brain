@@ -18,7 +18,7 @@ import type { VersionResult } from "./version-check.ts";
 import { atClock, dayMonth, weekdayDay } from "../text/dates.ts";
 import { inLanguage, language, staysEnglish } from "../text/language.ts";
 import { weeklySettings } from "./weekly-state.ts";
-import { attentionTexts, type InBoth } from "../text/status.ts";
+import { attentionTexts, signInStep, type InBoth } from "../text/status.ts";
 
 export interface AttentionWarning {
   key: string;
@@ -121,9 +121,7 @@ function signInWarning(input: AttentionInput): string | null {
   const failed = latestLocal !== null && latestLocal.outcome === "failed" && (latestLocal.reason === "sign-in" || latestLocal.reason === "secret-store") ? latestLocal.reason : null;
   const missing = block.token?.state === "missing" && block.entry.installed === true;
   if (failed === null && !missing) return null;
-  if (failed === "sign-in") {
-    return block.agent === "codex" ? attentionTexts().codex_sign_in : attentionTexts().claude_sign_in;
-  }
+  if (failed === "sign-in") return signInStep(block.agent);
   return attentionTexts().saved_sign_in;
 }
 

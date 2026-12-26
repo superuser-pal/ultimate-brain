@@ -179,6 +179,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 | CC-716 | The scheduled weekly review finishes in a large Notion space, at a low cost | `spec/weekly-review.md`, `spec/cli/schedule.md`, `src/`, `brain/brain-weekly-review/`, `brain/brain-catch-up/references/schedule.md` | after CC-702, whose files it shares; before 0.24.0's first candidate |
 | CC-717 | "Take that email out" also asks whether to switch the app off | `brain/brain-apply/references/forget.md`, `spec/cli/source-forget.md`; a test | at any time before CC-714, whose read may change `brain/` |
 | CC-718 | Two checks of the live test read what happened | `eval/e2e/lib/{guided-schedule,lifecycle}.mjs`, `eval/e2e/lib/scenarios/0170-r-guided-schedule.mjs`, `eval/e2e/rejudge.mjs`, `eval/e2e/README.md`, `eval/memory-0.12/native/lib/answer.mjs`; tests | before CC-702 |
+| CC-719 | A refused sign-in is named, and a scheduled run makes each command a call of its own | `spec/cli/schedule.md`, `src/lib/{agent-start,attention,schedule-test}.ts`, `src/text/schedule.ts` | after CC-716, whose files it changes; before 0.24.0's first candidate |
 | CC-720 | One command runs the checks that otherwise fail only in the full suite | `scripts/guards.mjs`, `package.json`, `.claude/agents/builder.md` | now, for the builders of 0.24.0 |
 
 **From the architecture review (CC-579, 2026-12-16):** AR-04 is CC-598; the Spanish part of AR-05 and AR-10 is CC-694 (labels) and CC-695 (default titles).
@@ -225,7 +226,7 @@ A row that writes in `brain/` also rebuilds `.agents/skills/`. Two rows that cha
 - [ ] No step of the weekly skill asks the agent to write Notion rows out by hand when their replies are saved.
 - [ ] The skill says which steps always run, the publication included, and that only the judging gets shorter.
 - [ ] A run whose last message goes on after `Run outcome: complete.` is recorded as complete; one with no such line still fails with `no-outcome`; one that names it inside a sentence doesn't count.
-- [ ] The daily catch-up's prompt and limit are as they were.
+- [ ] The daily catch-up's prompt and limit are as they were, but for the one sentence CC-719 gives every scheduled run.
 - [ ] `r-scheduled-weekly` checks that the week's row was published, not only that the report exists, and gives the run's cost.
 - [ ] A run judges up to its limit. `r-scheduled-weekly` fails when it judged nothing it could have, and when the report's reason for a check left out isn't the true one; the first two saved live runs fail it.
 - [ ] A check is judged from all of its evidence: `brain weekly evidence` hands it over, and `brain weekly select` refuses a judgment without it, or without a true quote from it. No text of a restricted note comes out. `r-scheduled-weekly` fails when a judged check's evidence wasn't read, as in the third saved live run, and reports whether Harbor's decision on the pilot depot, held by three of the notes, became a proposal.
@@ -609,6 +610,23 @@ An English space is byte for byte the same. Spec first: the `spec/cli/` page of 
 - [ ] With `--json`, each of these commands gives the same bytes in both languages, but for texts another row already translates.
 - [ ] CC-711's repaired check passes on these files, and fails on a planted text in a file that imports no catalog.
 - [ ] `npm test` and the Windows CI job pass, with the leak and PR format checks.
+
+### CC-719 · A refused sign-in is named, and a scheduled run makes each command a call of its own · `done` (#881)
+**Release:** 0.24.0
+**Changelog:** When Claude or Codex no longer accepts your saved sign-in, your brain says so and names the command that renews it, and a scheduled run no longer loses a step because its agent put several commands in one call.
+**Closes #860, #861.** Built on CC-716, which changes the same files.
+**Found by:** a schedule in use on 0.23.0. For eight days each run ended with `Failed to authenticate. API Error: 401 OAuth access token is invalid.`, was recorded as an error and tried once more, and nothing named the sign-in (#860). `brain schedule test` twice said that the tools were refused, when the agent had only added `echo "exit $?"` to an allowed command (#861).
+**Output:** spec first (spec/cli/schedule.md §5.21.4, §5.21.9 and §5.21.12).
+- **A refused sign-in is known by its cause,** in each wording of the vendor's pages and of the repo's tests, for Claude Code and Codex: the run ended badly, and the agent's own last error says it. The outcome is `sign-in`, it isn't tried again, and `status`, the session start and the schedule's test say one sentence, which names the step.
+- **One sentence for every scheduled run:** each command in a call of its own, as written, with nothing added. It is in the agent-start module, which starts both jobs and the test, so no skill and no job's prompt repeats it.
+- **Not here:** the test doesn't tell a refusal of the command's form from one of the permission, since the program sees only the agent's words.
+
+**Acceptance:**
+- [ ] Each documented wording of a refused sign-in, on standard output or standard error, gives `failed`, `sign-in`; the same words quoted in a run's text, a 403, an account on hold and another server's 401 don't.
+- [ ] Codex's login that couldn't be refreshed gives `sign-in` too, and only Codex's last error counts. The PR says that these wordings come from Codex's public source and that no run has shown them.
+- [ ] A run refused this way isn't tried again an hour later.
+- [ ] `status` and `brain schedule test` say the same sentence, with the step, in English and in Spanish.
+- [ ] Both jobs and the test, with each agent, are told once to run each command in a call of its own; the sentences of CC-716's prompts are as they were.
 
 ### CC-714 · The author's read of the Spanish is quoted, and the Spanish template's link is in · `todo`
 **Release:** 0.24.0
