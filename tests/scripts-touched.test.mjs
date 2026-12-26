@@ -7,8 +7,9 @@ import test from "node:test";
 
 import { touchedTests } from "../scripts/test-reach.mjs";
 import { pathWithoutBrain, report } from "../scripts/touched.mjs";
-import "./git-env.ts";
+import { disableGitAutoMaintenance } from "./git-env.ts";
 
+disableGitAutoMaintenance();
 const source = resolve(import.meta.dirname, "..");
 const HEAD = 'import { join } from "node:path";\nimport { readFileSync, readdirSync } from "node:fs";\nconst root = join(import.meta.dirname, "..");\n';
 const OTHER = { "tests/other.test.ts": 'import "../src/other.ts";', "src/other.ts": "export {};" };
@@ -22,8 +23,8 @@ const names = (found) => [...found.picked.keys()].map((test) => /^tests\/(.+)\.t
 test("a changed module picks each test that reaches it through any kind of import", () => {
   const repository = {
     "src/a.ts": "export const a = 1; export type A = number;",
-    "src/b.ts": 'export * from "./a.ts";',
-    "src/c.ts": 'import type { A } from "./b.ts"; export type C = A;',
+    "src/b.ts": `export * from './a.ts';`,
+    "src/c.ts": `import type { A } from './b.ts'; export type C = A;`,
     "tests/chain.test.ts": 'import "../src/c.ts";',
     "tests/dynamic.test.ts": 'const { a } = await import("../src/a.ts");',
     "tests/typed.test.ts": 'let a: import("../src/a.ts").A;',
@@ -43,7 +44,7 @@ test("a changed file picks each test that reads it or its folder, however the pa
     "tests/helper.test.ts": `${HEAD}const read = (path: string) => readFileSync(join(root, path), "utf8");\nread("docs/guide.md");`,
     "tests/loop.test.ts": `${HEAD}for (const name of ["guide", "none"]) readFileSync(join(root, "docs", \`\${name}.md\`));`,
     "tests/folder.test.ts": `${HEAD}const DOCS = join(root, "docs");\nfor (const name of readdirSync(DOCS)) readFileSync(join(DOCS, name));`,
-    "tests/constant.test.ts": 'import { GUIDE } from "./paths.ts";\nimport { readFileSync } from "node:fs";\nreadFileSync(GUIDE);',
+    "tests/constant.test.ts": `import { GUIDE } from './paths.ts';\nimport { readFileSync } from "node:fs";\nreadFileSync(GUIDE);`,
     "tests/paths.ts": `${HEAD}export const GUIDE = join(root, "docs", "guide.md");`,
     "tests/handed.test.ts": `${HEAD}import { check } from "../scripts/check.mjs";\ncheck(root);`,
     "scripts/check.mjs": 'import { join } from "node:path";\nimport { readdirSync } from "node:fs";\nexport const check = (folder) => readdirSync(join(folder, "docs"));',
@@ -110,8 +111,8 @@ test("without --all it picks the tests that read, import or run the changed file
     "src/lib/title.ts": 'import "./deep.ts";', "src/lib/deep.ts": "export {};",
     "tests/helpers.ts": 'import "../src/cli.ts";',
     "tests/note-world.ts": 'import "../src/commands/note.ts";',
-    "tests/note.test.ts": 'import { brain } from "./helpers.ts"; brain(["note", "new", "--json"]);',
-    "tests/lint.test.ts": 'import { brain } from "./helpers.ts"; brain(["lint"]);',
+    "tests/note.test.ts": `import { brain } from './helpers.ts'; brain(["note", "new", "--json"]);`,
+    "tests/lint.test.ts": `import { brain } from './helpers.ts'; brain(["lint"]);`,
     "tests/world.test.ts": 'import "./note-world.ts";',
     "tests/title.test.ts": 'import "../src/lib/title.ts";',
     "tests/sources.test.ts": `${HEAD}readdirSync(join(root, "src"), { recursive: true });`,
