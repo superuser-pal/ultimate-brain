@@ -128,7 +128,7 @@ A key is **withdrawn** when its condition no longer holds: the next good run of 
 **The drop folder (0.24.0, CC-725, [0185](../../decisions/0185-new-files-go-to-a-folder-no-system-protects-and-a-folder-that-does-not-answer-stops-nothing.md)).** `drop_folder` (always present) is `null` with no `Drop folder:` line, else `{ "path": "/Users/sam/Documents/brain-dropbox", "protected": "documents", "read": "not-tried" }`.
 - `protected`: on macOS, the protected place the folder's real path is in, links followed: `documents`, `desktop` or `downloads` of the user's home, `icloud` (`~/Library/Mobile Documents`), `cloud-storage` (`~/Library/CloudStorage`) or `other-disk` (`/Volumes`). `null` elsewhere, and on every other system.
 - `read`: in a scheduled run (`UB_RUN_JOB` set), `yes`, `no-answer`, `not-allowed`, `missing` or `unreadable`: the folder was read, or wasn't and why (inputs.md §5.50.2). In a session, `not-tried`: `status` reads only `claude-desktop/`, as before, and gives a reason when that couldn't be read. A scheduled run opens nothing in the folder unless it is `yes`.
-- The read has the limit of inputs.md §5.50.2, so `status` returns whatever the folder does. A linked repo that doesn't answer has `found: false`. In a scheduled run `setup.drop_folder.others` is `[]`: another brain's files aren't read.
+- The read has the limit of inputs.md §5.50.2, so `status` returns whatever the folder does. `status-line` shows nothing of the folder, so it doesn't read it. A linked repo that doesn't answer has `found: false`. In a scheduled run `setup.drop_folder.others` is `[]`: another brain's files aren't read.
 
 **The key layer (0.21.0).** `key_layer` (always present) holds its counts and what the checks name (§5.55.1).
 
