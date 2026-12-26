@@ -11,7 +11,7 @@ import { area, areaRow, meeting, note, project, projectRow, snapshot, task, worl
 import { runProblemLine, withRunSlot } from "../src/lib/run-slot.ts";
 import { brain } from "./pull-fixture.ts";
 import { weeklyTexts } from "../src/text/weekly.ts";
-import { bodies, configure, decide, homeOf, plan, prepare, proposalFiles, prose, readText, record, runWeek, select, tree, weeklyLines, withDatabases, type Judge } from "./weekly-world.ts";
+import { bodies, configure, decide, handedOver, homeOf, plan, prepare, proposalFiles, prose, readText, record, runWeek, select, tree, weeklyLines, withDatabases, type Judge } from "./weekly-world.ts";
 
 const NOW = "2026-11-09T08:00:00Z";
 const NEXT = "2026-11-16T08:00:00Z";
@@ -601,7 +601,8 @@ test("the hand-off files: plan prints a summary and saves the plan beside the sn
   const status = (await brain(["status", "--brain", root, "--json"], homeOf(root))).json.data;
   assert.equal(summary.file, status.weekly_snapshot.replace(/\.json$/, ".plan.json"));
 
-  const judged = { clusters: [`overtaken:${LENA}`], findings: [], corrections: [] };
+  const quotes = await handedOver(root, planned.json.data.clusters);
+  const judged = { clusters: [`overtaken:${LENA}`], quotes, findings: [], corrections: [] };
   const stale = await select(root, { input_hash: `sha256:${"0".repeat(64)}`, judged }, NOW);
   assert.equal(stale.json.error.code, "INPUT_INVALID");
   assert.match(stale.json.error.message, /another plan/);
@@ -623,7 +624,8 @@ test("the hand-off files: plan prints a summary and saves the plan beside the sn
   assert.equal(week.record!.code, 0, week.record!.stdout);
   await assert.rejects(readFile(summary.file), "record removes the plan file");
   await assert.rejects(readFile(selectionFile), "and the selection file");
-  assert.equal((await tree(root)).some((line) => line.includes(".plan.json") || line.includes(".selection.json")), false, "never in the brain");
+  await assert.rejects(readFile(selectionFile.replace(".selection.", ".evidence.")), "and the evidence file");
+  assert.equal((await tree(root)).some((line) => /\.(?:plan|selection|evidence)\.json/.test(line)), false, "never in the brain");
 
   const quiet = await plan(root, busySnapshot("2026-11-09T09:00:00Z"), "2026-11-09T09:00:00Z");
   assert.deepEqual([quiet.json.data.quiet, quiet.json.data.file], [true, null]);
@@ -677,7 +679,7 @@ test("a run judges up to its limit: select refuses to stop at 100 seconds, and n
   assert.match(recorded.json.error.message, /no saved selection/, "nothing was saved to go on with");
   const timed = await select(root, none, later(600));
   assert.deepEqual(timed.json.data.omitted.why, { cap: 0, time: planned.clusters.length, money: 0 });
-  const all = await select(root, { ...none, judged: { ...none.judged, clusters: planned.clusters.map((cluster: any) => cluster.key) } }, later(100));
+  const all = await select(root, { ...none, judged: { ...none.judged, clusters: planned.clusters.map((cluster: any) => cluster.key), quotes: await handedOver(root, planned.clusters) } }, later(100));
   assert.deepEqual([all.json.data.coverage, all.json.data.omitted.why], ["complete", { cap: 0, time: 0, money: 0 }]);
 });
 

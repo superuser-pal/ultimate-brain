@@ -99,7 +99,7 @@ test("every catalog speaks the made-up language, and a text that comes from none
 
 test("every command is run here in the made-up language, or says why not", () => {
   const named = COMMANDS.map((command) => command.name);
-  const run = new Set([...RUNS, ...Object.keys(REFUSALS), "weekly plan", "weekly select", "weekly record"].flatMap((line) => named.filter((name) => line === name || line.startsWith(`${name} `)).sort((a, b) => b.length - a.length).slice(0, 1)));
+  const run = new Set([...RUNS, ...Object.keys(REFUSALS), "weekly plan", "weekly evidence", "weekly select", "weekly record"].flatMap((line) => named.filter((name) => line === name || line.startsWith(`${name} `)).sort((a, b) => b.length - a.length).slice(0, 1)));
   const excused = Object.values(NOT_RUN_HERE).flat();
   assert.deepEqual(named.filter((name) => !run.has(name) && !excused.includes(name)), [], "run it here, or give the reason");
   assert.deepEqual(excused.filter((name) => run.has(name) || !named.includes(name)), [], "no longer true");

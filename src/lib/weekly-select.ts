@@ -10,7 +10,7 @@ import { weeklyTexts } from "../text/weekly.ts";
 
 export interface JudgedFinding { cluster: string; kind: "contradiction" | "stale" | "promotion" | "duplicate" | "theme"; fingerprint: string; targets: string[]; evidence: string[]; subject: string; decide: string }
 export interface NextStep { key: string; task_title: string; why: string }
-export interface SelectInput { plan: PlanData; judged: { clusters: string[]; findings: JudgedFinding[]; corrections: Array<{ claim: string; note: string; verdict: string }>; next_steps?: NextStep[]; spent_usd?: number } }
+export interface SelectInput { plan: PlanData; judged: { clusters: string[]; findings: JudgedFinding[]; corrections: Array<{ claim: string; note: string; verdict: string }>; next_steps?: NextStep[]; spent_usd?: number; quotes?: Record<string, { note: string; quote: string }> } }
 export interface LeftOutWhy { cap: number; time: number; money: number }
 export interface JudgingLimits { now: Date; max_usd: number; scheduled: boolean }
 export type Part = "A" | "C" | "T";
@@ -115,7 +115,7 @@ export function limitProblems(input: SelectInput, limits: JudgingLimits): InputP
   const { left, room } = withinCap(input);
   if (room === 0 || spent !== undefined || timeIsUp(plan, limits)) return [];
   const used = Math.max(0, Math.round((limits.now.getTime() - Date.parse(plan.as_of)) / 1000));
-  return [{ pointer: "/judged", message: `${room} more within the limit of ${plan.budget.max_judged} must be judged before you select (${used} of ${plan.budget.minutes * 60} seconds used since the plan): ${left.slice(0, room).join(", ")}. Read and judge them, list them in judged, and select again` }];
+  return [{ pointer: "/judged", message: `${room} more within the limit of ${plan.budget.max_judged} must be judged before you select (${used} of ${plan.budget.minutes * 60} seconds used since the plan): ${left.slice(0, room).join(", ")}. Run brain weekly evidence for their notes, judge them, and select again` }];
 }
 
 function leftOutWhy(input: SelectInput, omitted: number, limits: JudgingLimits): LeftOutWhy {
