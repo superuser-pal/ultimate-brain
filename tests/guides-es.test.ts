@@ -50,7 +50,7 @@ const EXAMPLES: Record<string, string> = {
   "(from Vendor report)": "(de Reporte del proveedor)",
   "Dropped: Hiring (section 3)": "Descartado: Contratación (sección 3)",
   "Altered: depot count 9 → 11": "Modificado: número de almacenes 9 → 11",
-  "Brain: weekly missed · 3 decisions waiting": "Cerebro: faltó la semanal · 3 decisiones te esperan",
+  "Brain: weekly missed · 3 decisions waiting": "Cerebro: falta la revisión semanal · 3 decisiones te esperan",
 };
 
 const NOT_A_NAME: Record<string, string[]> = {

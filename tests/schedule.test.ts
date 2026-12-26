@@ -436,10 +436,10 @@ test("the weekly limit is recorded with no other setting touched, and an amount 
   assert.deepEqual(await configOf(w), { ...before, settings: { ...before.settings, weekly: { ...before.settings.weekly, max_usd: 4 } } });
   const [low, ...rest] = await set("settings.weekly.max_usd", "1.5");
   assert.deepEqual([low!.code, rest], ["LIMIT_BELOW_COST", []]);
-  assert.equal(low!.message, "A complete weekly review of a large brain cost 1.86 USD when it was measured, more than your limit of 1.5 USD: a run that reaches the limit stops there, and may leave no review that week.");
+  assert.equal(low!.message, "A complete weekly review of a large brain cost 1.93 USD when it was measured, more than your limit of 1.5 USD: a run that reaches the limit stops there, and may leave no review that week.");
   assert.equal((await configOf(w)).settings.weekly.max_usd, 1.5, "the limit is the user's: it is recorded all the same");
   await set("settings.language", '"es"');
-  assert.match((await set("settings.weekly.max_usd", "1"))[0]!.message, /^Una revisión semanal completa de un cerebro grande costó 1\.86 USD cuando se midió, más que tu límite de 1 USD/);
+  assert.match((await set("settings.weekly.max_usd", "1"))[0]!.message, /^Una revisión semanal completa de un cerebro grande costó 1\.93 USD cuando se midió, más que tu límite de 1 USD/);
   const installed = await schedule(w, ["install", "weekly-review", "--max-budget-usd", "1"]);
   assert.ok(installed.json.warnings.some((warning: any) => warning.code === "LIMIT_BELOW_COST"));
   assert.ok(!(await schedule(w, ["install", "weekly-review", "--max-budget-usd", "6"])).json.warnings.some((warning: any) => warning.code === "LIMIT_BELOW_COST"));

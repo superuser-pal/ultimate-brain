@@ -339,8 +339,8 @@ export const captureTexts = texts({
   noFolder: "The brain has no drop folder on this computer",
   insideBrain: "The drop folder is inside the brain",
 }, {
-  noFolder: "El cerebro no tiene carpeta de entrada en tu equipo",
-  insideBrain: "La carpeta de entrada está dentro del cerebro",
+  noFolder: "El cerebro no tiene una carpeta para tus archivos en tu equipo",
+  insideBrain: "La carpeta para tus archivos está dentro del cerebro",
 });
 
 export const pullTexts = texts({

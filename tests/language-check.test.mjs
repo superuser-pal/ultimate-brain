@@ -130,6 +130,9 @@ test("the word list keeps every word that is read back and every phrase, but for
   assert.ok(groups.length >= 13);
   const read = groups.flatMap(([, group]) => Object.values(group));
   for (const { en, es } of [...read, ...WEEKLY_LINES, ...Object.values(words.PHRASES).map((phrase) => (typeof phrase === "function" ? phrase("…") : phrase))]) assert.ok(list.includes(`${en.trim()} → ${es.trim()}`), en);
+  const earlier = list.split("\n").find((line) => line.startsWith("**Understood when the user says it,**"));
+  for (const phrase of Object.values(words.PHRASES).map((each) => (typeof each === "function" ? each("…") : each))) for (const spelling of phrase.also ?? []) assert.ok(earlier.includes(`${spelling} = ${phrase.es}`), spelling);
+  assert.ok(earlier.includes("qué necesita mi decisión = qué tengo que decidir"));
   assert.equal(new Set(READ_BACK.flatMap(([, group]) => Object.values(group))).size, new Set(read).size);
   for (const en of SAID_ANYWAY) assert.ok(words.GLOSSARY.some((term) => term.en === en), en);
 });

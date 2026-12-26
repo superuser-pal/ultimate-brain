@@ -86,6 +86,7 @@ export const WRITING_COMMANDS: readonly string[] = [
   "upgrade",
   "views",
   "weekly corrections done",
+  "weekly evidence",
   "weekly mark-checked",
   "weekly plan",
   "weekly record",

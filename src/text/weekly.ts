@@ -16,6 +16,11 @@ export const weeklyTexts = texts({
   no_problem: "- No overdue, stalled or blocked work.",
   title: (range: string) => `${WEEKLY.weekly_review.en} · ${range}`,
   row_name: (monday: string) => `${WEEKLY.week_of.en} ${monday}`,
+  closing: (week: string, { actions, doubtful, cleaned, waiting }: { actions: number; doubtful: number; cleaned: number; waiting: number }) => {
+    const tick = [...(actions > 0 ? [plural(actions, "action", "actions")] : []), ...(doubtful > 0 ? [plural(doubtful, "clean-up item", "clean-up items")] : [])].join(" and ");
+    const parts = [...(tick === "" ? [] : [`${tick} to tick`]), ...(cleaned > 0 ? [`${cleaned} cleaned`] : []), ...(waiting > 0 ? [`${plural(waiting, "decision", "decisions")} waiting in the session`] : [])];
+    return `Weekly review ${week}: ${parts.length === 0 ? "nothing to tick" : parts.join(", ")}`;
+  },
   header: {
     first: "first review, last 7 days",
     since: (stamp: string) => `changes since ${stamp}`,
@@ -28,7 +33,10 @@ export const weeklyTexts = texts({
     },
     not_shown: (n: number, kinds: string) => `${n} not shown: ${kinds}.`,
     earlier: (n: number) => `${n} more item${n === 1 ? "" : "s"} wait from earlier weeks.`,
-    partial: (n: number) => `Partial: ${n} check${n === 1 ? "" : "s"} not done (budget); they come first next week.`,
+    partial: (n: number, why: { cap: number; time: number; money: number }, limit: { max_judged: number; minutes: number }) => {
+      const causes = [[why.cap, `over the run's limit of ${limit.max_judged}`], [why.time, `because its ${limit.minutes}-minute limit had passed`], [why.money, "because its spending limit was near"]].filter(([count]) => count !== 0);
+      return `Partial: ${n} check${n === 1 ? "" : "s"} not done (${causes.map(([count, cause]) => (causes.length === 1 ? cause : `${count} ${cause}`)).join(", ")}); they come first next week.`;
+    },
     runs: (parts: string, more: number) => `Scheduled runs: ${parts}${more > 0 ? `; and ${more} more` : ""}.`,
   },
   week: {
@@ -145,6 +153,7 @@ export const weeklyTexts = texts({
     snapshot_brain_only: (path: string) => `Notion couldn't be read whole, so the snapshot in ${path} holds only what the brain knows.\n`,
     quiet: (week: string) => `${week}: quiet, nothing to write.\n`,
     planned: (week: string, changes: number, findings: number, clusters: number, left: number) => `${week}: ${changes} changes, ${findings} findings to consider, ${clusters} clusters to judge${left > 0 ? ` (${left} beyond the budget)` : ""}.\n`,
+    evidence: (checks: number, notes: number, left: number) => `${plural(checks, "check", "checks")} to judge, with ${plural(notes, "note", "notes")}${left > 0 ? `; ${left} more: run this again` : ""}.\n`,
     selected: (actions: number, doubtful: number, session: number, queued: number, coverage: string) => `${actions} actions, ${doubtful} doubtful items, ${session} session items, ${queued} queued, coverage ${coverage}.\n`,
     recorded: (created: boolean, path: string, actions: number, doubtful: number, cleaned: number, coverage: string) => `${created ? "wrote" : "rewrote"} ${path}: ${actions} actions, ${doubtful} doubtful, ${cleaned} cleaned, coverage ${coverage}.\n`,
     no_corrections: "No correction checks are queued.\n",
@@ -159,6 +168,11 @@ export const weeklyTexts = texts({
   no_problem: "- No hay trabajo atrasado, sin movimiento ni bloqueado.",
   title: (range) => `${WEEKLY.weekly_review.es} · ${range}`,
   row_name: (monday) => `${WEEKLY.week_of.es} ${monday}`,
+  closing: (week, { actions, doubtful, cleaned, waiting }) => {
+    const marcar = [...(actions > 0 ? [cuantos(actions, "acción", "acciones")] : []), ...(doubtful > 0 ? [cuantos(doubtful, "elemento de limpieza", "elementos de limpieza")] : [])].join(" y ");
+    const partes = [...(marcar === "" ? [] : [`${marcar} por marcar`]), ...(cleaned > 0 ? [cuantos(cleaned, "elemento limpiado", "elementos limpiados")] : []), ...(waiting > 0 ? [`${cuantos(waiting, "decisión espera", "decisiones esperan")} en la sesión`] : [])];
+    return `Revisión semanal ${week}: ${partes.length === 0 ? "nada por marcar" : partes.join(", ")}`;
+  },
   header: {
     first: "primera revisión, últimos 7 días",
     since: (stamp) => `cambios desde el ${stamp}`,
@@ -171,7 +185,10 @@ export const weeklyTexts = texts({
     },
     not_shown: (n, kinds) => `${n} sin mostrar: ${kinds}.`,
     earlier: (n) => `${n === 1 ? "Espera 1 elemento más" : `Esperan ${n} elementos más`} de semanas anteriores.`,
-    partial: (n) => `Parcial: ${n === 1 ? "quedó 1 comprobación" : `quedaron ${n} comprobaciones`} sin hacer (límite de tiempo); irán primero la próxima semana.`,
+    partial: (n, why, limit) => {
+      const causas = [[why.cap, `por encima del límite de ${limit.max_judged} por revisión`], [why.time, `porque se acabó su límite de ${limit.minutes} min`], [why.money, "porque su límite de gasto estaba cerca"]].filter(([count]) => count !== 0);
+      return `Parcial: ${n === 1 ? "quedó 1 comprobación" : `quedaron ${n} comprobaciones`} sin hacer (${causas.map(([count, causa]) => (causas.length === 1 ? causa : `${count} ${causa}`)).join(", ")}); irán primero la próxima semana.`;
+    },
     runs: (parts, more) => `Ejecuciones programadas: ${parts}${more > 0 ? `; y ${more} más` : ""}.`,
   },
   week: {
@@ -180,7 +197,7 @@ export const weeklyTexts = texts({
     done_project: (title, url, date) => `- [${title}](${url}) (proyecto), completado el ${date}.`,
     more_done: (n) => (n === 1 ? "1 más completado." : `${n} más completados.`),
     shown_of: (shown, size) => ` (se muestran ${shown} de ${size})`,
-    waiting: (waiting, shown) => `**${WEEKLY.waiting_for_you.es}:** ${cuantos(waiting, "decisión espera", "decisiones esperan")} en la sesión${shown}: di *${PHRASES.what_needs_my_decision.es}* ${SESSION}.`,
+    waiting: (waiting, shown) => `**${WEEKLY.waiting_for_you.es}:** ${cuantos(waiting, "decisión", "decisiones")}${shown}. Di «${PHRASES.what_needs_my_decision.es}» ${SESSION}.`,
     nothing_waits: `**${WEEKLY.waiting_for_you.es}:** nada espera en la sesión.`,
     clarify: (n) => `${cuantos(n, "coincidencia de una corrección necesita", "coincidencias de correcciones necesitan")} aclaración: di «${PHRASES.weekly_corrections.es}».`,
     unmatched: (notes, left) => `**${WEEKLY.changed_without_your_yes.es}:** ${notes}.${left === 0 ? "" : ` ${cuantos(left, "nota más espera", "notas más esperan")} a la próxima revisión.`} Si un cambio es tuyo, di *${PHRASES.that_change_is_mine.es}* ${SESSION}.`,
@@ -199,7 +216,7 @@ export const weeklyTexts = texts({
     advised: (text) => `${text} · recomendado: sí`,
     toggle: `\t<summary>${WEEKLY.show_the_change.es}</summary>`,
     your_note: (note) => `\t${WEEKLY.your_note.es}: ${note}`,
-    decide_in_session: `decídelo ${SESSION}: *${PHRASES.what_needs_my_decision.es}*`,
+    decide_in_session: `decídelo ${SESSION}: di «${PHRASES.what_needs_my_decision.es}»`,
     cleaned: {
       pair_half: "faltaba un lado de la relación", moved_link: "su archivo cambió de nombre", repeated_value: "un valor estaba repetido",
       exact_duplicate: "mismo título y mismo texto", stale_draft: "nadie lo revisó y nada lo enlaza", other: "un arreglo mecánico",
@@ -285,6 +302,7 @@ export const weeklyTexts = texts({
     snapshot_brain_only: (path) => `No se pudo leer todo Notion, así que ${path} solo tiene lo que sabe el cerebro.\n`,
     quiet: (week) => `${week}: sin novedades, no hay nada que escribir.\n`,
     planned: (week, changes, findings, clusters, left) => `${week}: ${cuantos(changes, "cambio")}, ${cuantos(findings, "hallazgo")} por considerar, ${cuantos(clusters, "grupo")} por evaluar${left > 0 ? ` (${left} fuera del límite)` : ""}.\n`,
+    evidence: (checks, notes, left) => `${cuantos(checks, "grupo")} por evaluar, con ${cuantos(notes, "nota")}${left > 0 ? `; ${left === 1 ? "queda 1" : `quedan ${left}`}: repite este comando` : ""}.\n`,
     selected: (actions, doubtful, session, queued, coverage) => `${cuantos(actions, "acción", "acciones")}, ${cuantos(doubtful, "cambio dudoso", "cambios dudosos")}, ${session} para la sesión, ${queued} en cola, cobertura ${coverage === "complete" ? "completa" : "parcial"}.\n`,
     recorded: (created, path, actions, doubtful, cleaned, coverage) => `${created ? "Escrito" : "Reescrito"}: ${path}: ${cuantos(actions, "acción", "acciones")}, ${cuantos(doubtful, "dudoso")}, ${cuantos(cleaned, "limpio")}, cobertura ${coverage === "complete" ? "completa" : "parcial"}.\n`,
     no_corrections: "No hay correcciones por comprobar.\n",
@@ -329,7 +347,7 @@ export const assistantTexts = texts({
   heading: (scope, date) => `Ultimate Assistant · ${scope} · ${date}`,
   whole_brain: "todo el cerebro",
   scope: (title, type) => `${title} (${({ project: "proyecto", area: "área", domain: "dominio" } as Record<string, string>)[type] ?? type})`,
-  nothing: "Nada te necesita.",
+  nothing: "No tienes nada que atender.",
   skipped: (n) => `${cuantos(n, "saltado")} por ahora.`,
   no_change: "   aquí no puedo proponer un cambio: sáltalo o dime qué hacer",
   more: (n) => `${n} más. Di «${PHRASES.more.es}» o nombra un área, un dominio o un proyecto.`,

@@ -145,9 +145,9 @@ export function weeklySnapshotPath(root: string, home: string): string {
   return join(home, ".ultimate-brain", "weekly", `${brainLabel(root)}.json`);
 }
 
-export function handoffPaths(root: string, home: string): { plan: string; selection: string } {
+export function handoffPaths(root: string, home: string): { plan: string; selection: string; evidence: string } {
   const snapshot = weeklySnapshotPath(root, home);
-  return { plan: snapshot.replace(/\.json$/, ".plan.json"), selection: snapshot.replace(/\.json$/, ".selection.json") };
+  return { plan: snapshot.replace(/\.json$/, ".plan.json"), selection: snapshot.replace(/\.json$/, ".selection.json"), evidence: snapshot.replace(/\.json$/, ".evidence.json") };
 }
 
 export function weeklySettings(config: Record<string, unknown>): { minutes: number; max_judged: number; max_usd: number; schedule: "on" | "off" } {

@@ -153,7 +153,7 @@ test("in a scheduled weekly review the hook keeps the call beside the reply and 
   if (process.platform !== "win32") assert.equal((await stat(record)).mode & 0o777, 0o600);
 });
 
-test("what the weekly's agent reads for its work stays whole: a list of two rows, a page, blocks, a body, a write and an error (CC-716)", async (context) => {
+test("what the weekly's agent reads for its work stays whole: a list of two rows, a page, blocks, a body and an error, of a write too (CC-716)", async (context) => {
   const { replies } = await runFolder(context);
   const rows = (count: number) => JSON.stringify({ object: "list", results: Array.from({ length: count }, (_, i) => ({ object: "page", id: `p${i}` })), has_more: false, next_cursor: null });
   const shown = async (tool: string, text: string) => {
@@ -161,10 +161,34 @@ test("what the weekly's agent reads for its work stays whole: a list of two rows
     assert.equal(saved.code, 0, saved.stderr);
     return JSON.parse(saved.stdout).hookSpecificOutput.updatedToolOutput;
   };
-  for (const [tool, text] of [["API-query-data-source", rows(2)], ["API-retrieve-a-page", '{"object":"page","id":"p1"}'], ["API-get-block-children", rows(30)], ["API-retrieve-page-markdown", "# Week"], ["API-patch-page", '{"object":"page","id":"p1"}'], ["API-query-data-source", '{"object":"error","status":400,"code":"validation_error"}']] as const) {
+  for (const [tool, text] of [["API-query-data-source", rows(2)], ["API-retrieve-a-page", '{"object":"page","id":"p1"}'], ["API-get-block-children", rows(30)], ["API-retrieve-page-markdown", "# Week"], ["API-patch-page", `{"object":"error","status":400,"code":"validation_error","message":"${"x".repeat(500)}"}`], ["API-patch-page", '{"object":"page","id":"p1"}'], ["API-query-data-source", '{"object":"error","status":400,"code":"validation_error"}']] as const) {
     assert.equal(await shown(tool, text), undefined, `${tool} ${text.slice(0, 40)}`);
   }
   assert.notEqual(await shown("API-query-data-source", rows(3)), undefined);
+});
+
+test("a write's long reply is one line with its id, and what Notion cut short is still said; another job's stays whole (CC-716)", async (context) => {
+  const { replies } = await runFolder(context);
+  const shown = async (tool: string, body: unknown, job = "weekly-review") => {
+    const saved = await reply(replies, hookInput({ tool_name: `mcp__notion__${tool}`, tool_response: [{ type: "text", text: JSON.stringify(body) }] }), { UB_RUN_JOB: job, UB_RUN_ID: "run-a1b2c3d4" });
+    assert.equal(saved.code, 0, saved.stderr);
+    const { updatedToolOutput, additionalContext } = JSON.parse(saved.stdout).hookSpecificOutput;
+    const short = updatedToolOutput === undefined ? null : JSON.parse(updatedToolOutput[0].text);
+    if (short !== null) {
+      assert.deepEqual(JSON.parse(await readFile(short.saved_whole_in, "utf8")), body);
+      assert.equal(additionalContext, `Notion made this write, and the product saved its reply whole as ${short.saved_whole_in}. Nothing in this run needs more of it.`);
+      delete short.saved_whole_in;
+    }
+    return short;
+  };
+  const filler = "x".repeat(2000);
+  assert.deepEqual(await shown("API-post-page", { object: "page", id: "p1", properties: { filler } }), { object: "page", id: "p1" });
+  assert.deepEqual(await shown("API-patch-page", { object: "page", id: "p2", properties: { filler } }), { object: "page", id: "p2" });
+  assert.deepEqual(await shown("API-patch-block-children", { object: "list", results: [{ object: "block", id: "b1", filler }, { object: "block", id: "b2" }], has_more: false, next_cursor: null }), { object: "list", rows: 2, has_more: false, next_cursor: null });
+  assert.deepEqual(await shown("API-delete-a-block", { object: "block", id: "b1", filler }), { object: "block", id: "b1" });
+  assert.deepEqual(await shown("API-update-page-markdown", { object: "page_markdown", id: "p3", markdown: filler, truncated: false, unknown_block_ids: [] }), { object: "page_markdown", id: "p3" });
+  assert.deepEqual(await shown("API-update-page-markdown", { object: "page_markdown", id: "p3", markdown: filler, truncated: true, unknown_block_ids: ["b9"] }), { object: "page_markdown", id: "p3", truncated: true, unknown_block_ids: ["b9"] });
+  assert.equal(await shown("API-patch-page", { object: "page", id: "p2", properties: { filler } }, "catch-up"), null);
 });
 
 test("a weekly reply whose call can't be kept is shown whole with the line it had, so nothing is lost (CC-716)", async (context) => {
@@ -182,8 +206,8 @@ test("the weekly review never ends, skips or shortens itself over its cost, and 
   const skill = await readFile(join(import.meta.dirname, "..", "brain", "brain-weekly-review", "SKILL.md"), "utf8");
   const run = skill.slice(skill.indexOf("\n## The run\n"), skill.indexOf("\n1. **Preconditions.**"));
   assert.match(run, /\*\*Every step runs, whatever it costs:\*\* the whole Notion read, the plan, the clean-up, the report and its commit, the pull and the publication, the push\./);
-  assert.match(run, /\*\*Only the judging gets shorter\*\*, as steps 6 and 9a say: `weekly\.minutes`, `weekly\.max_judged`, 12 new Area reads\. Never stop, skip or shorten anything else because of what the run has spent or may spend: the user's limit stops it by itself\./);
-  assert.match(await readFile(join(import.meta.dirname, "..", "brain", "brain-weekly-review", "references", "area-read.md"), "utf8"), /At most \*\*12\*\* Areas get a new read in one run/);
+  assert.match(run, /\*\*Only the judging gets shorter\*\*, and only at the limits steps 6 and 9a give\. Never stop, skip or shorten anything else because of what the run has spent or may spend: the user's limit stops it by itself\./);
+  assert.match(await readFile(join(import.meta.dirname, "..", "brain", "brain-weekly-review", "references", "area-read.md"), "utf8"), /At most \*\*12\*\* Areas get a new read in one run: the oldest `since` first, then the most `changes`, then by title\. `weekly\.max_judged` doesn't count them\./);
   assert.match(skill, /\*\*When the run may end\.\*\* Only at step 1's or step 4's own stop, or after `weekly record` returned the report's `path` and step 10 is done\./);
 });
 

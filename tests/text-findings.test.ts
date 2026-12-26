@@ -120,9 +120,9 @@ test("the key layer's line counts and warns in both languages", () => {
   const layer = { areas: 1, projects: 2, people: 1, rules: 3, memories: 2, checks: [{ check: "project-idle" as const }, { check: "memory-old" as const }, { check: "memory-old" as const }] };
   assert.deepEqual(both(() => keyLayerLine(layer)), [
     'Key layer: 1 Area, 2 projects, 1 person, 3 rules, 2 memories; 1 idle project, 2 memories to confirm: say "show my key layer".',
-    "Capa clave: 1 área, 2 proyectos, 1 persona, 3 reglas, 2 memorias; 1 proyecto sin movimiento, 2 memorias por confirmar: di «muestra mi capa clave».",
+    "Lo esencial: 1 área, 2 proyectos, 1 persona, 3 reglas, 2 memorias; 1 proyecto sin movimiento, 2 memorias por confirmar: di «muestra lo esencial».",
   ]);
-  assert.deepEqual(both(() => keyLayerLine(null)), ["Key layer: couldn't be read.", "Capa clave: no se pudo leer."]);
+  assert.deepEqual(both(() => keyLayerLine(null)), ["Key layer: couldn't be read.", "Lo esencial: no se pudo leer."]);
 });
 
 test("the question about closed tasks is asked in both languages", () => {

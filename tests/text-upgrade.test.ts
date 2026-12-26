@@ -119,7 +119,7 @@ test("a skill you changed stops the upgrade in Spanish, and keeping it as yours 
 test("recovery, the skills pin and your migrations speak Spanish; the data for the agent doesn't change", async (context) => {
   const w = await world(context, "es");
   assert.equal((await w.run("recover")).stdout, "no hay nada que recuperar\n");
-  assert.equal((await w.run("migration", "show")).stdout, "Ninguna migración de Notion tiene registro.\n");
+  assert.equal((await w.run("migration", "show")).stdout, "Ninguna actualización de Notion tiene registro.\n");
   await mkdir(join(w.target, "_journal"));
   await writeFile(join(w.target, "_journal/op-0000aaaa.json"), "{");
   assert.match((await w.run("index")).stderr, /Una operación interrumpida dejó un registro/);

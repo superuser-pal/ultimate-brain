@@ -63,7 +63,7 @@ export const PHRASES = [
     question: null,
   },
   {
-    say: "¿qué necesita mi decisión?", skill: "brain-apply",
+    say: "¿qué tengo que decidir?", skill: "brain-apply",
     facts: ({ decisions }) => [
       [`${decisions.length} decisions`, new RegExp(`(?<![\\d.])(?:${decisions.length}|${NUMBER_WORDS[decisions.length] ?? decisions.length}) (?:\\p{L}+ )?(?:decisi[oó]n|decisiones|cambios|propuestas|preguntas)`, "iu")],
       ...decisions.flatMap(({ name, after }) => [[name, literal(name)], [`${name} → ${after}`, valueSaid(after)]]),

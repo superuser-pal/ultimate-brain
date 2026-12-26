@@ -118,7 +118,7 @@ const PLACES: ReadonlyArray<{ name: string; word: Word; line: (written: string) 
   { name: "File", word: WHAT_CHANGED.file, line: (written) => `${written}: plan.pdf`, reader: `^${readPattern(WHAT_CHANGED.file)}: (.+)$`, ordinary: ["Archivo plan.pdf", "Archivos: plan.pdf", "Archivado: plan.pdf", "Files: plan.pdf", "Mi archivo: plan.pdf"] },
   { name: "Dropped or Altered", word: WHAT_CHANGED.dropped, line: (written) => `${written}: Hiring (section 3)`, reader: `^${readPattern(WHAT_CHANGED.dropped, WHAT_CHANGED.altered)}: [^\\n]*\\S[^\\n]*$`, ordinary: ["Descartado", "Descartada: Hiring", "Descartado : Hiring", "Dropped: ", "Cambiado: Hiring", "Quedó descartado: Hiring"] },
   { name: "Altered or Dropped", word: WHAT_CHANGED.altered, line: (written) => `${written}: depot count 9 → 11`, reader: `^${readPattern(WHAT_CHANGED.dropped, WHAT_CHANGED.altered)}: [^\\n]*\\S[^\\n]*$`, ordinary: ["Modificado", "Modificada: depots", "Con cambios: depots"] },
-  { name: "Done by the brain", word: NOTION_TEXT.done_by_the_brain, line: (written) => `${written}, 2026-12-22: FAQ`, reader: `^${readPattern(NOTION_TEXT.done_by_the_brain)}, `, ordinary: ["Completado por el cerebro del equipo, 2026-12-22", "Completado, 2026-12-22", "No completado por el cerebro, 2026-12-22", "Completado por el cerebro"] },
+  { name: "Done by the brain", word: NOTION_TEXT.done_by_the_brain, line: (written) => `${written}, 2026-12-22: FAQ`, reader: `^${readPattern(NOTION_TEXT.done_by_the_brain)}, `, ordinary: ["Hecho por el cerebro del equipo, 2026-12-22", "Hecho, 2026-12-22", "Hecho por el cerebro", "Completado por el cerebro del equipo, 2026-12-22", "Completado, 2026-12-22", "No completado por el cerebro, 2026-12-22", "Completado por el cerebro"] },
   { name: "Repo tasks", word: NOTION_TEXT.repo_tasks, line: (written) => `${written} · acme-api`, reader: `^${readPattern(NOTION_TEXT.repo_tasks)} · \\S`, ordinary: ["Tareas del repo", "Repo tasks", "Tareas · acme-api", "Tareas del repositorio · acme-api"] },
   { name: "Split into", word: NOTE_HEADINGS.split_into, line: (written) => `## ${written}`, reader: `^## ${readPattern(NOTE_HEADINGS.split_into)}$`, ordinary: ["## Dividida en dos fases", "Dividida en", "### Dividida en", "## Split into phases"] },
   { name: "Merged from", word: NOTE_HEADINGS.merged_from, line: (written) => `## ${written} Carlos Ruiz`, reader: `^## ${readPattern(NOTE_HEADINGS.merged_from)} \\S`, ordinary: ["## Texto fusionado", "Texto fusionado de Carlos Ruiz", "## Texto de Carlos Ruiz"] },
@@ -160,6 +160,23 @@ test("no phrase is another one in either language, and stopping a scheduled job 
     for (const stop of [stop_the_catch_up, stop_the_weekly_review]) for (const other of Object.values(others)) assert.notEqual(stop[each].split(" ")[0], plain(other)[each].split(" ")[0], `${stop[each]}: ${plain(other)[each]}`);
   }
   assert.deepEqual([stop_the_catch_up.es, stop_the_weekly_review.es], ["quita Ponte al día del horario", "quita la revisión semanal del horario"]);
+});
+
+test("an earlier spelling of a phrase belongs to that phrase alone", () => {
+  const all = Object.values(PHRASES).flatMap((phrase) => spellings(typeof phrase === "function" ? phrase("x") : phrase)).map((spelling) => spelling.toLowerCase());
+  assert.equal(new Set(all).size, all.length);
+  assert.ok(all.includes("qué necesita mi decisión") && all.includes("aplica las migraciones de notion"));
+});
+
+test("a Spanish phrase that is near another request is named in the skill that owns it", async () => {
+  const owners: ReadonlyArray<readonly [Word, string]> = [
+    [PHRASES.what_needs_my_decision, "brain-apply/SKILL.md"],
+    [PHRASES.apply_notion_migrations, "brain-notion-change/SKILL.md"],
+    [PHRASES.show_my_key_layer, "brain-query/SKILL.md"],
+    [PHRASES.show_my_key_layer, "brain-query/references/key-layer.md"],
+    [PHRASES.let_skill_run("brain-catch-up"), "brain-setup/references/own-skills.md"],
+  ];
+  for (const [phrase, file] of owners) assert.ok((await readFile(join(ROOT, "brain", file), "utf8")).includes(`«${phrase.es}»`), `${file}: ${phrase.es}`);
 });
 
 test("a pattern takes the longest spelling first and escapes what a word holds", () => {

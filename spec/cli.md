@@ -485,6 +485,7 @@ Every command is in exactly one of two lists. A **writing command** can change a
   - `upgrade`
   - `views`
   - `weekly corrections done`
+  - `weekly evidence`
   - `weekly mark-checked`
   - `weekly plan`
   - `weekly record`
@@ -668,6 +669,7 @@ A **governing command** is a writing command (§4.1) that can change what govern
   - `sync tasks`
   - `views`
   - `weekly corrections done`
+  - `weekly evidence`
   - `weekly mark-checked`
   - `weekly plan`
   - `weekly record`

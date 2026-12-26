@@ -93,6 +93,12 @@ export async function readInFull(brain: Brain, caller: AnswerCaller, args: { ids
   };
 }
 
+export async function readForTheBrain(brain: Brain, ids: readonly string[]): Promise<(id: string) => ReadNote> {
+  const { data } = await readInFull(brain, "the brain itself", { ids, historical: false });
+  const byId = new Map(data.notes.map((note) => [note.id, note]));
+  return (id) => byId.get(id) ?? { id, status: "withheld", reason: "unknown" };
+}
+
 export async function openingPack(brain: Brain, caller: AnswerCaller, args: { budget: number; task?: string; toCarry?: boolean }): Promise<Answer<Pack>> {
   const opened = await openBrainFor(brain, caller);
   const { notes, loaded, warnings, unread, root, identity } = opened;
