@@ -2,11 +2,9 @@
 
 Step 6 of a run (the correction targets, then the reflection clusters, then the next steps) and the prose of Your week that step 9 writes (In short, the Highlights, Focus first). Count every note you were given or read in `notes_read`.
 
-**The rules first.** With clusters in the plan, read brain-reflect references/judging.md before you ask for the evidence.
+**The evidence.** `brain weekly evidence` gives the next `checks` (correction targets, then clusters) and the text of their `notes`, each note once. Judge them from it, keep what you found, and run it again until `left` is 0. Pipe it through nothing: a part you cut off is evidence you didn't see. You read no other note, with three exceptions, by `brain query --read <id>,<id>,…`: a note with `cut`, when the rest could settle a finding; one of a check's `older`, for the same reason; and the notes of a next step (section 3). A `withheld` note is no evidence, and nothing is said about it.
 
-**The evidence.** `brain weekly evidence` gives the next `checks` (correction targets, then clusters), each with its target or members (`notes`), then its `evidence` notes. A note's text comes once: `given` means that it came earlier, so go back to it. `more` means that the check goes on in the next reply. Judge them from it, keep what you found, and run it again until `left` is 0. Pipe it through nothing: a part you cut off is evidence you didn't see. You read no other note, with three exceptions, by `brain query --read <id>,<id>,…`: a note with `cut`, when the rest could settle a finding; one of a check's `older`, for the same reason; and the notes of a next step (section 3). A `withheld` note is no evidence, and nothing is said about it.
-
-**Read every evidence note against the target**, not only the newest, and answer for each one: what it says that the target doesn't (a fact changed, another value, a decision or rule that belongs there), or `nothing new`. What an answer names is a finding, or the same answer says why it is none (`a task`, `belongs on the project`).
+**Read every evidence note against the target**, not only the newest: ask of each one what it says that the target doesn't, a fact changed, another value, a decision or rule that belongs there.
 
 **When to stop.** Judge until `left` is 0 and everything given is judged, a finding drawn or not. Stop before that for one of two reasons only:
 - **The time is up:** `settings.weekly.minutes` have passed since the plan (its `as_of`). `weekly select` measures it.
@@ -30,9 +28,7 @@ Each verdict is one entry of `judged.corrections`: `{ "claim": "<claim>", "note"
 
 ## 2. The reflection clusters
 
-The plan's `clusters`, in their order (carried ones first, then by `rank`), each judged from the notes given with it, as brain-reflect references/judging.md says for the rest: the finding kinds, the reading by signal, the proposal's fields and the held findings. A cluster that shows nothing wrong gives no finding. Every cluster you judged goes in `judged.clusters`, a finding drawn or not, and in `judged.quotes`, `{ "<cluster key>": { "note": "<id>", "quote": "<its words>" } }`: at least 12 characters, copied word for word from one of the cluster's evidence notes (from a member when it has none). It is the passage the finding rests on or, with no finding, one that an answer rests on. `select` looks for it in the note.
-
-For an `overtaken` cluster, `judged.answers` holds your answer for every evidence note given with it, in a few words: `{ "<cluster key>": { "<note id>": "<answer>", … } }`. `select` refuses a missing one; a `withheld` note and one of `older` need none. A shared note gets an answer under each check, against that check's own target.
+The plan's `clusters`, in their order (carried ones first, then by `rank`), each judged from the notes given with it, as brain-reflect references/judging.md says for the rest: the finding kinds, the reading by signal, the proposal's fields and the held findings. A cluster that shows nothing wrong gives no finding. Every cluster you judged goes in `judged.clusters`, a finding drawn or not, and in `judged.quotes`, `{ "<cluster key>": { "note": "<id>", "quote": "<its words>" } }`: at least 12 characters, copied word for word from one of the cluster's evidence notes (from a member when it has none). It is the passage the finding rests on or, with no finding, the one that came nearest to a change. `select` looks for it in the note.
 
 Each finding is one entry of `judged.findings`:
 

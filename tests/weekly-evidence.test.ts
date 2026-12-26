@@ -26,24 +26,19 @@ async function lena(context: TestContext, said = SAID): Promise<string> {
   await bodies(root, { [`knowledge/meetings/${SYNC}.md`]: said, [`knowledge/meetings/${KICKOFF}.md`]: "Lena Hart presented the mockups." });
   return root;
 }
-const ANSWERS = { [SYNC]: "Lena leads design now, not a designer", [KICKOFF]: "nothing new" };
-const judged = (planned: any, quotes: unknown, answers: unknown = { [CHECK]: ANSWERS }) => ({ input_hash: planned.input_hash, judged: { clusters: [CHECK], quotes, answers, findings: [], corrections: [] } });
+const judged = (planned: any, quotes: unknown) => ({ input_hash: planned.input_hash, judged: { clusters: [CHECK], quotes, findings: [], corrections: [] } });
 
-const ids = (notes: any[]) => notes.map(({ id }) => id);
-
-test("one call gives the rules, then a check with its target before every note it rests on, and keeps ids only (CC-716)", async (context) => {
+test("one call gives a check with its target and every note it rests on, and keeps ids only (CC-716)", async (context) => {
   const root = await lena(context);
   const { summary } = await plan(root, snapshot({ as_of: NOW }), NOW);
   const { data } = (await evidence(root)).json;
-  assert.deepEqual(data.checks.map((check: any) => [check.check, ids(check.notes), ids(check.evidence), check.older]), [[CHECK, [LENA], [SYNC, KICKOFF], []]]);
-  assert.deepEqual(Object.keys(data), ["rules", "checks", "left"]);
-  assert.ok(data.rules.some((rule: string) => /lasting rule, a commitment or a constraint/.test(rule)));
-  assert.ok(Object.keys(data.checks[0]).indexOf("notes") < Object.keys(data.checks[0]).indexOf("evidence"));
-  assert.equal(data.checks[0].evidence[0].body, SAID);
-  assert.deepEqual([data.checks[0].notes[0].facts, data.left], [{ role: "Designer" }, 0]);
+  assert.deepEqual(data.checks.map((check: any) => [check.check, check.notes, check.evidence, check.older]), [[CHECK, [LENA], [SYNC, KICKOFF], []]]);
+  assert.deepEqual(data.notes.map((one: any) => one.id), [LENA, SYNC, KICKOFF]);
+  assert.equal(data.notes[1].body, SAID);
+  assert.deepEqual([data.notes[0].facts, data.left], [{ role: "Designer" }, 0]);
   const kept = await readFile(summary.file.replace(".plan.", ".evidence."), "utf8");
   assert.deepEqual(JSON.parse(kept), { input_hash: summary.input_hash, notes: [LENA, SYNC, KICKOFF], checks: [CHECK] });
-  assert.deepEqual((await evidence(root)).json.data, { checks: [], left: 0 }, "given once");
+  assert.deepEqual((await evidence(root)).json.data, { checks: [], notes: [], left: 0 }, "given once");
 });
 
 test("select refuses a judgment whose evidence wasn't handed over, or with no true quote from it, and repeats no text (CC-716)", async (context) => {
@@ -80,10 +75,9 @@ test("a note excluded from the brain is never given, quoted or named by its titl
   await writeFile(join(root, "_suppressions", `${input}.json`), JSON.stringify({ input, records: [{ version: 2, passages: [{ extract_of: input, transcript_hash: "a".repeat(64), n: 1 }], full_copies: [], status: "active" }] }));
   await writeFile(path, (await readFile(path, "utf8")).replace(/^sources: .*\n(?:  ?- .*\n)*/m, "").replace("type: meeting\n", `type: meeting\nsources: [${extract}]\n`));
   const read = await evidence(root);
-  assert.deepEqual(read.json.data.checks[0].evidence.find((one: any) => one.id === SYNC), { id: SYNC, withheld: true });
+  assert.deepEqual(read.json.data.notes.find((one: any) => one.id === SYNC), { id: SYNC, withheld: true });
   assert.ok(!read.stdout.includes("leads design") && !read.stdout.includes("Harbor sync"), read.stdout);
-  const refused = await select(root, judged(planned, { [CHECK]: { note: SYNC, quote: SAID } }, { [CHECK]: { [KICKOFF]: "nothing new" } }), NOW);
-  assert.ok(!refused.stdout.includes("is missing for"), "a withheld note needs no answer");
+  const refused = await select(root, judged(planned, { [CHECK]: { note: SYNC, quote: SAID } }), NOW);
   assert.match(refused.json.error.message, new RegExp(`${SYNC} is none of the notes this check rests on: ${KICKOFF}`));
   assert.ok(!refused.stdout.includes("leads design"));
 });
@@ -100,17 +94,17 @@ test("a wide check is bounded: every note of the week is given, older ones fill 
   const before = Array.from({ length: 6 }, (_, n) => ({ id: `old${n}`, date: "2026-10-01" }));
   const sizes = Object.fromEntries([...week, ...before].map(({ id }) => [id, 3_500]));
   const { reply } = handOver(made([cluster("wide", [...week, ...before])]), none, readable(sizes));
-  assert.deepEqual([ids(reply.checks[0]!.evidence), reply.checks[0]!.older], [week.map(({ id }) => id), before.map(({ id }) => id)], "the week alone is over the bound, and is all given");
+  assert.deepEqual([reply.checks[0]!.evidence, reply.checks[0]!.older], [week.map(({ id }) => id), before.map(({ id }) => id)], "the week alone is over the bound, and is all given");
   const quiet = handOver(made([cluster("quiet", before)]), none, readable(sizes)).reply;
-  assert.deepEqual([ids(quiet.checks[0]!.evidence), quiet.checks[0]!.older], [["old0", "old1", "old2", "old3"], ["old4", "old5"]]);
+  assert.deepEqual([quiet.checks[0]!.evidence, quiet.checks[0]!.older], [["old0", "old1", "old2", "old3"], ["old4", "old5"]]);
   assert.ok(4 * 3_500 <= CHECK_CHARS);
 });
 
 test("a long note is cut and says so, with the lines that name the target (CC-716)", () => {
   const lines = [{ line: 90, text: "Lena leads" }];
   const { reply } = handOver(made([cluster("one", [{ id: "long", date: "2026-11-05", lines }])]), none, readable({ long: BODY_CHARS + 700 }));
-  const long = reply.checks[0]!.evidence[0]!;
-  assert.deepEqual([long.body!.length, long.cut, long.lines], [BODY_CHARS, 700, lines]);
+  const long = reply.notes.find((one) => one.id === "long")!;
+  assert.deepEqual([long.body!.length, long.cut, reply.checks[0]!.lines], [BODY_CHARS, 700, [{ id: "long", lines }]]);
 });
 
 test("no reply is over what a scheduled run can see: the checks come in parts, a note shared by two only once (CC-716)", () => {
@@ -125,49 +119,14 @@ test("no reply is over what a scheduled run can see: the checks come in parts, a
   while (left > 0) {
     const { reply, after } = handOver(planned, before, read);
     assert.ok(JSON.stringify(reply).length <= REPLY_CHARS + 500, String(JSON.stringify(reply).length));
-    assert.equal(reply.rules !== undefined, given.length === 0, "the rules come once, first");
-    for (const check of reply.checks) assert.equal(check.evidence.length, 8, "a check that fits a reply is never split");
-    given.push(...ids(reply.checks.flatMap((check) => [...check.notes, ...check.evidence]).filter((one) => !one.given)));
+    for (const check of reply.checks) for (const id of check.evidence) assert.ok([...before.notes, ...reply.notes.map((one) => one.id)].includes(id), "a check comes after its notes");
+    given.push(...reply.notes.map((one) => one.id));
     checks.push(...reply.checks.map((check) => check.check));
     before = after;
     left = reply.left;
   }
   assert.deepEqual(checks, ["c0", "c1", "c2", "c3", "c4"], "up to the run's limit");
   assert.equal(new Set(given).size, given.length);
-});
-
-test("a note shared by two checks is named again under the second, after that check's own target (CC-716)", () => {
-  const shared = { id: "s0", date: "2026-11-05" };
-  const { reply } = handOver(made([cluster("c0", [shared]), cluster("c1", [shared])]), none, readable({}));
-  assert.deepEqual(reply.checks[1]!.notes.map((one) => [one.id, one.given]), [["c1", undefined]]);
-  assert.deepEqual(reply.checks[1]!.evidence, [{ id: "s0", title: "s0", given: true }]);
-});
-
-test("a check too long for one reply goes on in the next, and counts as handed over only at its end (CC-716)", () => {
-  const week = Array.from({ length: 10 }, (_, n) => ({ id: `w${n}`, date: "2026-11-05" }));
-  const planned = made([cluster("wide", week), cluster("next", [])]);
-  const read = readable(Object.fromEntries(week.map(({ id }) => [id, 3_900])));
-  const first = handOver(planned, none, read);
-  const given = first.reply.checks[0]!.evidence.length;
-  assert.ok(given > 1 && JSON.stringify(first.reply).length <= REPLY_CHARS + 100);
-  assert.deepEqual([first.reply.checks.length, first.reply.checks[0]!.more, first.reply.left, first.after.checks], [1, 10 - given, 2, []]);
-  const second = handOver(planned, first.after, read);
-  assert.deepEqual(ids(second.reply.checks[0]!.evidence), week.slice(given).map(({ id }) => id));
-  assert.deepEqual([second.reply.checks.map((one) => one.check), second.reply.left, second.after.checks, second.after.partial], [["wide", "next"], 0, ["wide", "next"], undefined]);
-});
-
-test("select wants one answer for each evidence note a check was given, and names the notes that lack one (CC-716)", async (context) => {
-  const root = await lena(context);
-  const planned = (await plan(root, snapshot({ as_of: NOW }), NOW)).json.data;
-  await handedOver(root, planned.clusters);
-  const quotes = { [CHECK]: { note: SYNC, quote: SAID } };
-  const refusal = async (answers: unknown) => (await select(root, judged(planned, quotes, answers), NOW)).json.error?.message as string;
-  assert.match(await refusal({}), new RegExp(`is missing for ${SYNC}, ${KICKOFF}: say in a few words what each note says that the target doesn't`));
-  const one = await refusal({ [CHECK]: { [SYNC]: ANSWERS[SYNC] } });
-  assert.ok(one.includes(`is missing for ${KICKOFF}:`) && !one.includes("leads design"), one);
-  assert.match(await refusal({ [CHECK]: { ...ANSWERS, [LENA]: "the target" } }), new RegExp(`${LENA} is none of the check's evidence notes`));
-  assert.match(await refusal({ [CHECK]: { ...ANSWERS, [KICKOFF]: " " } }), /answers/);
-  assert.equal(await refusal({ [CHECK]: ANSWERS }), undefined);
 });
 
 test("the closing line and the report count the row's own lines, in a rerun week too, while the week's limits keep counting (CC-716)", async (context) => {

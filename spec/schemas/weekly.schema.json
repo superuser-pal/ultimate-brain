@@ -562,14 +562,7 @@
       "properties": {
         "input_hash": { "$ref": "#/$defs/hash" },
         "notes": { "type": "array", "items": { "$ref": "#/$defs/noteId" }, "uniqueItems": true },
-        "checks": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
-        "partial": {
-          "description": "The check too long for one reply, and how many of its evidence notes were given.",
-          "type": "object",
-          "required": ["check", "evidence"],
-          "additionalProperties": false,
-          "properties": { "check": { "type": "string", "minLength": 1 }, "evidence": { "type": "integer", "minimum": 1 } }
-        }
+        "checks": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true }
       }
     },
     "selectInput": {
@@ -598,16 +591,6 @@
                 "required": ["note", "quote"],
                 "additionalProperties": false,
                 "properties": { "note": { "$ref": "#/$defs/noteId" }, "quote": { "type": "string", "minLength": 1 } }
-              }
-            },
-            "answers": {
-              "description": "For each judged overtaken cluster, by its key, one short answer per evidence note it was given, by the note's id: what it says that the target doesn't, or nothing new (weekly-review.md §10).",
-              "type": "object",
-              "propertyNames": { "$ref": "#/$defs/clusterKey" },
-              "additionalProperties": {
-                "type": "object",
-                "propertyNames": { "$ref": "#/$defs/noteId" },
-                "additionalProperties": { "type": "string", "pattern": "\\S", "maxLength": 300 }
               }
             },
             "spent_usd": { "description": "Only when a scheduled run stopped judging because its spending limit is near: what Claude Code says the run has spent (weekly-review.md §10). At least three quarters of settings.weekly.max_usd.", "type": "number", "exclusiveMinimum": 0 },

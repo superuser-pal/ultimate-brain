@@ -1,8 +1,8 @@
 {
-  "from": "0.22.0: rc.1 (the short check in Claude Code), rc.2 and rc.3 (the Notion scenarios 0.22.0 adds), the higher of the runs for a scenario run twice; r-scheduled-weekly in Claude Code from CC-716's fourth live test (10 files, 15,265 words), plus the 130 words its skill gained after it",
+  "from": "0.22.0: rc.1 (the short check in Claude Code), rc.2 and rc.3 (the Notion scenarios 0.22.0 adds), the higher of the runs for a scenario run twice; r-scheduled-weekly in Claude Code from CC-716's fourth live test",
   "total": {
     "files": 233,
-    "words": 641795
+    "words": 641665
   },
   "rows": [
     {
@@ -201,7 +201,7 @@
       "scenario": "r-scheduled-weekly",
       "agent": "claude",
       "files": 10,
-      "words": 15395
+      "words": 15265
     },
     {
       "scenario": "r-sign-in-file-refused",

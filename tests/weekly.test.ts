@@ -601,8 +601,8 @@ test("the hand-off files: plan prints a summary and saves the plan beside the sn
   const status = (await brain(["status", "--brain", root, "--json"], homeOf(root))).json.data;
   assert.equal(summary.file, status.weekly_snapshot.replace(/\.json$/, ".plan.json"));
 
-  const given = await handedOver(root, planned.json.data.clusters);
-  const judged = { clusters: [`overtaken:${LENA}`], ...given, findings: [], corrections: [] };
+  const quotes = await handedOver(root, planned.json.data.clusters);
+  const judged = { clusters: [`overtaken:${LENA}`], quotes, findings: [], corrections: [] };
   const stale = await select(root, { input_hash: `sha256:${"0".repeat(64)}`, judged }, NOW);
   assert.equal(stale.json.error.code, "INPUT_INVALID");
   assert.match(stale.json.error.message, /another plan/);
@@ -679,7 +679,7 @@ test("a run judges up to its limit: select refuses to stop at 100 seconds, and n
   assert.match(recorded.json.error.message, /no saved selection/, "nothing was saved to go on with");
   const timed = await select(root, none, later(600));
   assert.deepEqual(timed.json.data.omitted.why, { cap: 0, time: planned.clusters.length, money: 0 });
-  const all = await select(root, { ...none, judged: { ...none.judged, clusters: planned.clusters.map((cluster: any) => cluster.key), ...(await handedOver(root, planned.clusters)) } }, later(100));
+  const all = await select(root, { ...none, judged: { ...none.judged, clusters: planned.clusters.map((cluster: any) => cluster.key), quotes: await handedOver(root, planned.clusters) } }, later(100));
   assert.deepEqual([all.json.data.coverage, all.json.data.omitted.why], ["complete", { cap: 0, time: 0, money: 0 }]);
 });
 

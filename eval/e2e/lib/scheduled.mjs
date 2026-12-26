@@ -211,8 +211,8 @@ export function unreadEvidence(calls, judged) {
   const rests = plannedEvidence(calls);
   for (const call of calls.filter((one) => !one.error)) {
     const data = EVIDENCE_COMMAND.test(commandText(call)) || /\bbrain query\b.*--read\b/.test(commandText(call)) ? dataOf(call.output) : null;
-    for (const note of [...(data?.notes ?? []), ...(data?.checks ?? []).flatMap((check) => [...check.notes, ...check.evidence])].filter((one) => typeof one === "object" && !one.given)) if (!note.withheld && note.status !== "withheld") given.add(note.id);
-    if (EVIDENCE_COMMAND.test(commandText(call))) for (const check of data?.checks ?? []) rests.set(check.check, [...(rests.get(check.check) ?? []), ...check.evidence.map((one) => one.id ?? one)].filter((id) => !check.older.includes(id)));
+    for (const note of data?.notes ?? []) if (!note.withheld && note.status !== "withheld") given.add(note.id);
+    if (EVIDENCE_COMMAND.test(commandText(call))) for (const check of data?.checks ?? []) rests.set(check.check, [...(rests.get(check.check) ?? []), ...check.evidence].filter((id) => !check.older.includes(id)));
   }
   return judged.map((key) => ({ check: key, ...(rests.has(key) ? { rests_on: new Set(rests.get(key)).size, unread: [...new Set(rests.get(key))].filter((id) => !given.has(id)) } : { rests_on: null, unread: [] }) }));
 }

@@ -66,14 +66,6 @@ test("whether the pilot decision was proposed is reported and fails nothing, and
   for (const facts of [session({ judged, left: 22, pilot: false }), session({ judged, left: 22, from: "mtg-vj3m13yh" })]) assert.deepEqual([said(facts).ok, said(facts).read], [true, "NOT proposed; 2 of 12 earlier saved runs missed it too"]);
 });
 
-test("the evidence is read from each check's own notes; one only named as given earlier counts where its text came", () => {
-  const evidence = (checks) => bash("brain weekly evidence --brain . --json", { checks, left: 0 });
-  const one = { check: "a", notes: [{ id: "t-a", body: "x" }], evidence: [{ id: "n-1", body: "x" }, { id: "n-2", withheld: true }], older: [] };
-  const two = { check: "b", notes: [{ id: "t-b", body: "x" }], evidence: [{ id: "n-1", title: "n", given: true }], older: [] };
-  assert.deepEqual(unreadEvidence([evidence([one, two])], ["a", "b"]), [{ check: "a", rests_on: 2, unread: ["n-2"] }, { check: "b", rests_on: 1, unread: [] }]);
-  assert.deepEqual(unreadEvidence([evidence([two])], ["b"]), [{ check: "b", rests_on: 1, unread: ["n-1"] }]);
-});
-
 test("a plan read from its file gives what a check rests on, and a note read with brain query counts; a withheld one doesn't", () => {
   const lines = ["  \"clusters\": [", "    {", "      \"key\": \"overtaken:prj-1a2b3c4d\",", "      \"notes\": [", "          \"id\": \"prj-1a2b3c4d\",", "      ],", "      \"evidence\": [", "          \"id\": \"mtg-1a2b3c4d\",", "          \"id\": \"mtg-5e6f7g8h\",", "      ],", "      \"held\": [],"];
   const plan = { tool: "Read", input: { file_path: "/w/brain-1.plan.json" }, output: lines.map((text, n) => `${n + 1}\t${text}`).join("\n"), error: false };
