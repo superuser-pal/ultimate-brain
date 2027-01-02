@@ -69,7 +69,7 @@ A context pack you uploaded to an app is a separate copy. Delete it in the app t
 A change to something your brain already knows waits for your approval. Some things happen without asking first:
 - Your edits in Notion to what your brain publishes can come in, up to five at once. Your agent lists them, and each can be undone. It is on in a new brain once you have said that only you can edit your space and your private copy works. The brain can't tell your edit from one by an AI you connected to Notion. Turn it off: say "ask me before you take in my changes".
 - A task that names a process you approved starts without agreeing a plan. The process is asked about again when its text changes.
-- Your brain can add new notes as drafts. An answer can use a draft before you review it.
+- What you tell your brain yourself goes in at once. It can add other new notes as drafts. An answer can use a draft before you review it.
 - It copies in the rows you create in Notion and the fields that are yours there, such as a project's status.
 - The weekly review makes small repairs: it fixes broken links, merges exact duplicates and archives old drafts that nothing uses. Each repair can be undone, and you can turn them off: say "don't clean up on your own".
 - `brain upgrade` can change how your notes are stored when a new version needs it.

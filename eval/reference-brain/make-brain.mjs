@@ -37,7 +37,7 @@ export function setNotionDatabases(brainJson, ids) {
   return out;
 }
 
-export function makeBrain({ anchor, map = null, databases = placeholderDatabases() }) {
+export function makeBrain({ anchor, map = null, databases = placeholderDatabases(), product }) {
   const { records, expected: seedExpected } = build(anchor);
   const seed = buildSeed();
   const rows = records.rows;
@@ -84,7 +84,7 @@ export function makeBrain({ anchor, map = null, databases = placeholderDatabases
     for (const [k, x] of Object.entries(add)) if (x !== undefined && !(Array.isArray(x) && x.length === 0)) out[k] = x;
     return { frontmatter: out, body: text };
   };
-  const world = generate({ merge, pageIdFor: (key) => (key === "input:harbor-pricing-call" ? page("mtg:harbor-pricing-call") : byKey.has(key) ? page(key) : null) });
+  const world = generate({ product, merge, pageIdFor: (key) => (key === "input:harbor-pricing-call" ? page("mtg:harbor-pricing-call") : byKey.has(key) ? page(key) : null) });
   const files = world.files;
   const where = new Map();
   for (const [path, text] of files) {
@@ -481,8 +481,8 @@ function recordReportInputs(files, earlier) {
   }
 }
 
-export function writeBrain({ out, anchor, map = null, databases }) {
-  const { files, cases, expected } = makeBrain({ anchor, map, ...(databases ? { databases } : {}) });
+export function writeBrain({ out, anchor, map = null, databases, product }) {
+  const { files, cases, expected } = makeBrain({ anchor, map, product, ...(databases ? { databases } : {}) });
   writeFiles(out, files);
   writeFileSync(join(out, "cases.json"), casesText(cases));
   const linked = link({ out, anchor, map });
@@ -495,13 +495,13 @@ export function writeBrain({ out, anchor, map = null, databases }) {
 if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) {
   const args = process.argv.slice(2);
   const arg = (name) => { const i = args.indexOf(name); return i === -1 ? null : args[i + 1]; };
-  const out = args[0], anchor = arg("--anchor"), mapFile = arg("--map"), dbFile = arg("--databases");
+  const out = args[0], anchor = arg("--anchor"), mapFile = arg("--map"), dbFile = arg("--databases"), product = arg("--product") ?? undefined;
   if (!out || out.startsWith("--") || !anchor || !/^\d{4}-\d{2}-\d{2}$/.test(anchor)) {
-    console.error("usage: make-brain.mjs <out-dir> --anchor YYYY-MM-DD [--map <map.json>] [--databases <ids.json>]");
+    console.error("usage: make-brain.mjs <out-dir> --anchor YYYY-MM-DD [--map <map.json>] [--databases <ids.json>] [--product <installed package>]");
     process.exit(2);
   }
   const map = mapFile ? JSON.parse(readFileSync(mapFile, "utf8")) : null;
-  const { files, expected, linked } = writeBrain({ out, anchor, map, databases: dbFile ? JSON.parse(readFileSync(dbFile, "utf8")) : undefined });
+  const { files, expected, linked } = writeBrain({ out, anchor, map, product, databases: dbFile ? JSON.parse(readFileSync(dbFile, "utf8")) : undefined });
   const stale = map ? expected.rows.filter((r) => map[r.key] && map[r.key].brain_id !== r.brain_id).length : 0;
   console.log(JSON.stringify({ files: files.size, notes: expected.notes, factories: expected.factories, rows_held: expected.rows.length, left_out: expected.left_out.length, linked: { synced_at: linked.now, recorded: linked.recorded, baselines: linked.baselines, remainder: remainderCounts(linked.remainder) }, ...(map ? { map_rows_with_another_brain_id: stale } : {}) }));
   if (linked.remainder.length > 0) process.exit(1);

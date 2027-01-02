@@ -211,6 +211,8 @@ Las notas de una reunión (notion/minutes-format.md; di a tu agente «revisa mis
 
 **Las decisiones se toman en el chat de tu agente** (Claude Code o Codex), no en Notion (desde la versión 0.16.0). La única excepción es la fila semanal: en ella marcas sus Acciones y los puntos de la limpieza y la pones en Listo, y un Ponte al día los aplica, aunque un dato que cambia puede esperar a tu sesión («La revisión semanal», más abajo). Aceptar hace que las notas del cerebro sean **de confianza**: las notas aceptadas aparecen en tus resúmenes y en las respuestas del cerebro; hasta entonces, el cerebro las trata como sin confirmar. El cerebro nunca cambia lo que ya sabe sin que digas que sí.
 
+**Lo que le dices tú entra enseguida,** como Revisado: «guarda esto: el arranque es el 4 de marzo». Un texto que pegas o reenvías no son tus palabras, así que te lo enseña antes. Algo nuevo copiado tal cual de la herramienta a la que pertenece, como la fecha de una reunión de tu calendario, también entra, y se queda en Borrador hasta que lo confirmas. Cuando el valor de una herramienta es distinto del que tiene tu cerebro, tu agente pregunta antes, y junta varios en una sola pregunta.
+
 **Cuando llega algo** (una reunión, una captura, un documento), el agente lo enseña **un tema cada vez**, por ejemplo un proyecto:
 
 ```
@@ -294,8 +296,8 @@ Pasa el cursor sobre el nombre de una propiedad para ver de quién es. Cada desc
 - Una tarea que da seguimiento a una pregunta (de Tipo Pregunta o Riesgo) es tuya, como cualquier otra: cuando la pones en Completado o Descartada, tu agente pregunta si la pregunta ya tiene respuesta. El cerebro solo la pone en Completado si dices que sí, cuando una reunión o un documento responde a la pregunta.
 
 El **Ciclo de vida** te dice cuánto puedes fiarte de una nota:
-- **Borrador:** es nueva y aún no la aceptaste (solo en las personas: una decisión, una pregunta o un Documento nuevos esperan en el chat a que digas que sí);
-- **Revisado:** la comprobaste, normalmente al aceptar su parte en el chat;
+- **Borrador:** es nueva y aún no la aceptaste (las personas y lo copiado tal cual de la herramienta a la que pertenece: cualquier otra decisión, pregunta o Documento nuevos esperan en el chat a que digas que sí);
+- **Revisado:** lo dijiste tú, o la comprobaste, normalmente al aceptar su parte en el chat;
 - **En duda:** crees que está mal;
 - **Archivado:** ya no está vigente.
 

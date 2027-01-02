@@ -1116,6 +1116,7 @@ brain upgrade --brain .
 - **Nombra un lugar y tu agente abre primero su resumen:** «vamos con Web de Acme».
 - **Dale una tarea a tu IA:** pon **Quién la hace** en **IA**. Deja lo que terminó en **Por revisar**, y tú lo marcas como Completado.
 - **Tu agente pregunta una vez por la memoria propia de Claude Code** en la carpeta de tu cerebro, que se queda fuera de tu cerebro. No se borra nada de lo que guardó.
+- **Lo que le dices a tu agente que guarde entra enseguida,** como revisado. Si una herramienta dice algo distinto de lo que tiene tu cerebro, te pregunta antes, en una sola pregunta.
 - **Tu cerebro tiene doce skills.** Sigues diciendo lo mismo.
 - **La parte de Notion** es la actualización de Notion 0036, que tu agente aplica cuando dices que sí. Para volver, mira [Volver a una versión anterior](#volver-a-una-versión-anterior).
 

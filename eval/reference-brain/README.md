@@ -25,7 +25,7 @@ node eval/reference-brain/make-brain.mjs /tmp/reference-brain-git --anchor 2026-
 node --experimental-strip-types --test tests/reference-brain-git.test.mjs tests/reference-brain-link.test.mjs
 ```
 
-`make-brain.mjs` writes `brain/`, `repos/`, `cases.json` and `expected-brain.json`. Give `--map <map.json>` to use the page ids of a written space; the map is `{ "<seed key>": { "page": "<page id>" } }`. With no map, each note gets a placeholder page id made from its key. Give `--databases <ids.json>` to fill `notion.databases` in `brain.json`; with no file each database gets a placeholder id made from its name. The last step is the linking, below: the command exits 1 when a row and its note do not agree. `link.mjs <out-dir> --anchor <day>` runs that step alone on a brain already written.
+`make-brain.mjs` writes `brain/`, `repos/`, `cases.json` and `expected-brain.json`. `--product <installed package>` takes the skills and the template's files from that package instead of this checkout, as the end-to-end run does. Give `--map <map.json>` to use the page ids of a written space; the map is `{ "<seed key>": { "page": "<page id>" } }`. With no map, each note gets a placeholder page id made from its key. Give `--databases <ids.json>` to fill `notion.databases` in `brain.json`; with no file each database gets a placeholder id made from its name. The last step is the linking, below: the command exits 1 when a row and its note do not agree. `link.mjs <out-dir> --anchor <day>` runs that step alone on a brain already written.
 
 `build.mjs` and `make-brain.mjs` read and write no Notion and no brain.
 

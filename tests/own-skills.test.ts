@@ -260,7 +260,7 @@ test("a brain from before the write path's file gets it with the block that name
   const pointer = /^- \*\*Before your first write in a session,\*\*.*\n/m;
   const agents = await w.read("AGENTS.md");
   assert.match(agents, pointer);
-  const earlier = agents.replace(pointer, "").replace(" `.agents/write-path.md`,", "");
+  const earlier = agents.replace(pointer, "").replaceAll("`.agents/write-path.md`", "the rules for a write");
   assert.ok(!earlier.includes("write-path.md"));
   await w.write("AGENTS.md", earlier);
   await rm(join(w.brain, RULES_FILE));
@@ -275,7 +275,8 @@ test("a brain from before the write path's file gets it with the block that name
   const after = await w.state();
   assert.equal(after.index, before.index);
   assert.equal(existsSync(join(w.brain, RULES_FILE)), false);
-  assert.ok(["## Write path", "## Product files and findings"].every((heading) => earlier.includes(`\n${heading}\n`)));
+  const rules = await readFile(join(import.meta.dirname, "..", "templates/brain", RULES_FILE), "utf8");
+  for (const heading of ["## Write path", "## Product files and findings"]) assert.deepEqual([agents, rules].map((text) => text.replaceAll("\r\n", "\n").includes(`\n${heading}\n`)), [false, true], heading);
   assert.equal(await w.read("AGENTS.md"), earlier);
 });
 

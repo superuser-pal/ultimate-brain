@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 
-import { BASELINE, baselineOf, measure, problems, readBaseline } from "../scripts/word-budget.mjs";
+import { BASELINE, BLOCK_CAP, baselineOf, capProblem, measure, problems, readBaseline } from "../scripts/word-budget.mjs";
 
 const source = resolve(import.meta.dirname, "..");
 const RULES = "templates/brain/AGENTS.md";
@@ -87,6 +87,12 @@ test("the check fails one word over in the rules block, and not for the user's t
   const found = problems(baseline, measure(root));
   assert.equal(found.length, 1);
   assert.match(found[0], new RegExp(`the rules block: ${baseline.block + 1} words, baseline ${baseline.block}:`));
+});
+
+test("the cap is the length of the eleven-rule block (0196 §4)", () => {
+  assert.equal(measure(source).block, BLOCK_CAP);
+  assert.equal(capProblem(BLOCK_CAP), null);
+  assert.match(capProblem(BLOCK_CAP + 1), /over its cap/);
 });
 
 test("a row that the baseline lacks fails", (t) => {

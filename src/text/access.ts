@@ -235,6 +235,9 @@ export const switchTexts = texts({
   already: (label: string, state: Switched) => `${label} is already ${state}\n`,
   now: (label: string, state: Switched) => `${label}: ${state}\n`,
   isOn: (label: string) => `${label} is on\n`,
+  notionHasNone: "Notion has no switch: it is where the brain's own databases are. Nothing is switched off here.",
+  ownHasNone: (name: string) => `${name} has no switch: it is one of the brain's own databases in Notion. Nothing is switched off here.`,
+  noneNamed: (name: string, connected: string) => `No connected database is called ${name}, so nothing is read from it or sent to it. ${connected === "" ? "No database is connected." : `Connected: ${connected}.`}`,
 }, {
   database: (name) => `la base de datos conectada ${name}`,
   refused: (label, name) => `El acceso a ${label} está desactivado, así que no se lee nada de ahí ni se le envía nada. Para activarlo, di «${PHRASES.switch_on(label).es}» en la sesión con tu agente, o ejecuta: brain switch on ${name}`,
@@ -242,6 +245,9 @@ export const switchTexts = texts({
   already: (label, state) => `El acceso a ${label} ya está ${activado(state)}\n`,
   now: (label, state) => `Acceso a ${label}: ${activado(state)}\n`,
   isOn: (label) => `El acceso a ${label} está activado\n`,
+  notionHasNone: "Notion no tiene interruptor: ahí están las bases de datos propias del cerebro. Aquí no hay nada desactivado.",
+  ownHasNone: (name) => `${name} no tiene interruptor: es una de las bases de datos propias del cerebro en Notion. Aquí no hay nada desactivado.`,
+  noneNamed: (name, connected) => `Ninguna base de datos conectada se llama ${name}, así que no se lee nada de ahí ni se le envía nada. ${connected === "" ? "No hay ninguna base de datos conectada." : `Conectadas: ${connected}.`}`,
 });
 
 export const pullTexts = texts({

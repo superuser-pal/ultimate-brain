@@ -15,7 +15,7 @@ const RULES_END = "<!-- ultimate-brain:rules:end -->";
 
 const INTRO = "Written by `brain index` from your Domain, Area and Project notes (active Projects only); edits inside this block are overwritten. Use it to place what you write. It never authorises a new Domain, Area or Project, and it is not a source for an answer.";
 const LOOKUP = "When the user names a Domain, Area or Project to ask about or work on, use `brain query --place \"<their words>\" --brain . --json` first and read its briefs. Use brain-query to say which place it found, ask when several match, or search when none does. Read its tasks from Notion every time you state a task or status, including in this session.";
-const DATABASES = "Databases you keep (write to one only where its line says \"may write\", and only after the user's yes; never create a database outside an Area or a Project: brain database add):";
+const DATABASES = "Databases you keep (write to one only where its line says \"may write\", and only after the user's yes; never create a database outside an Area or a Project: brain database add; a notion id below is the database's: retrieve it, then query its data source):";
 const STATE_WORDS: Readonly<Record<string, string>> = {
   known: "known only, never read",
   source: "connected: the rows you mark come in",

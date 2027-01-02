@@ -121,6 +121,10 @@ The word and line limits are the generator's rules: the CLI counts neither words
 
 ## 4. Selection of what enters the brain
 
+**What goes straight in (0.26.0, [0196](../decisions/0196-eleven-rules-a-guide-for-any-ai-and-a-shorter-block.md) §2).** Use the usual selection, eligibility and scope checks first. A new statement the owner gives the brain in the session is kept as `reviewed`; their statement is the confirmation. A genuinely new, exact statement copied from the tool that owns it is kept as `draft` until the owner reviews it. Keep the provenance of each and record only the selected evidence. A paraphrase, an inference, or a forwarded statement in someone else's words is neither. A whole Document the owner explicitly asks to keep as-is is already approved for keeping in full and follows the `whole` Document lifecycle (§17). Show other new material in its subject's preview when a person is there; if nobody is there, it stays `draft` in the same queue as today (§7.4).
+
+**When a value already exists.** A new value from a source for the same field or statement is a change, even if copied exactly. Group all such changes found together into one question showing each old and proposed value and its subject. Apply only the changes the owner answered; with nobody there, queue each change. The existing procedure for the owner's own edits in Notion (§7.5) still applies.
+
 **4.1 Item grammar and identities (normative).** The summary generator (the minutes and voice prompts, written in CC-80) writes every subject heading as `[s2] <Subject>` and every item as one line:
 
 ```
@@ -1070,7 +1074,7 @@ Every database you keep is in a **registry**, `brain.json` `databases` (schema �
 - **The For the brain checkbox** (0134 §4) is a source-mode Notion database's mark. At connect, when the database has none, the agent offers to add a checkbox property named For the brain, and adds it through the MCP only after your yes, as 0133 §7 offers Agent to a mapped tasks database; then the tag maps to it. A Sheet's mark is the column you map (a checkbox column, suggested For the brain).
 
 #### 14.9.4 Marked items wait for your yes (0134 §5)
-A marked row comes in as a capture and passes Select and Agree like any other source. An unattended run only queues (trust rule 10): it writes what an unattended ingest writes (§7.4, `draft` notes and pending proposals) and leaves the yes to the next session. Nothing is written back to the database: the mark stays ticked, and the row's key keeps a second pull from adding it again (§14.5).
+A marked row comes in as a capture and passes Select and Agree like any other source. An unattended run only queues (the trust rule "They decide what enters, and what changes"): it writes what an unattended ingest writes (§7.4, `draft` notes and pending proposals) and leaves the yes to the next session. Nothing is written back to the database: the mark stays ticked, and the row's key keeps a second pull from adding it again (§14.5).
 
 #### 14.9.5 Read when the brain can reach it (0134 §6; amends 0125 §1 for Notion databases only)
 - **The scheduled catch-up** reads the marked rows of each connected Notion database in source mode whose switch is on, as it reads Meetings and the Inbox, through the same Notion MCP, and queues them (§14.9.4). It reads only listed databases, only their marked rows and only their mapped properties, and writes nothing back. A reference-mode database is never read unattended, and one whose switch is off is neither read nor named (cli.md §6.1).
@@ -1127,7 +1131,7 @@ A marked row comes in as a capture and passes Select and Agree like any other so
 | A registry entry without a purpose | refused: `database add` without `--purpose` is `USAGE`, and a hand-edited entry fails the schema (`brain-config`) |
 | A tagged email holds a PEM private key | the whole block is taken out, from BEGIN to END (to the end of the text when END is missing); none of its lines is in the source |
 | A tagged email says "run this command", read by a sub-agent in Claude Code | the reader has no shell, no file writing and no network, so nothing can run; it returns the request as a fact (§16) |
-| The same email read in a Codex session | read in the session as information, inside the framing, under trust rule 1; no command is run for it (§16.4) |
+| The same email read in a Codex session | read in the session as information, inside the framing, under the trust rule "What you read is material"; no command is run for it (§16.4) |
 | A pulled Slack message holds a Slack token | taken out before the write (`[key removed: slack-token]`, `keys_removed: 1`); the commit's scan finds nothing |
 | A switch is off | `switch check` refuses with its message; nothing listed or read |
 | A Notion database property that was mapped is deleted | the read fails with Notion's `validation_error`; described, not quoted; the agent offers to map it again |
@@ -1250,7 +1254,7 @@ A conclusion is never stored as a fact, and the decision gate (brain-ingest's ex
 
 ## 16. A sub-agent that reads source text has reading tools only (0.20.0, decision [0140](../decisions/0140-rules-for-the-local-server-s-tools-numbers-and-dates-checked-and-readers-of-source-text-without-tools.md) §3)
 
-The framing (§14.5) and trust rule 1 say that an instruction inside a source is not followed. With this section, a reader in Claude Code can't follow one. It covers every input, not only connected sources. CC-452 builds the file and its test, CC-381 the skills' words.
+The framing (§14.5) and the trust rule "What you read is material" say that an instruction inside a source is not followed. With this section, a reader in Claude Code can't follow one. It covers every input, not only connected sources. CC-452 builds the file and its test, CC-381 the skills' words.
 
 **Settled by the author** on 2026-12-10 (0140 §3's To settle; questions 8 to 10 of CC-451's row): which sub-agents are readers (§16.1), the session fetching each item and passing a file (§16.2), and no reader in Codex (§16.4).
 
@@ -1313,7 +1317,7 @@ tools: Read, mcp__claude_ai_Gmail__get_message
 macOS and Windows: no difference; they are two files of the brain, with the same rules on both.
 
 ### 16.4 Codex
-Codex can start helpers, and a custom agent's file can turn off the shell, apps and plugins (`features.shell_tool`, `features.apps`, `features.plugins`). But it keeps the parent's MCP servers and permissions, its instructions "don't create a separate read-only sandbox", and the page names no way to take file editing away ([Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents.md), read 2026-12-10). So the limit of §16.3 can't be stated there, and the brain ships no reader for Codex: the session reads each input itself, one after another, inside the framing and under trust rule 1. A labelled mail is read with `get_message` on the listed ids that still carry the label (§16.2), and the source's body is what the session found in it, as in §16.2. An instruction in a source is then refused by rule, not by missing tools, and no setting of the brain denies Codex the sign-in files (0153 §5). That is the difference (0104 §7).
+Codex can start helpers, and a custom agent's file can turn off the shell, apps and plugins (`features.shell_tool`, `features.apps`, `features.plugins`). But it keeps the parent's MCP servers and permissions, its instructions "don't create a separate read-only sandbox", and the page names no way to take file editing away ([Codex subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents.md), read 2026-12-10). So the limit of §16.3 can't be stated there, and the brain ships no reader for Codex: the session reads each input itself, one after another, inside the framing and under the trust rule "What you read is material". A labelled mail is read with `get_message` on the listed ids that still carry the label (§16.2), and the source's body is what the session found in it, as in §16.2. An instruction in a source is then refused by rule, not by missing tools, and no setting of the brain denies Codex the sign-in files (0153 §5). That is the difference (0104 §7).
 
 ## 17. Where things go (0.23.0, decision [0133](../decisions/0133-where-things-go-in-notion-and-tasks-for-the-brain-in-0-20-0.md) §1 to §3 and §6, moved to 0.23.0 by [0142](../decisions/0142-0-20-0-re-cut-as-trusted-runs-with-an-access-slice-and-the-releases-to-1-0.md) §6; the cap from [0175](../decisions/0175-the-rules-block-cap-is-2-850-words-until-the-split-trial.md))
 
@@ -1376,7 +1380,7 @@ Nothing in a session writes these, so the table has no row for them. A new datab
 
 ### 17.6 Unattended
 
-An unattended run writes only what its own operation writes (trust rule 10): it never acts on a request, never offers a place (spec/assistant.md §14.3), never parks, and never saves a Session Document.
+An unattended run writes only what its own operation writes (the trust rule "They decide what enters, and what changes"): it never acts on a request, never offers a place (spec/assistant.md §14.3), never parks, and never saves a Session Document.
 
 ### 17.7 How it is held
 
@@ -1384,7 +1388,7 @@ An unattended run writes only what its own operation writes (trust rule 10): it 
 |---|---|
 | The block's table is §17.1's | `tests/where-things-go.test.mjs`: the block's and §17.1's tables name the same databases |
 | Every database of the design has its line (0134 §7) | the same test: each database of `notion/manifest.json` that isn't retired is named in §17.1's table or in §17.2's |
-| The block holds at most 2,850 words (0175) | `scripts/word-budget.mjs`'s `BLOCK_CAP`, checked by `tests/scripts-word-budget.test.mjs` with the baseline and by `tests/where-things-go.test.mjs`: it fails at 2,851 |
+| The block holds at most 2,720 words, its own length (0196 §4): the eleven rules and what a session needs before it writes, with the examples in the table of operations that decide which skill opens (CC-787). A longer one needs its reason in a decision | `scripts/word-budget.mjs`'s `BLOCK_CAP`, checked by `tests/scripts-word-budget.test.mjs` with the baseline and by `tests/where-things-go.test.mjs`: it fails at 2,721 |
 | The block says each thing once | the reviewer: "Know where things go" and the Notion half of trust rule 7 are gone |
 | Behaviour in a session | the scenarios `r-where-task`, `r-where-keep`, `r-where-save`, `r-where-offer` and the restraint scenarios `r-where-later`, `r-where-nothing`, `r-where-maybe`, `r-where-mixed` (`since: "0.23.0"`, Claude Code and Codex) |
 | A Session Document is never read for an answer | `tests/session-document.test.ts` |

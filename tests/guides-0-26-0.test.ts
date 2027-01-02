@@ -147,3 +147,13 @@ test("with the brain on more than one computer, each one pulls before its upgrad
   }
   for (const [path, anchor] of [["guide.md", "setup.md#the-same-brain-on-more-than-one-computer"], ["es/guide.md", "es/setup.md#el-mismo-cerebro-en-más-de-un-equipo"]] as const) assert.ok((await read(`brain/brain-howto/references/${path}`)).includes(`/docs/${anchor})`), path);
 });
+
+test("the guides say that the owner's words go in at once, and that a tool's different value is asked about in one question (0196 §2)", async () => {
+  for (const [path, words, copied, asked] of [
+    ["brain/brain-howto/references/guide.md", "**What you tell it yourself goes in at once,** as Reviewed", "stays Draft until you confirm it", "your agent asks first, with several in one question"],
+    ["brain/brain-howto/references/es/guide.md", "**Lo que le dices tú entra enseguida,** como Revisado", "se queda en Borrador hasta que lo confirmas", "tu agente pregunta antes, y junta varios en una sola pregunta"],
+  ] as const) {
+    const text = await read(path);
+    for (const said of [words, copied, asked]) assert.ok(text.includes(said), `${path}: ${said}`);
+  }
+});

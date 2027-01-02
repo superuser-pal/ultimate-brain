@@ -279,7 +279,7 @@ Before recording a decision, re-read eligibility and the memory version and rech
 | | Claude Code | Codex |
 |---|---|---|
 | Opening recall | The `brain link` instruction block tells the agent to run `brain recall --pack --json` before substantive work and read its `text` (cli.md §5.12) | The same block, the same rule |
-| Targeted recall | The block's `How:` paragraph names `brain recall --search` beside `brain query --candidates`, to run before the agent says the brain has nothing (cli.md §5.12, CC-444): Claude Code may answer from the block's commands without loading the `brain-query` skill. In the brain itself, trust rule 2 of the rules block says the same (`templates/brain/AGENTS.md`, which `brain upgrade` writes, cli.md §5.15 step 1) | The same block and rule; Codex also reads the skill, whose step 3 says the same |
+| Targeted recall | The block's `How:` paragraph names `brain recall --search` beside `brain query --candidates`, to run before the agent says the brain has nothing (cli.md §5.12, CC-444): Claude Code may answer from the block's commands without loading the `brain-query` skill. In the brain itself, the trust rule "Say how sure you are" of the rules block says the same (`templates/brain/AGENTS.md`, which `brain upgrade` writes, cli.md §5.15 step 1) | The same block and rule; Codex also reads the skill, whose step 3 says the same |
 | Closing review | "Wrap up", plus the optional offer (§3.1) | "Wrap up" only |
 | Remember this | Both, any time | Both, any time |
 | "My rules" (§3.4, 0.20.0) | read through `CLAUDE.md`'s `@AGENTS.md`, in sessions, scheduled runs and the Ultimate Assistant sub-agent; no size limit stated | read as the project's `AGENTS.md` up to `project_doc_max_bytes` (32 KiB by default); no sub-agent |

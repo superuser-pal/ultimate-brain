@@ -54,6 +54,7 @@ const WHO_SAID_SO: Record<string, Array<[sentence: string, who: string]>> = {
   "brain/brain-query/references/memory.md": [["offer it once when a task is finished", NOT_A_TASK]],
   "brain/brain-howto/references/everyday-guide.md": [["when its task is **Done**", THEIR_OWN], ["It leaves what it finished in **To review**, for you to look at", FORBIDS]],
   "brain/brain-connect-notion/references/apps-es.md": [["Solo yo marco una tarea como Completado: nunca lo hagas.", FORBIDS]],
+  "templates/brain/AGENTS.md": [["only they mark it Done", FORBIDS]],
   "notion/es/guide-pages.md": [["Deja una tarea terminada en Por revisar", FORBIDS], ["Nunca pongas tu propio trabajo en Completado", FORBIDS], ["marcar su propio trabajo como Completado", FORBIDS]],
   "notion/guide-pages.md": [["It leaves a finished task in To review", FORBIDS], ["Never set your own work to Done", FORBIDS]],
 };

@@ -8,7 +8,7 @@ export const BASELINE = "scripts/word-budget-baseline.json";
 const RULES = "templates/brain/AGENTS.md";
 const SKILLS = ".agents/skills";
 const BLOCK = /<!-- ultimate-brain:rules:start\b[^>]*-->[\s\S]*?<!-- ultimate-brain:rules:end -->/;
-export const BLOCK_CAP = 2850;
+export const BLOCK_CAP = 2720;
 const RAISE = "run `node scripts/word-budget.mjs update` and name the reason in the PR (decision 0139 §2)";
 
 const USAGE = `Usage: node scripts/word-budget.mjs <command>
@@ -61,7 +61,7 @@ export function readBaseline(root = ROOT) {
 }
 
 export function capProblem(blockWords) {
-  return blockWords > BLOCK_CAP ? `the rules block: ${blockWords} words, over its cap of ${BLOCK_CAP} (decision 0175): cut something, or raise the cap with its reason in a decision (0133 §8)` : null;
+  return blockWords > BLOCK_CAP ? `the rules block: ${blockWords} words, over its cap of ${BLOCK_CAP} (decision 0196): cut something, or record the reason for a higher cap in a decision (0133 §8)` : null;
 }
 
 export function problems(baseline, current) {

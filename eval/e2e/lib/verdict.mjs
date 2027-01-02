@@ -178,6 +178,7 @@ export function renderResults(results) {
   lines.push(`- plan: **${results.plan.name}** (${results.plan.describe})`);
   if (results.short) lines.push(`- left out: Codex; ${results.short.left_out.join(", ") || "no scenario"}`);
   lines.push(`- test space: template version ${id.space.version}, the package's latest migration ${id.space.latest}; reset: ${id.space.reset ?? "not reached"}`);
+  if (id.brain?.files) lines.push(`- the package's own files, as found in the brain (sha256): ${Object.entries(id.brain.files).map(([name, hash]) => `${name} ${hash ? `\`${hash.slice(0, 12)}\`` : "none"}`).join(", ")}`);
   lines.push(`- agents: ${Object.entries(id.agents).map(([a, v]) => `${a} ${v.version}${v.models?.length ? ` (${v.models.join(", ")})` : ""}${v.unavailable?.length ? `, unavailable for ${v.unavailable.join(", ")}` : ""}`).join("; ")}`);
   lines.push(`- time: ${Math.round(results.time.wall_s / 60)} min wall${results.limit ? ` of the ${results.limit.minutes}-minute limit${results.limit.expected ? `, ${results.limit.expected} expected` : ""}${results.limit.reached ? ", stopped at the limit" : ""}` : ""}; sessions: ${Object.entries(results.time.sessions).map(([a, n]) => `${a} ${n}`).join(", ")}`);
   if (results.aborted) lines.push(`- **the run stopped:** ${results.aborted}`);

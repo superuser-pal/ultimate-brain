@@ -211,6 +211,8 @@ Meeting minutes (notion/minutes-format.md; say "check my minutes" to your agent)
 
 **Decisions are made in your agent's chat** (Claude Code or Codex), not in Notion (since 0.16.0). The one exception is the weekly row: there you tick its Actions and clean-up items and set it Ready, and a catch-up applies them, though a changed fact may wait for your session ("The weekly review", below). Accepting makes the brain's notes **trusted**: accepted notes appear in your Briefs and in the brain's answers; until then the brain treats them as unconfirmed. The brain never changes what it already knows without your yes.
 
+**What you tell it yourself goes in at once,** as Reviewed: "keep this: the kickoff is on 4 March". A text you paste or forward isn't your own words, so it is shown first. Something new copied exactly from the tool that owns it, such as a meeting's date from your calendar, also goes in, and stays Draft until you confirm it. When a tool's value differs from one your brain holds, your agent asks first, with several in one question.
+
 **When something comes in** (a meeting, a capture, a document), the agent shows it **one subject at a time**, for example a project:
 
 ```
@@ -294,8 +296,8 @@ Hover over a property name to see its owner. Each description starts with "Owner
 - A task that follows up a question (Kind Question or Risk) is yours like any task: when you set it Done or Won't Do, your agent asks whether the question is answered. The brain sets it Done itself only after your yes, when a meeting or document answers the question.
 
 **Lifecycle** tells you how far to trust a record:
-- **Draft:** new, not accepted by you yet (people only: a new decision, question or Document waits for your yes in the chat instead);
-- **Reviewed:** you checked it, usually by accepting its part in the chat;
+- **Draft:** new, not accepted by you yet (people, and what was copied exactly from the tool that owns it: any other new decision, question or Document waits for your yes in the chat instead);
+- **Reviewed:** you said it yourself, or you checked it, usually by accepting its part in the chat;
 - **Disputed:** you think it's wrong;
 - **Archived:** no longer current.
 

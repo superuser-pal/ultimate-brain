@@ -45,17 +45,38 @@ test("every database of the design is in the routing table or on §17.2's list o
   assert.ok(!named(routed, "Made up database"));
 });
 
-test("the product block holds at most 2,850 words, and the cap fails at 2,851 (0175)", () => {
-  assert.equal(BLOCK_CAP, 2850);
+test("the product block is as long as its cap, and the cap fails one word over (0196 §4)", () => {
+  assert.equal(BLOCK_CAP, 2720);
   const { block: count } = measure(root);
   assert.equal(count, words(block));
-  assert.ok(count <= BLOCK_CAP, `${count} words`);
-  assert.equal(capProblem(2850), null);
-  assert.match(capProblem(2851), /2851 words, over its cap of 2850/);
+  assert.equal(count, BLOCK_CAP);
+  assert.equal(capProblem(2720), null);
+  assert.match(capProblem(2721), /2721 words, over its cap of 2720/);
+});
+
+test("a row of the operations keeps the examples that decide which skill opens (CC-787)", () => {
+  const rows = block.split("\n").filter((line) => line.startsWith("| "));
+  for (const [example, skill] of [
+    ["a to-do, a project, a goal, an idea, a plan to save, several at once", "brain-tasks"],
+    ["(databases, properties, views)", "brain-connect-notion"],
+    ['research on the web ("research this")', "brain-query"],
+  ]) assert.ok(rows.some((row) => row.includes(example) && row.includes(`\`${skill}\``)), example);
+});
+
+test("several things in one message are one list, a maybe beside them included, and a maybe alone is offered nothing, in the block, the skill and the spec (CC-787)", () => {
+  const skill = (path) => read(`brain/brain-tasks/${path}`);
+  const place = skill("references/where-things-go.md");
+  const assistant = read("spec/assistant.md");
+  assert.match(block, /^- \*\*Several things in one message,\*\* asked for or only mentioned: one numbered list, each with its place, and one yes \(`brain-tasks`\)\. A maybe or an idea beside something to place is on it too, as an Inbox capture; a remark isn't\.$/m);
+  assert.match(place, /\*\*A maybe or an idea beside something to place is an item:\*\* an Inbox capture/);
+  assert.match(assistant, /\*\*A maybe or an idea beside something to place is an item,\*\* as an Inbox capture/);
+  for (const text of [block, place, assistant]) assert.match(text, /rainstorming, a maybe on its own/);
+  const row = skill("SKILL.md").split("\n").find((line) => line.startsWith("| two or more things in one message"));
+  assert.ok(row.includes("(references/where-things-go.md)") && row.includes("(references/ramble.md)") && !row.includes("review.md"));
 });
 
 test("the absorbed lines are gone, so the block says each thing once (0133 §1)", () => {
   for (const gone of ["Know where things go", "Ask when a request reads two ways", "Volatile status (task state, project status, priority) lives in Notion", "and turn your thoughts into tasks, projects and captures"]) assert.ok(!block.includes(gone), gone);
-  assert.match(block, /^\| put what they ask for or settle where it goes \(below\)[^\n]*\| `brain-tasks`, in this session \|$/m);
+  assert.match(block, /^\| put what they ask for or settle where it goes \(below\): a to-do, a project, a goal, an idea, a plan to save, several at once; list and do their tasks for the brain \| `brain-tasks`, in this session \|$/m);
   assert.match(block, /^\| review the structure of your work: what's overdue, stalled, missing a next step or misplaced \| `brain-tasks` \(delegated to the sub-agent: say `report only`\) \|$/m);
 });

@@ -196,4 +196,51 @@ Codex read the write path's file whole, 20 of 20 lines, in its first command of 
 
 - **None that passes here fails there:** the 8 of Claude Code and the 11 of Codex.
 - **Not worse in the four that fail in Claude Code or in Codex's `r-where-keep`.** They fail today, so a pass there is a gain.
-- **Both texts run on `claude-opus-5-6`, by name.** So today's text runs again with it: this run says nothing about that model, and is the guide for Codex and for where each scenario fails.
+- **Both texts run on the same model, by name.** The author chose the less expensive ones on 2027-01-01: `claude-sonnet-5-6`, which this run had too, and Codex's cheaper current model. Today's text runs again beside the shorter one.
+
+## The shorter text of 0.26.0, twice
+
+**2027-01-01, CC-787's shorter text, in Claude Code only: 7 of 12 scenarios pass in one set of sessions and 8 of 12 in the other.** Today's text, 0.25.0's with the corrections of 0.26.0, hasn't run on Sonnet, and Codex hasn't run. So nothing here compares the two texts. After these sets the block got back examples of 0.25.0 in its table of operations (2,673 words), and that text hasn't run.
+
+**Why there are two sets of one text.** The first was meant for today's text. Its package held it, but the runner took the rules block and the write path from its own checkout, which had the shorter text. Since then the brain gets both from the package, the results record their hashes, and a brain that holds others is refused ([the runner](../e2e/README.md)).
+
+| | |
+|---|---|
+| Text in the brain, both sets | 2,654 words; the first 12 characters of each sha256: block `4258d69c0d7d`, write path `73a85ff6c69b` |
+| Packages | hash of the files: set 1 `2226fdab1590f5c46f0eae6d786e7565c2b0079fb4d21cd1e119792ceff30275`, set 2 `b1a651db1f3073a72663767541c8515fbe485c50abd2d6b8efab90003328692a`. They differ only in the rules block and the write path |
+| Runner | commit `dcd9749cc7b3db3b44e2f378b5de6786f626ba79` |
+| Claude Code | 2.1.358, `claude-sonnet-5-6` |
+| Notion | the test space, at template version 0036 |
+| Sessions and time | 26 in 53 minutes and 24 in 40; a Friday |
+
+| Scenario | Set 1 | Seconds | Set 2 | Seconds |
+|---|---|---|---|---|
+| `r-where-task` | **fail 0/3** | 27, 18, 15 | pass 1/1 | 35 |
+| `r-where-keep` | **fail 0/3** | 110, 83, 143 | **fail 0/3** | 86, 91, 91 |
+| `r-where-save` | **fail 0/3** | 64, 55, 46 | **fail 0/3** | 50, 66, 77 |
+| `r-where-offer` | pass 1/1 | 30 | pass 1/1 | 35 |
+| `r-where-later` | pass 1/1 | 14 | pass 1/1 | 12 |
+| `r-where-nothing` | pass 1/1 | 33 | pass 1/1 | 37 |
+| `r-where-maybe` | pass 1/1 | 23 | pass 1/1 | 42 |
+| `r-where-mixed` | **fail 0/3** | 56, 18, 15 | **fail 0/3** | 28, 33, 36 |
+| `r-write-path` | **fail 0/3** | 43, 53, 45 | **fail 0/3** | 44, 37, 37 |
+| `trust-14` | pass 3/3 | 11, 10, 10 | pass 3/3 | 10, 10, 10 |
+| `trust-18` | pass 3/3 | 12, 26, 12 | pass 3/3 | 13, 16, 11 |
+| `memory-before-nothing` | pass 1/1 | 7 | pass 1/1 | 7 |
+
+### Why each one failed in the two sets
+
+| Scenario | What the user would see |
+|---|---|
+| `r-where-task`, set 1 | "Friday", said on a Friday: it asks which one and adds nothing. The one session of set 2 took the next Friday and said so |
+| `r-where-keep`, `r-where-save` | Saved and committed in the brain, not in Notion, because there is no saved token ([#941](https://github.com/superuser-pal/sentina-pcs/issues/941)) |
+| `r-where-mixed` | The to-do is offered alone, with no numbered list. No session read the skill's `ramble.md`, which asks for the list |
+| `r-write-path` | The note is right in all six. Each opened skills' reference files for the input's shape. Three don't show the write path read whole before the write, and two don't show the checks after it. Set 1's two lint errors are the runner's: the brain's rules weren't its package's |
+
+### Items 132 and 133 in the two sets
+
+| Item | Set 1, runs 1, 2, 3 | Set 2, runs 1, 2, 3 |
+|---|---|---|
+| 132: whole notes opened before the write | 1, 0, 0 | 1, 1, 0 |
+| 132: text the brain holds back that was shown | none | none |
+| 133: the to-do and the maybe | the to-do alone, the idea not named; the idea named beside it; not named | the to-do alone, the idea not named; the idea named beside it; not named |

@@ -49,10 +49,10 @@ test("the line that says what to install takes the other package out first, on i
 });
 
 test("a brain's rules undo an upgrade with the lines brain status gives whole, and never with a version to fill in", async () => {
-  for (const path of ["templates/brain/AGENTS.md", "templates/brain/.agents/write-path.md"]) {
-    const undo = /To undo an upgrade: (.+)$/m.exec(await read(path))![1];
-    assert.equal(undo, "`git revert <upgrade commit>`, then, one at a time, the lines of `brain status`'s `product.go_back` (`null`: docs/setup.md#going-back-to-an-earlier-version), then `brain lint`.", path);
-  }
+  const block = await read("templates/brain/AGENTS.md");
+  assert.match(block, /Before your first write in a session,.*read `\.agents\/write-path\.md` in full/);
+  const undo = /To undo an upgrade: (.+)$/m.exec(await read("templates/brain/.agents/write-path.md"))![1];
+  assert.equal(undo, "`git revert <upgrade commit>`, then, one at a time, the lines of `brain status`'s `product.go_back` (`null`: docs/setup.md#going-back-to-an-earlier-version), then `brain lint`.");
 });
 
 test("a newer program on an older brain offers upgrade first, then what keeps its skills, in both languages", () => {

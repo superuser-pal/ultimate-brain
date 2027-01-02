@@ -8,9 +8,9 @@ import { writePrintedTexts } from "../text/findings.ts";
 
 export const noteNewCommand: Command = {
   name: "note new",
-  usage: "brain note new --input <file|-> [--dry-run] [--json]",
-  summary: "Write new draft notes from JSON input. All or nothing; never changes an existing note.",
-  options: { input: "string", "dry-run": "boolean" },
+  usage: "brain note new --input <file|-> [--dry-run] [--user-stated] [--json]",
+  summary: "Write new notes from JSON input. Draft by default, reviewed with --user-stated. All or nothing; never changes an existing note.",
+  options: { input: "string", "dry-run": "boolean", "user-stated": "boolean" },
   maxPositionals: 0,
   needsBrain: true,
   async run({ args, brain, now }) {
@@ -24,7 +24,7 @@ export const noteNewCommand: Command = {
 
     const dryRun = args.options["dry-run"] === true;
     const workspace = await Workspace.open(brain!);
-    const staged = stageNotes(workspace, record.notes as NoteInput[], (index) => `/notes/${index}`, { now, withheldMatch: true });
+    const staged = stageNotes(workspace, record.notes as NoteInput[], (index) => `/notes/${index}`, { now, withheldMatch: true, lifecycle: args.options["user-stated"] === true ? "reviewed" : undefined });
     assertNoProblems(placedInArchivedArea(workspace, staged));
     assertStagedValid(workspace, staged.pointers, "/notes");
     assertQuotesInPassages(workspace, staged.pointers);

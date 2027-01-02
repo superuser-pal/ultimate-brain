@@ -54,7 +54,7 @@ a or b tracks it as [track.md](track.md) says (steps 3 and 4), with the owner th
 
 ## 4. Finish
 
-Run `brain index`, `brain views`, `brain lint`; stop on a lint error in a file this run wrote. `brain log tidy-questions - converted=<n> dropped=<n>`, then commit in the brain repo: `tidy: <n> to-do questions converted, <n> dropped, <n> tracked`. Publish behind a current pull (brain-sync references/publishing.md): `brain sync render --changed --plan <plan.json>`, written and recorded as its step 3 says, commit `publish: to-do tidy`, and push per `settings.push` (the brain's AGENTS.md, "Write path"), never off the working branch. The report then ends with the backup line (brain-setup references/backup.md, "The report's last line").
+Run `brain index`, `brain views`, `brain lint`; stop on a lint error in a file this run wrote. `brain log tidy-questions - converted=<n> dropped=<n>`, then commit in the brain repo: `tidy: <n> to-do questions converted, <n> dropped, <n> tracked`. Publish behind a current pull (brain-sync references/publishing.md): `brain sync render --changed --plan <plan.json>`, written and recorded as its step 3 says, commit `publish: to-do tidy`, and push per `settings.push` (the brain's `.agents/write-path.md`), never off the working branch. The report then ends with the backup line (brain-setup references/backup.md, "The report's last line").
 
 Report in three lines (SKILL.md step 13):
 

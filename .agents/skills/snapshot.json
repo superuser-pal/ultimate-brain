@@ -209,8 +209,8 @@
         },
         {
           "path": "references/es/guide.md",
-          "sha256": "b48095b8cac1ace6adcd12a2323b56423ca3e4fadb6e8dc7ff65fa3a77b3a39a",
-          "bytes": 174864
+          "sha256": "632f5314bdb0f4846e21f7e5811e33d86350757b8c1b9bb00dff0be788e5efc6",
+          "bytes": 175436
         },
         {
           "path": "references/everyday-guide.md",
@@ -219,8 +219,8 @@
         },
         {
           "path": "references/guide.md",
-          "sha256": "815e66e73286ec3d6a1dc335aad4cf9f6eef01418eb1b9be0f89b74c9135ad3b",
-          "bytes": 151834
+          "sha256": "074e52fcc5adf58cb5147245b9335b8e6d059165463f19bab48ca51c7f192e3b",
+          "bytes": 152353
         },
         {
           "path": "references/problem-report.md",
@@ -237,8 +237,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "ea5e05aa1abf3e3bfa1e0b3b8204c0ccf3394152339ecbdf91748a410ff434b5",
-          "bytes": 28500
+          "sha256": "ea0a2d6fc3c4790c6cdfcde31c654afcb17468bada1127d7e8349b3857c71435",
+          "bytes": 28479
         },
         {
           "path": "references/checked.md",
@@ -262,8 +262,8 @@
         },
         {
           "path": "references/extraction.md",
-          "sha256": "9a7ddeec8421d0d95a015bad12ac47da81ad4abc93171a2b98d9261ac36ee989",
-          "bytes": 32914
+          "sha256": "b420b71c52c991c9e0090e88cf8493e86bfbb30efe762d26dfb25b3e5f9e770c",
+          "bytes": 32903
         },
         {
           "path": "references/ledger.md",
@@ -282,8 +282,8 @@
         },
         {
           "path": "references/parts.md",
-          "sha256": "045733a92255656f712a784e75c99611c6bc8ba51681780cef69d0c326ca31d4",
-          "bytes": 10316
+          "sha256": "952168ea4bcf0db3b588a9b43c22bbc26b97ebd41a61282f2db40d1f562704b7",
+          "bytes": 13248
         },
         {
           "path": "references/pull.md",
@@ -317,7 +317,7 @@
         },
         {
           "path": "references/todo-tidy.md",
-          "sha256": "aac41b8aed077aa776b5d0c6ff99371a95d1661ff38b6b9789187a091baa4376",
+          "sha256": "3294282805d71d9193581af40c487a5c05fd5c9b31c46b83ed48f8b07df90e3e",
           "bytes": 7007
         },
         {
@@ -336,8 +336,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "f5d50ee5a6941fff2fb933ebb1401ca40021fb37979a497854f0eeb60d597549",
-          "bytes": 18776
+          "sha256": "57793a3500e5a1661fc75bd525c8152943810778e913140bbb6291d02f3e0bb5",
+          "bytes": 18737
         },
         {
           "path": "references/grilling.md",
@@ -371,8 +371,8 @@
         },
         {
           "path": "references/research.md",
-          "sha256": "c9c1bde03feaaf80b27b72564cac42f9c4e3245078f3ae0683bf93beabd967ea",
-          "bytes": 2131
+          "sha256": "3c32c8f751ec2a8851fb1dc00c96f78baad40a05b9aaa192a649d493ba69cae6",
+          "bytes": 2130
         },
         {
           "path": "references/use.md",
@@ -617,8 +617,8 @@
       "files": [
         {
           "path": "SKILL.md",
-          "sha256": "2c5d79648f7e0c06aa8503c6d2df5e8f4aaeb0b9d4a41459304b218bf3f2a74d",
-          "bytes": 2763
+          "sha256": "565be997b0c2260e417bf6552d16985e83d3083d2f8e2aa864253ab01dc55c72",
+          "bytes": 2845
         },
         {
           "path": "references/adopt-input.md",
@@ -652,8 +652,8 @@
         },
         {
           "path": "references/folder-work.md",
-          "sha256": "4e37e255ab160a9a068e0daf3779c41800557de3511a5ad6a36f538d298fd6b4",
-          "bytes": 12387
+          "sha256": "ac7b6a520355333864df9e90127716eefb507b13ec164cf3c0c9b9348af65eb4",
+          "bytes": 12270
         },
         {
           "path": "references/notion.md",
@@ -667,8 +667,8 @@
         },
         {
           "path": "references/ramble.md",
-          "sha256": "72ecf3484ce4c1dac392ef9357ab309a0f65a187deba1b9d6d6bc1d8b67444f0",
-          "bytes": 13933
+          "sha256": "aa86f97d98f1514ef855a606e00991e6aa5ece3e8dcce0a2d13f4922da508a8d",
+          "bytes": 14200
         },
         {
           "path": "references/review.md",
@@ -702,8 +702,8 @@
         },
         {
           "path": "references/where-things-go.md",
-          "sha256": "afa58766c4ac00f3653f99d5e5e479e7eb9b1ef65f984f190b0b6937a7a4a21d",
-          "bytes": 5967
+          "sha256": "5912eec06113e4fb7a4d84f9d810dcfe040c6e44425d0dc7c236578a37c36d95",
+          "bytes": 6346
         }
       ]
     },

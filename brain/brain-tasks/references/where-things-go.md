@@ -20,13 +20,17 @@ Ask first, in one question that names the choices, and write nothing before the 
 
 Not a request, so nothing is written and nothing is offered: a question about one ("what would happen if I added a task for this?", "should this be a task?": answer it), thanks, an acknowledgement, a remark.
 
-**Several things at once** (a to-do, an idea, a project in one message) are a ramble: one numbered list, one answer ([ramble.md](ramble.md)). A remark in the same message ("this week has been long") is not an item: leave it off the list.
+## Several things in one message
+
+A message that holds more than one thing to place (a to-do, an idea, a project), asked for or only mentioned, is a ramble. Read [ramble.md](ramble.md) for the list's form, then answer with one numbered list, each item with its place, and one question. Never offer one item and leave another out, or say that you left it.
+- **A maybe or an idea beside something to place is an item:** an Inbox capture, on its own line.
+- **A remark** in the same message ("this week has been long") is not an item: leave it off the list.
 
 ## Offering a place for what is settled
 
 **Settled:** the user agreed to it ("yes, let's do that") or stated it as theirs or someone else's ("I'll send the invoice Friday", "Rafael owes us the figures"). It may be a to-do, a commitment, an agreed plan or brief, a new project, a decision taken, or a new fact about something the brain holds.
 
-**Not settled:** brainstorming, a maybe ("maybe we should…", "we could…"), a question, and your own suggestion until the user takes it up.
+**Not settled:** brainstorming, a maybe on its own ("maybe we should…", "we could…"; beside something to place it is an item, as above), a question, and your own suggestion until the user takes it up.
 
 Offer its place once, in one line at the end of your reply, worded as the confirmation would be:
 

@@ -74,6 +74,12 @@ A skill or a Factory of yours may send the agent to one of them by its name. Wha
 
 **Retired in 0.26.0 ([0194](../decisions/0194-what-leaves-in-0-26-0.md) §2 and §3).** The pack command and the Claude Desktop extension and local server leave the installed surface. For “make my context pack”, offer the [guide for connecting a chat app to Notion](../docs/chatgpt.md). Keep previously exported files and captures. The forward upgrade checks the legacy capture queue before writing ([upgrade](cli/upgrade.md) §5.15).
 
+### 1.6 Rules loaded at the start of a session (0.26.0)
+
+The installed `AGENTS.md` rules block carries the fixed rules and defaults of decision [0196](../decisions/0196-eleven-rules-a-guide-for-any-ai-and-a-shorter-block.md). First-write procedures and product-file handling live in `.agents/write-path.md`. The start of a write still loads that entire file. Product upgrades replace the managed block and write path, keeping the owner's rules below the block.
+
+The shorter block ships only after comparison on the same packages apart from their rules text, using one model per agent for both texts. If a scenario that passed on the full text fails on the shorter text, keep the full block with the 0.26.0 corrections. On acceptance the measured size of the shorter block becomes its cap.
+
 ## 2. The changes
 
 **This table only grows:** a line is added in the PR that makes the change, and is never edited or removed. 0.21.0 is where it starts, and 0.26.0 has the first lines (skills-delivery.md §9.15).

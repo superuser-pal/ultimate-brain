@@ -180,6 +180,10 @@ test("a switch that is off says in Spanish what to say and what to run, and its 
   const { json } = await check("gmail");
   assert.equal(json.error.message, "El acceso a Gmail está desactivado, así que no se lee nada de ahí ni se le envía nada. Para activarlo, di «activa Gmail» en la sesión con tu agente, o ejecuta: brain switch on gmail");
   assert.deepEqual(json.error.details, { switch: "gmail", label: "Gmail", turn_on: "brain switch on gmail" });
+  assert.match((await check("database:clients")).json.error.message, /^Ninguna base de datos conectada se llama clients, .* No hay ninguna base de datos conectada\.$/);
+  const own = (await check("database:Tareas")).json.data;
+  assert.deepEqual(own, { name: "database:tasks", label: "Tareas", state: "no_switch", says: "Tareas no tiene interruptor: es una de las bases de datos propias del cerebro en Notion. Aquí no hay nada desactivado." });
+  assert.equal((await brain(["database", "add", "clients", "--title", "Clients list", "--app", "notion", "--area", "area-2m7c4h8n", "--purpose", "Who we work with", "--write", "no", "--id", "9b8a7c6d5e4f4a3b9c2d1e0f9a8b7c6d", "--brain", dir, "--json"])).code, 0);
   assert.match((await check("database:clients")).json.error.message, /^El acceso a la base de datos conectada clients está desactivado, .*«activa la base de datos conectada clients»/);
   assert.equal(await said(dir, ["switch", "on", "gmail"]), "Acceso a Gmail: activado\n");
   assert.equal(await said(dir, ["switch", "on", "gmail"]), "El acceso a Gmail ya está activado\n");

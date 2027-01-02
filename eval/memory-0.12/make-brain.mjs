@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -16,7 +16,7 @@ const EXCLUDED_INPUTS = [EXCLUDED_INPUT, SUPPORT_INPUT];
 const PROPOSAL_PASSAGES_FIELD = "passages";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const product = join(here, "../..");
+const checkout = join(here, "../..");
 
 export const sha = (text) => createHash("sha256").update(text, "utf8").digest("hex");
 const ALPHA = "0123456789abcdefghjkmnpqrstvwxyz";
@@ -67,6 +67,7 @@ export function yaml(obj, indent = "") {
 export const slug = (s) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 export function generate(options = {}) {
+  const product = options.product ?? checkout;
 const ids = new Map();
 function idOf(key) {
   if (ids.has(key)) return ids.get(key);
@@ -287,7 +288,7 @@ for (const r of REPOS) {
 const template = JSON.parse(readFileSync(join(product, "templates/brain/brain.json"), "utf8"));
 files.set(join("brain", "brain.json"), JSON.stringify({ ...template, owner: { name: OWNER }, repos: repoEntries }, null, 2) + "\n");
 
-for (const path of ["AGENTS.md", "CLAUDE.md", ".claude/agents/ultimate-assistant.md", ".claude/agents/brain-reader.md", ".agents/write-path.md", ".claude/settings.json"]) files.set(join("brain", path), readFileSync(join(product, "templates/brain", path), "utf8"));
+for (const path of ["AGENTS.md", "CLAUDE.md", ".claude/agents/ultimate-assistant.md", ".claude/agents/brain-reader.md", ".agents/write-path.md", ".claude/settings.json"]) if (existsSync(join(product, "templates/brain", path))) files.set(join("brain", path), readFileSync(join(product, "templates/brain", path), "utf8"));
 const walk = (dir) => readdirSync(dir).sort().flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)).map((p) => join(name, p)) : [name]));
 const skills = join(product, ".agents/skills");
 for (const skill of readdirSync(skills).sort().filter((name) => statSync(join(skills, name)).isDirectory())) {

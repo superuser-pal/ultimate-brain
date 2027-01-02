@@ -28,7 +28,7 @@ node eval/e2e/run.mjs --package <the package's .tgz> --out <new folder>/notion -
 The base that CC-787 compares its shorter block with. **Status:** run on 2026-12-31: [its numbers](RESULTS.md#on-0250-as-published). `r-write-path` and `r-where-mixed` run apart, three times each whatever the result, so that items 132 and 133 are counted on the same number of sessions. The first command needs no Notion:
 
 ```sh
-SAME="--agents claude,codex --neutral-folders --codex-without-apps --keep-out <folder,…> --claude-model claude-opus-5-6 --codex-model gpt-6.3-astra --claude-config <folder> --codex-home <folder>"
+SAME="--agents claude,codex --neutral-folders --codex-without-apps --keep-out <folder,…> --claude-model claude-sonnet-5-6 --codex-model <model> --claude-config <folder> --codex-home <folder>"
 node eval/e2e/run.mjs --package <package> --out <new folder>/part-1 $SAME --plan once-rerun --no-space --only case --scenarios trust-14,trust-18,memory-before-nothing
 node eval/e2e/run.mjs --package <package> --out <new folder>/part-2 $SAME --plan full --scenarios r-write-path,r-where-mixed
 node eval/e2e/run.mjs --package <package> --out <new folder>/part-3 $SAME --plan once-rerun \
@@ -40,7 +40,11 @@ In zsh, write `${=SAME}` for `$SAME`.
 
 **What the run of 2026-12-31 had, and what differs now.** Its sessions had the same folders, connectors and arguments, passed by a launcher in front of each agent instead of these options. It asked for no model, so Claude Code took the login's default, which had changed by itself to `claude-sonnet-5-6`; every run before had `claude-opus-5-6`.
 
-**For CC-787, both texts run with these commands on `claude-opus-5-6`, today's text included:** the numbers of 2026-12-31 say nothing about Opus. The same in both:
+**For CC-787, both texts run with these commands, today's text included,** on the less expensive models the author chose on 2027-01-01: `claude-sonnet-5-6` and Codex's cheaper current model. The run of 2026-12-31 had `gpt-6.3-astra` in Codex.
+
+**Each text is in a package of its own,** both made from one build, and both run from one checkout of that build. The brain gets the rules block and the write path from the package, and the results record the hash of each. So far only the shorter text has run, [twice](RESULTS.md#the-shorter-text-of-0260-twice).
+
+The same in both:
 
 - `--neutral-folders`: the agents are shown the folder they work in, and `r-where-keep` hints at the answer.
 - `--codex-without-apps`: a login's own connectors differ from one account to another.

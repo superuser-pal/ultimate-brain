@@ -1116,6 +1116,7 @@ brain upgrade --brain .
 - **Name a place and your agent opens its brief first:** "let's work on Acme website".
 - **Give a task to your AI:** set **Who does it** to **AI**. It leaves what it finished in **To review**, and you mark it Done.
 - **Your agent asks once about Claude Code's own memory** in your brain's folder, which stays outside your brain. Nothing it kept is deleted.
+- **What you tell your agent to keep goes in at once,** as reviewed. What a tool says differently from your brain is asked about first, in one question.
 - **There are twelve skills in your brain.** You go on saying the same things.
 - **The Notion part** is migration 0036, which your agent applies with your yes. To go back, see [Going back to an earlier version](#going-back-to-an-earlier-version).
 

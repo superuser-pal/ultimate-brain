@@ -104,7 +104,7 @@ test("a note in the awaiting-cleanup form is listed by id only and sorts as an e
 
 test("the databases you keep follow the entries in the registry's order, then Tasks; a block can hold them alone", () => {
   const entry = (name: string, extra: Record<string, unknown>) => ({ name, title: name.toUpperCase(), app: "notion", id: NOTION(5), area: AREA_CLIENTS, purpose: "What it\n is for", write: "no", state: "known", ...extra });
-  const heading = "Databases you keep (write to one only where its line says \"may write\", and only after the user's yes; never create a database outside an Area or a Project: brain database add):";
+  const heading = "Databases you keep (write to one only where its line says \"may write\", and only after the user's yes; never create a database outside an Area or a Project: brain database add; a notion id below is the database's: retrieve it, then query its data source):";
   const config = {
     modules: { domains: false, tasks: true },
     notion: { tasks: { database: NOTION(6) } },

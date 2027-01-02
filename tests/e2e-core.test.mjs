@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { CORE, cutByLimit, expectedText, expectedTime, minutesOf, nameOf, sessionsIn, timeLimit, wholeTime } from "../eval/e2e/lib/core.mjs";
 import { scenarios } from "../eval/e2e/lib/scenarios.mjs";
 import { agentsFor, ENVIRONMENT, renderResults, resultsName, runsFor, verdictOf } from "../eval/e2e/lib/verdict.mjs";
+import { builtBeforeReset, NOT_THE_PACKAGES, refusedFiles, shippedFiles } from "../eval/e2e/lib/package-files.mjs";
 import { bothSessions } from "../eval/e2e/lib/session.mjs";
 import { prepScheduled, scheduledPrompt } from "../eval/e2e/lib/scheduled.mjs";
 import { dayAhead } from "../eval/e2e/lib/where-things-go.mjs";
@@ -382,6 +383,66 @@ test("the list's sessions and the nine of the rules block stand in a brain whose
     assert.deepEqual([finished, loading], [true, { held: false, why: null }], id);
   }
   assert.equal((await setupOf("r-setup-map-told")).finished, false);
+});
+
+function packageWithOtherFiles(t) {
+  const { out, pkg } = sourcePackage(t);
+  const installed = join(out, "other-package");
+  for (const path of [join(".agents", "skills"), join("templates", "brain")]) cpSync(join(ROOT, path), join(installed, path), { recursive: true });
+  const template = join(installed, "templates", "brain");
+  const change = (path, edit) => writeFileSync(path, edit(readFileSync(path, "utf8")));
+  change(join(template, "AGENTS.md"), (text) => `${text.replace("# Brain\n", () => "# Brain\n\nA rule only this package has: $& and $1.\n")}\nA line outside the block.\n`);
+  writeFileSync(join(template, ".agents", "write-path.md"), "# Another write path\n");
+  for (const path of ["CLAUDE.md", join(".claude", "agents", "brain-reader.md")]) change(join(template, path), (text) => `${text}\nOnly in this package.\n`);
+  change(join(template, ".claude", "settings.json"), (text) => JSON.stringify({ ...JSON.parse(text), only: "this package" }));
+  change(join(template, "brain.json"), (text) => JSON.stringify({ ...JSON.parse(text), budgets: { ingest_max_notes: 5 } }));
+  change(join(installed, ".agents", "skills", "brain-tasks", "references", "ramble.md"), (text) => `${text}\nOnly in this package.\n`);
+  return { out, template, installed, pkg: { ...pkg, installed } };
+}
+
+test("the reference brain holds the files of the package under test, not the checkout's (CC-787)", POSIX, (t) => {
+  const { out, pkg, template, installed } = packageWithOtherFiles(t);
+  const said = [];
+  const { world: { brain }, files } = buildReferenceWorld({ out, pkg, anchor: ANCHOR, say: (line) => said.push(line) });
+  const read = (...path) => readFileSync(join(brain, ...path), "utf8");
+  assert.match(read("AGENTS.md"), /A rule only this package has: \$& and \$1\./);
+  assert.match(read("AGENTS.md"), /^A line outside the block\.$/m);
+  for (const path of [[".agents", "write-path.md"], ["CLAUDE.md"], [".claude", "settings.json"], [".claude", "agents", "brain-reader.md"]]) assert.equal(read(...path), readFileSync(join(template, ...path), "utf8"), path.join("/"));
+  for (const tree of [".agents", ".claude"]) assert.match(read(tree, "skills", "brain-tasks", "references", "ramble.md"), /Only in this package\./, tree);
+  assert.equal(JSON.parse(read("brain.json")).budgets.ingest_max_notes, 5);
+  assert.deepEqual(files, shippedFiles(installed));
+  const checkout = shippedFiles(ROOT);
+  assert.deepEqual(Object.keys(files).filter((name) => files[name] === checkout[name]), []);
+  assert.ok(said.some((line) => Object.values(files).every((hash) => line.includes(hash))), "the run's log has every hash");
+  assert.equal(execFileSync("git", ["status", "--porcelain"], { cwd: brain, encoding: "utf8" }), "");
+});
+
+test("a brain that holds another package's files is refused before the test space is reset (CC-787)", POSIX, (t) => {
+  const { out, pkg } = packageWithOtherFiles(t);
+  const putBack = ({ brain }) => {
+    const agents = join(brain, "AGENTS.md");
+    writeFileSync(agents, readFileSync(agents, "utf8").replace("A rule only this package has", "A rule of another package"));
+    cpSync(join(ROOT, "templates", "brain", "CLAUDE.md"), join(brain, "CLAUDE.md"));
+    cpSync(join(ROOT, ".agents", "skills", "brain-tasks"), join(brain, ".claude", "skills", "brain-tasks"), { recursive: true });
+  };
+  const refused = [];
+  let resets = 0;
+  const build = () => buildReferenceWorld({ out, pkg, anchor: ANCHOR, change: putBack });
+  assert.throws(() => refusedFiles((message) => refused.push(message), () => builtBeforeReset({ build, reset: () => { resets += 1; }, state: () => "ids" })), { code: NOT_THE_PACKAGES });
+  assert.deepEqual([refused, resets], [["the brain doesn't hold the package's own files: the rules block, CLAUDE.md, .claude/skills. No session starts"], 0]);
+  assert.throws(() => refusedFiles((message) => refused.push(message), () => { throw new Error("another fault"); }), /another fault/);
+  assert.equal(refused.length, 1);
+});
+
+test("the brain is built before the reset, and again only when the reset changed the space's ids (CC-787)", () => {
+  const order = ({ changes }) => {
+    const done = [];
+    let ids = "before";
+    const built = builtBeforeReset({ build: () => { done.push(`build with the ids ${ids}`); return done.length; }, reset: () => { done.push("reset"); if (changes) ids = "after"; }, state: () => ids });
+    return { done, built };
+  };
+  assert.deepEqual(order({ changes: false }), { done: ["build with the ids before", "reset"], built: 1 });
+  assert.deepEqual(order({ changes: true }), { done: ["build with the ids before", "reset", "build with the ids after"], built: 3 });
 });
 
 test("the rehearsal prepares sessions on a made-up Notion, with no token and no agent", POSIX, async (t) => {

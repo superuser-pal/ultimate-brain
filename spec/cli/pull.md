@@ -24,7 +24,7 @@ Writes `_connected/<app>.json` (schema §4 "Connected sources' files"). Input: `
 
 #### 5.46.2 `pull plan`
 
-Reads only. In order: the switch (`requireSwitch`, §5.44: `SWITCH_OFF`); the rule (`RULE_NOT_FOUND`; for `database:<name>`, `DATABASE_NOT_FOUND` unless the entry's `state` is `source`); a rule whose `check` is `refused` → `RULE_REFUSED`. Then the input, the agent's listing (capture-and-review §14.4 step 2), metadata only:
+Reads only. In order: the switch (`requireSwitch`, §5.44: `SWITCH_OFF`, or `DATABASE_NOT_FOUND` for a database that isn't registered); the rule (`RULE_NOT_FOUND`; for `database:<name>`, `DATABASE_NOT_FOUND` unless the entry's `state` is `source`); a rule whose `check` is `refused` → `RULE_REFUSED`. Then the input, the agent's listing (capture-and-review §14.4 step 2), metadata only:
 
 ```json
 { "items": [

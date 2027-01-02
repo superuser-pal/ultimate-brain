@@ -2,7 +2,7 @@ import type { Command } from "../lib/command.ts";
 import { BrainError } from "../lib/errors.ts";
 import { atomicWriteFile } from "../lib/fs-safe.ts";
 import { describeErrors, loadSchemas } from "../lib/schemas.ts";
-import { isSwitchName, listSwitches, requireSwitch, switchLabel, switchState, unknownSwitch, withSwitch, type SwitchState } from "../lib/switches.ts";
+import { isSwitchName, listSwitches, requireSwitch, switchLabel, switchState, switchToCheck, unknownSwitch, withoutASwitch, withSwitch, type SwitchState } from "../lib/switches.ts";
 import { switchTexts } from "../text/access.ts";
 import { staysEnglish } from "../text/language.ts";
 
@@ -28,8 +28,11 @@ function setCommand(state: SwitchState): Command {
     maxPositionals: 1,
     needsBrain: true,
     async run({ args, brain }) {
-      const name = nameOf(args.positionals, state);
+      const given = nameGiven(args.positionals, state);
       const config = brain!.config;
+      const none = withoutASwitch(config, given);
+      if (none !== undefined) return { data: { ...none, changed: false }, human: `${none.says}\n` };
+      const name = known(given);
       const label = switchLabel(name);
       if (switchState(config, name) === state) {
         return { data: { name, label, state, changed: false }, human: switchTexts().already(label, state) };
@@ -51,15 +54,22 @@ const checkCommand: Command = {
   maxPositionals: 1,
   needsBrain: true,
   async run({ args, brain }) {
-    const name = nameOf(args.positionals, "check");
+    const given = nameGiven(args.positionals, "check");
+    const none = withoutASwitch(brain!.config, given);
+    if (none !== undefined) return { data: { ...none }, human: `${none.says}\n` };
+    const name = known(switchToCheck(brain!.config, given));
     requireSwitch(brain!.config, name);
     return { data: { name, label: switchLabel(name), state: "on" }, human: switchTexts().isOn(switchLabel(name)) };
   },
 };
 
-function nameOf(positionals: readonly string[], word: string): string {
+function nameGiven(positionals: readonly string[], word: string): string {
   const [name] = positionals;
   if (name === undefined) throw new BrainError("USAGE", `brain switch ${word} needs a switch's name`);
+  return name;
+}
+
+function known(name: string): string {
   if (!isSwitchName(name)) throw unknownSwitch(name);
   return name;
 }

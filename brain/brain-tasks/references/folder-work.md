@@ -28,7 +28,7 @@ Track the work where the folder already tracks it, and only there:
 - else a local Markdown plan or checklist the folder has (`TASKS.md`, `PLAN.md`, a `docs/` plan), edited in its own format;
 - else ask where the user wants the list, and offer a `TASKS.md` checklist.
 
-Follow the folder's instructions (AGENTS.md, `CLAUDE.md`, `CONTRIBUTING`). "The next task" is the first open one in the tracker's order: name it in one line and start, unless the user named another. Mark progress the way the tracker can: an issue's labels or comments; in a Markdown checklist, the box (ticked only when done) plus the folder's own markers if it has any. A checklist has no "ready for approval" state: leave the box open and say in the report that it waits for approval.
+Follow the folder's instructions (AGENTS.md, `CLAUDE.md`, `CONTRIBUTING`). "The next task" is the first open one in the tracker's order: name it in one line and start, unless the user named another. Mark progress the way the tracker can: an issue's labels or comments; in a Markdown checklist, the box (ticked only when done) plus the folder's own markers if it has any. Waiting for approval: leave the box open and say so in the report.
 
 **A `TASKS.md` in task sections** (the factory starter's, headed ``### FT-1 · title · `status` ``): keep it as [task-sections.md](task-sections.md) says.
 
@@ -44,7 +44,7 @@ A connected folder is always a **Factory**. Follow [factory.md](factory.md), "Co
 
 ## 4. A connected run
 
-Read [notion.md](notion.md) before the first Notion call: it has the snapshot, each operation, the toggles and the artifacts.
+Read [notion.md](notion.md) before the first Notion call.
 
 Progress lines, item titles, scopes and acceptance criteria are read in Notion: write them as [the writing reference](../../brain-query/references/writing.md) says (decision 0081 §7).
 

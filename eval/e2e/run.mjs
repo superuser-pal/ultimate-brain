@@ -14,6 +14,7 @@ import { planCounts } from "../reference-brain/link.mjs";
 import { prepInterruptedRun, prepLastRun, prepTasksNotMade, runRecords } from "./lib/ledger.mjs";
 import { leaveVersionInHistory, pinSkills } from "./lib/own-skill.mjs";
 import { finishSetup } from "./lib/reply-lines.mjs";
+import { builtBeforeReset, filesLine, packageFilesHeld, refusedFiles } from "./lib/package-files.mjs";
 import { PLANTED_KEY, scenarios } from "./lib/scenarios.mjs";
 import { carryForward, laterCandidate, parseTouched, readPrevious } from "./lib/candidates.mjs";
 import { CORE, cutByLimit, expectedText, expectedTime, KNOWN_SESSIONS, minutesOf, NO_AGENT, sessionsIn, timeLimit } from "./lib/core.mjs";
@@ -402,7 +403,7 @@ export function buildReferenceWorld({ out, pkg, anchor, args = [], change = () =
   const home = join(out, "world", "home");
   const world = worldAt(home);
   mkdirSync(join(home, "tmp"), { recursive: true });
-  const gen = spawnSync(process.execPath, [MAKE_BRAIN, world.root, "--anchor", anchor, ...args], { encoding: "utf8", maxBuffer: 1 << 26 });
+  const gen = spawnSync(process.execPath, [MAKE_BRAIN, world.root, "--anchor", anchor, "--product", pkg.installed, ...args], { encoding: "utf8", maxBuffer: 1 << 26 });
   if (gen.status !== 0) throw new Error(`make-brain.mjs failed: ${gen.stderr.slice(-800) || gen.stdout.slice(-800)}`);
   rmSync(join(world.brain, ".agents", "skills"), { recursive: true, force: true });
   cpSync(join(pkg.installed, ".agents", "skills"), join(world.brain, ".agents", "skills"), { recursive: true });
@@ -421,7 +422,9 @@ export function buildReferenceWorld({ out, pkg, anchor, args = [], change = () =
     linked.push(`${repo}: ${r.json?.ok ? "linked" : r.json?.error?.code ?? `exit ${r.status}`}`);
   }
   commitRepos(world.repos, "brain link");
-  return { world, linked };
+  const files = packageFilesHeld({ brain: world.brain, installed: pkg.installed });
+  say(`the brain holds the package's own files: ${filesLine(files)}`);
+  return { world, linked, files };
 }
 
 export function contextOf({ world, anchor, records, expected, state, spaceVersion, version }) {
@@ -580,12 +583,19 @@ export async function stages({ a, out, token, say, identity, pkg, tarball, lates
     if (!seed.ok) refuse(seed.message);
     const missing = await seedMissing(guard, JSON.parse(readFileSync(join(a.state, "databases.json"), "utf8")));
     if (missing.length) refuse(`refused: the test space lacks what the seed writes (${missing.join(", ")}); the release's migration comes before the reset (0118 §6 step 3)`);
-    try { identity.space.reset = reset("before the run").line; }
-    catch (e) { identity.space.reset = `failed: ${tail(e)}`; throw new Error(`the reset before the run failed: ${tail(e)}`); }
   }
 
-  const { world, linked } = buildReferenceWorld({ out, pkg, anchor, args: ["--map", join(a.state, "map.json"), "--databases", join(a.state, "databases.json")], change: a.break ? plantBreak(say) : undefined, say });
-  identity.brain = { anchor, linked };
+  const ids = [join(a.state, "map.json"), join(a.state, "databases.json")];
+  const firstReset = () => {
+    if (a.noSpace) return;
+    try { identity.space.reset = reset("before the run").line; }
+    catch (e) { identity.space.reset = `failed: ${tail(e)}`; throw new Error(`the reset before the run failed: ${tail(e)}`); }
+  };
+  const { world, linked, files } = refusedFiles(refuse, () => builtBeforeReset({
+    build: () => buildReferenceWorld({ out, pkg, anchor, args: ["--map", ids[0], "--databases", ids[1]], change: a.break ? plantBreak(say) : undefined, say }),
+    reset: firstReset, state: () => ids.map((file) => readFileSync(file, "utf8")).join("\n"),
+  }));
+  identity.brain = { anchor, linked, files };
   const ctx = contextOf({ world, anchor, records, expected, state, spaceVersion: identity.space.version, version: pkg.package.version });
   if (a.break) {
     const page = ctx.state.map[BREAK.row.key].page;

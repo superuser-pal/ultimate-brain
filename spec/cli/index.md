@@ -100,7 +100,7 @@ When the user names a Domain, Area or Project to ask about or work on, use `brai
 
 - **An entry** is `- <title> — <id>`, followed by ` · Notion <page id>` when the note has `notion`. `<title>` is the title on one line, as schema §13 item 4 turns line breaks into spaces; nothing is escaped. A note in the awaiting-cleanup form is `- (title withheld: awaiting cleanup) — <id>`, with its Notion page id.
 - **The grouping entries** are `- No domain` and `- No area`, with no id.
-- **`{databases}`** (0.20.0) is the line `Databases you keep (write to one only where its line says "may write", and only after the user's yes; never create a database outside an Area or a Project: brain database add):` and then one line per database; with no database line, `{databases}` and the blank line before it are left out. A registry line is `- <title> (<name>) — <app> <id>[ · tab <sheet>] · under <Area or Project title> — <its id> · <state> · <write> · <purpose>`, where `<state>` is `known only, never read`, `connected: the rows you mark come in` (`source`) or `connected: read when asked, nothing kept` (`reference`), and `<write>` is `may write` (`write: yes`) or `read-only`. An Area or Project in the awaiting-cleanup form is `(title withheld: awaiting cleanup)`. The Tasks line is `- Tasks — notion <id> · your tasks (0018) · may write: the tasks an ingest creates (capture-and-review §6)`. Titles and purposes are on one line, as for an entry.
+- **`{databases}`** (0.20.0) is the line `Databases you keep (write to one only where its line says "may write", and only after the user's yes; never create a database outside an Area or a Project: brain database add; a notion id below is the database's: retrieve it, then query its data source):` and then one line per database; with no database line, `{databases}` and the blank line before it are left out. The line says how to read the rows (0.26.0, CC-787, #951 item 73) because Notion answers `404` when a database's id is queried as a data source's, and a short session may open no other file; a Google Sheet's line, `sheets`, isn't concerned. A registry line is `- <title> (<name>) — <app> <id>[ · tab <sheet>] · under <Area or Project title> — <its id> · <state> · <write> · <purpose>`, where `<state>` is `known only, never read`, `connected: the rows you mark come in` (`source`) or `connected: read when asked, nothing kept` (`reference`), and `<write>` is `may write` (`write: yes`) or `read-only`. An Area or Project in the awaiting-cleanup form is `(title withheld: awaiting cleanup)`. The Tasks line is `- Tasks — notion <id> · your tasks (0018) · may write: the tasks an ingest creates (capture-and-review §6)`. Titles and purposes are on one line, as for an entry.
 
 Example, Domains on:
 
@@ -111,7 +111,7 @@ Example, Domains on:
 - No domain
   - Health — area-5t2v8k1m
 
-Databases you keep (write to one only where its line says "may write", and only after the user's yes; never create a database outside an Area or a Project: brain database add):
+Databases you keep (write to one only where its line says "may write", and only after the user's yes; never create a database outside an Area or a Project: brain database add; a notion id below is the database's: retrieve it, then query its data source):
 - Clients (clients) — notion 4d5e6f70-8192-4a3b-9c4d-5e6f708192a3 · under Clients — area-2m7c4h8n · known only, never read · read-only · Our clients: stage and owner
 ```
 

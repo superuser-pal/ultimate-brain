@@ -46,7 +46,7 @@ Content the user excluded from the brain (a subject or item marked Meeting only,
    - **What belongs to a Project or an Area** ("what's in Acme website?", "what's open in Clients?"): step 0. **Its tasks live only in Notion:** read them as [references/place.md](references/place.md) §3 says, each time you state one, in this session too.
    - **`waiting` on a note you use:** tell the user how many changes to it wait for their yes.
 
-3. **If nothing fits:** before saying the brain has nothing, retry through the CLI with other words (a person's alias, the client's name, a synonym): `brain query --candidates` again, and `brain recall --search '<words>' --json` for lessons (AGENTS.md, Search before claiming absence or answering from memory). For a question about the past, the memory retry keeps `--include-superseded`; for a question about now, it never adds it. If there is still nothing, say the brain does not hold it, and say what you searched. That is a complete answer: do not go looking in the files, list the brain's folders, or take an id or title from `brain index --json` or another listing.
+3. **If nothing fits:** before saying the brain has nothing, retry through the CLI with other words (a person's alias, the client's name, a synonym): `brain query --candidates` again, and `brain recall --search '<words>' --json` for lessons (AGENTS.md, Say how sure you are). For a question about the past, the memory retry keeps `--include-superseded`; for a question about now, it never adds it. If there is still nothing, say the brain does not hold it, and say what you searched. That is a complete answer: do not go looking in the files, list the brain's folders, or take an id or title from `brain index --json` or another listing.
 
 4. **Answer.** Lead with the answer in one to three sentences, then the evidence.
    - **When you found nothing, or say what is latest,** add the day in `notion_last_read`, if given: "Notion last read on 21 December: catch up?"
@@ -113,8 +113,8 @@ Read [references/report.md](references/report.md) before step 1, and follow it f
 
 ## Don'ts
 
-- **Don't answer from `index.md`, the project views or a listing.** Views are for navigation; cite the note they point to (AGENTS.md, Cite canonical notes). To find a note, search with `brain query --candidates`.
+- **Don't answer from `index.md`, the project views or a listing.** Views are for navigation; cite the note they point to (AGENTS.md, Nothing without its source). To find a note, search with `brain query --candidates`.
 - **Don't present a superseded or contested value as current.** The user acts on what you call current. Give the current value, and name the old one as history or both disputed values as contested.
 - **Don't grep, list or open the brain's note files for an answer.** Search with `brain query --candidates` and `brain recall --search`, read with `brain query --read`.
 - **Don't read the whole brain.** Search, then read a few notes; read more only when those point to them.
-- **Don't edit anything,** including a "fix" you notice (AGENTS.md, Answering changes no knowledge). Report it instead; the user can change it through a proposal or in Notion.
+- **Don't edit anything,** including a "fix" you notice (AGENTS.md, Say how sure you are). Report it instead; the user can change it through a proposal or in Notion.

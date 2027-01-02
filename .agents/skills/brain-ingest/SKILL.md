@@ -5,7 +5,7 @@ description: Ingest meeting minutes, documents, web pages, emails, chats and not
 
 # Ingest into the brain
 
-Turn one input at a time (a reviewed meeting, a document, a pasted text, a capture) into brain knowledge. You do the reading and judgment. The `brain` CLI does every write (spec/cli.md). The user decides what goes in, here in the session (decision 0096): an attended ingest shows what came in **part by part, one part per subject**, and writes nothing until the parts are answered ([references/parts.md](references/parts.md), decision 0098). What the user says yes to goes in as `reviewed`; a change that removes or replaces something the brain holds is asked first. A run without the user writes the same parts as `draft` notes and pending proposals, for the next session to ask.
+Turn one input at a time (a reviewed meeting, a document, a pasted text, a capture) into brain knowledge. You do the reading and judgment. The `brain` CLI does every write (spec/cli.md). The user decides what goes in, here in the session (decision 0096): an attended ingest shows what came in **part by part, one part per subject**, and writes nothing until the parts are answered ([references/parts.md](references/parts.md), decision 0098). What the user says yes to goes in as `reviewed`; a change that removes or replaces something the brain holds is asked first. Read "What goes straight in" there before step 7. A run without the user writes the same parts as `draft` notes and pending proposals, for the next session to ask.
 
 Run every CLI command as `brain <command> --brain <brain> --json` and read the JSON. Exit 1: findings to act on. Exit 2 or 4: stop where the message or this skill says so, else fix it and retry. Exit 3 or 5: stop and report. Exit 10: a bug; report it. If `brain` isn't found, do as the brain's `AGENTS.md` says, then retry. Before writing, read `.agents/write-path.md`.
 
@@ -126,7 +126,7 @@ A meeting's Tasks are created once, by its ingest, from the meeting's own items 
 
    **A re-read** analyses only the changed lines, and a changed line corrects the old one: references/sources.md, "Re-reads in the meeting procedure".
 
-7. **Prepare the new notes** (nothing is written yet). One `brain note new` batch holds the source, the meeting, new people, new decisions and new questions (shapes in [references/cli-inputs.md](references/cli-inputs.md) §2; a complete batch in [references/example-batch.json](references/example-batch.json)).
+7. **Prepare the new notes** (nothing written yet). One `brain note new` batch: the source, the meeting, people, decisions and questions; what the user said, its own (shapes in [references/cli-inputs.md](references/cli-inputs.md) §2; a batch in [references/example-batch.json](references/example-batch.json)).
    1. **Get ids** with `brain id new <type> --count <n>`, so the notes can reference each other by id. The meeting lists its `decisions` and `questions`, and each decision's `decided_in` and each question's `raised_in` names the meeting, so the pair is consistent.
    2. **Get paths:** run the batch with `--dry-run`, with bodies that contain **no links** between notes of this batch. Read each note's `path` from the result. Never guess a path: long titles are shortened, and taken names get `-2`.
       **A person or org skipped as `WITHHELD_MATCH`**: never write them again under another title; read [references/cli-inputs.md](references/cli-inputs.md), "A person or org skipped as WITHHELD_MATCH", before the next dry run.
@@ -140,7 +140,7 @@ A meeting's Tasks are created once, by its ingest, from the meeting's own items 
 
    Check the batch with `brain proposal new --dry-run`; what each skip means is in that same section. Never reword a change to get past the check.
 
-9. **The parts** *(attended)*. Ask them as [references/parts.md](references/parts.md) says: per subject, the short view, what is added, the questions, then "accept the rest of this part?". Hold the answers; write nothing yet. "Stop" ends here with nothing written. Unattended: skip this step (parts.md, "Unattended").
+9. **The parts** *(attended)*. Ask them as [references/parts.md](references/parts.md) says, the changed values first. Hold the answers; write nothing yet. "Stop" ends here with nothing written. Unattended: skip this step (parts.md, "Unattended").
 
 10. **Write.** Only now, after the last part (or "enough"), as parts.md "What is written, and when" says:
     1. the source and the new notes: `brain note new` for real (the source with the batch, or `brain source extract` for a selected input);

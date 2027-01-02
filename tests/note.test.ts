@@ -109,6 +109,19 @@ Ship the blog after launch.
   assert.equal(lint.json.data.errors, 0, JSON.stringify(lint.json.data.issues));
 });
 
+test("the owner's stated new notes start reviewed, and their source stays a source (0196 §2)", async (context) => {
+  const dir = await fixtureCopy(context);
+  const batch = meetingBatch();
+  const result = await noteNew(dir, batch, "--user-stated");
+  assert.equal(result.code, 0, result.stdout);
+  const created = result.json.data.created;
+  for (const note of created) {
+    const data = parseFrontmatter(await readFile(join(dir, note.path), "utf8")).attributes;
+    assert.equal(data.lifecycle, note.type === "source" ? undefined : "reviewed");
+  }
+  assert.equal(created.length, batch.notes.length);
+});
+
 test("note new generates ids and suffixes taken paths", async (context) => {
   const dir = await fixtureCopy(context);
   const run = await noteNew(dir, {

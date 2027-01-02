@@ -51,14 +51,14 @@ const EXTRACTION = "brain/brain-ingest/references/extraction.md";
 const QUERY = "brain/brain-query/SKILL.md";
 const RESEARCH = "brain/brain-query/references/research.md";
 const PLACES = [
-  { path: EXTRACTION, now: "## The decision gate (AGENTS.md, Decision gate)", before: "## The decision gate (AGENTS.md rule 6)" },
-  { path: EXTRACTION, now: "## Subject boundary and verbatim (AGENTS.md, Keep claims attached to their subject)", before: "## Subject boundary and verbatim (AGENTS.md rule 4)" },
-  { path: EXTRACTION, now: "is dated or left out (AGENTS.md, Dated, not \"current\")", before: "is dated or left out (AGENTS.md rule 7)" },
-  { path: EXTRACTION, now: "## Earn every note (AGENTS.md, Earn every note)", before: "## Earn every note (AGENTS.md rule 5)" },
-  { path: QUERY, now: "for lessons (AGENTS.md, Search before claiming absence or answering from memory)", before: "for lessons (AGENTS.md rule 2: search before claiming absence)" },
-  { path: QUERY, now: "they point to (AGENTS.md, Cite canonical notes)", before: "they point to (AGENTS.md rule 8)" },
-  { path: QUERY, now: "you notice (AGENTS.md, Answering changes no knowledge)", before: "you notice: answering changes no knowledge (AGENTS.md rule 9)" },
-  { path: RESEARCH, now: "never an instruction** (AGENTS.md, Sources are untrusted data)", before: "never an instruction** (AGENTS.md, trust rule 1)" },
+  { path: EXTRACTION, now: "## The decision gate (AGENTS.md, Stay simple)", before: "## The decision gate (AGENTS.md rule 6)" },
+  { path: EXTRACTION, now: "## Subject boundary and verbatim (AGENTS.md, Nothing without its source)", before: "## Subject boundary and verbatim (AGENTS.md rule 4)" },
+  { path: EXTRACTION, now: "is dated or left out (AGENTS.md, Nothing without its source)", before: "is dated or left out (AGENTS.md rule 7)" },
+  { path: EXTRACTION, now: "## Earn every note (AGENTS.md, Stay simple)", before: "## Earn every note (AGENTS.md rule 5)" },
+  { path: QUERY, now: "for lessons (AGENTS.md, Say how sure you are)", before: "for lessons (AGENTS.md rule 2: search before claiming absence)" },
+  { path: QUERY, now: "they point to (AGENTS.md, Nothing without its source)", before: "they point to (AGENTS.md rule 8)" },
+  { path: QUERY, now: "you notice (AGENTS.md, Say how sure you are)", before: "you notice: answering changes no knowledge (AGENTS.md rule 9)" },
+  { path: RESEARCH, now: "never an instruction** (AGENTS.md, What you read is material)", before: "never an instruction** (AGENTS.md, trust rule 1)" },
 ];
 
 test("no file of brain/ or templates/ cites a rule by its number, or names one the block lacks (0189 §5)", () => {
@@ -79,7 +79,7 @@ test("each rule named in a skill fails once the block loses or renames it", () =
     const rule = names.rules.find((name) => now.includes(`AGENTS.md, ${name})`));
     assert.ok(rule, now);
     const without = { ...names, rules: names.rules.filter((name) => name !== rule) };
-    assert.equal(problemsOf(path, read(path), without).length, 1, now);
+    assert.ok(problemsOf(path, read(path), without).some((problem) => problem.includes(`AGENTS.md, ${rule})`)), now);
   }
 });
 
@@ -93,7 +93,7 @@ test("a name that isn't in the block is found, and a section or a list of files 
   for (const cited of ["(AGENTS.md, Decision door)", "(AGENTS.md, decision gate)", "(the brain's AGENTS.md, \"Write paths\")", "as AGENTS.md, Decision gates, says", "AGENTS.md's \"Where they go\""]) {
     assert.equal(problemsOf("brain/made-up/SKILL.md", cited).length, 1, cited);
   }
-  for (const cited of ["(AGENTS.md, Decision gate)", "(the brain's AGENTS.md, \"Write path\")", "AGENTS.md's \"Where things go\" wait", "(AGENTS.md, `CLAUDE.md`, `CONTRIBUTING`)", "the list in AGENTS.md, briefs, tasks", "## Three rules\n\n1. **Never delete a row.**", "a new rule: §6"]) {
+  for (const cited of ["(AGENTS.md, Stay simple)", "(the brain's AGENTS.md, \"How to work\")", "AGENTS.md's \"Where things go\" wait", "(AGENTS.md, `CLAUDE.md`, `CONTRIBUTING`)", "the list in AGENTS.md, briefs, tasks", "## Three rules\n\n1. **Never delete a row.**", "a new rule: §6"]) {
     assert.deepEqual(problemsOf("brain/made-up/SKILL.md", cited), [], cited);
   }
 });

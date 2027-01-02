@@ -19,15 +19,15 @@ function sections(text) {
   return Object.fromEntries(text.split(/^(?=## )/m).slice(1).map((part) => [part.slice(0, part.indexOf("\n")), part.trimEnd()]));
 }
 
-test("the write path's file and the rules block hold the same two sections, byte for byte (0139 §3)", () => {
+test("the shorter rules leave both write-path sections in the first-write file (0196 §4)", () => {
   const inBlock = sections(block);
   const inFile = sections(file);
   assert.deepEqual(Object.keys(inFile), MOVED);
-  for (const heading of MOVED) assert.equal(inFile[heading], inBlock[heading], heading);
+  for (const heading of MOVED) assert.equal(inBlock[heading], undefined, heading);
 });
 
-test("the block keeps every section through the trial, and its first working rule points to the file (0139 §3, 0172)", () => {
-  assert.deepEqual(Object.keys(sections(block)), ["## Operations", "## How to work", "## Where things go", "## How to reply", "## Write path", "## Product files and findings", "## Trust rules", "## Reading notes"]);
+test("the first working rule still points to the file (0139 §3, 0196 §4)", () => {
+  assert.deepEqual(Object.keys(sections(block)), ["## Operations", "## How to work", "## Where things go", "## How to reply", "## Trust rules", "## Reading notes"]);
   assert.match(sections(block)["## How to work"], /^## How to work\n\n- \*\*Before your first write in a session,\*\* with or without a skill, read `\.agents\/write-path\.md` in full/);
 });
 
@@ -47,8 +47,8 @@ test("every skill file that tells the agent to commit in the brain comes with th
   assert.deepEqual(found.filter(({ path, text }) => !loads(text) && !loads(read(`brain/${path.split("/")[0]}/SKILL.md`))).map(({ path }) => path), []);
 });
 
-test("the sections' words, which leave the block if the trial holds, are most of the file (0139 §3)", () => {
-  const moved = MOVED.reduce((sum, heading) => sum + words(sections(block)[heading]), 0);
+test("the two moved sections form most of the write-path file (0196 §4)", () => {
+  const moved = MOVED.reduce((sum, heading) => sum + words(sections(file)[heading]), 0);
   assert.ok(words(file) - moved < 50, `${words(file)} words, ${moved} of them the block's`);
   assert.ok(moved < measure(root).block);
 });

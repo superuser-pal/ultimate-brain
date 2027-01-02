@@ -1,7 +1,9 @@
 import { switchTexts } from "../text/access.ts";
-import { staysEnglish } from "../text/language.ts";
+import { language, staysEnglish } from "../text/language.ts";
+import { databasesOf, isConnected } from "./databases.ts";
 import { BrainError } from "./errors.ts";
 import { isRecord } from "./input.ts";
+import { label, normalName, notionManifest } from "./notion-manifest.ts";
 
 export const FIXED_SWITCHES = [
   { name: "gmail", label: "Gmail" },
@@ -12,6 +14,7 @@ export const FIXED_SWITCHES = [
 ] as const;
 
 const DATABASE = /^database:([a-z0-9][a-z0-9-]*)$/;
+const DATABASE_PREFIX = "database:";
 
 export type SwitchState = "on" | "off";
 
@@ -66,9 +69,55 @@ export function switchOffMessage(name: string): string {
 export function requireSwitch(config: Record<string, unknown>, name: string): void {
   if (!isSwitchName(name)) throw unknownSwitch(name);
   if (switchState(config, name) === "on") return;
+  const database = DATABASE.exec(name)?.[1];
+  if (database !== undefined && !databasesOf(config).some((entry) => entry.name === database)) throw noDatabase(config, database);
   throw new BrainError("SWITCH_OFF", switchOffMessage(name), { switch: name, label: switchLabel(name), turn_on: staysEnglish(`brain switch on ${name}`) });
 }
 
+export interface NoSwitch {
+  name: string;
+  label: string;
+  state: "no_switch";
+  says: string;
+}
+
+const spokenName = (text: string): string => normalName(text.replace(/[_-]+/g, " "));
+
+function connectedAs(config: Record<string, unknown>, given: string): string | undefined {
+  const wanted = spokenName(given);
+  const databases = databasesOf(config);
+  return (databases.find((entry) => spokenName(entry.name) === wanted) ?? databases.find((entry) => spokenName(entry.title) === wanted))?.name;
+}
+
+function databaseGiven(name: string): string | undefined {
+  const given = name.slice(DATABASE_PREFIX.length);
+  return name.toLowerCase().startsWith(DATABASE_PREFIX) && given.trim() !== "" ? given : undefined;
+}
+
+export function withoutASwitch(config: Record<string, unknown>, name: string): NoSwitch | undefined {
+  if (normalName(name) === "notion") return { name: "notion", label: "Notion", state: "no_switch", says: switchTexts().notionHasNone };
+  const given = databaseGiven(name);
+  if (given === undefined || connectedAs(config, given) !== undefined) return undefined;
+  const wanted = spokenName(given);
+  const own = notionManifest().databases.find((database) => [database.key, ...Object.values(database.labels), ...Object.values(database.former ?? {}).flat()].some((one) => spokenName(one) === wanted));
+  if (own === undefined) return undefined;
+  const shown = label(own, language());
+  return { name: `${DATABASE_PREFIX}${own.key}`, label: shown, state: "no_switch", says: switchTexts().ownHasNone(shown) };
+}
+
+export function switchToCheck(config: Record<string, unknown>, name: string): string {
+  const given = databaseGiven(name);
+  if (given === undefined) return name;
+  const connected = connectedAs(config, given);
+  if (connected === undefined) throw noDatabase(config, given);
+  return `${DATABASE_PREFIX}${connected}`;
+}
+
+function noDatabase(config: Record<string, unknown>, name: string): BrainError {
+  const connected = databasesOf(config).filter(isConnected).map((entry) => entry.name);
+  return new BrainError("DATABASE_NOT_FOUND", switchTexts().noneNamed(name, connected.join(", ")), { name, state: null, connected });
+}
+
 export function unknownSwitch(name: string): BrainError {
-  return new BrainError("USAGE", `Unknown switch: ${name}. Switches: ${FIXED_SWITCHES.map((entry) => entry.name).join(", ")}, database:<name>`);
+  return new BrainError("USAGE", `Unknown switch: ${name}. Switches: ${FIXED_SWITCHES.map((entry) => entry.name).join(", ")}, database:<name>. Notion and the brain's own databases in it have none.`);
 }

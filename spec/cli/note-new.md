@@ -3,10 +3,12 @@ Part of the [CLI contract](../cli.md), which holds the general rules (§1 to §4
 ### 5.5 `brain note new`
 
 ```text
-brain note new --input <file|-> [--dry-run]
+brain note new --input <file|-> [--dry-run] [--user-stated]
 ```
 
 Writes **new** notes (lifecycle `draft`, 0003; an attended ingest's notes become `reviewed` when their part's yes approves the part's `review_notes`, capture-and-review §7.3). Used by the ingest skill, by `apply` for `new_item` (written `reviewed`: the approval is the review, 0071), and by `sync apply` for Notion-created rows (which keep the lifecycle set in Notion). Never modifies an existing note; changes go through `proposal new`. Types `view` and `proposal` are refused (use `views` and `proposal new`).
+
+**From the owner (0.26.0, [0196](../../decisions/0196-eleven-rules-a-guide-for-any-ai-and-a-shorter-block.md) §2).** Use `--user-stated` for a batch of new knowledge the owner themselves gave the brain in this conversation. The new notes start `reviewed`; existing validation and provenance requirements still apply. Use separate batches for what the owner stated and what came from another source. A source in either batch is still a source. The option never changes an existing note or decides a proposal, and the CLI stores no new field on any note.
 
 **Input:**
 ```json
@@ -40,7 +42,7 @@ Writes **new** notes (lifecycle `draft`, 0003; an attended ingest's notes become
 | `frontmatter` | ✔ | every other field. Must not contain `id`, `type`, `title`, `created`, `updated`, `lifecycle`, or for sources `content_hash` |
 | `body` | ✔ | Markdown; a trailing newline is added if missing |
 
-The CLI sets `created` = `updated` = today, `lifecycle: draft` (knowledge types; `reviewed` for domain, area, goal, project and org, 0070; a `whole`, `promoted`, `workflow` or `session` reference is the exception, see "Documents" below), and for sources `content_hash` (schema §4, over the body as written) and `captured` (default now). Files are laid out as §3.6.5 says. References in `frontmatter` may point to existing notes **or to other notes in the same batch**. The batch is validated as if written: schema, IDs, folder, references, and every lint error rule (§5.10) that concerns the new files. So a new decision whose `decided_in` names an *existing* meeting fails `meeting-backref`: put the meeting in the same batch, or use a `new_item` proposal, whose apply updates the meeting. Any error → `INPUT_INVALID`, with `details` pointing into the input (a reference to a missing note included), and nothing is written.
+The CLI sets `created` = `updated` = today, `lifecycle: draft` (knowledge types; `reviewed` for domain, area, goal, project and org, 0070; a `whole`, `promoted`, `workflow` or `session` reference is the exception, see "Documents" below), or `reviewed` for knowledge supplied with `--user-stated`, and for sources `content_hash` (schema §4, over the body as written) and `captured` (default now). Files are laid out as §3.6.5 says. References in `frontmatter` may point to existing notes **or to other notes in the same batch**. The batch is validated as if written: schema, IDs, folder, references, and every lint error rule (§5.10) that concerns the new files. So a new decision whose `decided_in` names an *existing* meeting fails `meeting-backref`: put the meeting in the same batch, or use a `new_item` proposal, whose apply updates the meeting. Any error → `INPUT_INVALID`, with `details` pointing into the input (a reference to a missing note included), and nothing is written.
 
 **An archived Area** (0.26.0, CC-822, #951 item 21): a `meeting`, `reference`, `source`, `project` or `goal` whose `area` is archived (its `lifecycle`, its folder, or Archived in Notion) is `INPUT_INVALID` at `/notes/<n>/frontmatter/area`, also with `--dry-run`, and nothing is written. The message says what to do: leave `area` out and ask for another one, or, for a project or goal, ask for another one. An item that is skipped (an input the brain has) isn't checked. `proposal new` checks a `new_item`'s note the same way ([proposal.md](proposal.md)), and `apply` again when it writes it ([apply.md](apply.md)). Nothing else refuses it: a row the user made in Notion keeps the Area they gave it (`sync apply`).
 
